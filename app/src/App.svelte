@@ -156,7 +156,8 @@
   // Nowy bufor geometrii → warstwa WebGL na mapie (raz na warstwę i wersję).
   $effect(() => {
     if (!handle) return
-    handle.keepGmlLayers(gml.layers.map((l) => l.id))
+    // Zwolnione z pamięci znikają z mapy (i z pamięci karty graficznej).
+    handle.keepGmlLayers(gml.layers.filter((l) => !l.released).map((l) => l.id))
     for (const l of gml.layers) {
       if (!l.geomRev || !l.decoded || !l.index) continue
       untrack(() => {
@@ -388,7 +389,7 @@
               <button role="tab" aria-selected={!tableLayer} tabindex={tableLayer ? -1 : 0} class:on={!tableLayer} onclick={() => (ui.tableTab = 'points')}>
                 <Icon name="table" size={15} /> Punkty
               </button>
-              {#each gml.layers as l (l.id)}
+              {#each gml.layers.filter((l) => !l.released) as l (l.id)}
                 <button role="tab" aria-selected={tableLayer === l} tabindex={tableLayer === l ? 0 : -1} class:on={tableLayer === l} onclick={() => (ui.tableTab = l.id)}>
                   <Icon name="layers" size={15} /> {l.name}
                 </button>

@@ -1,21 +1,16 @@
 // Wątek roboczy z rdzeniem WASM: wczytywanie i przetwarzanie GML bez blokowania interfejsu.
 import init, { GmlDoc } from './wasm/pikieta.js'
 import type { GmlSource } from './gml-engine'
+import { decodeGml } from './gmltext'
 
 const ready = init()
 const docs = new Map<string, GmlDoc>()
 let next = 0
 
-/** Pliki z programów geodezyjnych bywają w Windows-1250, nie w UTF-8. */
 async function textOf(src: GmlSource): Promise<string> {
   if ('text' in src) return src.text
   if (!('file' in src)) throw new Error('w przeglądarce plik trzeba wskazać w oknie wyboru')
-  const bytes = await src.file.arrayBuffer()
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    return new TextDecoder('windows-1250').decode(bytes)
-  }
+  return decodeGml(await src.file.arrayBuffer())
 }
 
 function doc(id: string): GmlDoc {

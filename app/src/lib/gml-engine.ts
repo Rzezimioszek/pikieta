@@ -55,6 +55,9 @@ export interface Opened {
   id: string
   index: GmlIndex
   issues: GmlIssue[]
+  /** Tylko natywnie: rozmiar pliku w bajtach i data zmiany (ms od 1970) do odcisku źródła. */
+  size?: number
+  mtime?: number
 }
 
 export interface GmlEngine {
@@ -110,8 +113,17 @@ function tauriEngine(): GmlEngine {
     native: true,
     async open(src) {
       if (!('path' in src)) throw new Error('w aplikacji desktopowej plik GML otwiera się po ścieżce')
-      const r = await invoke<{ id: string; index: string; issues: string }>('gml_open', { path: src.path })
-      return { id: r.id, index: JSON.parse(r.index), issues: JSON.parse(r.issues) }
+      const r = await invoke<{ id: string; index: string; issues: string; size: number; mtime: number | null }>(
+        'gml_open',
+        { path: src.path },
+      )
+      return {
+        id: r.id,
+        index: JSON.parse(r.index),
+        issues: JSON.parse(r.issues),
+        size: r.size,
+        mtime: r.mtime ?? undefined,
+      }
     },
     render: (id, epsg) => invoke<ArrayBuffer>('gml_render', { id, epsg }),
     texts: (id, epsg) => json(invoke<string>('gml_texts', { id, epsg })),

@@ -31,6 +31,9 @@ pub struct Opened {
     id: String,
     index: String,
     issues: String,
+    /// Rozmiar pliku w bajtach i data zmiany (ms od 1970): odcisk źródła dla zmian atrybutów.
+    size: u64,
+    mtime: Option<f64>,
 }
 
 /// Komendy czytają i zapisują tylko pliki GML/XML wskazane w oknie wyboru.
@@ -49,8 +52,14 @@ fn check_ext(path: &str) -> Result<(), String> {
 #[tauri::command]
 pub async fn gml_open(path: String, state: State<'_, Docs>) -> Result<Opened, String> {
     check_ext(&path)?;
-    let doc = tauri::async_runtime::spawn_blocking(move || {
+    let (doc, size, mtime) = tauri::async_runtime::spawn_blocking(move || {
         let bytes = std::fs::read(&path).map_err(|e| format!("Nie można odczytać pliku: {e}"))?;
+        let size = bytes.len() as u64;
+        let mtime = std::fs::metadata(&path)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_millis() as f64);
         let text = match String::from_utf8(bytes) {
             Ok(t) => t,
             // Pliki z programów geodezyjnych bywają w Windows-1250.
@@ -59,7 +68,9 @@ pub async fn gml_open(path: String, state: State<'_, Docs>) -> Result<Opened, St
                 .0
                 .into_owned(),
         };
-        GmlDocument::parse(&text).map_err(|e| format!("Błąd XML w {e}"))
+        GmlDocument::parse(&text)
+            .map(|doc| (doc, size, mtime))
+            .map_err(|e| format!("Błąd XML w {e}"))
     })
     .await
     .map_err(|e| e.to_string())??;
@@ -68,6 +79,8 @@ pub async fn gml_open(path: String, state: State<'_, Docs>) -> Result<Opened, St
         id: id.clone(),
         index: doc.index_json(),
         issues: doc.issues_json(),
+        size,
+        mtime,
     };
     state
         .docs

@@ -2,7 +2,18 @@
   // Panel warstw nad mapą: cztery pasma w kolejności rysowania (od wierzchu). Kolejność zmienia się
   // wewnątrz pasma; warstwy GML zawsze leżą nad nakładkami, bo rysuje je osobny moduł GPU.
   import Icon from './Icon.svelte'
-  import { gml, importGml, persistLayer, removeLayer, type GmlLayer } from './gml.svelte'
+  import {
+    cannotRelease,
+    gml,
+    importGml,
+    persistLayer,
+    relinkLayer,
+    releaseLayer,
+    reloadLayer,
+    removeLayer,
+    sizeText,
+    type GmlLayer,
+  } from './gml.svelte'
   import {
     basemapChoices,
     catalog,
@@ -31,9 +42,12 @@
   }
 
   function gmlSub(l: GmlLayer) {
+    if (l.released) return `zwolniona z pamięci${l.source ? ` · ${sizeText(l.source.size)}` : ''}`
     if (l.status === 'loading') return 'wczytywanie…'
+    if (l.conflict) return 'plik się zmienił · zmiany atrybutów nie nałożone'
     if (l.status === 'error') return l.error || 'błąd wczytywania'
-    return `${l.count.toLocaleString('pl-PL')} obiektów${l.issues.some((i) => i.severity === 'error') ? ' · błędy w pliku' : ''}`
+    const size = l.source ? ` · ${sizeText(l.source.size)}` : ''
+    return `${l.count.toLocaleString('pl-PL')} obiektów${size}${l.issues.some((i) => i.severity === 'error') ? ' · błędy w pliku' : ''}`
   }
 
   function onKey(e: KeyboardEvent) {
@@ -73,11 +87,13 @@
       {#if gmlTop.length}
         <ul>
           {#each gmlTop as l, i (l.id)}
-            <li class:active={ui.active?.kind === 'gml' && ui.active.id === l.id}>
+            <li class:active={ui.active?.kind === 'gml' && ui.active.id === l.id} class:released={l.released}>
               <input
                 type="checkbox"
                 aria-label={`Widoczna: ${l.name}`}
-                checked={l.visible}
+                title={l.released ? 'Warstwa zwolniona z pamięci: najpierw wczytaj ją do pamięci' : undefined}
+                disabled={l.released}
+                checked={l.visible && !l.released}
                 onchange={() => {
                   l.visible = !l.visible
                   persistLayer(l)
@@ -85,10 +101,30 @@
               />
               <button class="txt" title="Pokaż tabelę i właściwości warstwy" onclick={() => openGml(l)}>
                 <span class="name">{l.name}{l.dirty ? ' •' : ''}</span>
-                <span class="sub" class:err={l.status === 'error'}>{gmlSub(l)}</span>
+                <span class="sub" class:err={!l.released && (l.status === 'error' || !!l.conflict)}>{gmlSub(l)}</span>
               </button>
               <span class="tools">
-                <button class="ib" title="Przybliż do warstwy" aria-label={`Przybliż do: ${l.name}`} disabled={l.status !== 'ready'} onclick={() => onzoomgml({ layer: l.id })}>
+                {#if l.released}
+                  <button class="ib" title="Wczytaj do pamięci" aria-label={`Wczytaj do pamięci: ${l.name}`} onclick={() => reloadLayer(l)}>
+                    <Icon name="reload" size={15} />
+                  </button>
+                {:else if l.status === 'error'}
+                  <button class="ib" title="Wskaż plik warstwy" aria-label={`Wskaż plik: ${l.name}`} onclick={() => relinkLayer(l)}>
+                    <Icon name="folder" size={15} />
+                  </button>
+                {:else}
+                  {@const why = cannotRelease(l)}
+                  <button
+                    class="ib"
+                    title={why ?? 'Zwolnij z pamięci: warstwa znika z mapy, zostaje na liście z ustawieniami i zmianami'}
+                    aria-label={`Zwolnij z pamięci: ${l.name}`}
+                    disabled={!!why}
+                    onclick={() => releaseLayer(l)}
+                  >
+                    <Icon name="release" size={15} />
+                  </button>
+                {/if}
+                <button class="ib" title="Przybliż do warstwy" aria-label={`Przybliż do: ${l.name}`} disabled={l.released || l.status !== 'ready'} onclick={() => onzoomgml({ layer: l.id })}>
                   <Icon name="fit" size={15} />
                 </button>
                 <button class="ib" title="Wyżej" aria-label={`Wyżej: ${l.name}`} disabled={i === 0} onclick={() => moveGml(l.id, 1)}>
@@ -255,6 +291,13 @@
   }
   li.active {
     border-color: var(--accent);
+  }
+  /* Zwolniona z pamięci: przygaszona nazwa, przerywana ramka. */
+  li.released {
+    border-style: dashed;
+  }
+  li.released .name {
+    color: var(--ink-soft);
   }
   li > input[type='checkbox'],
   .vis input {

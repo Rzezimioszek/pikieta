@@ -4,6 +4,7 @@ import { SvelteSet } from 'svelte/reactivity'
 import { epsgOf, type Pt, type XY } from './core'
 import { engine, type CartoText, type GmlIndex, type GmlIssue, type GmlSource } from './gml-engine'
 import { decode, parts, vertices, type Decoded } from './gmlbuf'
+import { decodeGml } from './gmltext'
 import { saveText, type FileType } from './files.svelte'
 import { note } from './perf'
 import { addPoints, findPoint, notify, project, ui } from './project.svelte'
@@ -19,14 +20,34 @@ type Origin = { path: string } | { stored: true }
 /** Edycja atrybutu, odtwarzana po ponownym wczytaniu źródła. */
 type Edit = [feature: number, key: string, value: string]
 
+/**
+ * Odcisk źródła: rozmiar i data zmiany pliku z chwili, gdy powstały zmiany atrybutów.
+ * Edycje są zapisane po numerze obiektu, więc na innej wersji pliku trafiłyby w inne obiekty.
+ */
+export interface SourceMark {
+  size: number
+  mtime?: number
+}
+
+const sameSource = (a: SourceMark, b: SourceMark) =>
+  a.size === b.size && (a.mtime === undefined || b.mtime === undefined || a.mtime === b.mtime)
+
 export class GmlLayer {
   readonly id: string
   name = $state('')
   visible = $state(true)
   hidden = $state<string[]>([])
-  /** Zmieniony względem pliku źródłowego. */
+  /** Zmiany atrybutów niewyeksportowane do pliku GML (same zmiany są zapisane w programie). */
   dirty = $state(false)
   status = $state<'loading' | 'ready' | 'error'>('loading')
+  /** Zwolniona z pamięci: jest na liście z ustawieniami i zmianami, ale bez dokumentu w silniku. */
+  released = $state(false)
+  /** Odcisk źródła (rozmiar pokazywany w panelu). */
+  source = $state.raw<SourceMark | undefined>(undefined)
+  /** Źródło zmieniło się od czasu zmian atrybutów; zmian nie nałożono (odcisk nowego źródła). */
+  conflict = $state.raw<SourceMark | null>(null)
+  /** Kopia pliku zapisana w programie (przeglądarka); bez niej nie wolno zwolnić warstwy. */
+  copyOk = $state(true)
   error = $state('')
   index = $state.raw<GmlIndex | null>(null)
   issues = $state.raw<GmlIssue[]>([])
@@ -34,7 +55,7 @@ export class GmlLayer {
   geomRev = $state(0)
   /** Dokument w silniku. */
   doc = ''
-  origin: Origin
+  origin = $state.raw<Origin>({ stored: true })
   edits: Edit[] = []
   decoded: Decoded | null = null
   /** Teksty kartograficzne (PrezentacjaGraficzna) w układzie mapy. */
@@ -110,6 +131,16 @@ export const gmlHooks: { label?: (layer: string, i: number, label: string) => vo
 
 export const findLayer = (id: string) => gml.layers.find((l) => l.id === id)
 
+/** Rozmiar pliku do panelu, np. „210 MB”. */
+export function sizeText(bytes: number) {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} kB`
+  const mb = bytes / (1024 * 1024)
+  return `${mb < 10 ? mb.toFixed(1).replace('.', ',') : Math.round(mb)} MB`
+}
+
+/** Skąd jest warstwa: ścieżka na dysku albo kopia w programie. */
+export const sourceText = (l: GmlLayer) => ('path' in l.origin ? l.origin.path : 'kopia pliku w programie')
+
 // --- IndexedDB: ustawienia warstw i źródła plików (localStorage jest za mały) ---
 
 interface Meta {
@@ -121,6 +152,8 @@ interface Meta {
   order: number
   origin: Origin
   edits: Edit[]
+  released?: boolean
+  source?: SourceMark
 }
 
 function openDb(): Promise<IDBDatabase> {
@@ -159,26 +192,66 @@ export function persistLayer(l: GmlLayer) {
     hidden: [...l.hidden],
     dirty: l.dirty,
     order: gml.layers.indexOf(l),
-    origin: l.origin,
+    origin: $state.snapshot(l.origin) as Origin,
     edits: l.edits,
+    released: l.released || undefined,
+    source: l.source,
   }
-  tx('gml', (s) => s.put(meta))
+  return tx('gml', (s) => s.put(meta))
 }
+
+/** Kopia pliku zapisana w programie; `copyOk` mówi, czy zapis się udał. */
+async function storeCopy(layer: GmlLayer, blob: Blob) {
+  layer.copyOk = (await tx('gmlsrc', (s) => s.put(blob, layer.id))) !== undefined
+}
+
+const storedCopy = (id: string) => tx<Blob>('gmlsrc', (s) => s.get(id) as IDBRequest<Blob>)
 
 // --- Wczytywanie ---
 
-async function load(layer: GmlLayer, src: GmlSource) {
+/** Odcisk źródła: rozmiar i data zmiany pliku (z silnika natywnego albo z pliku w przeglądarce). */
+function markOf(src: GmlSource, opened: { size?: number; mtime?: number }): SourceMark | undefined {
+  if (opened.size !== undefined) return { size: opened.size, mtime: opened.mtime }
+  if ('file' in src) return { size: src.file.size, mtime: src.file instanceof File ? src.file.lastModified : undefined }
+  return undefined
+}
+
+/**
+ * Otwiera źródło w silniku i nakłada zapisane zmiany atrybutów, gdy źródło się nie zmieniło.
+ * `replaced`: nowe źródło wskazane przez użytkownika (zmiany nakładane tylko przy zgodnym odcisku).
+ */
+async function load(layer: GmlLayer, src: GmlSource, replaced = false) {
   layer.status = 'loading'
+  layer.conflict = null
   try {
     const t0 = performance.now()
     const opened = await engine.open(src)
     note('wczytanie i parsowanie GML (silnik)', t0)
     layer.doc = opened.id
     const index = opened.index
-    for (const [i, k, v] of layer.edits) index.label[i] = await engine.setProperty(opened.id, i, k, v)
+    const mark = markOf(src, opened)
+    const old = layer.source
+    // Plik w programie się nie zmienia; plik na dysku i nowo wskazany plik trzeba sprawdzić.
+    const checked = replaced || 'path' in src
+    const changed =
+      layer.edits.length > 0 &&
+      checked &&
+      (replaced ? !old || !mark || !sameSource(old, mark) : !!old && !!mark && !sameSource(old, mark))
+    if (changed) layer.conflict = mark ?? { size: 0 }
+    else {
+      for (const [i, k, v] of layer.edits) index.label[i] = await engine.setProperty(opened.id, i, k, v)
+      // Odcisk zostaje ten, na którym powstały zmiany; bez zmian (albo bez odcisku) bierzemy nowy.
+      if (mark && (!layer.edits.length || !old)) layer.source = mark
+    }
     layer.index = index
     layer.issues = opened.issues
     layer.status = 'ready'
+    if (changed)
+      notify(
+        `Plik ${layer.name} zmienił się od czasu zmian atrybutów (${layer.edits.length}). ` +
+          'Nie nałożono ich, bo mogłyby trafić w inne obiekty. Wybierz w widoku warstwy, co z nimi zrobić.',
+        'error',
+      )
     await render(layer)
   } catch (e) {
     layer.status = 'error'
@@ -186,9 +259,18 @@ async function load(layer: GmlLayer, src: GmlSource) {
   }
 }
 
+/** Źródło warstwy do ponownego wczytania: plik na dysku albo kopia w programie. */
+async function sourceOf(layer: GmlLayer): Promise<GmlSource | null> {
+  if ('path' in layer.origin) return { path: layer.origin.path }
+  const blob = await storedCopy(layer.id)
+  return blob ? { file: blob } : null
+}
+
+const NO_SOURCE = 'Brak zapisanego źródła warstwy. Wskaż plik albo usuń warstwę.'
+
 /** Geometria w układzie projektu; po zmianie układu wywoływana ponownie. */
 export async function render(layer: GmlLayer) {
-  if (layer.status !== 'ready') return
+  if (layer.status !== 'ready' || layer.released || !layer.doc) return
   const epsg = epsgOf(project.crs)
   if (layer.decoded && layer.renderedEpsg === epsg) return
   const t0 = performance.now()
@@ -245,8 +327,8 @@ export async function addLayer(name: string, src: GmlSource): Promise<GmlLayer |
   gml.layers.push(layer)
   ui.active = { kind: 'gml', id: layer.id }
   ui.tableTab = layer.id
-  if ('file' in src) tx('gmlsrc', (s) => s.put(src.file, layer.id))
-  if ('text' in src) tx('gmlsrc', (s) => s.put(new Blob([src.text], { type: 'application/gml+xml' }), layer.id))
+  if ('file' in src) storeCopy(layer, src.file)
+  if ('text' in src) storeCopy(layer, new Blob([src.text], { type: 'application/gml+xml' }))
   persistLayer(layer)
   await load(layer, src)
   if (layer.status === 'error') {
@@ -273,23 +355,150 @@ export async function restoreLayers() {
     layer.hidden = m.hidden
     layer.dirty = m.dirty
     layer.edits = m.edits ?? []
+    layer.released = !!m.released
+    layer.source = m.source
     gml.layers.push(layer)
   }
-  // Wczytywanie po kolei, w tle; interfejs działa w tym czasie.
-  for (const layer of gml.layers.filter((l) => l.status === 'loading' && !l.doc)) {
-    let src: GmlSource | undefined
-    if ('path' in layer.origin) src = { path: layer.origin.path }
-    else {
-      const blob = await tx<Blob>('gmlsrc', (s) => s.get(layer.id) as IDBRequest<Blob>)
-      if (blob) src = { file: blob }
-    }
+  // Wczytywanie po kolei, w tle; interfejs działa w tym czasie. Zwolnione czekają na „Wczytaj do pamięci”.
+  for (const layer of gml.layers.filter((l) => l.status === 'loading' && !l.doc && !l.released)) {
+    const src = await sourceOf(layer)
     if (src) await load(layer, src)
     else {
+      layer.copyOk = false
       layer.status = 'error'
-      layer.error = 'Brak zapisanego źródła warstwy. Wczytaj plik ponownie.'
+      layer.error = NO_SOURCE
     }
   }
+  // Rozmiar kopii zwolnionych warstw (bez odcisku) i sprawdzenie, że kopia wciąż jest.
+  for (const layer of gml.layers.filter((l) => l.released && !('path' in l.origin))) {
+    const blob = await storedCopy(layer.id)
+    layer.copyOk = !!blob
+    if (blob && !layer.source) layer.source = { size: blob.size }
+  }
 }
+
+/** Zamyka dokument w silniku i czyści wszystko, co z niego wynika (warstwa zostaje na liście). */
+function unload(layer: GmlLayer) {
+  if (layer.doc) engine.close(layer.doc)
+  layer.doc = ''
+  layer.index = null
+  layer.issues = []
+  layer.decoded = null
+  layer.texts = []
+  layer.renderedEpsg = 0
+  layer.conflict = null
+  for (const k of [...gmlSelection]) if (k.startsWith(`${layer.id}:`)) gmlSelection.delete(k)
+  delete gmlTableClass[layer.id]
+  if (ui.tableTab === layer.id) ui.tableTab = 'points'
+}
+
+/** Powód, dla którego warstwy nie da się zwolnić; `null`, gdy można. */
+export function cannotRelease(layer: GmlLayer): string | null {
+  if (layer.status === 'loading') return 'Warstwa się wczytuje.'
+  if (layer.conflict) return 'Najpierw zdecyduj, co zrobić ze zmianami atrybutów.'
+  if (!('path' in layer.origin) && !layer.copyOk)
+    return 'Przeglądarka nie zapisała kopii pliku. Po zwolnieniu nie dałoby się wczytać warstwy ponownie.'
+  return null
+}
+
+/** Zwalnia warstwę z pamięci: znika z mapy, zostaje na liście z ustawieniami i zmianami atrybutów. */
+export async function releaseLayer(layer: GmlLayer) {
+  const why = cannotRelease(layer)
+  if (why) return notify(why, 'error')
+  if (!('path' in layer.origin)) {
+    const blob = await storedCopy(layer.id)
+    if (!blob) {
+      layer.copyOk = false
+      return notify(cannotRelease(layer)!, 'error')
+    }
+    layer.source ??= { size: blob.size }
+  }
+  // Najpierw trwały zapis stanu, potem zwolnienie: po błędzie zapisu warstwa zostaje wczytana.
+  layer.released = true
+  if ((await persistLayer(layer)) === undefined && !engine.native) {
+    layer.released = false
+    return notify('Nie udało się zapisać stanu warstwy w programie; warstwa zostaje w pamięci.', 'error')
+  }
+  unload(layer)
+  notify(`Zwolniono z pamięci: ${layer.name}.`)
+}
+
+/** Wczytuje zwolnioną warstwę z jej źródła. */
+export async function reloadLayer(layer: GmlLayer) {
+  if (layer.status === 'loading' && !layer.released) return
+  const src = await sourceOf(layer)
+  layer.released = false
+  persistLayer(layer)
+  if (!src) {
+    layer.copyOk = false
+    layer.status = 'error'
+    layer.error = NO_SOURCE
+    return
+  }
+  await load(layer, src)
+  if (layer.status === 'error') notify(`${layer.name}: ${layer.error}`, 'error')
+}
+
+/** Nowe źródło warstwy (plik przeniesiony albo usunięty); zmiany nakładane tylko na ten sam plik. */
+export async function relinkLayer(layer: GmlLayer) {
+  const picked = await pickSource()
+  if (!picked) return
+  unload(layer)
+  layer.released = false
+  if ('path' in picked.src) layer.origin = { path: picked.src.path }
+  else if ('file' in picked.src) {
+    layer.origin = { stored: true }
+    await storeCopy(layer, picked.src.file)
+  }
+  persistLayer(layer)
+  await load(layer, picked.src, true)
+  if (layer.status === 'error') notify(`${layer.name}: ${layer.error}`, 'error')
+  else {
+    layer.zoomOnLoad = true
+    persistLayer(layer)
+  }
+}
+
+/** Porzuca zmiany atrybutów, których nie nałożono na zmieniony plik. */
+export function discardEdits(layer: GmlLayer) {
+  if (!layer.conflict) return
+  layer.edits = []
+  layer.dirty = false
+  layer.source = layer.conflict.size ? layer.conflict : undefined
+  layer.conflict = null
+  persistLayer(layer)
+  notify(`Porzucono zmiany atrybutów warstwy ${layer.name}.`)
+}
+
+/** Nakłada zmiany atrybutów na zmieniony plik (na odpowiedzialność użytkownika). */
+export async function applyEditsAnyway(layer: GmlLayer) {
+  const idx = layer.index
+  if (!layer.conflict || !idx) return
+  let failed = 0
+  for (const [i, k, v] of layer.edits) {
+    try {
+      const label = await engine.setProperty(layer.doc, i, k, v)
+      if (idx.label[i] !== label) {
+        idx.label[i] = label
+        gmlHooks.label?.(layer.id, i, label)
+      }
+    } catch {
+      failed++
+    }
+  }
+  layer.index = { ...idx }
+  layer.source = layer.conflict.size ? layer.conflict : layer.source
+  layer.conflict = null
+  persistLayer(layer)
+  notify(
+    failed
+      ? `Nałożono zmiany atrybutów; ${failed} nie pasowało do obiektów nowej wersji pliku.`
+      : `Nałożono zmiany atrybutów warstwy ${layer.name}.`,
+    failed ? 'error' : 'info',
+  )
+}
+
+const samePath = (a: string, b: string) => a.replace(/\\/g, '/').toLowerCase() === b.replace(/\\/g, '/').toLowerCase()
 
 export async function exportGml(layer: GmlLayer) {
   const suggested = layer.name.toLowerCase().endsWith('.gml') ? layer.name : `${layer.name}.gml`
@@ -300,6 +509,11 @@ export async function exportGml(layer: GmlLayer) {
       if (!path) return
       await engine.save(layer.doc, path)
       notify(`Zapisano ${path.split(/[\\/]/).pop()}.`)
+      // Zapis do pliku źródłowego: zmiany są już w pliku, a odcisk trzeba wziąć od nowa.
+      if ('path' in layer.origin && samePath(layer.origin.path, path)) {
+        layer.edits = []
+        layer.source = undefined
+      }
     } else {
       const name = await saveText(suggested, await engine.xml(layer.doc), GML)
       if (!name) return
@@ -313,12 +527,15 @@ export async function exportGml(layer: GmlLayer) {
 }
 
 export function removeLayer(layer: GmlLayer, ask = true) {
-  if (ask && layer.dirty && !confirm(`Warstwa ${layer.name} ma niezapisane zmiany. Usunąć ją mimo to?`)) return
-  if (layer.doc) engine.close(layer.doc)
+  if (
+    ask &&
+    layer.dirty &&
+    !confirm(`Warstwa ${layer.name} ma zmiany niewyeksportowane do pliku GML. Usunąć ją mimo to?`)
+  )
+    return
+  unload(layer)
   gml.layers = gml.layers.filter((l) => l !== layer)
-  for (const k of [...gmlSelection]) if (k.startsWith(`${layer.id}:`)) gmlSelection.delete(k)
   if (ui.active?.kind === 'gml' && ui.active.id === layer.id) ui.active = null
-  if (ui.tableTab === layer.id) ui.tableTab = 'points'
   tx('gml', (s) => s.delete(layer.id))
   tx('gmlsrc', (s) => s.delete(layer.id))
 }
@@ -352,18 +569,38 @@ export interface ProjectLayer {
   hidden?: string[]
   dirty?: boolean
   edits?: Edit[]
+  /** Zwolniona z pamięci: po otwarciu projektu zostaje na liście bez wczytywania. */
+  released?: boolean
+  source?: SourceMark
 }
+
+const MAX_PROJECT_TEXT = 30_000_000
 
 /** Opis warstw do pliku projektu: ścieżka (desktop) albo treść, gdy plik jest mały. */
 export async function layersForProject(): Promise<ProjectLayer[]> {
   const out: ProjectLayer[] = []
+  const tooBig = (l: GmlLayer) =>
+    notify(`${l.name} jest za duży, żeby zapisać go w pliku projektu; wczytaj go osobno.`, 'error')
   for (const l of gml.layers) {
     const base = { name: l.name, visible: l.visible, hidden: [...l.hidden], dirty: l.dirty }
-    if ('path' in l.origin) out.push({ ...base, path: l.origin.path, edits: l.edits })
-    else if (l.status === 'ready') {
+    if ('path' in l.origin)
+      out.push({ ...base, path: l.origin.path, edits: l.edits, released: l.released || undefined, source: l.source })
+    else if (l.released) {
+      // Zwolniona: oryginał z kopii w programie i osobno zmiany atrybutów (silnik nie ma dokumentu).
+      const blob = await storedCopy(l.id)
+      if (!blob) {
+        notify(`${l.name}: brak kopii pliku w programie, warstwa nie trafi do pliku projektu.`, 'error')
+        continue
+      }
+      if (blob.size > MAX_PROJECT_TEXT) {
+        tooBig(l)
+        continue
+      }
+      out.push({ ...base, text: decodeGml(await blob.arrayBuffer()), edits: l.edits, released: true })
+    } else if (l.status === 'ready') {
       const text = await engine.xml(l.doc)
-      if (text.length <= 30_000_000) out.push({ ...base, text })
-      else notify(`${l.name} jest za duży, żeby zapisać go w pliku projektu; wczytaj go osobno.`, 'error')
+      if (text.length <= MAX_PROJECT_TEXT) out.push({ ...base, text })
+      else tooBig(l)
     }
   }
   return out
@@ -380,10 +617,18 @@ export function replaceLayers(list: ProjectLayer[]) {
     layer.hidden = rec.hidden ?? []
     layer.dirty = rec.dirty ?? false
     layer.edits = rec.edits ?? []
+    layer.released = !!rec.released
+    layer.source = rec.source
     gml.layers.push(layer)
-    if (rec.text !== undefined) tx('gmlsrc', (s) => s.put(new Blob([rec.text!]), layer.id))
+    const copy = rec.text !== undefined ? new Blob([rec.text]) : null
+    if (copy && rec.released) layer.source = { size: copy.size }
+    const stored = copy ? storeCopy(layer, copy) : Promise.resolve()
     persistLayer(layer)
-    load(layer, src)
+    if (!layer.released) load(layer, src)
+    else
+      stored.then(
+        () => !layer.copyOk && notify(`${layer.name}: nie udało się zapisać kopii pliku w programie.`, 'error'),
+      )
   }
 }
 

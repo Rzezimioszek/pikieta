@@ -3,13 +3,21 @@
   import { epsgOf } from './core'
   import { engine } from './gml-engine'
   import {
+    applyEditsAnyway,
     boundaryPointsToProject,
+    cannotRelease,
     className,
+    discardEdits,
     exportGml,
     featureKey,
     gmlSelection,
     persistLayer,
+    relinkLayer,
+    releaseLayer,
+    reloadLayer,
     removeLayer,
+    sizeText,
+    sourceText,
     type GmlLayer,
   } from './gml.svelte'
   import { CRS_LIST } from './map'
@@ -31,6 +39,7 @@
     error: layer.issues.filter((i) => i.severity === 'error').length,
     warning: layer.issues.filter((i) => i.severity === 'warning').length,
   })
+  const releaseWhy = $derived(cannotRelease(layer))
   const hasBoundary = $derived(layer.classes.some(([c]) => c === 'EGB_PunktGraniczny'))
   const selected = $derived(
     [...gmlSelection].filter((k) => k.startsWith(`${layer.id}:`)).map((k) => Number(k.split(':')[1])),
@@ -40,7 +49,7 @@
   $effect(() => {
     const i = selected[0]
     attrs = []
-    if (i === undefined || layer.status !== 'ready') return
+    if (i === undefined || layer.status !== 'ready' || layer.released) return
     let stale = false
     engine.properties(layer.doc, i).then((p) => !stale && (attrs = p))
     return () => (stale = true)
@@ -53,12 +62,41 @@
 </script>
 
 <div class="calc">
-  {#if layer.status === 'loading'}
+  <p class="src" title={sourceText(layer)}>
+    <Icon name={'path' in layer.origin ? 'folder' : 'file'} size={14} />
+    <span>{sourceText(layer)}</span>{#if layer.source}<span class="size">{sizeText(layer.source.size)}</span>{/if}
+  </p>
+  {#if layer.released}
+    <p class="hint">
+      Warstwa jest zwolniona z pamięci. Ukryte klasy i zmiany atrybutów{layer.edits.length ? ` (${layer.edits.length})` : ''} są zapisane i
+      wrócą po wczytaniu.
+    </p>
+    <div class="actions start">
+      <button class="primary" onclick={() => reloadLayer(layer)}><Icon name="reload" /> Wczytaj do pamięci</button>
+      <button onclick={() => removeLayer(layer)}><Icon name="trash" /> Usuń</button>
+    </div>
+  {:else if layer.status === 'loading'}
     <p class="hint loading">Wczytywanie i sprawdzanie pliku w tle… Interfejs działa w tym czasie.</p>
   {:else if layer.status === 'error'}
     <p class="error">{layer.error}</p>
-    <div class="actions start"><button onclick={() => removeLayer(layer)}><Icon name="trash" /> Usuń warstwę</button></div>
+    <div class="actions start">
+      <button class="primary" onclick={() => relinkLayer(layer)}><Icon name="folder" /> Wskaż plik…</button>
+      <button onclick={() => removeLayer(layer)}><Icon name="trash" /> Usuń warstwę</button>
+    </div>
   {:else}
+    {#if layer.conflict}
+      <div class="conflict" role="alert">
+        <p>
+          Plik zmienił się od czasu zmian atrybutów ({layer.edits.length}). Nie nałożono ich, bo mogłyby trafić w inne obiekty.
+        </p>
+        <div class="actions start">
+          <button onclick={() => discardEdits(layer)}>Odrzuć zmiany</button>
+          <button onclick={() => applyEditsAnyway(layer)} title="Nałóż zmiany na nową wersję pliku według numerów obiektów">
+            Nałóż mimo to
+          </button>
+        </div>
+      </div>
+    {/if}
     <div class="actions start">
       <div class="group">
         <button class="primary" onclick={() => exportGml(layer)}><Icon name="download" /> Eksportuj GML</button>
@@ -69,7 +107,16 @@
           </button>
         {/if}
       </div>
-      <button onclick={() => removeLayer(layer)}><Icon name="trash" /> Usuń</button>
+      <div class="group">
+        <button
+          onclick={() => releaseLayer(layer)}
+          disabled={!!releaseWhy}
+          title={releaseWhy ?? 'Warstwa znika z mapy i zwalnia pamięć; zostaje na liście z ustawieniami i zmianami'}
+        >
+          <Icon name="release" /> Zwolnij z pamięci
+        </button>
+        <button onclick={() => removeLayer(layer)}><Icon name="trash" /> Usuń</button>
+      </div>
     </div>
 
     <dl class="card result">
@@ -82,7 +129,7 @@
       <dt>Obiekty</dt>
       <dd>{layer.count.toLocaleString('pl-PL')}</dd>
       <dt>Stan</dt>
-      <dd class:muted={!layer.dirty}>{layer.dirty ? 'zmieniony, niezapisany' : 'bez zmian'}</dd>
+      <dd class:muted={!layer.dirty}>{layer.dirty ? 'zmiany niewyeksportowane do pliku GML' : 'bez zmian'}</dd>
     </dl>
 
     <section>
@@ -150,6 +197,38 @@
 <style>
   .loading {
     padding: 8px 0;
+  }
+  .src {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 8px;
+    font-size: 0.8rem;
+    color: var(--ink-soft);
+    min-width: 0;
+  }
+  .src span:first-of-type {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    direction: rtl;
+    text-align: left;
+  }
+  .size {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+  }
+  .size::before {
+    content: '· ';
+  }
+  .conflict {
+    margin-bottom: 10px;
+    padding: 8px 10px;
+    border: 1px solid var(--danger);
+    border-radius: 10px;
+  }
+  .conflict p {
+    margin: 0 0 8px;
   }
   .group {
     display: flex;

@@ -10,6 +10,10 @@ export const ICONS = {
   search: `${circle(11, 11, 6)}M20 20l-4.5-4.5`,
   upload: 'M12 15V4M7 9l5-5 5 5M5 20h14',
   download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+  /** Zwolnij z pamięci (wysuń). */
+  release: 'M12 5l7 8H5zM5 18h14',
+  /** Wczytaj ponownie (strzałka w kółko). */
+  reload: 'M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5',
   file: 'M7 3h7l4 4v14H7zM14 3v4h4',
   report: 'M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5',
   save: 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6',
