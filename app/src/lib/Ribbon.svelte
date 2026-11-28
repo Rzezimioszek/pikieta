@@ -13,10 +13,9 @@
   } from './files.svelte'
   import { exportPointsGml, gml, importGml, replaceLayers } from './gml.svelte'
   import type { IconName } from './icons'
-  import { BASEMAPS, CRS_LIST } from './map'
+  import { catalog } from './layers.svelte'
+  import { CRS_LIST } from './map'
   import CrsChange from './CrsChange.svelte'
-  import ServicesMenu from './ServicesMenu.svelte'
-  import { grouped } from './services'
   import {
     notify,
     openTaskPicker,
@@ -43,6 +42,12 @@
 
   /** Układ wybrany na liście, czekający na decyzję, co zrobić z punktami. */
   let pendingCrs = $state<string | null>(null)
+  /** Panel warstw leży na mapie: w trybie pełnego ekranu obliczenia przełączamy na podział. */
+  function showLayers() {
+    ui.layersPanel = !ui.layersPanel
+    if (ui.layersPanel && ui.view === 'calc') ui.view = 'split'
+  }
+
   function pickCrs(e: Event & { currentTarget: HTMLSelectElement }) {
     const code = e.currentTarget.value
     if (!project.points.length) return onchangecrs(code, true)
@@ -251,24 +256,23 @@
                 {#each CRS_LIST as c (c.code)}<option value={c.code}>{c.label}</option>{/each}
               </select>
             </label>
-            <label class="stack">
-              <span>Podkład</span>
-              <select bind:value={ui.basemap}>
-                {#each grouped(BASEMAPS) as [group, list] (group)}
-                  <optgroup label={group}>
-                    {#each list as b (b.id)}<option value={b.id}>{b.label}</option>{/each}
-                  </optgroup>
-                {/each}
-              </select>
-            </label>
           </div>
           <span class="cap">Mapa</span>
         </div>
         <div class="group">
           <div class="btns">
-            <ServicesMenu />
+            {@render big('layers', 'Warstwy', showLayers, {
+              on: ui.layersPanel,
+              title: 'Panel warstw: podkład, nakładki, GML i punkty, ich kolejność i widoczność',
+            })}
+            {@render big('plus', 'Z katalogu', () => (catalog.tab = 'catalog'), {
+              title: 'Dodaj nakładkę z katalogu usług GUGiK i innych instytucji',
+            })}
+            {@render big('globe', 'Z adresu', () => (catalog.tab = 'url'), {
+              title: 'Dodaj usługę WMS, WMTS, WFS, OGC API Features albo kafle XYZ po adresie',
+            })}
           </div>
-          <span class="cap">Usługi</span>
+          <span class="cap">Warstwy</span>
         </div>
         <div class="group">
           <div class="btns">

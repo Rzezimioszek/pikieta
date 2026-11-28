@@ -2,8 +2,9 @@ import 'ol/ol.css'
 import Feature from 'ol/Feature'
 import Map from 'ol/Map'
 import View from 'ol/View'
-import { boundingExtent } from 'ol/extent'
+import { boundingExtent, buffer } from 'ol/extent'
 import { LineString, Point, Polygon } from 'ol/geom'
+import type BaseLayer from 'ol/layer/Base'
 import ImageLayer from 'ol/layer/Image'
 import VectorLayer from 'ol/layer/Vector'
 import { transform } from 'ol/proj'
@@ -13,7 +14,10 @@ import VectorSource from 'ol/source/Vector'
 import { Circle, Fill, Stroke, Style, Text } from 'ol/style'
 import proj4 from 'proj4'
 import { GmlMapLayers, type GmlLayerData } from './gmlmap'
-import { BASEMAPS, OVERLAYS, requestCrs, type WmsService } from './services'
+import { featureInfo, toInfo, type IdentifyItem } from './identify'
+import { buildLayer, VECTOR_MAX_RES, type LayerStatus } from './maplayers'
+import { queryAt } from './vectorlayers'
+import type { WmsService } from './services'
 
 /** Punkt w konwencji geodezyjnej: x na północ, y na wschód. */
 export interface GeoPoint {
@@ -44,51 +48,6 @@ register(proj4)
 export { BASEMAPS, OVERLAYS } from './services'
 export type BasemapId = string
 
-/** Warstwy z GetCapabilities (od spodniej), dla usług bez warstwy zbiorczej, np. BDOT10k. */
-const capabilities = new globalThis.Map<string, Promise<string>>()
-function allLayers(url: string): Promise<string> {
-  let p = capabilities.get(url)
-  if (!p) {
-    p = (async () => {
-      const res = await fetch(`${url}?SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.1.1`)
-      if (!res.ok) throw new Error(`GetCapabilities: HTTP ${res.status}`)
-      const doc = new DOMParser().parseFromString(await res.text(), 'text/xml')
-      const names = Array.from(doc.querySelectorAll('Layer > Name'), (n) => n.textContent ?? '')
-      if (names.length === 0) throw new Error('GetCapabilities: brak warstw')
-      // Capabilities wymienia warstwy od wierzchniej, a LAYERS rysuje od spodniej.
-      return names.reverse().join(',')
-    })()
-    p.catch(() => capabilities.delete(url))
-    capabilities.set(url, p)
-  }
-  return p
-}
-
-/**
- * Źródło WMS 1.1.1 (kolejność osi w BBOX zawsze wschód, północ). Gdy usługa nie obsługuje układu
- * mapy, obraz jest pobierany w jej układzie i przeliczany; `null`, gdy w tym układzie się nie da.
- */
-async function wmsFor(s: WmsService, mapCrs: string, base: boolean): Promise<ImageWMS | null> {
-  const crs = requestCrs(s, mapCrs)
-  if (!crs) return null
-  const layers = s.layers === '*' ? await allLayers(s.url) : s.layers
-  const format = s.format ?? 'image/png'
-  return new ImageWMS({
-    url: s.url,
-    params: {
-      VERSION: '1.1.1',
-      LAYERS: layers,
-      FORMAT: format,
-      TRANSPARENT: base ? 'FALSE' : 'TRUE',
-      ...(base && format === 'image/png' ? { BGCOLOR: '0xFFFFFF' } : {}),
-    },
-    projection: crs === mapCrs ? undefined : crs,
-    ratio: 1,
-    crossOrigin: s.cors ? 'anonymous' : undefined,
-    attributions: s.attribution,
-  })
-}
-
 export interface MapPoint extends GeoPoint {
   id: string
 }
@@ -102,12 +61,22 @@ export interface Sketch {
   results?: (GeoPoint & { label?: string })[]
 }
 
+/** Nakładka do narysowania: usługa, widoczność i krycie. */
+export interface OverlaySpec {
+  service: WmsService
+  visible: boolean
+  opacity: number
+}
+
 export interface MapHandle {
   setCrs(code: string): void
-  /** Odrzuca obietnicę, gdy podkładu nie da się wczytać; poprzedni podkład zostaje. */
-  setBasemap(id: BasemapId): Promise<void>
-  /** Nakładki z katalogu usług, w kolejności rysowania (od spodniej). */
-  setOverlays(ids: string[]): void
+  /** Odrzuca obietnicę, gdy podkładu nie da się wczytać; poprzedni podkład zostaje. `null`: bez podkładu. */
+  setBasemap(service: WmsService | null): Promise<void>
+  /** Nakładki w kolejności rysowania (od spodniej). */
+  setOverlays(list: OverlaySpec[]): void
+  setPointsVisible(visible: boolean): void
+  /** Kolejność warstw GML (od spodniej). */
+  orderGml(ids: string[]): void
   setPoints(points: MapPoint[], selected: ReadonlySet<string>): void
   setSketch(sketch: Sketch): void
   zoomTo(points: GeoPoint[]): void
@@ -118,6 +87,12 @@ export interface MapHandle {
   setGmlSelection(keys: Iterable<string>): void
   /** Przybliża do obiektów GML (klucze `warstwa:numer`) albo całej warstwy. */
   zoomToGml(target: string[] | { layer: string }): void
+  /**
+   * Informacje o obiektach nakładek pod punktem (od wierzchniej). `onItem` jest wołane dla każdej
+   * nakładki najpierw ze stanem „loading”, potem z wynikiem. Przerywa poprzednie zapytanie.
+   */
+  identify(p: GeoPoint, onItem: (item: IdentifyItem) => void): number
+  clearIdentify(): void
   destroy(): void
 }
 
@@ -128,6 +103,8 @@ interface Callbacks {
    * `additive` to kliknięcie z Ctrl lub Shift.
    */
   onClick(p: GeoPoint, pointId: string | null, additive: boolean, gmlKey: string | null): void
+  /** Stan wczytywania warstwy usługi (identyfikator usługi). */
+  onLayerStatus(id: string, status: LayerStatus): void
 }
 
 // OpenLayers trzyma współrzędne jako [wschód, północ].
@@ -153,46 +130,81 @@ function labelled(radius: number, color: string, font: string): Style {
 }
 
 export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapHandle {
-  const basemap = new ImageLayer({ zIndex: 0 })
-  let wanted: BasemapId = 'orto'
-  let overlayIds: string[] = []
-  const overlays = new globalThis.Map<string, ImageLayer<ImageWMS>>()
+  // Pasma rysowania: podkład 0, nakładki od 1 do 10 (bez względu na ich liczbę), GML 10–21,
+  // szkic i punkty 30–31.
+  let basemap: { layer: BaseLayer; service: WmsService } | null = null
+  let wantedBase: WmsService | null = null
+  let overlaySpecs: OverlaySpec[] = []
+  interface Slot {
+    layer: BaseLayer | null
+    key: string
+    /** Odłącza wczytywanie obiektów dla widoku (warstwy wektorowe). */
+    detach?: () => void
+  }
+  const dropSlot = (slot: Slot) => {
+    slot.detach?.()
+    if (slot.layer) map.removeLayer(slot.layer)
+  }
+  const overlays = new globalThis.Map<string, Slot>()
   const crsNow = () => map.getView().getProjection().getCode()
+  /** Klucz źródła: zmiana układu albo definicji usługi wymaga zbudowania warstwy od nowa. */
+  const keyOf = (s: WmsService) => [crsNow(), s.kind ?? 'wms', s.url, s.layers, s.color ?? ''].join('|')
+  const status = (id: string) => (st: LayerStatus) => cb.onLayerStatus(id, st)
+  const zOf = (i: number, n: number) => 1 + (9 * i) / Math.max(1, n)
 
   async function applyBasemap() {
-    const id = wanted
-    const s = BASEMAPS.find((b) => b.id === id) ?? BASEMAPS[0]
-    const source = await wmsFor(s, crsNow(), true)
-    if (wanted !== id) return
-    if (!source) throw new Error(`${s.label}: usługa nie obsługuje układu mapy`)
-    basemap.setSource(source)
+    const s = wantedBase
+    if (!s) {
+      if (basemap) map.removeLayer(basemap.layer)
+      basemap = null
+      return
+    }
+    const layer = await buildLayer(s, crsNow(), true, status(s.id))
+    if (wantedBase !== s) return
+    layer.setZIndex(0)
+    if (basemap) map.removeLayer(basemap.layer)
+    map.addLayer(layer)
+    basemap = { layer, service: s }
   }
 
   function applyOverlays() {
-    const crs = crsNow()
-    for (const [id, layer] of overlays) {
-      if (!overlayIds.includes(id)) {
-        map.removeLayer(layer)
+    const ids = new Set(overlaySpecs.map((o) => o.service.id))
+    for (const [id, slot] of overlays) {
+      if (!ids.has(id)) {
+        dropSlot(slot)
         overlays.delete(id)
       }
     }
-    overlayIds.forEach((id, i) => {
-      const s = OVERLAYS.find((o) => o.id === id)
-      if (!s) return
-      let layer = overlays.get(id)
-      if (!layer) {
-        layer = new ImageLayer<ImageWMS>({ opacity: s.opacity ?? 1 })
-        overlays.set(id, layer)
-        map.addLayer(layer)
+    const n = overlaySpecs.length
+    overlaySpecs.forEach((o, i) => {
+      const id = o.service.id
+      const key = keyOf(o.service)
+      let slot = overlays.get(id)
+      if (!slot || slot.key !== key) {
+        if (slot) dropSlot(slot)
+        const fresh: Slot = { layer: null, key }
+        slot = fresh
+        overlays.set(id, fresh)
+        buildLayer(o.service, crsNow(), false, status(id)).then(
+          (layer) => {
+            if (overlays.get(id) !== fresh) return
+            fresh.layer = layer
+            // Stan mógł się zmienić w czasie pobierania opisu usługi.
+            const at = overlaySpecs.findIndex((x) => x.service.id === id)
+            const spec = overlaySpecs[at] ?? o
+            layer.setZIndex(zOf(at, overlaySpecs.length))
+            layer.setVisible(spec.visible)
+            layer.setOpacity(spec.opacity)
+            map.addLayer(layer)
+            const attach = layer.get('attach') as ((m: Map) => () => void) | undefined
+            fresh.detach = attach?.(map)
+          },
+          (e: Error) => cb.onLayerStatus(id, { state: 'error', text: e.message }),
+        )
       }
-      layer.setZIndex(1 + i)
-      // Źródło zależy od układu mapy; przy zmianie układu budujemy je od nowa.
-      if (layer.get('crs') !== crs) {
-        layer.set('crs', crs)
-        wmsFor(s, crs, false).then((src) => {
-          if (layer.get('crs') === crs) layer.setSource(src)
-        })
-      }
+      slot.layer?.setZIndex(zOf(i, n))
+      slot.layer?.setVisible(o.visible)
+      slot.layer?.setOpacity(o.opacity)
     })
   }
 
@@ -229,7 +241,7 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
 
   const map = new Map({
     target,
-    layers: [basemap, sketchLayer, pointLayer],
+    layers: [sketchLayer, pointLayer],
     view: new View({
       projection: crs,
       center: transform([21.0122, 52.2297], 'EPSG:4326', crs),
@@ -250,6 +262,29 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
   })
   target.addEventListener('pointerleave', () => cb.onPointer(null))
   const gmlLayers = new GmlMapLayers(map)
+
+  // Obiekty wskazane przy identyfikacji: wyraźny obrys nad nakładkami i GML.
+  const highlightSource = new VectorSource()
+  map.addLayer(
+    new VectorLayer({
+      source: highlightSource,
+      zIndex: 22,
+      style: new Style({
+        stroke: new Stroke({ color: '#22d3ee', width: 3.5 }),
+        fill: new Fill({ color: 'rgba(34, 211, 238, 0.18)' }),
+        image: new Circle({ radius: 8, stroke: new Stroke({ color: '#22d3ee', width: 3 }) }),
+      }),
+    }),
+  )
+  let identifyCtrl: AbortController | null = null
+  const highlight = (features: Feature[]) => {
+    highlightSource.addFeatures(
+      features.flatMap((f) => {
+        const g = f.getGeometry()
+        return g ? [new Feature(g.clone())] : []
+      }),
+    )
+  }
   sketchLayer.setZIndex(30)
   pointLayer.setZIndex(31)
   // Panel obok mapy zmienia jej rozmiar (tryby widoku, tabela, lista obliczeń).
@@ -268,17 +303,24 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
           resolution: old.getResolution(),
         }),
       )
-      applyBasemap().catch(() => {})
+      applyBasemap().catch((e: Error) => {
+        if (wantedBase) cb.onLayerStatus(wantedBase.id, { state: 'error', text: e.message })
+      })
       applyOverlays()
     },
-    async setBasemap(id) {
-      wanted = id
+    async setBasemap(service) {
+      wantedBase = service
       await applyBasemap()
     },
-    setOverlays(ids) {
-      overlayIds = [...ids]
+    setOverlays(list) {
+      overlaySpecs = list.map((o) => ({ ...o }))
       applyOverlays()
     },
+    setPointsVisible(visible) {
+      pointLayer.setVisible(visible)
+      sketchLayer.setVisible(visible)
+    },
+    orderGml: (ids) => gmlLayers.order(ids),
     setPoints(points, selected) {
       pointSource.clear(true)
       pointSource.addFeatures(
@@ -327,7 +369,62 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
       const view = map.getView()
       view.fit(ext, { padding: [60, 60, 60, 60], maxZoom: view.getZoomForResolution(0.1), duration: 300 })
     },
+    identify(p, onItem) {
+      identifyCtrl?.abort()
+      highlightSource.clear()
+      const ctrl = new AbortController()
+      identifyCtrl = ctrl
+      const signal = ctrl.signal
+      const coord = toOl(p)
+      const pixel = map.getPixelFromCoordinate(coord)
+      const res = map.getView().getResolution() ?? 1
+      const crs = crsNow()
+      let n = 0
+      for (const spec of [...overlaySpecs].reverse()) {
+        const slot = overlays.get(spec.service.id)
+        const layer = slot?.layer
+        if (!spec.visible || !layer) continue
+        const vector = !!layer.get('vector')
+        const wms = layer instanceof ImageLayer && layer.getSource() instanceof ImageWMS
+        if (!vector && !wms) continue
+        n++
+        const base = { id: spec.service.id, label: spec.service.label, features: [] }
+        onItem({ ...base, state: 'loading' })
+        const done = (r: Omit<IdentifyItem, 'id' | 'label'>, raw: Feature[] = []) => {
+          if (signal.aborted) return
+          highlight(raw)
+          onItem({ ...base, ...r })
+        }
+        const fail = (e: Error) => !signal.aborted && onItem({ ...base, state: 'error', error: e.message })
+        if (vector) {
+          const hits = map.getFeaturesAtPixel(pixel, { layerFilter: (l) => l === layer, hitTolerance: 5 }) as Feature[]
+          const loaded = res <= VECTOR_MAX_RES && layer.getVisible()
+          if (hits.length || loaded) {
+            done({ state: hits.length ? 'done' : 'empty', features: toInfo(hits), source: 'z mapy' }, hits)
+          } else {
+            // Przy małej skali obiekty nie są wczytane: pytamy serwer o mały obszar wokół kliknięcia.
+            queryAt(layer, buffer([...coord, ...coord], 5 * res), signal).then(
+              (f) => done({ state: f.length ? 'done' : 'empty', features: toInfo(f), source: 'GetFeature' }, f),
+              fail,
+            )
+          }
+        } else {
+          featureInfo(spec.service, layer as ImageLayer<ImageWMS>, coord, res, crs, signal).then(
+            ({ raw, ...r }) => done(r, raw),
+            fail,
+          )
+        }
+      }
+      return n
+    },
+    clearIdentify() {
+      identifyCtrl?.abort()
+      identifyCtrl = null
+      highlightSource.clear()
+    },
     destroy() {
+      identifyCtrl?.abort()
+      for (const slot of overlays.values()) slot.detach?.()
       resize.disconnect()
       map.setTarget(undefined)
     },

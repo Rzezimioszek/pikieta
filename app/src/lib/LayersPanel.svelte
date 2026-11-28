@@ -1,0 +1,374 @@
+<script lang="ts">
+  // Panel warstw nad mapą: cztery pasma w kolejności rysowania (od wierzchu). Kolejność zmienia się
+  // wewnątrz pasma; warstwy GML zawsze leżą nad nakładkami, bo rysuje je osobny moduł GPU.
+  import Icon from './Icon.svelte'
+  import { gml, importGml, persistLayer, removeLayer, type GmlLayer } from './gml.svelte'
+  import {
+    basemapChoices,
+    catalog,
+    moveGml,
+    moveOverlay,
+    removeOverlay,
+    serviceOf,
+    statusText,
+    whyUnavailable,
+  } from './layers.svelte'
+  import { project, ui } from './project.svelte'
+  import { grouped, KIND_LABEL } from './services'
+
+  let { onzoomgml }: { onzoomgml: (target: { layer: string }) => void } = $props()
+
+  /** Listy od wierzchu (tablice są od spodu). */
+  const gmlTop = $derived([...gml.layers].reverse())
+  const overlaysTop = $derived([...ui.layers].reverse())
+  const choices = $derived(basemapChoices())
+  const userBase = $derived(choices.filter((s) => s.user))
+  const baseStatus = $derived(ui.basemap === 'none' ? null : statusText(ui.basemap))
+
+  function openGml(l: GmlLayer) {
+    ui.active = { kind: 'gml', id: l.id }
+    ui.tableTab = l.id
+  }
+
+  function gmlSub(l: GmlLayer) {
+    if (l.status === 'loading') return 'wczytywanie…'
+    if (l.status === 'error') return l.error || 'błąd wczytywania'
+    return `${l.count.toLocaleString('pl-PL')} obiektów${l.issues.some((i) => i.severity === 'error') ? ' · błędy w pliku' : ''}`
+  }
+
+  function onKey(e: KeyboardEvent) {
+    if (e.key === 'Escape') {
+      e.stopPropagation()
+      ui.layersPanel = false
+    }
+  }
+</script>
+
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<section class="layers" aria-labelledby="layers-title" onkeydown={onKey}>
+  <header>
+    <h2 id="layers-title"><Icon name="layers" size={18} /> Warstwy</h2>
+    <button class="ib" title="Zamknij panel warstw" aria-label="Zamknij panel warstw" onclick={() => (ui.layersPanel = false)}>
+      <Icon name="x" size={16} />
+    </button>
+  </header>
+  <p class="lead">Od góry: rysowane na wierzchu. Kolejność zmienisz strzałkami w obrębie grupy.</p>
+
+  <div class="bands">
+    <section aria-labelledby="band-points">
+      <h3 id="band-points">Punkty i szkic obliczenia</h3>
+      <ul>
+        <li>
+          <label class="vis">
+            <input type="checkbox" bind:checked={ui.pointsVisible} />
+            <span class="name">Punkty projektu</span>
+          </label>
+          <span class="meta">{project.points.length} pkt</span>
+        </li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="band-gml">
+      <h3 id="band-gml">Warstwy GML</h3>
+      {#if gmlTop.length}
+        <ul>
+          {#each gmlTop as l, i (l.id)}
+            <li class:active={ui.active?.kind === 'gml' && ui.active.id === l.id}>
+              <input
+                type="checkbox"
+                aria-label={`Widoczna: ${l.name}`}
+                checked={l.visible}
+                onchange={() => {
+                  l.visible = !l.visible
+                  persistLayer(l)
+                }}
+              />
+              <button class="txt" title="Pokaż tabelę i właściwości warstwy" onclick={() => openGml(l)}>
+                <span class="name">{l.name}{l.dirty ? ' •' : ''}</span>
+                <span class="sub" class:err={l.status === 'error'}>{gmlSub(l)}</span>
+              </button>
+              <span class="tools">
+                <button class="ib" title="Przybliż do warstwy" aria-label={`Przybliż do: ${l.name}`} disabled={l.status !== 'ready'} onclick={() => onzoomgml({ layer: l.id })}>
+                  <Icon name="fit" size={15} />
+                </button>
+                <button class="ib" title="Wyżej" aria-label={`Wyżej: ${l.name}`} disabled={i === 0} onclick={() => moveGml(l.id, 1)}>
+                  <Icon name="chevronUp" size={15} />
+                </button>
+                <button class="ib" title="Niżej" aria-label={`Niżej: ${l.name}`} disabled={i === gmlTop.length - 1} onclick={() => moveGml(l.id, -1)}>
+                  <Icon name="chevronDown" size={15} />
+                </button>
+                <button class="ib" title="Usuń warstwę" aria-label={`Usuń warstwę: ${l.name}`} onclick={() => removeLayer(l)}>
+                  <Icon name="trash" size={15} />
+                </button>
+              </span>
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <p class="empty">Brak. Plik GML (np. z PZGiK) wczytasz poniżej.</p>
+      {/if}
+      <button class="add" onclick={() => importGml()}><Icon name="upload" size={15} /> Wczytaj plik GML</button>
+    </section>
+
+    <section aria-labelledby="band-over">
+      <h3 id="band-over">Nakładki z usług</h3>
+      {#if overlaysTop.length}
+        <ul>
+          {#each overlaysTop as o, i (o.id)}
+            {@const s = serviceOf(o.id)}
+            {@const st = statusText(o.id)}
+            {#if s}
+              <li class="over">
+                <input type="checkbox" aria-label={`Widoczna: ${s.label}`} bind:checked={o.visible} disabled={!!whyUnavailable(s)} />
+                <div class="txt">
+                  <span class="name">
+                    {#if s.color}<span class="swatch" style:background={s.color}></span>{/if}{s.label}
+                  </span>
+                  <span class="sub">{KIND_LABEL[s.kind ?? 'wms']}{s.user ? ' · dodana' : ''}</span>
+                  {#if st}<span class="sub" class:err={st.tone === 'error'} role={st.tone === 'error' ? 'status' : undefined}>{st.text}</span>{/if}
+                </div>
+                <span class="tools">
+                  <button class="ib" title="Wyżej" aria-label={`Wyżej: ${s.label}`} disabled={i === 0} onclick={() => moveOverlay(o.id, 1)}>
+                    <Icon name="chevronUp" size={15} />
+                  </button>
+                  <button class="ib" title="Niżej" aria-label={`Niżej: ${s.label}`} disabled={i === overlaysTop.length - 1} onclick={() => moveOverlay(o.id, -1)}>
+                    <Icon name="chevronDown" size={15} />
+                  </button>
+                  <button class="ib" title="Usuń z mapy" aria-label={`Usuń z mapy: ${s.label}`} onclick={() => removeOverlay(o.id)}>
+                    <Icon name="x" size={15} />
+                  </button>
+                </span>
+                <label class="opacity">
+                  <span>Krycie</span>
+                  <input type="range" min="0.1" max="1" step="0.05" bind:value={o.opacity} aria-label={`Krycie: ${s.label}`} />
+                  <output>{Math.round(o.opacity * 100)}%</output>
+                </label>
+              </li>
+            {/if}
+          {/each}
+        </ul>
+      {:else}
+        <p class="empty">Brak. Działki, uzbrojenie, osnowa i inne dane z usług dodasz poniżej.</p>
+      {/if}
+      <div class="row">
+        <button class="add" onclick={() => (catalog.tab = 'catalog')} aria-haspopup="dialog"><Icon name="plus" size={15} /> Dodaj z katalogu</button>
+        <button class="add" onclick={() => (catalog.tab = 'url')} aria-haspopup="dialog"><Icon name="globe" size={15} /> Dodaj usługę z adresu</button>
+      </div>
+    </section>
+
+    <section aria-labelledby="band-base">
+      <h3 id="band-base">Podkład</h3>
+      <select bind:value={ui.basemap} aria-labelledby="band-base">
+        {#each grouped(choices.filter((s) => !s.user)) as [group, list] (group)}
+          <optgroup label={group}>
+            {#each list as b (b.id)}<option value={b.id} disabled={!!whyUnavailable(b)}>{b.label}</option>{/each}
+          </optgroup>
+        {/each}
+        {#if userBase.length}
+          <optgroup label="Dodane usługi">
+            {#each userBase as b (b.id)}<option value={b.id} disabled={!!whyUnavailable(b)}>{b.label}</option>{/each}
+          </optgroup>
+        {/if}
+        <option value="none">Bez podkładu</option>
+      </select>
+      {#if baseStatus}<p class="sub" class:err={baseStatus.tone === 'error'}>{baseStatus.text}</p>{/if}
+    </section>
+  </div>
+</section>
+
+<style>
+  .layers {
+    display: grid;
+    grid-template-rows: auto auto 1fr;
+    gap: 6px;
+    width: min(360px, calc(100% - 20px));
+    max-height: calc(100% - 20px);
+    padding: 12px 12px 10px;
+    border-radius: 16px;
+    border: 1px solid var(--field-edge);
+    background: var(--menu-bg);
+    box-shadow: 0 8px 24px rgb(15 23 42 / 0.25);
+    color: var(--ink);
+    font-size: 0.85rem;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 1rem;
+  }
+  h2 :global(svg) {
+    color: var(--accent);
+  }
+  .lead {
+    margin: 0;
+    font-size: 0.78rem;
+    color: var(--ink-soft);
+  }
+  .bands {
+    display: grid;
+    align-content: start;
+    gap: 12px;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    margin: 0 -4px;
+    padding: 2px 4px;
+  }
+  .bands > section {
+    display: grid;
+    min-width: 0;
+    gap: 6px;
+    padding-top: 10px;
+    border-top: 1px solid var(--field-edge);
+  }
+  h3 {
+    margin: 0;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+  ul {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    min-width: 0;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 6px 6px 6px 8px;
+    border-radius: 10px;
+    border: 1px solid var(--field-edge);
+    background: var(--field-bg);
+  }
+  li.active {
+    border-color: var(--accent);
+  }
+  li > input[type='checkbox'],
+  .vis input {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    margin: 2px 0 0;
+    accent-color: var(--accent);
+  }
+  .vis {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+  }
+  .meta {
+    color: var(--ink-soft);
+    font-variant-numeric: tabular-nums;
+  }
+  .txt {
+    flex: 1;
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    text-align: left;
+    font-weight: 400;
+    white-space: normal;
+  }
+  button.txt:hover:not(:disabled) {
+    background: none;
+    text-decoration: underline;
+  }
+  .name {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .swatch {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    border: 1px solid rgb(0 0 0 / 0.4);
+  }
+  .sub {
+    margin: 0;
+    font-size: 0.76rem;
+    color: var(--ink-soft);
+  }
+  .sub.err {
+    color: var(--danger);
+  }
+  .tools {
+    display: flex;
+    flex: none;
+  }
+  .tools .ib {
+    width: 26px;
+    height: 26px;
+  }
+  li.over {
+    flex-wrap: wrap;
+  }
+  .opacity {
+    flex-basis: 100%;
+    min-width: 0;
+    padding-left: 24px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.74rem;
+    color: var(--ink-soft);
+  }
+  .opacity input {
+    flex: 1;
+    width: auto;
+    min-width: 40px;
+    padding: 0;
+    border: none;
+    background: none;
+    accent-color: var(--accent);
+  }
+  .opacity output {
+    width: 3.2em;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .empty {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--ink-soft);
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .add {
+    justify-self: start;
+    padding: 5px 10px;
+    border-radius: 10px;
+    border-color: var(--control-edge);
+    background: var(--surface);
+    font-size: 0.8rem;
+    white-space: normal;
+    text-align: left;
+  }
+  select {
+    font-size: 0.85rem;
+  }
+</style>

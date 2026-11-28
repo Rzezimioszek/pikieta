@@ -1,8 +1,23 @@
 // Katalog usług WMS (GUGiK i instytucje publikujące przez geoportal.gov.pl): podkłady i nakładki.
 // Nazwy warstw, obsługiwane układy i nagłówki CORS sprawdzone w GetCapabilities usług (23.11.2026).
 
+/** Rodzaj usługi: obrazy (WMS, WMTS, kafle XYZ) albo obiekty wektorowe (WFS, OGC API Features). */
+export type ServiceKind = 'wms' | 'wmts' | 'xyz' | 'wfs' | 'oapif'
+
+export const KIND_LABEL: Record<ServiceKind, string> = {
+  wms: 'WMS',
+  wmts: 'WMTS',
+  xyz: 'Kafle XYZ',
+  wfs: 'WFS',
+  oapif: 'OGC API Features',
+}
+
+export const isRaster = (k: ServiceKind) => k === 'wms' || k === 'wmts' || k === 'xyz'
+
 export interface WmsService {
   id: string
+  /** Brak oznacza WMS (katalog wbudowany). */
+  kind?: ServiceKind
   label: string
   group: string
   url: string
@@ -18,6 +33,32 @@ export interface WmsService {
   cors: boolean
   opacity?: number
   attribution: string
+  /** WFS: wersja usługi i format GeoJSON, gdy usługa go udostępnia (bez niego GML). */
+  version?: string
+  outputFormat?: string
+  /** WMS: formaty odpowiedzi GetFeatureInfo z opisu usługi. */
+  infoFormats?: string[]
+  /** Kolor obiektów wektorowych. */
+  color?: string
+  /** Usługa dodana przez użytkownika (adres wpisany ręcznie). */
+  user?: boolean
+}
+
+/** Układy, w których umiemy przeliczać obraz i obiekty. */
+export const KNOWN_CRS = ['EPSG:2176', 'EPSG:2177', 'EPSG:2178', 'EPSG:2179', 'EPSG:2180', 'EPSG:4326', 'EPSG:3857']
+
+const ALIAS: Record<string, string> = { '900913': '3857', '102100': '3857', '3785': '3857' }
+
+/** Kod EPSG z zapisu układu w GetCapabilities: `EPSG:2180`, `urn:ogc:def:crs:EPSG::2180`,
+ *  `http://www.opengis.net/def/crs/EPSG/0/2180`, `CRS:84`. `null` dla układów spoza listy. */
+export function crsCode(s: string): string | null {
+  const t = s.trim()
+  if (/CRS:?84$/i.test(t) || /OGC\/1\.3\/CRS84$/i.test(t)) return 'EPSG:4326'
+  const m = /EPSG(?::|::|\/0\/|:\d*(?:\.\d+)*:)(\d+)$/i.exec(t)
+  if (!m) return null
+  const code = ALIAS[m[1]] ?? m[1]
+  const out = `EPSG:${code}`
+  return KNOWN_CRS.includes(out) ? out : null
 }
 
 const GEO = 'https://mapy.geoportal.gov.pl/wss'
@@ -307,8 +348,36 @@ export const findService = (id: string) => BASEMAPS.find((s) => s.id === id) ?? 
  * obrazu), gdy usługa zezwala na CORS; `null`, gdy w tym układzie mapy usługi nie da się pokazać.
  */
 export function requestCrs(s: WmsService, mapCrs: string): string | null {
-  if (!s.crs || s.crs.includes(mapCrs)) return mapCrs
-  return s.cors ? s.crs[0] : null
+  const kind = s.kind ?? 'wms'
+  if (kind === 'xyz') return s.cors ? 'EPSG:3857' : null
+  const list = s.crs ?? (kind === 'wms' ? undefined : [])
+  if (!list || list.includes(mapCrs)) return mapCrs
+  // Obiekty wektorowe przeliczamy zawsze; obraz tylko wtedy, gdy usługa zezwala na CORS.
+  const other = list.find((c) => KNOWN_CRS.includes(c))
+  return other && (s.cors || !isRaster(kind)) ? other : null
+}
+
+const CRS_NAMES: Record<string, string> = {
+  'EPSG:2176': 'PL-2000 strefa 5',
+  'EPSG:2177': 'PL-2000 strefa 6',
+  'EPSG:2178': 'PL-2000 strefa 7',
+  'EPSG:2179': 'PL-2000 strefa 8',
+  'EPSG:2180': 'PL-1992',
+  'EPSG:4326': 'WGS 84',
+  'EPSG:3857': 'Web Mercator',
+}
+export const crsName = (c: string) => CRS_NAMES[c] ?? c
+
+/** Powód, dla którego usługi nie da się pokazać w układzie mapy; pusty, gdy się da. */
+export function unavailable(s: WmsService, mapCrs: string): string {
+  if (requestCrs(s, mapCrs)) return ''
+  const kind = s.kind ?? 'wms'
+  if (kind === 'xyz')
+    return 'Kafle XYZ są w układzie Web Mercator, a serwer nie zezwala na ich przeliczenie (brak CORS).'
+  const list = (s.crs ?? []).filter((c) => KNOWN_CRS.includes(c))
+  if (!list.length)
+    return 'Usługa nie udostępnia danych w żadnym z obsługiwanych układów (PL-2000, PL-1992, WGS 84, Web Mercator).'
+  return `Usługa działa tylko w układach: ${list.map(crsName).join(', ')}, a serwer nie zezwala na przeliczenie obrazu (brak CORS).`
 }
 
 /** Grupy w kolejności katalogu. */

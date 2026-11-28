@@ -1,0 +1,105 @@
+// Warstwy mapy w stałych pasmach (od wierzchu): punkty i szkic, warstwy GML, nakładki, podkład.
+// Kolejność można zmieniać wewnątrz pasma. Usługi dodane po adresie są zapisywane na tym urządzeniu.
+import { gml, persistLayer } from './gml.svelte'
+import type { XY } from './core'
+import type { IdentifyItem } from './identify'
+import type { LayerStatus } from './maplayers'
+import { project, ui } from './project.svelte'
+import { countText } from './vectorlayers'
+import { BASEMAPS, OVERLAYS, isRaster, unavailable, type WmsService } from './services'
+
+/** Stan wczytywania warstw usług (nie zapisywany). */
+export const layerStatus = $state<Record<string, LayerStatus>>({})
+
+/** Wynik identyfikacji obiektów pod kliknięciem; pusta lista zamyka panel. */
+export const identify = $state<{ at: XY | null; items: IdentifyItem[] }>({ at: null, items: [] })
+
+/** Okno dodawania warstw: karta katalogu albo adresu; `null` zamknięte. */
+export const catalog = $state<{ tab: 'catalog' | 'url' | null }>({ tab: null })
+
+export const serviceOf = (id: string): WmsService | undefined =>
+  ui.services.find((s) => s.id === id) ?? OVERLAYS.find((s) => s.id === id) ?? BASEMAPS.find((s) => s.id === id)
+
+/** Usługi, które mogą być podkładem: katalog podkładów i dodane usługi obrazowe. */
+export const basemapChoices = () => [...BASEMAPS, ...ui.services.filter((s) => isRaster(s.kind ?? 'wms'))]
+
+export const whyUnavailable = (s: WmsService) => unavailable(s, project.crs)
+
+export const isOverlay = (id: string) => ui.layers.some((l) => l.id === id)
+
+/** Włącza nakładkę (na wierzchu pasma) albo pokazuje już dodaną. */
+export function addOverlay(id: string) {
+  const have = ui.layers.find((l) => l.id === id)
+  if (have) {
+    have.visible = true
+    return
+  }
+  ui.layers.push({ id, visible: true, opacity: serviceOf(id)?.opacity ?? 1 })
+}
+
+export function removeOverlay(id: string) {
+  ui.layers = ui.layers.filter((l) => l.id !== id)
+  delete layerStatus[id]
+}
+
+/** Przesuwa nakładkę: `+1` wyżej (bliżej wierzchu), `-1` niżej. */
+export function moveOverlay(id: string, dir: 1 | -1) {
+  const i = ui.layers.findIndex((l) => l.id === id)
+  const j = i + dir
+  if (i < 0 || j < 0 || j >= ui.layers.length) return
+  const list = [...ui.layers]
+  ;[list[i], list[j]] = [list[j], list[i]]
+  ui.layers = list
+}
+
+/** Przesuwa warstwę GML: `+1` wyżej (rysowana później), `-1` niżej. */
+export function moveGml(id: string, dir: 1 | -1) {
+  const i = gml.layers.findIndex((l) => l.id === id)
+  const j = i + dir
+  if (i < 0 || j < 0 || j >= gml.layers.length) return
+  const a = gml.layers[i]
+  gml.layers[i] = gml.layers[j]
+  gml.layers[j] = a
+  for (const l of gml.layers) persistLayer(l)
+}
+
+const newId = () => `u-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
+
+/** Zapisuje usługę dodaną po adresie i włącza ją jako nakładkę albo podkład. */
+export function addService(s: Omit<WmsService, 'id' | 'user'>, as: 'overlay' | 'basemap'): WmsService {
+  const service: WmsService = { ...s, id: newId(), user: true }
+  ui.services.push(service)
+  if (as === 'basemap') ui.basemap = service.id
+  else addOverlay(service.id)
+  return service
+}
+
+/** Usuwa dodaną usługę z urządzenia (i z mapy). */
+export function removeService(id: string) {
+  ui.services = ui.services.filter((s) => s.id !== id)
+  removeOverlay(id)
+  if (ui.basemap === id) ui.basemap = 'orto'
+}
+
+/** Kolory kolejnych warstw wektorowych: dobrze widoczne na ortofotomapie i na mapie. */
+const COLORS = ['#e11d48', '#2563eb', '#16a34a', '#d97706', '#7c3aed', '#0891b2', '#db2777']
+export const nextColor = () => COLORS[ui.services.filter((s) => !isRaster(s.kind ?? 'wms')).length % COLORS.length]
+
+/** Tekst stanu warstwy do panelu; pusty, gdy wszystko w porządku. */
+export function statusText(id: string): { text: string; tone: 'muted' | 'error' } | null {
+  const s = serviceOf(id)
+  if (s) {
+    const why = whyUnavailable(s)
+    if (why) return { text: why, tone: 'error' }
+  }
+  const st = layerStatus[id]
+  if (!st) return null
+  if (st.state === 'loading') {
+    const of = st.matched ? ` z ${st.matched.toLocaleString('pl-PL')}` : ''
+    return { text: st.count ? `wczytywanie… ${st.count.toLocaleString('pl-PL')}${of}` : 'wczytywanie…', tone: 'muted' }
+  }
+  if (st.state === 'error') return { text: st.text ?? 'błąd wczytywania', tone: 'error' }
+  if (st.state === 'zoom' || st.state === 'limit') return { text: st.text ?? '', tone: 'muted' }
+  if (st.count !== undefined) return { text: `${countText(st.count)} w widoku${st.gpu ? ' · GPU' : ''}`, tone: 'muted' }
+  return null
+}

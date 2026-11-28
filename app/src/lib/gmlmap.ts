@@ -434,6 +434,12 @@ export class GmlMapLayers {
     this.gpuLayer.changed()
   }
 
+  /** Kolejność rysowania warstw (od spodniej). */
+  order(ids: string[]) {
+    this.gpu.setOrder(ids)
+    this.map.render()
+  }
+
   keep(ids: string[]) {
     for (const id of [...this.entries.keys()]) if (!ids.includes(id)) this.remove(id)
   }

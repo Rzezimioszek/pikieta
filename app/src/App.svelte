@@ -3,7 +3,10 @@
   import { rovingKeys } from './lib/a11y'
   import CalcList from './lib/CalcList.svelte'
   import Icon from './lib/Icon.svelte'
+  import IdentifyPanel from './lib/IdentifyPanel.svelte'
   import ImportPreview from './lib/ImportPreview.svelte'
+  import LayerCatalog from './lib/LayerCatalog.svelte'
+  import LayersPanel from './lib/LayersPanel.svelte'
   import GmlTable from './lib/GmlTable.svelte'
   import PointTable from './lib/PointTable.svelte'
   import Ribbon from './lib/Ribbon.svelte'
@@ -23,7 +26,8 @@
     restoreLayers,
     type GmlLayer,
   } from './lib/gml.svelte'
-  import { BASEMAPS, CRS_LIST, createMap, type MapHandle, type Sketch } from './lib/map'
+  import { identify, layerStatus, serviceOf } from './lib/layers.svelte'
+  import { CRS_LIST, createMap, type MapHandle, type OverlaySpec, type Sketch } from './lib/map'
   import {
     addPoints,
     env,
@@ -94,7 +98,27 @@
     if (gmlKey) {
       if (!gmlSelection.delete(gmlKey) || !additive) gmlSelection.add(gmlKey)
       showGmlFeature(gmlKey, false)
-    }
+      closeIdentify()
+    } else if (!additive) runIdentify(p)
+  }
+
+  /** Informacje o obiektach nakładek w klikniętym miejscu (GetFeatureInfo, WFS, OGC API). */
+  function runIdentify(p: XY) {
+    if (!handle) return
+    identify.items = []
+    identify.at = p
+    const n = handle.identify(p, (item) => {
+      const i = identify.items.findIndex((x) => x.id === item.id)
+      if (i < 0) identify.items.push(item)
+      else identify.items[i] = item
+    })
+    if (!n) closeIdentify()
+  }
+
+  function closeIdentify() {
+    identify.items = []
+    identify.at = null
+    handle?.clearIdentify()
   }
 
   /** Pokazuje obiekt GML w tabeli (karta warstwy, właściwa klasa) i w panelu warstwy. */
@@ -183,13 +207,26 @@
   $effect(() => handle?.setCrs(project.crs))
   $effect(() => {
     const id = ui.basemap
-    handle?.setBasemap(id).catch(() => {
-      if (ui.basemap !== id) return
-      toasts.push({ id: Date.now(), text: `Nie udało się wczytać podkładu ${BASEMAPS.find((b) => b.id === id)?.label}.`, kind: 'error' })
+    const service = id === 'none' ? null : (serviceOf(id) ?? serviceOf('orto')!)
+    handle?.setBasemap(service).catch((e: Error) => {
+      if (ui.basemap !== id || !service) return
+      notify(`Nie udało się wczytać podkładu ${service.label}. ${e.message}`, 'error')
       ui.basemap = 'orto'
     })
   })
-  $effect(() => handle?.setOverlays(ui.overlays))
+  $effect(() => {
+    const list: OverlaySpec[] = ui.layers.flatMap((l) => {
+      const service = serviceOf(l.id)
+      return service ? [{ service: $state.snapshot(service), visible: l.visible, opacity: l.opacity }] : []
+    })
+    handle?.setOverlays(list)
+  })
+  $effect(() => handle?.setPointsVisible(ui.pointsVisible))
+  // Kolejność GML; po dodaniu warstwy (nowy bufor) też, bo moduł GPU dopisuje ją na wierzch.
+  $effect(() => {
+    const ids = gml.layers.map((l) => (void l.geomRev, l.id))
+    handle?.orderGml(ids)
+  })
   $effect(saveProject)
   $effect(saveUi)
 
@@ -228,7 +265,11 @@
     document.addEventListener('focusin', onFocus)
     window.addEventListener('keydown', onKey)
 
-    const h = createMap(mapEl!, project.crs, { onPointer: (p) => (cursor = p), onClick: onMapClick })
+    const h = createMap(mapEl!, project.crs, {
+      onPointer: (p) => (cursor = p),
+      onClick: onMapClick,
+      onLayerStatus: (id, st) => (layerStatus[id] = st),
+    })
     handle = h
     if (project.points.length) setTimeout(() => h.zoomTo(project.points))
 
@@ -249,6 +290,7 @@
 
 <TaskPicker />
 <ImportPreview {crsLabel} />
+<LayerCatalog />
 
 <div class="app">
   <Ribbon {crsLabel} onzoom={zoomTo} onchangecrs={changeCrs} />
@@ -278,6 +320,20 @@
           ></div>
 
           {#if !toolVisible}<div class="corner"><ViewSwitch /></div>{/if}
+
+          {#if identify.items.length}
+            <div class="tr" class:below={!toolVisible}><IdentifyPanel onclose={closeIdentify} /></div>
+          {/if}
+
+          <div class="tl">
+            {#if ui.layersPanel}
+              <LayersPanel onzoomgml={zoomToGml} />
+            {:else}
+              <button class="layersbtn" title="Warstwy mapy: kolejność, widoczność, usługi" aria-expanded="false" onclick={() => (ui.layersPanel = true)}>
+                <Icon name="layers" size={18} /> Warstwy
+              </button>
+            {/if}
+          </div>
 
           {#if picker.fill}
             <div class="pill hintpill" role="status">
@@ -420,6 +476,61 @@
   .map.picking :global(.ol-viewport) {
     cursor: crosshair;
   }
+  /* Lewy górny róg mapy: przycisk albo panel warstw; przybliżanie pod nim. */
+  .tl {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    bottom: 10px;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    width: calc(100% - 20px);
+    pointer-events: none;
+  }
+  .tl > :global(*) {
+    pointer-events: auto;
+  }
+  .tl :global(.layers) {
+    width: min(360px, 100%);
+    max-height: 100%;
+  }
+  /* Prawy górny róg mapy: informacje o obiektach (pod przełącznikiem widoku, gdy jest). */
+  .tr {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    bottom: 10px;
+    z-index: 3;
+    display: flex;
+    justify-content: flex-end;
+    align-items: flex-start;
+    width: min(360px, calc(100% - 20px));
+    pointer-events: none;
+  }
+  .tr.below {
+    top: 58px;
+  }
+  .tr > :global(*) {
+    pointer-events: auto;
+  }
+  .layersbtn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border-radius: 13px;
+    border: 1px solid var(--glass-edge);
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(18px) saturate(170%);
+    backdrop-filter: blur(18px) saturate(170%);
+    box-shadow: 0 6px 18px var(--glass-shadow);
+    font-size: 0.85rem;
+  }
+  .layersbtn :global(svg) {
+    color: var(--accent);
+  }
   .corner {
     position: absolute;
     top: 10px;
@@ -557,7 +668,7 @@
 
   /* Kontrolki OpenLayers w tym samym stylu. */
   .map :global(.ol-zoom) {
-    top: 10px;
+    top: 58px;
     left: 10px;
     padding: 3px;
     border-radius: 14px;

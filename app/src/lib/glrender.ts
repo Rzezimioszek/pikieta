@@ -335,6 +335,12 @@ export class GmlGpu {
     return [...this.order]
   }
 
+  /** Kolejność rysowania (od spodniej); nieznane identyfikatory są pomijane, brakujące zostają na wierzchu. */
+  setOrder(ids: string[]) {
+    const known = ids.filter((id) => this.layers.has(id))
+    this.order = [...known, ...this.order.filter((id) => !known.includes(id))]
+  }
+
   /** Rysuje klatkę; wywoływane przez warstwę OpenLayers przy każdej zmianie widoku. */
   render(frame: FrameState): HTMLCanvasElement {
     const gl = this.gl

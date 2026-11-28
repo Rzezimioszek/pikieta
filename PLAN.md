@@ -269,7 +269,14 @@ Słownik pojęć interfejsu (te słowa i tylko w tym znaczeniu):
 
 - pasek startowy (27.11.2026): w panelu bez otwartego obliczenia trzy kroki „Punkty → Obliczenie → Raport” z przyciskami (wczytaj wykaz, dodawaj na mapie, wybierz zadanie, pokaż raport), odhaczane w miarę postępu, z wyróżnionym następnym krokiem; dopóki w projekcie nie ma obliczenia, panel jest widoczny także w widoku mapy, więc nowa osoba widzi go od pierwszego uruchomienia.
 
-Następne według briefu: „Zapisz wynik”, wklejanie obserwacji w tachimetrii, rysunek w raporcie, panel warstw.
+- czytelniejsze kolory (27.11.2026): panele mają pełne, jednolite tła bez gradientu i mocniejszy kontrast tekstu i obrysów; szkło zostaje tylko na elementach nad mapą.
+- panel warstw (27.11.2026): jeden panel nad mapą (przycisk „Warstwy” w rogu mapy i na karcie Mapa) ze stałymi pasmami od wierzchu: punkty i szkic, warstwy GML, nakładki z usług, podkład. Kolejność zmienia się strzałkami w obrębie pasma (GML zawsze nad nakładkami, bo rysuje je osobny moduł GPU). Nakładki mają widoczność, krycie i stan (wczytywanie, błąd, „przybliż”, powód braku w danym układzie). Lista GML przeniesiona z historii obliczeń do panelu. Naprawione: przy 10 i więcej nakładkach nakładka rysowała się nad GML.
+- usługi z adresu (27.11.2026): okno „Dodaj warstwę” z katalogiem i kartą „Usługa z adresu”: WMS, WMTS, WFS, OGC API Features i kafle XYZ. Rodzaj rozpoznawany z adresu, opis usługi (GetCapabilities, /collections) daje listę warstw z układami; obraz w innym układzie jest przeliczany, gdy serwer ma CORS. WFS i OGC API pobierają obiekty dla widoku od skali ok. 1:150 000, do 2000 naraz, z wykrywaniem zamienionej kolejności osi. WMS bez CORS można dodać, wpisując nazwy warstw. Usługi i kolejność warstw są zapisywane na urządzeniu (stare ustawienia nakładek przenoszą się same).
+- obiekty z usług (27.11.2026): WFS i OGC API Features pobierane tylko dla bieżącego zasięgu mapy (z zapasem 10 %), po przesunięciu poprzednie zapytanie jest przerywane, a obiekty zastępowane; stronicowanie (WFS: STARTINDEX + COUNT, z automatycznym ponowieniem z SORTBY, gdy serwer bez klucza głównego go wymaga; OGC API: link „next”), do 50 000 obiektów w widoku przez GPU (WebGL) albo 5 000 bez niego; panel pokazuje liczbę obiektów w widoku i „GPU”.
+- informacje o obiektach (27.11.2026): kliknięcie na mapie pyta wszystkie widoczne nakładki: WMS przez GetFeatureInfo (JSON, GML, tekst albo HTML; bez CORS odpowiedź HTML w ramce, np. KIEG), WFS i OGC API z obiektów na mapie, a przy małej skali przez GetFeature w małym obszarze wokół kliknięcia. Wynik w panelu po prawej z tabelą atrybutów, znalezione obiekty obrysowane na mapie.
+- do zrobienia przy warstwach: GetFeatureInfo dla WMTS, OGC API Tiles i Maps, warstwy zapisywane w pliku projektu, przeciąganie zamiast strzałek, usługi bez CORS w wersji desktop (wtyczka HTTP Tauri).
+
+Następne według briefu: „Zapisz wynik”, wklejanie obserwacji w tachimetrii, rysunek w raporcie.
 
 ## Eksport wyników (wątek na później)
 

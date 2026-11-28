@@ -3,6 +3,7 @@ import { SvelteSet } from 'svelte/reactivity'
 import { CALCS, type CalcType } from './calcs'
 import type { Pt } from './core'
 import type { BasemapId } from './map'
+import { findService, type WmsService } from './services'
 
 /** Pozycja raportu; układ odpowiada `pikieta_report::Entry`. */
 export interface ReportEntry {
@@ -44,6 +45,14 @@ export interface Saved {
   precision: Precision
 }
 
+/** Nakładka na mapie: usługa z katalogu albo dodana po adresie. */
+export interface OverlayEntry {
+  id: string
+  visible: boolean
+  /** Krycie 0–1. */
+  opacity: number
+}
+
 export type ViewMode = 'map' | 'split' | 'calc'
 export type RibbonTab = 'project' | 'calc' | 'map'
 export type ActiveDoc = { kind: 'calc'; id: string } | { kind: 'report' } | { kind: 'gml'; id: string } | null
@@ -58,9 +67,14 @@ interface Ui {
   active: ActiveDoc
   /** Kolejność kolumn w importowanych i eksportowanych plikach: Nr Y X. */
   yx: boolean
+  /** Podkład: identyfikator usługi albo `none`. */
   basemap: BasemapId
-  /** Włączone nakładki z katalogu usług (identyfikatory). */
-  overlays: string[]
+  /** Nakładki w kolejności rysowania (od spodniej). */
+  layers: OverlayEntry[]
+  /** Usługi dodane po adresie (na tym urządzeniu). */
+  services: WmsService[]
+  pointsVisible: boolean
+  layersPanel: boolean
   addByClick: boolean
   /** Karta dolnej tabeli: `points` albo identyfikator warstwy GML. */
   tableTab: string
@@ -111,11 +125,24 @@ const UI_DEFAULTS: Ui = {
   active: null,
   yx: false,
   basemap: 'orto',
-  overlays: [],
+  layers: [],
+  services: [],
+  pointsVisible: true,
+  layersPanel: false,
   addByClick: false,
   tableTab: 'points',
 }
-export const ui = $state<Ui>({ ...UI_DEFAULTS, ...read<Ui>(UI_KEY), addByClick: false })
+const savedUi = read<Ui & { overlays?: unknown }>(UI_KEY)
+// Starsza wersja zapisywała same identyfikatory włączonych nakładek.
+if (!Array.isArray(savedUi.layers) && Array.isArray(savedUi.overlays)) {
+  savedUi.layers = savedUi.overlays
+    .filter((id): id is string => typeof id === 'string')
+    .map((id) => ({ id, visible: true, opacity: findService(id)?.opacity ?? 1 }))
+}
+delete savedUi.overlays
+export const ui = $state<Ui>({ ...UI_DEFAULTS, ...savedUi, addByClick: false })
+if (!Array.isArray(ui.services)) ui.services = []
+if (!Array.isArray(ui.layers)) ui.layers = []
 // Ustawienia zapisane przez starszą wersję mogą wskazywać kartę albo widok, których już nie ma.
 if (!['project', 'calc', 'map'].includes(ui.ribbonTab)) ui.ribbonTab = UI_DEFAULTS.ribbonTab
 if (!['map', 'split', 'calc'].includes(ui.view)) ui.view = UI_DEFAULTS.view

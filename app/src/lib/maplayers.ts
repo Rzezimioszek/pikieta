@@ -1,0 +1,181 @@
+// Warstwy OpenLayers dla usług z katalogu i dodanych po adresie: WMS, WMTS, kafle XYZ, WFS i OGC API
+// Features. Każda warstwa zgłasza swój stan (wczytywanie, błąd, za mała skala), który pokazuje panel warstw.
+import type { Extent } from 'ol/extent'
+import type BaseLayer from 'ol/layer/Base'
+import ImageLayer from 'ol/layer/Image'
+import TileLayer from 'ol/layer/Tile'
+import { get as getProjection, transformExtent } from 'ol/proj'
+import ImageWMS from 'ol/source/ImageWMS'
+import WMTS from 'ol/source/WMTS'
+import XYZ from 'ol/source/XYZ'
+import WMTSTileGrid from 'ol/tilegrid/WMTS'
+import { withParams, wmtsCapabilities, wmtsMatrixSets, type WmtsCaps } from './ogc'
+import { requestCrs, unavailable, type WmsService } from './services'
+import { NORTH_FIRST, oapifQuery, vectorLayer, wfsQuery } from './vectorlayers'
+
+export { VECTOR_MAX_RES } from './vectorlayers'
+
+export type LayerState = 'loading' | 'ok' | 'error' | 'zoom' | 'limit'
+export interface LayerStatus {
+  state: LayerState
+  text?: string
+  /** Liczba obiektów w widoku (warstwy wektorowe) i wszystkich pasujących, gdy serwer ją podaje. */
+  count?: number
+  matched?: number
+  /** Warstwa rysowana przez GPU. */
+  gpu?: boolean
+}
+export type StatusFn = (s: LayerStatus) => void
+
+/** Warstwy z GetCapabilities (od spodniej), dla usług bez warstwy zbiorczej, np. BDOT10k. */
+const capabilities = new globalThis.Map<string, Promise<string>>()
+function allLayers(url: string): Promise<string> {
+  let p = capabilities.get(url)
+  if (!p) {
+    p = (async () => {
+      const res = await fetch(`${url}?SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.1.1`)
+      if (!res.ok) throw new Error(`GetCapabilities: HTTP ${res.status}`)
+      const doc = new DOMParser().parseFromString(await res.text(), 'text/xml')
+      const names = Array.from(doc.querySelectorAll('Layer > Name'), (n) => n.textContent ?? '')
+      if (names.length === 0) throw new Error('GetCapabilities: brak warstw')
+      // Capabilities wymienia warstwy od wierzchniej, a LAYERS rysuje od spodniej.
+      return names.reverse().join(',')
+    })()
+    p.catch(() => capabilities.delete(url))
+    capabilities.set(url, p)
+  }
+  return p
+}
+
+/** Licznik kafli lub obrazów: błąd tylko wtedy, gdy od ostatniego udanego wczytania nic się nie udało. */
+function tracker(status: StatusFn) {
+  let pending = 0
+  let failed = 0
+  let loaded = 0
+  return {
+    start() {
+      if (pending++ === 0) failed = loaded = 0
+      status({ state: 'loading' })
+    },
+    end(ok: boolean) {
+      pending = Math.max(0, pending - 1)
+      if (ok) loaded++
+      else failed++
+      if (pending > 0) return
+      status(
+        failed && !loaded
+          ? { state: 'error', text: 'Serwer nie zwrócił obrazu. Usługa może być chwilowo niedostępna.' }
+          : { state: 'ok' },
+      )
+    },
+  }
+}
+
+/**
+ * Źródło WMS 1.1.1 (kolejność osi w BBOX zawsze wschód, północ). Gdy usługa nie obsługuje układu
+ * mapy, obraz jest pobierany w jej układzie i przeliczany.
+ */
+async function wmsLayer(s: WmsService, crs: string, mapCrs: string, base: boolean, status: StatusFn) {
+  const layers = s.layers === '*' ? await allLayers(s.url) : s.layers
+  const format = s.format ?? 'image/png'
+  const source = new ImageWMS({
+    url: s.url,
+    params: {
+      VERSION: '1.1.1',
+      LAYERS: layers,
+      FORMAT: format,
+      TRANSPARENT: base ? 'FALSE' : 'TRUE',
+      ...(base && format === 'image/png' ? { BGCOLOR: '0xFFFFFF' } : {}),
+    },
+    projection: crs === mapCrs ? undefined : crs,
+    ratio: 1,
+    crossOrigin: s.cors ? 'anonymous' : undefined,
+    attributions: s.attribution,
+  })
+  const t = tracker(status)
+  source.on('imageloadstart', () => t.start())
+  source.on('imageloadend', () => t.end(true))
+  source.on('imageloaderror', () => t.end(false))
+  return new ImageLayer({ source })
+}
+
+async function wmtsLayer(s: WmsService, crs: string, status: StatusFn) {
+  const caps: WmtsCaps = await wmtsCapabilities(s.url)
+  const setId = wmtsMatrixSets(caps, s.layers)[crs]
+  const set = caps.Contents.TileMatrixSet.find((x: WmtsCaps) => x.Identifier === setId)
+  const layer = caps.Contents.Layer.find((x: WmtsCaps) => x.Identifier === s.layers)
+  if (!set || !layer) throw new Error('Usługa nie udostępnia już tej warstwy.')
+  const proj = getProjection(crs)!
+  const mpu = proj.getMetersPerUnit() ?? 1
+  const bbox = layer.WGS84BoundingBox as Extent | undefined
+  const ext = bbox ? transformExtent(bbox, 'EPSG:4326', crs) : null
+  const matrices = [...set.TileMatrix].sort((a: WmtsCaps, b: WmtsCaps) => b.ScaleDenominator - a.ScaleDenominator)
+
+  // Kolejność osi w TopLeftCorner: według EPSG, chyba że zasięg warstwy wskazuje na odwrotną
+  // (część serwerów podaje wschód, północ także dla układów „północ najpierw”).
+  const [a, b] = matrices[0].TopLeftCorner as number[]
+  const fits = (x: number, y: number) => !ext || (x <= ext[0] + 1e-6 * Math.abs(ext[0]) + 1 && y >= ext[3] - 1)
+  let swap = NORTH_FIRST.includes(crs) && !/CRS:?84/i.test(String(set.SupportedCRS))
+  if (swap && !fits(b, a) && fits(a, b)) swap = false
+  else if (!swap && !fits(a, b) && fits(b, a)) swap = true
+
+  const tileGrid = new WMTSTileGrid({
+    origins: matrices.map((m: WmtsCaps) => (swap ? [m.TopLeftCorner[1], m.TopLeftCorner[0]] : m.TopLeftCorner)),
+    resolutions: matrices.map((m: WmtsCaps) => (m.ScaleDenominator * 0.00028) / mpu),
+    matrixIds: matrices.map((m: WmtsCaps) => m.Identifier),
+    tileSizes: matrices.map((m: WmtsCaps) => [m.TileWidth, m.TileHeight]),
+    extent: ext ?? undefined,
+  })
+  const formats: string[] = layer.Format ?? []
+  const format = formats.includes('image/png') ? 'image/png' : (formats[0] ?? 'image/png')
+  const style = layer.Style?.find((x: WmtsCaps) => x.isDefault)?.Identifier ?? layer.Style?.[0]?.Identifier ?? 'default'
+  const rest = (layer.ResourceURL ?? []).find(
+    (r: WmtsCaps) => r.resourceType === 'tile' && (r.format === format || !r.format),
+  )
+  const kvp = caps.OperationsMetadata?.GetTile?.DCP?.HTTP?.Get?.[0]?.href ?? s.url
+  const source = new WMTS({
+    url: rest ? rest.template : kvp,
+    requestEncoding: rest ? 'REST' : 'KVP',
+    layer: s.layers,
+    matrixSet: setId,
+    format,
+    style,
+    tileGrid,
+    projection: proj,
+    crossOrigin: s.cors ? 'anonymous' : undefined,
+    attributions: s.attribution,
+    wrapX: false,
+  })
+  const t = tracker(status)
+  source.on('tileloadstart', () => t.start())
+  source.on('tileloadend', () => t.end(true))
+  source.on('tileloaderror', () => t.end(false))
+  return new TileLayer({ source })
+}
+
+function xyzLayer(s: WmsService, status: StatusFn) {
+  const source = new XYZ({ url: s.url, crossOrigin: 'anonymous', attributions: s.attribution, maxZoom: 19 })
+  const t = tracker(status)
+  source.on('tileloadstart', () => t.start())
+  source.on('tileloadend', () => t.end(true))
+  source.on('tileloaderror', () => t.end(false))
+  return new TileLayer({ source })
+}
+
+/** Buduje warstwę usługi dla układu mapy; rzuca błąd z wyjaśnieniem, gdy się nie da. */
+export async function buildLayer(s: WmsService, mapCrs: string, base: boolean, status: StatusFn): Promise<BaseLayer> {
+  const crs = requestCrs(s, mapCrs)
+  if (!crs) throw new Error(unavailable(s, mapCrs))
+  switch (s.kind ?? 'wms') {
+    case 'wms':
+      return wmsLayer(s, crs, mapCrs, base, status)
+    case 'wmts':
+      return wmtsLayer(s, crs, status)
+    case 'xyz':
+      return xyzLayer(s, status)
+    case 'wfs':
+      return vectorLayer(s, status, wfsQuery(s, crs, mapCrs))
+    case 'oapif':
+      return vectorLayer(s, status, oapifQuery(s, mapCrs))
+  }
+}
