@@ -1,16 +1,21 @@
 // Wątek roboczy z rdzeniem WASM: wczytywanie i przetwarzanie GML bez blokowania interfejsu.
 import init, { GmlDoc } from './wasm/pikieta.js'
 import type { GmlSource } from './gml-engine'
-import { decodeGml } from './gmltext'
+import { decodeText } from './textdecode'
 
-const ready = init()
+let wasm: { memory: WebAssembly.Memory } | undefined
+const ready = init().then((w) => (wasm = w))
 const docs = new Map<string, GmlDoc>()
 let next = 0
 
+/**
+ * Plik trafia do rdzenia jako napis. Przekazanie bajtów (`GmlDoc.from_bytes`) było w pomiarach
+ * wolniejsze (88 MB: 3,2–6 s zamiast 2,2 s), bo zmienia układ pamięci alokatora WASM.
+ */
 async function textOf(src: GmlSource): Promise<string> {
   if ('text' in src) return src.text
   if (!('file' in src)) throw new Error('w przeglądarce plik trzeba wskazać w oknie wyboru')
-  return decodeGml(await src.file.arrayBuffer())
+  return decodeText(await src.file.arrayBuffer())
 }
 
 function doc(id: string): GmlDoc {
@@ -21,10 +26,25 @@ function doc(id: string): GmlDoc {
 
 const ops: Record<string, (...args: never[]) => unknown> = {
   async open(src: GmlSource) {
-    const d = new GmlDoc(await textOf(src))
+    // Czasy etapów wracają do wątku głównego (tu nie ma localStorage, więc `note()` nie działa).
+    let t = performance.now()
+    const lap = () => {
+      const now = performance.now()
+      const ms = Math.round(now - t)
+      t = now
+      return ms
+    }
+    const text = await textOf(src)
+    const decode = lap()
+    const d = new GmlDoc(text)
+    const parse = lap()
     const id = `w${next++}`
     docs.set(id, d)
-    return { id, index: JSON.parse(d.index_json()), issues: JSON.parse(d.issues_json()) }
+    const index = JSON.parse(d.index_json())
+    const issues = JSON.parse(d.issues_json())
+    const indexMs = lap()
+    const wasmMB = Math.round((wasm?.memory.buffer.byteLength ?? 0) / 2 ** 20)
+    return { id, index, issues, timing: { decode, parse, index: indexMs, wasmMB } }
   },
   render: (id: string, epsg: number) => doc(id).render_buffer(epsg).buffer,
   texts: (id: string, epsg: number) => JSON.parse(doc(id).texts_json(epsg)),

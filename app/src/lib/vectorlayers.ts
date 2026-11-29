@@ -16,9 +16,8 @@ import { Circle, Fill, Stroke, Style } from 'ol/style'
 import { withParams } from './ogc'
 import type { WmsService } from './services'
 import type { LayerStatus, StatusFn } from './maplayers'
+import { countText, NORTH_FIRST, VECTOR_MAX_RES } from './vectorshared'
 
-/** Obiekty są pobierane dopiero od tej skali (m na piksel, ok. 1:150 000). */
-export const VECTOR_MAX_RES = 40
 /** Rozmiar strony w zapytaniu WFS i OGC API. */
 const PAGE = 1000
 /** Najwięcej obiektów w widoku: przez GPU i bez niego. */
@@ -44,10 +43,6 @@ export interface Page {
 
 /** Zapytanie o obiekty w zasięgu (w układzie mapy), z rozmiarem strony. */
 export type Query = (extent: Extent, size: number, signal: AbortSignal) => Promise<Page>
-
-const plural = (n: number) =>
-  n === 1 ? 'obiekt' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'obiekty' : 'obiektów'
-export const countText = (n: number) => `${n.toLocaleString('pl-PL')} ${plural(n)}`
 
 /** Zamienia kolejność współrzędnych (dla serwerów, które podają północ przed wschodem). */
 function swapXY(input: number[], output?: number[], dim = 2): number[] {
@@ -101,9 +96,6 @@ function sortKey(features: Feature[]): string | null {
   const keys = Object.keys(features[0]?.getProperties() ?? {}).filter((k) => k !== features[0].getGeometryName())
   return keys.find((k) => /^(id|gid|fid|objectid|ogc_fid|inspire_?id)$/i.test(k)) ?? keys[0] ?? null
 }
-
-/** Układy, w których EPSG podaje najpierw północ. */
-export const NORTH_FIRST = ['EPSG:2176', 'EPSG:2177', 'EPSG:2178', 'EPSG:2179', 'EPSG:2180', 'EPSG:4326']
 
 /** Zapytanie WFS GetFeature: BBOX w układzie usługi, stronicowanie przez STARTINDEX (WFS 2.0 i GeoServer 1.1). */
 export function wfsQuery(s: WmsService, crs: string, mapCrs: string): Query {

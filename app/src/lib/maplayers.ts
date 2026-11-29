@@ -11,9 +11,9 @@ import XYZ from 'ol/source/XYZ'
 import WMTSTileGrid from 'ol/tilegrid/WMTS'
 import { withParams, wmtsCapabilities, wmtsMatrixSets, type WmtsCaps } from './ogc'
 import { requestCrs, unavailable, type WmsService } from './services'
-import { NORTH_FIRST, oapifQuery, vectorLayer, wfsQuery } from './vectorlayers'
+import { NORTH_FIRST } from './vectorshared'
 
-export { VECTOR_MAX_RES } from './vectorlayers'
+export { VECTOR_MAX_RES } from './vectorshared'
 
 export type LayerState = 'loading' | 'ok' | 'error' | 'zoom' | 'limit'
 export interface LayerStatus {
@@ -173,9 +173,14 @@ export async function buildLayer(s: WmsService, mapCrs: string, base: boolean, s
       return wmtsLayer(s, crs, status)
     case 'xyz':
       return xyzLayer(s, status)
-    case 'wfs':
-      return vectorLayer(s, status, wfsQuery(s, crs, mapCrs))
-    case 'oapif':
-      return vectorLayer(s, status, oapifQuery(s, mapCrs))
+    // Warstwy wektorowe (WebGL, formaty WFS/GML) ładowane przy pierwszym użyciu.
+    case 'wfs': {
+      const v = await import('./vectorlayers')
+      return v.vectorLayer(s, status, v.wfsQuery(s, crs, mapCrs))
+    }
+    case 'oapif': {
+      const v = await import('./vectorlayers')
+      return v.vectorLayer(s, status, v.oapifQuery(s, mapCrs))
+    }
   }
 }

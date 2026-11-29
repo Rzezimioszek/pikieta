@@ -5,7 +5,7 @@ import type { XY } from './core'
 import type { IdentifyItem } from './identify'
 import type { LayerStatus } from './maplayers'
 import { project, ui } from './project.svelte'
-import { countText } from './vectorlayers'
+import { countText } from './vectorshared'
 import { BASEMAPS, OVERLAYS, isRaster, unavailable, type WmsService } from './services'
 
 /** Stan wczytywania warstw usług (nie zapisywany). */

@@ -15,7 +15,9 @@
   import ViewSwitch from './lib/ViewSwitch.svelte'
   import { coreReady, epsgOf, toGeodetic, transformXY, type XY } from './lib/core'
   import { openProjectFile, saveProjectFile } from './lib/files.svelte'
+  import { perfEnabled, untilFrame } from './lib/perf'
   import {
+    addLayer,
     featureKey,
     findLayer,
     gml,
@@ -36,7 +38,9 @@
     openTaskPicker,
     picker,
     project,
-    saveProject,
+    flushProjectSave,
+    pointsChanged,
+    trackProject,
     saveUi,
     selection,
     toasts,
@@ -76,6 +80,7 @@
   function onMapClick(p: XY, pointId: string | null, additive: boolean, gmlKey: string | null) {
     if (pointId !== null) {
       if (picker.fill) return picker.fill(pointId)
+      untilFrame('zaznaczenie punktu')
       if (!additive) selection.clear()
       if (!selection.delete(pointId) || !additive) selection.add(pointId)
       ui.tableTab = 'points'
@@ -203,7 +208,9 @@
     window.addEventListener('pointerup', () => window.removeEventListener('pointermove', move), { once: true })
   }
 
-  $effect(() => handle?.setPoints(project.points, selection))
+  $effect(() => handle?.setPoints(project.points))
+  // Zaznaczenie osobno: zmienia wygląd kilku punktów zamiast budować wszystkie od nowa.
+  $effect(() => handle?.setSelection(new Set(selection)))
   $effect(() => handle?.setSketch(ui.active?.kind === 'calc' ? sketch : { paths: [] }))
   $effect(() => handle?.setCrs(project.crs))
   $effect(() => {
@@ -228,10 +235,12 @@
     const ids = gml.layers.map((l) => (void l.geomRev, l.id))
     handle?.orderGml(ids)
   })
-  $effect(saveProject)
+  $effect(trackProject)
   $effect(saveUi)
 
   onMount(() => {
+    // Narzędzia pomiarowe w konsoli (tylko z włączonymi pomiarami): `pikieta.project` itd.
+    if (perfEnabled) Object.assign(window, { pikieta: { project, selection, addPoints, pointsChanged, gml, addLayer } })
     coreReady.then((v) => {
       coreVersion = v
       restoreLayers()
@@ -242,6 +251,11 @@
     sync()
     if (env.narrow) ui.sidebar = false
     narrow.addEventListener('change', sync)
+
+    // Zapis odroczony: przy zamknięciu albo ukryciu strony zapisujemy od razu.
+    const flushHidden = () => document.visibilityState === 'hidden' && flushProjectSave()
+    window.addEventListener('pagehide', flushProjectSave)
+    document.addEventListener('visibilitychange', flushHidden)
 
     // Pole czeka na punkt z mapy tylko, dopóki ostatnio aktywne było pole punktu.
     const onFocus = (e: FocusEvent) => {
@@ -277,6 +291,8 @@
     return () => {
       h.destroy()
       narrow.removeEventListener('change', sync)
+      window.removeEventListener('pagehide', flushProjectSave)
+      document.removeEventListener('visibilitychange', flushHidden)
       document.removeEventListener('focusin', onFocus)
       window.removeEventListener('keydown', onKey)
     }

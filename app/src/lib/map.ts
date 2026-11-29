@@ -14,9 +14,8 @@ import VectorSource from 'ol/source/Vector'
 import { Circle, Fill, Stroke, Style, Text } from 'ol/style'
 import proj4 from 'proj4'
 import { GmlMapLayers, type GmlLayerData } from './gmlmap'
-import { featureInfo, toInfo, type IdentifyItem } from './identify'
+import type { IdentifyItem } from './identify'
 import { buildLayer, VECTOR_MAX_RES, type LayerStatus } from './maplayers'
-import { queryAt } from './vectorlayers'
 import type { WmsService } from './services'
 
 /** Punkt w konwencji geodezyjnej: x na północ, y na wschód. */
@@ -77,7 +76,9 @@ export interface MapHandle {
   setPointsVisible(visible: boolean): void
   /** Kolejność warstw GML (od spodniej). */
   orderGml(ids: string[]): void
-  setPoints(points: MapPoint[], selected: ReadonlySet<string>): void
+  setPoints(points: MapPoint[]): void
+  /** Zaznaczone punkty: zmienia tylko punkty, które weszły do zaznaczenia albo z niego wyszły. */
+  setSelection(ids: ReadonlySet<string>): void
   setSketch(sketch: Sketch): void
   zoomTo(points: GeoPoint[]): void
   setGmlLayer(id: string, data: GmlLayerData, visible: boolean, hidden: string[]): void
@@ -214,6 +215,7 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
   const resultStyle = labelled(6, '#f43f5e', 'bold 13px sans-serif')
 
   const pointSource = new VectorSource()
+  let selectedPoints: ReadonlySet<string> = new Set()
   const pointLayer = new VectorLayer({
     source: pointSource,
     declutter: true,
@@ -321,16 +323,22 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
       sketchLayer.setVisible(visible)
     },
     orderGml: (ids) => gmlLayers.order(ids),
-    setPoints(points, selected) {
+    setPoints(points) {
       pointSource.clear(true)
       pointSource.addFeatures(
         points.map((p) => {
           const f = new Feature(new Point(toOl(p)))
+          f.setId(p.id)
           f.set('pid', p.id, true)
-          f.set('selected', selected.has(p.id), true)
+          f.set('selected', selectedPoints.has(p.id), true)
           return f
         }),
       )
+    },
+    setSelection(ids) {
+      for (const id of selectedPoints) if (!ids.has(id)) pointSource.getFeatureById(id)?.set('selected', false)
+      for (const id of ids) if (!selectedPoints.has(id)) pointSource.getFeatureById(id)?.set('selected', true)
+      selectedPoints = new Set(ids)
     },
     setSketch({ paths, closed, results }) {
       sketchSource.clear(true)
@@ -396,23 +404,32 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
           onItem({ ...base, ...r })
         }
         const fail = (e: Error) => !signal.aborted && onItem({ ...base, state: 'error', error: e.message })
+        // Identyfikacja i zapytania o obiekty ładowane przy pierwszym kliknięciu.
+        const info = import('./identify')
         if (vector) {
           const hits = map.getFeaturesAtPixel(pixel, { layerFilter: (l) => l === layer, hitTolerance: 5 }) as Feature[]
           const loaded = res <= VECTOR_MAX_RES && layer.getVisible()
           if (hits.length || loaded) {
-            done({ state: hits.length ? 'done' : 'empty', features: toInfo(hits), source: 'z mapy' }, hits)
-          } else {
-            // Przy małej skali obiekty nie są wczytane: pytamy serwer o mały obszar wokół kliknięcia.
-            queryAt(layer, buffer([...coord, ...coord], 5 * res), signal).then(
-              (f) => done({ state: f.length ? 'done' : 'empty', features: toInfo(f), source: 'GetFeature' }, f),
+            info.then(
+              ({ toInfo }) =>
+                done({ state: hits.length ? 'done' : 'empty', features: toInfo(hits), source: 'z mapy' }, hits),
               fail,
             )
+          } else {
+            // Przy małej skali obiekty nie są wczytane: pytamy serwer o mały obszar wokół kliknięcia.
+            Promise.all([info, import('./vectorlayers')])
+              .then(async ([{ toInfo }, { queryAt }]) => {
+                const f = await queryAt(layer, buffer([...coord, ...coord], 5 * res), signal)
+                done({ state: f.length ? 'done' : 'empty', features: toInfo(f), source: 'GetFeature' }, f)
+              })
+              .catch(fail)
           }
         } else {
-          featureInfo(spec.service, layer as ImageLayer<ImageWMS>, coord, res, crs, signal).then(
-            ({ raw, ...r }) => done(r, raw),
-            fail,
-          )
+          info
+            .then(({ featureInfo }) =>
+              featureInfo(spec.service, layer as ImageLayer<ImageWMS>, coord, res, crs, signal),
+            )
+            .then(({ raw, ...r }) => done(r, raw), fail)
         }
       }
       return n

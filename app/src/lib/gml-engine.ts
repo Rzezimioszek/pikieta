@@ -58,6 +58,8 @@ export interface Opened {
   /** Tylko natywnie: rozmiar pliku w bajtach i data zmiany (ms od 1970) do odcisku źródła. */
   size?: number
   mtime?: number
+  /** Tylko wątek roboczy: czasy etapów [ms] i pamięć WASM [MB] do pomiarów. */
+  timing?: Record<string, number>
 }
 
 export interface GmlEngine {

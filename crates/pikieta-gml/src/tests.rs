@@ -439,3 +439,31 @@ fn spatial_planning_codes_and_labels() {
     assert_eq!((s.code.as_str(), s.label.as_str()), ("APP-SJ", "1SJ"));
     assert_eq!(d.epsg(), Some(2176));
 }
+
+#[test]
+fn bytes_utf8_are_read_without_copy_and_round_trip() {
+    let text = decode_bytes(EGIB.as_bytes());
+    assert!(matches!(text, std::borrow::Cow::Borrowed(_)));
+    assert_eq!(GmlDocument::parse_bytes(EGIB.as_bytes()).unwrap().to_xml(), EGIB);
+}
+
+#[test]
+fn bytes_windows_1250_are_decoded() {
+    // „ą” i „ł” w Windows-1250 to 0xB9 i 0xB3; takie bajty nie są poprawnym UTF-8.
+    assert_eq!(decode_bytes(b"<a>\xB9\xB3</a>"), "<a>ął</a>");
+}
+
+#[test]
+fn bytes_with_bom_keep_it_on_export() {
+    let with_bom = format!("\u{FEFF}{EGIB}");
+    let d = GmlDocument::parse_bytes(with_bom.as_bytes()).unwrap();
+    assert_eq!(d.features.len(), doc().features.len());
+    assert_eq!(d.to_xml(), with_bom);
+}
+
+#[test]
+fn windows_1250_table_matches_polish_letters() {
+    // Wszystkie polskie litery w Windows-1250 (małe i wielkie).
+    let bytes = b"\xB9\xE6\xEA\xB3\xF1\xF3\x9C\x9F\xBF\xA5\xC6\xCA\xA3\xD1\xD3\x8C\x8F\xAF";
+    assert_eq!(decode_bytes(bytes), "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ");
+}

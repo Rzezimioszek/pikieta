@@ -60,15 +60,8 @@ pub async fn gml_open(path: String, state: State<'_, Docs>) -> Result<Opened, St
             .ok()
             .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
             .map(|d| d.as_millis() as f64);
-        let text = match String::from_utf8(bytes) {
-            Ok(t) => t,
-            // Pliki z programów geodezyjnych bywają w Windows-1250.
-            Err(e) => encoding_rs::WINDOWS_1250
-                .decode(e.as_bytes())
-                .0
-                .into_owned(),
-        };
-        GmlDocument::parse(&text)
+        // UTF-8 albo Windows-1250: ta sama reguła co w przeglądarce (rdzeń GML).
+        GmlDocument::parse_bytes(&bytes)
             .map(|doc| (doc, size, mtime))
             .map_err(|e| format!("Błąd XML w {e}"))
     })

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untilFrame } from './perf'
   import DataTable from './DataTable.svelte'
   import Icon from './Icon.svelte'
   import type { Pt } from './core'
@@ -8,6 +9,7 @@
     findPoint,
     nextId,
     notify,
+    pointsChanged,
     project,
     removePoints,
     renamePoint,
@@ -59,7 +61,13 @@
       align,
       edit,
       value: (p) => (isNew(p) ? draft[key] : value(p)),
-      set: (p, v) => (isNew(p) ? (draft[key] = v) : set(p, v)),
+      set: (p, v) => {
+        if (isNew(p)) return (draft[key] = v)
+        untilFrame('edycja punktu')
+        const out = set(p, v)
+        pointsChanged()
+        return out
+      },
       placeholder: (p) => (isNew(p) ? (key === 'id' ? `nowy (${nextId()})` : key === 'x' || key === 'y' ? label : '') : ''),
     }
   }

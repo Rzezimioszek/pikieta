@@ -4,9 +4,9 @@ import { SvelteSet } from 'svelte/reactivity'
 import { epsgOf, type Pt, type XY } from './core'
 import { engine, type CartoText, type GmlIndex, type GmlIssue, type GmlSource } from './gml-engine'
 import { decode, parts, vertices, type Decoded } from './gmlbuf'
-import { decodeGml } from './gmltext'
+import { decodeText } from './textdecode'
 import { saveText, type FileType } from './files.svelte'
-import { note } from './perf'
+import { note, perfLog } from './perf'
 import { addPoints, findPoint, notify, project, ui } from './project.svelte'
 import { points_to_gml } from './wasm/pikieta.js'
 
@@ -227,6 +227,7 @@ async function load(layer: GmlLayer, src: GmlSource, replaced = false) {
     const t0 = performance.now()
     const opened = await engine.open(src)
     note('wczytanie i parsowanie GML (silnik)', t0)
+    if (opened.timing) perfLog(`etapy wczytania GML w wątku [ms, MB]: ${JSON.stringify(opened.timing)}`)
     layer.doc = opened.id
     const index = opened.index
     const mark = markOf(src, opened)
@@ -596,7 +597,7 @@ export async function layersForProject(): Promise<ProjectLayer[]> {
         tooBig(l)
         continue
       }
-      out.push({ ...base, text: decodeGml(await blob.arrayBuffer()), edits: l.edits, released: true })
+      out.push({ ...base, text: decodeText(await blob.arrayBuffer()), edits: l.edits, released: true })
     } else if (l.status === 'ready') {
       const text = await engine.xml(l.doc)
       if (text.length <= MAX_PROJECT_TEXT) out.push({ ...base, text })

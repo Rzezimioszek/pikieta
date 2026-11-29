@@ -1,5 +1,6 @@
 // Odczyt i zapis plików: okna systemowe w Tauri, File System Access w przeglądarkach
 // Chromium, a w pozostałych przeglądarkach zwykłe pobieranie i wybór pliku.
+import { decodeText } from './textdecode'
 import { isTauri } from '@tauri-apps/api/core'
 import { parsePoints, renderReport, writePoints, type Pt } from './core'
 import { layersForProject, replaceLayers } from './gml.svelte'
@@ -66,15 +67,6 @@ export async function saveText(suggested: string, text: string, type: FileType):
   }
 }
 
-/** Pliki z programów geodezyjnych bywają w Windows-1250, nie w UTF-8. */
-function decode(bytes: ArrayBuffer | Uint8Array): string {
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch {
-    return new TextDecoder('windows-1250').decode(bytes)
-  }
-}
-
 function pickInBrowser(type: FileType): Promise<File | null> {
   return new Promise((resolve) => {
     const input = document.createElement('input')
@@ -94,10 +86,10 @@ export async function openText(type: FileType): Promise<{ name: string; text: st
       const { readFile } = await import('@tauri-apps/plugin-fs')
       const path = await open({ multiple: false, filters: [{ name: type.name, extensions: type.extensions }] })
       if (!path) return null
-      return { name: basename(path), text: decode(await readFile(path)) }
+      return { name: basename(path), text: decodeText(await readFile(path)) }
     }
     const file = await pickInBrowser(type)
-    return file ? { name: file.name, text: decode(await file.arrayBuffer()) } : null
+    return file ? { name: file.name, text: decodeText(await file.arrayBuffer()) } : null
   } catch (e) {
     notify(`Nie udało się wczytać pliku: ${e instanceof Error ? e.message : String(e)}`, 'error')
     return null

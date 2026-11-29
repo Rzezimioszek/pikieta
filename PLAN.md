@@ -279,6 +279,25 @@ Słownik pojęć interfejsu (te słowa i tylko w tym znaczeniu):
 - usługi z adresu (27.11.2026): okno „Dodaj warstwę” z katalogiem i kartą „Usługa z adresu”: WMS, WMTS, WFS, OGC API Features i kafle XYZ. Rodzaj rozpoznawany z adresu, opis usługi (GetCapabilities, /collections) daje listę warstw z układami; obraz w innym układzie jest przeliczany, gdy serwer ma CORS. WFS i OGC API pobierają obiekty dla widoku od skali ok. 1:150 000, do 2000 naraz, z wykrywaniem zamienionej kolejności osi. WMS bez CORS można dodać, wpisując nazwy warstw. Usługi i kolejność warstw są zapisywane na urządzeniu (stare ustawienia nakładek przenoszą się same).
 - obiekty z usług (27.11.2026): WFS i OGC API Features pobierane tylko dla bieżącego zasięgu mapy (z zapasem 10 %), po przesunięciu poprzednie zapytanie jest przerywane, a obiekty zastępowane; stronicowanie (WFS: STARTINDEX + COUNT, z automatycznym ponowieniem z SORTBY, gdy serwer bez klucza głównego go wymaga; OGC API: link „next”), do 50 000 obiektów w widoku przez GPU (WebGL) albo 5 000 bez niego; panel pokazuje liczbę obiektów w widoku i „GPU”.
 - zwalnianie warstw GML z pamięci (28.11.2026): w panelu warstw i w widoku warstwy „Zwolnij z pamięci” / „Wczytaj do pamięci”; zwolniona warstwa zostaje na liście (przerywana ramka, rozmiar pliku) z ukrytymi klasami, kolejnością i zmianami atrybutów, nie wczytuje się przy starcie i trafia do pliku projektu (w przeglądarce oryginał z kopii w programie i osobno zmiany). W przeglądarce zwolnienie jest możliwe tylko przy zapisanej kopii pliku. Odcisk źródła (rozmiar i data zmiany pliku, na komputerze z silnika natywnego) chroni zmiany atrybutów: gdy plik zmienił się od czasu zmian, nie są nakładane, a widok warstwy daje wybór „Odrzuć zmiany” albo „Nałóż mimo to”. Przy błędzie wczytania (np. brak pliku) jest „Wskaż plik…”. Widok warstwy pokazuje źródło i rozmiar. Odłożone: wstążka GML i Usługi sieciowe oraz okno menedżera danych (koncepcja_wstazka_pozniej.md), edycje po gml:id.
+- optymalizacja (28.11.2026, koncepcja_optymalizacji.md po przeglądzie EGM). Pomiar: `vite build` + `vite preview`, Chromium w panelu przeglądarki aplikacji Claude (ok. 30 klatek/s), Windows 11, 20 tys. punktów z generatora o stałym ziarnie (procedura niżej). Czasy „praca” to czas zajęcia wątku interfejsu po zmianie; aplikacji desktopowej w trybie release nie mierzono.
+
+  | Pomiar | Przed | Po |
+  |---|---|---|
+  | zmiana pola punktu (20 tys.) | 96 ms (prawie cały czas to zapis stanu, 95 ms) | ok. 1 ms; zapis 400 ms po ostatniej zmianie, najpóźniej po 2 s |
+  | zaznaczenie punktu (20 tys.) | 157 ms (przebudowa wszystkich punktów mapy) | ok. 1 ms |
+  | podmiana całej listy (import, przeliczenie układu) | 481 ms | 254 ms |
+  | wczytanie GML 206 MB w przeglądarce | 4,5 s (dekodowanie 0,38 s, parser 3,85 s, indeks 0,2 s) | bez zmian |
+  | wczytanie GML 88 MB w przeglądarce | 2,4 s | bez zmian |
+  | JS przy starcie (gzip) | 309,6 kB | 266,7 kB (246,5 + wspólny kawałek 20,2 kB) |
+  | WASM (gzip) | 183,7 kB | 183,7 kB |
+
+  - zapis stanu odroczony (400 ms bez zmian, najpóźniej 2 s), natychmiast przy zamknięciu lub ukryciu strony (`pagehide`, `visibilitychange`; w WebView2 przy zamknięciu okna niesprawdzone); punkty śledzone licznikiem zmian zgłaszanym z tabeli, `addPoints` i `renamePoint`, bo śledzenie każdego pola 20 tys. punktów kosztowało prawie tyle co zapis;
+  - brak miejsca na zapis (ok. 5 MB localStorage, czyli ok. 60–70 tys. punktów) daje komunikat „Projekt jest za duży…” zamiast cichej utraty zapisu;
+  - zaznaczenie na mapie zmienia tylko punkty, które weszły do zaznaczenia albo z niego wyszły (`setSelection`);
+  - warstwy wektorowe usług (WebGL i formaty WFS/GML z OpenLayers, 40 kB gzip) i identyfikacja ładowane przy pierwszym użyciu; OpenLayers to ok. 53 % głównego skryptu, proj4 12 %, Svelte 5 %;
+  - dekodowanie pliku GML (UTF-8 albo Windows-1250, BOM zostaje) w rdzeniu (`decode_bytes`, `parse_bytes`), z własną tablicą Windows-1250 zamiast `encoding_rs`, które w WASM dokładało 128 kB gzip; aplikacja desktopowa korzysta z rdzenia;
+  - przekazanie bajtów do WASM w przeglądarce sprawdzone i odrzucone: 88 MB wczytywało się 3,2–6 s zamiast 2,2 s (inny układ pamięci alokatora WASM), więc przeglądarka zostaje przy napisie;
+  - procedura pomiaru: `localStorage['pikieta.debug'] = '1'`, przeładowanie; w konsoli `pikieta.project`, `pikieta.selection`, `pikieta.addPoints`, `pikieta.pointsChanged`, `pikieta.addLayer`; czasy wczytania GML z podziałem na etapy i pamięcią WASM, czasy zapisu i edycji wypisywane w konsoli.
 - informacje o obiektach (27.11.2026): kliknięcie na mapie pyta wszystkie widoczne nakładki: WMS przez GetFeatureInfo (JSON, GML, tekst albo HTML; bez CORS odpowiedź HTML w ramce, np. KIEG), WFS i OGC API z obiektów na mapie, a przy małej skali przez GetFeature w małym obszarze wokół kliknięcia. Wynik w panelu po prawej z tabelą atrybutów, znalezione obiekty obrysowane na mapie.
 - do zrobienia przy warstwach: GetFeatureInfo dla WMTS, OGC API Tiles i Maps, warstwy zapisywane w pliku projektu, przeciąganie zamiast strzałek, usługi bez CORS w wersji desktop (wtyczka HTTP Tauri).
 

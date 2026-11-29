@@ -1,4 +1,5 @@
 // Stan projektu (punkty, obliczenia, raport) i interfejsu, zapisywany w pamięci przeglądarki.
+import { timed } from './perf'
 import { SvelteSet } from 'svelte/reactivity'
 import { CALCS, type CalcType } from './calcs'
 import type { Pt } from './core'
@@ -94,11 +95,20 @@ function read<T>(key: string): Partial<T> {
   }
 }
 
+/** Zapis projektu się nie udał z braku miejsca; komunikat pokazujemy raz, do udanego zapisu. */
+let quotaWarned = false
+
 function write(key: string, value: unknown) {
   try {
-    localStorage.setItem(key, JSON.stringify(value))
-  } catch {
-    // Tryb prywatny albo pełna pamięć: stan zostaje tylko w tej sesji.
+    timed(`zapis stanu (${key})`, () => localStorage.setItem(key, JSON.stringify(value)))
+    if (key === PROJECT_KEY) quotaWarned = false
+  } catch (e) {
+    // Tryb prywatny: stan zostaje tylko w tej sesji. Brak miejsca w dużym projekcie: mówimy o tym.
+    const quota = e instanceof DOMException && (e.name === 'QuotaExceededError' || e.code === 22)
+    if (quota && key === PROJECT_KEY && !quotaWarned) {
+      quotaWarned = true
+      notify('Projekt jest za duży, żeby przeglądarka go zapamiętała. Zapisz go do pliku (Ctrl+S).', 'error')
+    }
   }
 }
 
@@ -111,7 +121,50 @@ export const project = $state<Saved>({
   precision: { ...DEFAULT_PRECISION, ...saved.precision },
 })
 
-export function saveProject() {
+// Zapis projektu odroczony: po 400 ms bez zmian, najpóźniej 2 s po pierwszej niezapisanej
+// zmianie. W trakcie ciągłej pracy (wpisywanie, klikanie) nie ma więc pełnej serializacji.
+const SAVE_DELAY = 400
+const SAVE_MAX_WAIT = 2000
+let saveTimer: ReturnType<typeof setTimeout> | undefined
+let dirtySince = 0
+
+/** Odczytuje wszystkie pola (bez kopiowania), żeby efekt reagował na każdą zmianę. */
+function touch(v: unknown) {
+  if (v === null || typeof v !== 'object') return
+  if (Array.isArray(v)) for (const x of v) touch(x)
+  else for (const k in v) touch((v as Record<string, unknown>)[k])
+}
+
+/**
+ * Licznik zmian pól punktów. Śledzenie każdego pola 20 tys. punktów kosztuje prawie tyle co zapis,
+ * więc punkty śledzimy zgrubnie (lista i jej długość), a zmiany w miejscu zgłasza `pointsChanged()`.
+ */
+const pointsRev = $state({ n: 0 })
+export const pointsChanged = () => void pointsRev.n++
+
+/** Efekt: śledzi projekt i planuje zapis. */
+export function trackProject() {
+  touch(project.crs)
+  touch(project.precision)
+  touch(project.calcs)
+  touch(project.report)
+  void project.points.length
+  void pointsRev.n
+  scheduleProjectSave()
+}
+
+export function scheduleProjectSave() {
+  const now = Date.now()
+  if (!dirtySince) dirtySince = now
+  clearTimeout(saveTimer)
+  saveTimer = setTimeout(flushProjectSave, Math.min(SAVE_DELAY, Math.max(0, dirtySince + SAVE_MAX_WAIT - now)))
+}
+
+/** Zapisuje od razu, jeśli są niezapisane zmiany (zamknięcie strony, ukrycie karty). */
+export function flushProjectSave() {
+  if (!dirtySince) return
+  clearTimeout(saveTimer)
+  dirtySince = 0
   write(PROJECT_KEY, project)
 }
 
@@ -239,6 +292,7 @@ export function addPoints(points: Pt[]): number {
       replaced++
     }
   }
+  if (replaced) pointsChanged()
   return replaced
 }
 
@@ -278,6 +332,7 @@ export function renamePoint(from: string, to: string): boolean {
   const p = findPoint(from)
   if (!p) return false
   p.id = id
+  pointsChanged()
   if (selection.delete(from)) selection.add(id)
   return true
 }
