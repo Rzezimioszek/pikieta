@@ -283,7 +283,7 @@ Słownik pojęć interfejsu (te słowa i tylko w tym znaczeniu):
 
   | Pomiar | Przed | Po |
   |---|---|---|
-  | zmiana pola punktu (20 tys.) | 96 ms (prawie cały czas to zapis stanu, 95 ms) | ok. 1 ms; zapis 400 ms po ostatniej zmianie, najpóźniej po 2 s |
+  | zmiana pola punktu (20 tys.) | 96 ms (prawie cały czas to zapis stanu, 95 ms) | ok. 1 ms dla pól bez współrzędnych; zapis 400 ms po ostatniej zmianie, najpóźniej po 2 s (zmiana X/Y: zob. sprawdzenie desktopu niżej) |
   | zaznaczenie punktu (20 tys.) | 157 ms (przebudowa wszystkich punktów mapy) | ok. 1 ms |
   | podmiana całej listy (import, przeliczenie układu) | 481 ms | 254 ms |
   | wczytanie GML 206 MB w przeglądarce | 4,5 s (dekodowanie 0,38 s, parser 3,85 s, indeks 0,2 s) | bez zmian |
@@ -298,6 +298,21 @@ Słownik pojęć interfejsu (te słowa i tylko w tym znaczeniu):
   - dekodowanie pliku GML (UTF-8 albo Windows-1250, BOM zostaje) w rdzeniu (`decode_bytes`, `parse_bytes`), z własną tablicą Windows-1250 zamiast `encoding_rs`, które w WASM dokładało 128 kB gzip; aplikacja desktopowa korzysta z rdzenia;
   - przekazanie bajtów do WASM w przeglądarce sprawdzone i odrzucone: 88 MB wczytywało się 3,2–6 s zamiast 2,2 s (inny układ pamięci alokatora WASM), więc przeglądarka zostaje przy napisie;
   - procedura pomiaru: `localStorage['pikieta.debug'] = '1'`, przeładowanie; w konsoli `pikieta.project`, `pikieta.selection`, `pikieta.addPoints`, `pikieta.pointsChanged`, `pikieta.addLayer`; czasy wczytania GML z podziałem na etapy i pamięcią WASM, czasy zapisu i edycji wypisywane w konsoli.
+- sprawdzenie aplikacji desktopowej (29.11.2026): `tauri build --no-bundle`, osobna instancja z portem debugowania WebView2 (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=…`), dane aplikacji (`%LOCALAPPDATA%\org.pikieta.pikieta`) skopiowane przed testami i przywrócone po nich. WebView2 158, 4 warstwy GML użytkownika (127, 73, 109 i 109 tys. obiektów) i 20 tys. punktów.
+
+  | Pomiar | Przed | Po |
+  |---|---|---|
+  | przeliczenie warstwy GML przy wczytaniu | 2 razy na warstwę (wczytanie i efekt zmiany układu naraz), ok. 0,9 s każde | raz, 0,3–0,45 s |
+  | komendy GML w Rust | synchroniczne, czyli w wątku głównym okna; jedna blokada na wszystkie dokumenty | w puli wątków, blokada na dokument; najdłuższy brak odpowiedzi okna przy starcie z 4 warstwami 67 ms (`SendMessageTimeout`); odczyt atrybutów innego dokumentu w trakcie przeliczania 11 ms |
+  | zamknięcie dokumentu GML | zwolnienie pamięci w wątku głównym | w tle; pamięć procesu po zamknięciu wszystkich dokumentów wraca do 33 MB |
+  | zmiana X/Y punktu (20 tys.), aktualizacja mapy | 127–144 ms (budowa wszystkich obiektów od nowa) | 41–50 ms (przesuwany tylko zmieniony punkt) |
+  | rysowanie klatki mapy z 20 tys. podpisanych punktów w widoku | ok. 125 ms (połowa to rozmieszczanie podpisów, `declutter`) | bez zmian, do decyzji |
+
+  - zapis przy zamknięciu okna działa: zmiana układu i od razu zamknięcie okna (`CloseMainWindow`), po ponownym uruchomieniu zmiana jest zapisana;
+  - wczytanie GML 206 MB: 3,7 s (sam rdzeń poza aplikacją 3,6 s, w przeglądarce 4,5 s); pierwsze otwarcie po zimnym odczycie z dysku 6,2 s; indeks 20 MB, `JSON.parse` 63 ms;
+  - komendy GML: tabela działek (9899 wierszy) 0,58 s, zmiana atrybutu i odczyt, zapis do pliku 0,8 s, odrzucenie rozszerzenia innego niż .gml/.xml, błąd dla nieistniejącego dokumentu;
+  - pamięć: ok. 1,1 GB na wczytany plik 206 MB (ok. 5,4 × rozmiar pliku), 4 warstwy użytkownika razem 2,8 GB;
+  - nie sprawdzono: okien wyboru plików (natywne okna systemu), instalatora (`bundle`).
 - informacje o obiektach (27.11.2026): kliknięcie na mapie pyta wszystkie widoczne nakładki: WMS przez GetFeatureInfo (JSON, GML, tekst albo HTML; bez CORS odpowiedź HTML w ramce, np. KIEG), WFS i OGC API z obiektów na mapie, a przy małej skali przez GetFeature w małym obszarze wokół kliknięcia. Wynik w panelu po prawej z tabelą atrybutów, znalezione obiekty obrysowane na mapie.
 - do zrobienia przy warstwach: GetFeatureInfo dla WMTS, OGC API Tiles i Maps, warstwy zapisywane w pliku projektu, przeciąganie zamiast strzałek, usługi bez CORS w wersji desktop (wtyczka HTTP Tauri).
 

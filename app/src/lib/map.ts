@@ -324,16 +324,35 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
     },
     orderGml: (ids) => gmlLayers.order(ids),
     setPoints(points) {
-      pointSource.clear(true)
-      pointSource.addFeatures(
-        points.map((p) => {
-          const f = new Feature(new Point(toOl(p)))
-          f.setId(p.id)
-          f.set('pid', p.id, true)
-          f.set('selected', selectedPoints.has(p.id), true)
-          return f
-        }),
-      )
+      // Zmiana jednego punktu nie odbudowuje 20 tys. obiektów mapy: istniejące zostają,
+      // przesuwane są tylko te o nowych współrzędnych, a usuwane i dodawane te, których ubyło lub przybyło.
+      const ids = new Set(points.map((p) => p.id))
+      const gone = pointSource.getFeatures().filter((f) => !ids.has(f.getId() as string))
+      const fresh = (p: MapPoint) => {
+        const f = new Feature(new Point(toOl(p)))
+        f.setId(p.id)
+        f.set('pid', p.id, true)
+        f.set('selected', selectedPoints.has(p.id), true)
+        return f
+      }
+      if (gone.length > 1000) {
+        // Wymiana dużej części listy (np. inny projekt): szybciej zbudować źródło od nowa.
+        pointSource.clear(true)
+        pointSource.addFeatures(points.map(fresh))
+        return
+      }
+      if (gone.length) pointSource.removeFeatures(gone)
+      const added: Feature[] = []
+      for (const p of points) {
+        const f = pointSource.getFeatureById(p.id) as Feature<Point> | null
+        if (!f) added.push(fresh(p))
+        else {
+          const g = f.getGeometry()!
+          const [e, n] = g.getCoordinates()
+          if (e !== p.y || n !== p.x) g.setCoordinates(toOl(p))
+        }
+      }
+      if (added.length) pointSource.addFeatures(added)
     },
     setSelection(ids) {
       for (const id of selectedPoints) if (!ids.has(id)) pointSource.getFeatureById(id)?.set('selected', false)

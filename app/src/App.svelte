@@ -15,7 +15,7 @@
   import ViewSwitch from './lib/ViewSwitch.svelte'
   import { coreReady, epsgOf, toGeodetic, transformXY, type XY } from './lib/core'
   import { openProjectFile, saveProjectFile } from './lib/files.svelte'
-  import { perfEnabled, untilFrame } from './lib/perf'
+  import { perfEnabled, timed, untilFrame } from './lib/perf'
   import {
     addLayer,
     featureKey,
@@ -208,7 +208,7 @@
     window.addEventListener('pointerup', () => window.removeEventListener('pointermove', move), { once: true })
   }
 
-  $effect(() => handle?.setPoints(project.points))
+  $effect(() => void timed('mapa: punkty', () => handle?.setPoints(project.points)))
   // Zaznaczenie osobno: zmienia wygląd kilku punktów zamiast budować wszystkie od nowa.
   $effect(() => handle?.setSelection(new Set(selection)))
   $effect(() => handle?.setSketch(ui.active?.kind === 'calc' ? sketch : { paths: [] }))

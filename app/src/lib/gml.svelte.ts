@@ -61,6 +61,8 @@ export class GmlLayer {
   /** Teksty kartograficzne (PrezentacjaGraficzna) w układzie mapy. */
   texts: CartoText[] = []
   renderedEpsg = 0
+  /** Trwające przeliczenie (dokument i układ): drugie wywołanie czeka na nie zamiast liczyć od nowa. */
+  rendering: { doc: string; epsg: number; done: Promise<void> } | null = null
   /** Przybliżyć mapę do warstwy po pierwszym narysowaniu (świeżo wczytana). */
   zoomOnLoad = false
 
@@ -274,13 +276,26 @@ export async function render(layer: GmlLayer) {
   if (layer.status !== 'ready' || layer.released || !layer.doc) return
   const epsg = epsgOf(project.crs)
   if (layer.decoded && layer.renderedEpsg === epsg) return
-  const t0 = performance.now()
-  const [buf, texts] = await Promise.all([engine.render(layer.doc, epsg), engine.texts(layer.doc, epsg)])
-  note('bufor geometrii i teksty (silnik)', t0)
-  layer.decoded = decode(buf)
-  layer.texts = texts
-  layer.renderedEpsg = epsg
-  layer.geomRev++
+  const doc = layer.doc
+  // Wczytanie i efekt zmiany układu wołają to naraz, gdy warstwa staje się gotowa.
+  if (layer.rendering?.doc === doc && layer.rendering.epsg === epsg) return layer.rendering.done
+  const done = (async () => {
+    const t0 = performance.now()
+    const [buf, texts] = await Promise.all([engine.render(doc, epsg), engine.texts(doc, epsg)])
+    note('bufor geometrii i teksty (silnik)', t0)
+    // W międzyczasie warstwę zwolniono, wczytano ponownie albo zmieniono układ.
+    if (layer.doc !== doc || epsgOf(project.crs) !== epsg) return
+    layer.decoded = decode(buf)
+    layer.texts = texts
+    layer.renderedEpsg = epsg
+    layer.geomRev++
+  })()
+  layer.rendering = { doc, epsg, done }
+  try {
+    await done
+  } finally {
+    if (layer.rendering?.done === done) layer.rendering = null
+  }
 }
 
 const newId = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
