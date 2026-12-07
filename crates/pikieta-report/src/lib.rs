@@ -6,6 +6,9 @@
 use serde::{Deserialize, Serialize};
 use std::fmt::Write;
 
+mod drawing;
+pub use drawing::{DrawPoint, Drawing};
+
 /// Cały raport.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -33,6 +36,9 @@ pub struct Entry {
     pub notes: Vec<String>,
     /// Wpisy z wcześniejszych wersji, zapisane jako gotowe wiersze tekstu.
     pub lines: Vec<String>,
+    /// Szkic obliczenia; w tekście pomijany, w HTML rysowany jako SVG.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub drawing: Option<Drawing>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -150,6 +156,9 @@ pub fn to_text(r: &Report) -> String {
         for n in &e.notes {
             let _ = writeln!(out, "{ind}{n}");
         }
+        if e.drawing.as_ref().is_some_and(|d| !d.is_empty()) {
+            let _ = writeln!(out, "{ind}(rysunek w raporcie HTML i PDF)");
+        }
     }
     out
 }
@@ -199,6 +208,9 @@ th{background:#eee;font-weight:600}\
 td.r,th.r{text-align:right}\
 pre{margin:0 0 8px;font:9.5pt/1.45 ui-monospace,Consolas,monospace;white-space:pre-wrap}\
 p.note{margin:2px 0;color:#555}\
+figure{margin:6px 0 4px;break-inside:avoid}\
+figure svg{display:block;max-width:100%;height:auto}\
+figcaption{margin-top:3px;font-size:8.5pt;color:#555}\
 footer{margin-top:24px;border-top:1px solid #bbb;padding-top:6px;font-size:8.5pt;color:#666}";
 
 /// Raport jako samodzielny dokument HTML, przygotowany do druku na A4.
@@ -242,6 +254,14 @@ pub fn to_html(r: &Report, generator: &str) -> String {
         pairs_html(&e.results, "results", &mut out);
         for n in &e.notes {
             let _ = write!(out, "<p class=\"note\">{}</p>", esc(n));
+        }
+        if let Some(d) = e.drawing.as_ref().filter(|d| !d.is_empty()) {
+            let _ = write!(
+                out,
+                "<figure>{}<figcaption>{}</figcaption></figure>",
+                d.to_svg(),
+                esc(&d.caption())
+            );
         }
         out.push_str("</section>");
     }
@@ -318,6 +338,33 @@ Współrzędne w metrach.
         assert!(h.contains("<dd>10000.00 m²</dd>"));
         assert!(h.ends_with("<footer>Pikieta 0.1.0</footer></body></html>"));
         assert!(!h.contains("<1-2-3>"));
+    }
+
+    #[test]
+    fn drawing_in_html_not_in_text() {
+        let mut r = sample();
+        r.entries[0].drawing = Some(Drawing {
+            paths: vec![vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]]],
+            closed: true,
+            points: vec![DrawPoint {
+                x: 10.0,
+                y: 10.0,
+                label: "3".into(),
+                result: false,
+            }],
+            crs: "PL-2000 strefa 7".into(),
+        });
+        let h = to_html(&r, "Pikieta");
+        assert!(h.contains("<figure><svg class=\"drawing\""));
+        assert!(h.contains("<figcaption>Rysunek w skali 1:"));
+        let t = to_text(&r);
+        assert!(t.contains("(rysunek w raporcie HTML i PDF)"));
+        assert!(!t.contains("<svg"));
+        // Pusty szkic niczego nie dodaje.
+        r.entries[0].drawing = Some(Drawing::default());
+        assert!(!to_html(&r, "Pikieta").contains("<figure>"));
+        let json = serde_json::to_string(&sample()).unwrap();
+        assert!(!json.contains("drawing"));
     }
 
     #[test]

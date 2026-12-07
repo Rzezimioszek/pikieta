@@ -316,7 +316,9 @@ Słownik pojęć interfejsu (te słowa i tylko w tym znaczeniu):
 - informacje o obiektach (27.11.2026): kliknięcie na mapie pyta wszystkie widoczne nakładki: WMS przez GetFeatureInfo (JSON, GML, tekst albo HTML; bez CORS odpowiedź HTML w ramce, np. KIEG), WFS i OGC API z obiektów na mapie, a przy małej skali przez GetFeature w małym obszarze wokół kliknięcia. Wynik w panelu po prawej z tabelą atrybutów, znalezione obiekty obrysowane na mapie.
 - do zrobienia przy warstwach: GetFeatureInfo dla WMTS, OGC API Tiles i Maps, warstwy zapisywane w pliku projektu, przeciąganie zamiast strzałek, usługi bez CORS w wersji desktop (wtyczka HTTP Tauri).
 
-Następne według briefu: „Zapisz wynik”, wklejanie obserwacji w tachimetrii, rysunek w raporcie.
+- rysunek w raporcie (07.12.2026, B2 z `concepts_brief.md`): „Zapisz w raporcie” dołącza szkic otwartego obliczenia (łamane, wielobok, punkty wyznaczone) we współrzędnych projektu, wierzchołki opisane numerami punktów projektu o tych samych współrzędnych; `pikieta-report` rysuje go w HTML i PDF jako SVG w milimetrach: szerokość 170 mm, wysokość 60–120 mm, skala z szeregu 1:100, 1:200, 1:250, 1:500, 1:1000… dobrana do zasięgu, strzałka północy siatki, podziałka, punkty wyznaczone na czerwono, podpis ze skalą i układem; w TXT tylko adnotacja. Bez podkładu z usług (CORS). Do decyzji: wyłączenie rysunku dla pojedynczej pozycji, rozsuwanie nachodzących opisów.
+
+Następne według briefu: „Zapisz wynik”, wklejanie obserwacji w tachimetrii.
 
 ## Eksport wyników (wątek na później)
 

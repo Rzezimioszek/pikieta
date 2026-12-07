@@ -3,7 +3,7 @@ import { timed } from './perf'
 import { SvelteSet } from 'svelte/reactivity'
 import { CALCS, type CalcType } from './calcs'
 import type { Pt } from './core'
-import type { BasemapId } from './map'
+import type { BasemapId, Sketch } from './map'
 import { findService, type WmsService } from './services'
 
 /** Pozycja raportu; układ odpowiada `pikieta_report::Entry`. */
@@ -15,6 +15,16 @@ export interface ReportEntry {
   notes?: string[]
   /** Wpisy z wcześniejszych wersji. */
   lines?: string[]
+  /** Szkic obliczenia z chwili zapisu; układ odpowiada `pikieta_report::Drawing`. */
+  drawing?: ReportDrawing
+}
+
+/** Rysunek w raporcie: współrzędne `[x, y]` w układzie projektu z chwili zapisu. */
+export interface ReportDrawing {
+  paths: [number, number][][]
+  closed: boolean
+  points: { x: number; y: number; label: string; result: boolean }[]
+  crs: string
 }
 
 export interface Precision {
@@ -399,8 +409,44 @@ export function showReport() {
   show({ kind: 'report' })
 }
 
+/** Szkic otwartego obliczenia, dołączany do pozycji raportu przy zapisie. */
+let reportSketch: { sketch: Sketch; crs: string } | null = null
+
+export function setReportSketch(sketch: Sketch, crs: string) {
+  reportSketch = { sketch, crs }
+}
+
+const mm = (v: number) => Math.round(v * 1000) / 1000
+
+/** Szkic jako rysunek raportu. Wierzchołki opisane numerami punktów projektu o tych samych współrzędnych. */
+function sketchDrawing(): ReportDrawing | undefined {
+  if (!reportSketch) return undefined
+  const { sketch, crs } = reportSketch
+  const key = (p: { x: number; y: number }) => `${mm(p.x)} ${mm(p.y)}`
+  const points = new Map<string, ReportDrawing['points'][number]>()
+  for (const r of sketch.results ?? []) {
+    points.set(key(r), { x: mm(r.x), y: mm(r.y), label: r.label ?? '', result: true })
+  }
+  const vertices = sketch.paths.flat().filter((c) => !points.has(key(c)))
+  if (vertices.length) {
+    const ids = new Map(project.points.map((p) => [key(p), p.id]))
+    for (const c of vertices) {
+      const k = key(c)
+      if (!points.has(k)) points.set(k, { x: mm(c.x), y: mm(c.y), label: ids.get(k) ?? '', result: false })
+    }
+  }
+  if (points.size === 0) return undefined
+  return {
+    paths: sketch.paths.map((path) => path.map((c): [number, number] => [mm(c.x), mm(c.y)])),
+    closed: !!sketch.closed,
+    points: [...points.values()],
+    crs,
+  }
+}
+
 export function addReport(entry: ReportEntry) {
-  project.report.push(entry)
+  const drawing = entry.drawing ?? sketchDrawing()
+  project.report.push(drawing ? { ...entry, drawing } : entry)
   notify(`Zapisano w raporcie jako pozycję ${project.report.length}.`)
 }
 

@@ -43,6 +43,7 @@
     trackProject,
     saveUi,
     selection,
+    setReportSketch,
     toasts,
     ui,
   } from './lib/project.svelte'
@@ -378,7 +379,10 @@
             ready={!!coreVersion}
             {epsg}
             {crsLabel}
-            onsketch={(s) => (sketch = s)}
+            onsketch={(s) => {
+              sketch = s
+              setReportSketch(s, crsLabel)
+            }}
             onzoomgml={zoomToGml}
             onfocusgml={focusGml}
             onzoom={zoomTo}

@@ -62,6 +62,7 @@ Przegląd siedmiu recenzentów (Goldfish) w kodzie potwierdza problem nawigacji.
 - **Uwaga na zapis:** projekt leży w localStorage, a nieudany zapis jest dziś cichy. Duże rysunki albo zdjęcia mogą przepaść bez komunikatu.
 - To największy pojedynczy element i trzeba go zaplanować jako osobną funkcję.
 - **Decyzja autora:** rysunek w raporcie wchodzi w zakres tej pracy.
+- **Stan (07.12.2026): zrobione.** Szkic zapisywany z pozycją raportu, SVG w skali z północą, podziałką i opisami (PLAN.md, „Łatwość obsługi”).
 
 **B3. Zadanie testowe (a) „od wczytania punktów” jest dla tachimetrii niedookreślone.**
 
