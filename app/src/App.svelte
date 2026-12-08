@@ -31,6 +31,7 @@
   import { identify, layerStatus, serviceOf } from './lib/layers.svelte'
   import { CRS_LIST, createMap, type MapHandle, type OverlaySpec, type Sketch } from './lib/map'
   import { currentPortal, openExternal, pin, portalUrl, type PinPick } from './lib/portals.svelte'
+  import { setViewSource } from './lib/gugik.svelte'
   import {
     addPoints,
     env,
@@ -306,6 +307,7 @@
       onLayerStatus: (id, st) => (layerStatus[id] = st),
     })
     handle = h
+    setViewSource(() => h.viewExtent())
     if (project.points.length) setTimeout(() => h.zoomTo(project.points))
 
     return () => {

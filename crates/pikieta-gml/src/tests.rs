@@ -467,3 +467,36 @@ fn windows_1250_table_matches_polish_letters() {
     let bytes = b"\xB9\xE6\xEA\xB3\xF1\xF3\x9C\x9F\xBF\xA5\xC6\xCA\xA3\xD1\xD3\x8C\x8F\xAF";
     assert_eq!(decode_bytes(bytes), "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ");
 }
+
+#[test]
+fn gugik_aggregate_wfs_gets_egib_styles() {
+    let xml = r#"<?xml version='1.0' encoding="UTF-8" ?>
+<wfs:FeatureCollection xmlns:ms="http://mapserver.gis.umn.edu/mapserver" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:wfs="http://www.opengis.net/wfs/2.0" numberMatched="2" numberReturned="2">
+    <wfs:member>
+      <ms:dzialki gml:id="dzialki.1">
+        <ms:geom><gml:Polygon gml:id="p1" srsName="urn:ogc:def:crs:EPSG::2180"><gml:exterior><gml:LinearRing>
+          <gml:posList srsDimension="2">0 0 0 10 10 10 10 0 0 0</gml:posList>
+        </gml:LinearRing></gml:exterior></gml:Polygon></ms:geom>
+        <ms:ID_DZIALKI>120907_4.0001.3740/1</ms:ID_DZIALKI>
+        <ms:NUMER_DZIALKI>3740/1</ms:NUMER_DZIALKI>
+      </ms:dzialki>
+    </wfs:member>
+    <wfs:member>
+      <ms:budynki gml:id="budynki.1">
+        <ms:geom><gml:Polygon gml:id="p2" srsName="urn:ogc:def:crs:EPSG::2180"><gml:exterior><gml:LinearRing>
+          <gml:posList srsDimension="2">1 1 1 5 5 5 5 1 1 1</gml:posList>
+        </gml:LinearRing></gml:exterior></gml:Polygon></ms:geom>
+        <ms:ID_BUDYNKU>120907_4.0001.2449_BUD</ms:ID_BUDYNKU>
+        <ms:RODZAJ>m</ms:RODZAJ>
+        <ms:KONDYGNACJE_NADZIEMNE>3</ms:KONDYGNACJE_NADZIEMNE>
+        <ms:KONDYGNACJE_PODZIEMNE></ms:KONDYGNACJE_PODZIEMNE>
+      </ms:budynki>
+    </wfs:member>
+</wfs:FeatureCollection>"#;
+    let d = GmlDocument::parse(xml).unwrap();
+    let dz = d.features.iter().find(|f| f.class == "dzialki").unwrap();
+    assert_eq!((dz.code.as_str(), dz.label.as_str()), ("EGDE", "3740/1"));
+    let bu = d.features.iter().find(|f| f.class == "budynki").unwrap();
+    assert_eq!((bu.code.as_str(), bu.label.as_str()), ("EGBU", "m3"));
+    assert_eq!(d.to_xml(), xml);
+}

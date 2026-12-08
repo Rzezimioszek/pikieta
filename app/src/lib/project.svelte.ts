@@ -71,6 +71,7 @@ export type ActiveDoc =
   | { kind: 'report' }
   | { kind: 'gml'; id: string }
   | { kind: 'net' }
+  | { kind: 'download' }
   | null
 
 interface Ui {
@@ -416,6 +417,10 @@ export function showReport() {
 
 export function showNetLog() {
   show({ kind: 'net' })
+}
+
+export function showDownload() {
+  show({ kind: 'download' })
 }
 
 /** Szkic otwartego obliczenia, dołączany do pozycji raportu przy zapisie. */

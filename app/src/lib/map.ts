@@ -99,6 +99,8 @@ export interface MapHandle {
    * w tym czasie przeciąganie nie przesuwa mapy. `null` wyłącza narzędzie.
    */
   setPinTool(onPick: ((pick: PinPick) => void) | null): void
+  /** Zasięg widoku `[minE, minN, maxE, maxN]` i układ mapy. */
+  viewExtent(): { extent: number[]; crs: string }
   identify(p: GeoPoint, onItem: (item: IdentifyItem) => void): number
   clearIdentify(): void
   destroy(): void
@@ -413,6 +415,9 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
       if (!ext) return
       const view = map.getView()
       view.fit(ext, { padding: [60, 60, 60, 60], maxZoom: view.getZoomForResolution(0.1), duration: 300 })
+    },
+    viewExtent() {
+      return { extent: map.getView().calculateExtent(map.getSize()), crs: crsNow() }
     },
     setPinTool(onPick) {
       if (pinTool) map.removeInteraction(pinTool)

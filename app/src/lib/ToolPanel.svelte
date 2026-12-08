@@ -4,6 +4,7 @@
   import Icon from './Icon.svelte'
   import ReportView from './ReportView.svelte'
   import NetView from './NetView.svelte'
+  import DownloadView from './DownloadView.svelte'
   import { netLog } from './net.svelte'
   import StartSteps from './StartSteps.svelte'
   import GmlView from './GmlView.svelte'
@@ -114,6 +115,8 @@
         ? 'Raport obliczeń'
         : ui.active?.kind === 'net'
           ? 'Debuger usług'
+          : ui.active?.kind === 'download'
+            ? 'Pobierz dane GUGiK'
           : gmlLayer
             ? gmlLayer.name
             : 'Nowe obliczenie'}
@@ -158,6 +161,12 @@
         <strong class="title">Debuger usług</strong>
         <span class="sub">Zapytania do usług sieciowych{netLog.errors ? ` · błędy: ${netLog.errors}` : ''}</span>
       </div>
+    {:else if ui.active?.kind === 'download'}
+      <span class="ic"><Icon name="download" size={20} /></span>
+      <div class="titles">
+        <strong class="title">Pobierz dane GUGiK</strong>
+        <span class="sub">Usługi zbiorcze WFS: EGiB, RCN, PRG</span>
+      </div>
     {:else if gmlLayer}
       <span class="ic"><Icon name="layers" size={20} /></span>
       <div class="titles">
@@ -179,7 +188,7 @@
         <button class="close" title="Zamknij (zostaje w historii)" onclick={() => closeCalc(session.id)}>
           <Icon name="x" />
         </button>
-      {:else if ui.active?.kind === 'report' || ui.active?.kind === 'net' || gmlLayer}
+      {:else if ui.active?.kind === 'report' || ui.active?.kind === 'net' || ui.active?.kind === 'download' || gmlLayer}
         <button class="close" title="Zamknij" onclick={() => (ui.active = null)}><Icon name="x" /></button>
       {/if}
     </div>
@@ -196,6 +205,8 @@
       <ReportView {crsLabel} />
     {:else if ui.active?.kind === 'net'}
       <NetView />
+    {:else if ui.active?.kind === 'download'}
+      <DownloadView />
     {:else if gmlLayer}
       {#key gmlLayer.id}<GmlView layer={gmlLayer} onzoom={onzoomgml} onfocus={onfocusgml} />{/key}
     {:else}

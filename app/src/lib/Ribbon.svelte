@@ -24,6 +24,7 @@
     project,
     recentTypes,
     selection,
+    showDownload,
     showNetLog,
     showReport,
     startCalc,
@@ -324,6 +325,17 @@
             })}
           </div>
           <span class="cap">Dodaj usługę</span>
+        </div>
+        <div class="group">
+          <div class="btns">
+            {@render big('download', 'Pobierz dane', showDownload, {
+              on: ui.active?.kind === 'download',
+              title: nativeHttp
+                ? 'Działki, budynki, transakcje RCN i granice PRG z usług zbiorczych GUGiK do pliku GML'
+                : 'Pobieranie z usług GUGiK działa tylko w aplikacji na komputer (brak CORS)',
+            })}
+          </div>
+          <span class="cap">GUGiK</span>
         </div>
         <div class="group">
           <div class="btns">

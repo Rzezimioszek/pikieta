@@ -753,6 +753,21 @@ fn describe(class: &str, el: &Element) -> Described {
                 kst
             }
         }
+        // Usługa zbiorcza EGiB GUGiK (WFS `ms:dzialki`, `ms:budynki`): opisy jak w EGiB.
+        "dzialki" if !t("NUMER_DZIALKI").is_empty() => t("NUMER_DZIALKI"),
+        "budynki" if !t("ID_BUDYNKU").is_empty() => {
+            let above = t("KONDYGNACJE_NADZIEMNE").parse::<i64>().unwrap_or(0);
+            let below = t("KONDYGNACJE_PODZIEMNE").parse::<i64>().unwrap_or(0);
+            let kst = t("RODZAJ");
+            if above == 0 && below > 0 {
+                variant |= VARIANT_UNDERGROUND;
+                format!("{kst}-{below}")
+            } else if above > 0 {
+                format!("{kst}{above}")
+            } else {
+                kst
+            }
+        }
         // Pikiety BDOT500 opisane wysokością.
         "OT_Rzedna" => t("rzedna"),
         "EGB_KonturUzytkuGruntowego" => t("OFU"),
@@ -865,6 +880,9 @@ fn symbol_code(class: &str, t: &dyn Fn(&str) -> String) -> String {
         "EGB_KonturUzytkuGruntowego" => "EGUG".into(),
         "EGB_KonturKlasyfikacyjny" => "EGKK".into(),
         "EGB_Budynek" => "EGBU".into(),
+        // Usługa zbiorcza EGiB GUGiK; RCN ma warstwy o tych samych nazwach, ale bez tych atrybutów.
+        "dzialki" if !t("ID_DZIALKI").is_empty() => "EGDE".into(),
+        "budynki" if !t("ID_BUDYNKU").is_empty() => "EGBU".into(),
         "OT_BudynekNiewykazanyWEGIB" => if t("status") == "b" { "OTBB" } else { "OTBU" }.into(),
         "EGB_BlokBudynku" => sub("EGB", "rodzajBloku"),
         "EGB_ObiektTrwaleZwiazanyZBudynkiem" => sub("EGB", "rodzajObiektuZwiazanegoZBudynkiem"),

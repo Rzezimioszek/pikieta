@@ -1,0 +1,294 @@
+// „Pobierz dane GUGiK” (jak wtyczka QGIS „Pobierz dane GUGiK”): obiekty z usług zbiorczych WFS
+// GUGiK dla jednostki (TERYT), widoku mapy albo listy identyfikatorów. Strony odpowiedzi łączone
+// w jeden plik GML 3.2, zapisywany na dysk i wczytywany jako warstwa.
+//
+// Usługi poza RCN nie wysyłają nagłówków CORS, więc działają tylko w aplikacji desktopowej
+// i na Androidzie (zapytania wysyła Rust, `net.svelte.ts`); granice PRG (jednostki) także.
+import { transformExtent } from 'ol/proj'
+import { nativeHttp, request, serviceException } from './net.svelte'
+
+export { nativeHttp }
+
+const EGIB = 'https://mapy.geoportal.gov.pl/wss/service/PZGIK/EGIB/WFS/UslugaZbiorcza'
+const RCN = 'https://mapy.geoportal.gov.pl/wss/service/rcn'
+const PRG = 'https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WFS/AdministrativeBoundaries'
+
+export interface Dataset {
+  id: string
+  label: string
+  group: string
+  url: string
+  /** Nazwa warstwy WFS (TYPENAMES). */
+  layer: string
+  /** Pole geometrii w filtrach przestrzennych. */
+  geom: string
+  /** Pole identyfikatora: lista identyfikatorów i zawężenie do jednostki (TERYT na początku identyfikatora). */
+  idField?: string
+  /** Usługa wysyła nagłówki CORS, więc działa też w przeglądarce. */
+  cors?: boolean
+  /**
+   * Pole do SORTBY. Bez stałej kolejności serwer MapServer dzieli wyniki na strony niestabilnie:
+   * te same obiekty trafiają na dwie strony, a inne nie trafiają na żadną.
+   */
+  sort: string
+}
+
+export const DATASETS: Dataset[] = [
+  { id: 'egib-dz', label: 'Działki', group: 'EGiB (usługa zbiorcza)', url: EGIB, layer: 'ms:dzialki', geom: 'geom', idField: 'id_dzialki', sort: 'ID_DZIALKI' },
+  { id: 'egib-bu', label: 'Budynki', group: 'EGiB (usługa zbiorcza)', url: EGIB, layer: 'ms:budynki', geom: 'geom', idField: 'id_budynku', sort: 'ID_BUDYNKU' },
+  { id: 'rcn-dz', label: 'Transakcje: działki', group: 'Rejestr cen nieruchomości (RCN)', url: RCN, layer: 'ms:dzialki', geom: 'GEOMETRIA', cors: true, sort: 'gid' },
+  { id: 'rcn-bu', label: 'Transakcje: budynki', group: 'Rejestr cen nieruchomości (RCN)', url: RCN, layer: 'ms:budynki', geom: 'GEOMETRIA', cors: true, sort: 'gid' },
+  { id: 'rcn-lo', label: 'Transakcje: lokale', group: 'Rejestr cen nieruchomości (RCN)', url: RCN, layer: 'ms:lokale', geom: 'GEOMETRIA', cors: true, sort: 'gid' },
+  { id: 'prg-a01', label: 'Granice województw', group: 'Państwowy rejestr granic (PRG)', url: PRG, layer: 'ms:A01_Granice_wojewodztw', geom: 'msGeometry', sort: 'JPT_KOD_JE' },
+  { id: 'prg-a02', label: 'Granice powiatów', group: 'Państwowy rejestr granic (PRG)', url: PRG, layer: 'ms:A02_Granice_powiatow', geom: 'msGeometry', sort: 'JPT_KOD_JE' },
+  { id: 'prg-a03', label: 'Granice gmin', group: 'Państwowy rejestr granic (PRG)', url: PRG, layer: 'ms:A03_Granice_gmin', geom: 'msGeometry', sort: 'JPT_KOD_JE' },
+  { id: 'prg-a05', label: 'Granice jednostek ewidencyjnych', group: 'Państwowy rejestr granic (PRG)', url: PRG, layer: 'ms:A05_Granice_jednostek_ewidencyjnych', geom: 'msGeometry', sort: 'JPT_KOD_JE' },
+  { id: 'prg-a06', label: 'Granice obrębów ewidencyjnych', group: 'Państwowy rejestr granic (PRG)', url: PRG, layer: 'ms:A06_Granice_obrebow_ewidencyjnych', geom: 'msGeometry', sort: 'JPT_KOD_JE' },
+]
+
+/** Prostokąt w EPSG:2180 w kolejności osi układu: [minN, minE, maxN, maxE]. */
+export type Bbox2180 = [number, number, number, number]
+
+const FES = 'xmlns:fes="http://www.opengis.net/fes/2.0"'
+const GML = 'xmlns:gml="http://www.opengis.net/gml/3.2"'
+
+const xmlEsc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+const r2 = (v: number) => (Math.round(v * 100) / 100).toFixed(2)
+
+function bboxCond(geom: string, b: Bbox2180): string {
+  return (
+    `<fes:BBOX><fes:ValueReference>${geom}</fes:ValueReference>` +
+    `<gml:Envelope srsName="EPSG:2180"><gml:lowerCorner>${r2(b[0])} ${r2(b[1])}</gml:lowerCorner>` +
+    `<gml:upperCorner>${r2(b[2])} ${r2(b[3])}</gml:upperCorner></gml:Envelope></fes:BBOX>`
+  )
+}
+
+function idCond(field: string, id: string): string {
+  const v = xmlEsc(id.trim())
+  return /[*?]/.test(v)
+    ? `<fes:PropertyIsLike wildCard="*" singleChar="?" escape="\\"><fes:ValueReference>${field}</fes:ValueReference><fes:Literal>${v}</fes:Literal></fes:PropertyIsLike>`
+    : `<fes:PropertyIsEqualTo><fes:ValueReference>${field}</fes:ValueReference><fes:Literal>${v}</fes:Literal></fes:PropertyIsEqualTo>`
+}
+
+const filter = (conds: string[]) =>
+  `<fes:Filter ${FES} ${GML}>${conds.length > 1 ? `<fes:And>${conds.join('')}</fes:And>` : conds[0]}</fes:Filter>`
+
+/** Widok mapy (OpenLayers `[minE, minN, maxE, maxN]` w układzie mapy) jako prostokąt w EPSG:2180. */
+export function viewBbox(extent: number[], crs: string): Bbox2180 {
+  const [minE, minN, maxE, maxN] = transformExtent(extent, crs, 'EPSG:2180')
+  return [minN, minE, maxN, maxE]
+}
+
+/** Pole prostokąta w km². */
+export const bboxArea = (b: Bbox2180) => ((b[2] - b[0]) * (b[3] - b[1])) / 1e6
+
+// --- Jednostki (TERYT) ---
+
+export interface Unit {
+  teryt: string
+  kind: string
+  name: string
+  bbox: Bbox2180
+}
+
+/** Warstwa PRG i wartość JPT_KOD_JE dla kodu TERYT (jak we wtyczce). */
+function unitQuery(teryt: string): { layer: string; kind: string; code: string } | null {
+  const t = teryt.trim()
+  if (/^\d{2}$/.test(t)) return { layer: 'ms:A01_Granice_wojewodztw', kind: 'województwo', code: t }
+  if (/^\d{4}$/.test(t)) return { layer: 'ms:A02_Granice_powiatow', kind: 'powiat', code: t }
+  if (/^\d{6}_\d$/.test(t)) return { layer: 'ms:A05_Granice_jednostek_ewidencyjnych', kind: 'jednostka ewidencyjna', code: t }
+  if (/^\d{7}$/.test(t)) return { layer: 'ms:A03_Granice_gmin', kind: 'gmina', code: t }
+  if (/^\d{6}_\d\.\d{4}$/.test(t)) return { layer: 'ms:A06_Granice_obrebow_ewidencyjnych', kind: 'obręb', code: t }
+  return null
+}
+
+export const TERYT_HINT =
+  'Województwo 12, powiat 1209, gmina 1209074, jednostka ewidencyjna 120907_4, obręb 120907_4.0001'
+
+/** Granica jednostki z PRG: nazwa i prostokąt otaczający. */
+export async function findUnit(teryt: string, signal?: AbortSignal): Promise<Unit> {
+  const q = unitQuery(teryt)
+  if (!q) throw new Error(`Nieznany format kodu TERYT. Przykłady: ${TERYT_HINT}.`)
+  const f =
+    `<fes:Filter ${FES} xmlns:ms="http://mapserver.gis.umn.edu/mapserver"><fes:PropertyIsEqualTo>` +
+    `<fes:ValueReference>ms:JPT_KOD_JE</fes:ValueReference><fes:Literal>${xmlEsc(q.code)}</fes:Literal>` +
+    `</fes:PropertyIsEqualTo></fes:Filter>`
+  const url = withQuery(PRG, { SERVICE: 'WFS', VERSION: '2.0.0', REQUEST: 'GetFeature', TYPENAMES: q.layer, FILTER: f })
+  const res = await request(url, { kind: 'features', service: 'PRG: granica jednostki', signal })
+  if (!res.ok) throw new Error(`PRG odpowiedział błędem HTTP ${res.status}.`)
+  const ex = serviceException(res.text)
+  if (ex) throw new Error(`PRG zgłosił błąd: ${ex.text || ex.code}`)
+  const lower = /<gml:lowerCorner>([^<]+)</.exec(res.text)?.[1]
+  const upper = /<gml:upperCorner>([^<]+)</.exec(res.text)?.[1]
+  if (!lower || !upper || /numberReturned="0"/.test(res.text)) {
+    throw new Error(`W PRG nie ma jednostki ${q.kind} o kodzie ${q.code}.`)
+  }
+  const [n0, e0] = lower.trim().split(/\s+/).map(Number)
+  const [n1, e1] = upper.trim().split(/\s+/).map(Number)
+  const name = /<ms:JPT_NAZWA_>([^<]*)</.exec(res.text)?.[1] ?? ''
+  return { teryt: q.code, kind: q.kind, name, bbox: [n0, e0, n1, e1] }
+}
+
+function withQuery(base: string, params: Record<string, string>): string {
+  const u = new URL(base)
+  for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v)
+  return u.toString()
+}
+
+// --- Pobieranie ---
+
+export type Area =
+  | { kind: 'unit'; unit: Unit; /** Tylko obiekty z identyfikatorem zaczynającym się od TERYT. */ strict: boolean }
+  | { kind: 'view'; bbox: Bbox2180 }
+  | { kind: 'ids'; ids: string[] }
+
+export interface Progress {
+  features: number
+  pages: number
+  text: string
+}
+
+const PAGE = 1000
+/** Identyfikatory w jednym zapytaniu (filtr OR). */
+const ID_BATCH = 50
+export const MAX_FEATURES = 100_000
+
+function pageFilters(ds: Dataset, area: Area): string[] {
+  if (area.kind === 'ids') {
+    if (!ds.idField) throw new Error('Ten rodzaj danych nie ma identyfikatora do wyszukania.')
+    const ids = area.ids.map((s) => s.trim()).filter(Boolean)
+    const out: string[] = []
+    for (let i = 0; i < ids.length; i += ID_BATCH) {
+      const part = ids.slice(i, i + ID_BATCH).map((id) => idCond(ds.idField!, id))
+      out.push(`<fes:Filter ${FES}>${part.length > 1 ? `<fes:Or>${part.join('')}</fes:Or>` : part[0]}</fes:Filter>`)
+    }
+    return out
+  }
+  const bbox = area.kind === 'unit' ? area.unit.bbox : area.bbox
+  const conds = [bboxCond(ds.geom, bbox)]
+  if (area.kind === 'unit' && area.strict && ds.idField) conds.push(idCond(ds.idField, `${area.unit.teryt}*`))
+  return [filter(conds)]
+}
+
+/**
+ * Elementy `wfs:member` z odpowiedzi bez obiektów już pobranych (po `gml:id`). `returned` to liczba
+ * elementów na stronie, potrzebna do rozpoznania ostatniej strony.
+ */
+function members(text: string, seen: Set<string>): { body: string; count: number; returned: number } {
+  const out: string[] = []
+  let returned = 0
+  for (const m of text.matchAll(/<wfs:member[\s>][\s\S]*?<\/wfs:member>/g)) {
+    returned++
+    const id = /gml:id="([^"]+)"/.exec(m[0])?.[1]
+    if (id) {
+      if (seen.has(id)) continue
+      seen.add(id)
+    }
+    out.push(m[0])
+  }
+  return { body: out.join('\n    '), count: out.length, returned }
+}
+
+/** Nagłówek kolekcji z pierwszej strony, bez odnośnika `next`, liczników i zasięgu pierwszej strony. */
+function head(text: string): string {
+  const first = text.search(/<wfs:member[\s>]/)
+  const end = first >= 0 ? first : text.lastIndexOf('</wfs:FeatureCollection>')
+  return text
+    .slice(0, end)
+    .replace(/\s+next="[^"]*"/, '')
+    .replace(/\s+previous="[^"]*"/, '')
+    .replace(/<wfs:boundedBy>[\s\S]*?<\/wfs:boundedBy>\s*/, '')
+}
+
+const decodeAttr = (s: string) => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
+
+/**
+ * Pobiera obiekty strona po stronie i składa jeden dokument GML (`wfs:FeatureCollection`).
+ * Zwraca też liczbę obiektów; przy przekroczeniu `MAX_FEATURES` zatrzymuje się z ostrzeżeniem.
+ */
+export async function download(
+  ds: Dataset,
+  area: Area,
+  onProgress: (p: Progress) => void,
+  signal: AbortSignal,
+): Promise<{ gml: string; count: number; truncated: boolean }> {
+  let header = ''
+  const parts: string[] = []
+  let count = 0
+  let pages = 0
+  let truncated = false
+  const seen = new Set<string>()
+  const service = `GUGiK: ${ds.label}`
+
+  outer: for (const f of pageFilters(ds, area)) {
+    let url: string | null = withQuery(ds.url, {
+      SERVICE: 'WFS',
+      VERSION: '2.0.0',
+      REQUEST: 'GetFeature',
+      TYPENAMES: ds.layer,
+      COUNT: String(PAGE),
+      SORTBY: ds.sort,
+      FILTER: f,
+    })
+    let start = 0
+    while (url) {
+      const res = await request(url, { kind: 'features', service, signal })
+      if (!res.ok) throw new Error(`Usługa odpowiedziała błędem HTTP ${res.status}. Szczegóły w debugerze usług.`)
+      const ex = serviceException(res.text)
+      if (ex) throw new Error(`Usługa zgłosiła błąd: ${ex.text || ex.code}. Szczegóły w debugerze usług.`)
+      if (!/<wfs:FeatureCollection/.test(res.text)) throw new Error('Usługa nie zwróciła kolekcji obiektów GML.')
+      if (!header) header = head(res.text)
+      const m = members(res.text, seen)
+      if (m.count) parts.push(m.body)
+      count += m.count
+      pages++
+      onProgress({ features: count, pages, text: `Pobrano ${count.toLocaleString('pl-PL')} obiektów (stron: ${pages})…` })
+      if (count >= MAX_FEATURES) {
+        truncated = true
+        break outer
+      }
+      // Kolejna strona: odnośnik `next` z odpowiedzi albo STARTINDEX, gdy serwer go nie podaje.
+      const next = /\snext="([^"]+)"/.exec(res.text.slice(0, 5000))?.[1]
+      start += PAGE
+      url = m.returned < PAGE ? null : next ? decodeAttr(next) : withQuery(url, { STARTINDEX: String(start) })
+    }
+  }
+  if (!header) throw new Error('Usługa nie zwróciła odpowiedzi.')
+  const opened = header
+    .replace(/numberMatched="[^"]*"/, `numberMatched="${count}"`)
+    .replace(/numberReturned="[^"]*"/, `numberReturned="${count}"`)
+  const gml = `${opened}${parts.join('\n    ')}\n</wfs:FeatureCollection>\n`
+  return { gml, count, truncated }
+}
+
+/** Nazwa pliku do zapisu, np. `egib-dzialki_120907_4.0001.gml`. */
+export function suggestedName(ds: Dataset, area: Area): string {
+  const what = `${ds.id.split('-')[0]}-${ds.layer.replace(/^ms:/, '').toLowerCase()}`
+  const where =
+    area.kind === 'unit' ? area.unit.teryt : area.kind === 'ids' ? `${area.ids.length}-id` : new Date().toISOString().slice(0, 10)
+  return `${what}_${where}.gml`.replace(/[\\/:]/g, '_')
+}
+
+let viewSource: (() => { extent: number[]; crs: string }) | null = null
+
+/** Skąd brać widok mapy (ustawia `App.svelte` po utworzeniu mapy). */
+export function setViewSource(f: typeof viewSource) {
+  viewSource = f
+}
+
+export function currentViewBbox(): Bbox2180 | null {
+  const v = viewSource?.()
+  return v ? viewBbox(v.extent, v.crs) : null
+}
+
+/** Stan okna pobierania (żyje dłużej niż sam widok). */
+export const gugik = $state({
+  dataset: 'egib-dz',
+  areaKind: 'unit' as 'unit' | 'view' | 'ids',
+  teryt: '',
+  strict: true,
+  ids: '',
+  busy: false,
+  progress: '',
+  error: '',
+})
