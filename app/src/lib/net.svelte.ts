@@ -109,6 +109,8 @@ export interface NetResponse {
   status: number
   contentType: string
   text: string
+  /** Treść jako bajty (tylko z opcją `binary`). */
+  data?: Uint8Array
   /**
    * Przeglądarka też odczytałaby tę odpowiedź (CORS). W przeglądarce zawsze prawda; w aplikacji
    * desktopowej według nagłówka `Access-Control-Allow-Origin`, bo obrazy nadal ładuje przeglądarka.
@@ -136,6 +138,8 @@ export interface RequestOptions {
   headers?: Record<string, string>
   /** Czy czytać treść odpowiedzi (domyślnie tak). */
   read?: boolean
+  /** Odczyt bajtów (np. GeoTIFF); `text` jest wtedy wypełniony tylko dla odpowiedzi tekstowych (błędy). */
+  binary?: boolean
 }
 
 let httpFetch: Promise<typeof fetch> | null = null
@@ -184,7 +188,17 @@ export async function request(url: string, o: RequestOptions): Promise<NetRespon
   const contentType = res.headers.get('content-type') ?? ''
   const headers = [...res.headers.entries()]
   let text = ''
-  if (o.read !== false && !/^image\//.test(contentType)) {
+  let data: Uint8Array | undefined
+  const textual = /xml|json|text\/|html/i.test(contentType)
+  if (o.binary) {
+    try {
+      data = new Uint8Array(await res.arrayBuffer())
+      if (textual) text = new TextDecoder().decode(data)
+    } catch (e) {
+      update(entry, { state: 'error', status: res.status, ms: performance.now() - t0, error: String(e) })
+      throw new NetError('Połączenie przerwane w trakcie odbierania odpowiedzi.')
+    }
+  } else if (o.read !== false && !/^image\//.test(contentType)) {
     try {
       text = await res.text()
     } catch (e) {
@@ -192,7 +206,7 @@ export async function request(url: string, o: RequestOptions): Promise<NetRespon
       throw new NetError('Połączenie przerwane w trakcie odbierania odpowiedzi.')
     }
   }
-  const bytes = Number(res.headers.get('content-length')) || text.length || undefined
+  const bytes = Number(res.headers.get('content-length')) || data?.length || text.length || undefined
   const exception = serviceException(text)
   update(entry, {
     state: res.ok && !exception ? 'ok' : 'error',
@@ -205,7 +219,7 @@ export async function request(url: string, o: RequestOptions): Promise<NetRespon
     truncated: text.length > MAX_BODY,
   })
   const cors = !nativeHttp || res.headers.has('access-control-allow-origin')
-  return { ok: res.ok, status: res.status, contentType, text, cors }
+  return { ok: res.ok, status: res.status, contentType, text, data, cors }
 }
 
 // --- Obrazy i kafle z OpenLayers ---

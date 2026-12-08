@@ -67,6 +67,43 @@ export async function saveText(suggested: string, text: string, type: FileType):
   }
 }
 
+/** Zapisuje bajty (np. GeoTIFF) do pliku wskazanego przez użytkownika. Zwraca ścieżkę (desktop) albo nazwę; `null` po anulowaniu. */
+export async function saveBytes(suggested: string, data: Uint8Array, type: FileType): Promise<string | null> {
+  try {
+    if (isTauri()) {
+      const { save } = await import('@tauri-apps/plugin-dialog')
+      const { writeFile } = await import('@tauri-apps/plugin-fs')
+      const path = await save({ defaultPath: suggested, filters: [{ name: type.name, extensions: type.extensions }] })
+      if (!path) return null
+      await writeFile(path, data)
+      return path
+    }
+    const blob = new Blob([data as BlobPart], { type: type.mime })
+    const picker = (window as PickerWindow).showSaveFilePicker
+    if (picker) {
+      const handle = await picker({
+        suggestedName: suggested,
+        types: [{ description: type.name, accept: { [type.mime]: type.extensions.map((e) => `.${e}`) } }],
+      })
+      const out = await handle.createWritable()
+      await (out.write as unknown as (d: Blob) => Promise<void>)(blob)
+      await out.close()
+      return handle.name
+    }
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = suggested
+    a.click()
+    URL.revokeObjectURL(url)
+    return suggested
+  } catch (e) {
+    if (isAbort(e)) return null
+    notify(`Nie udało się zapisać pliku: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    return null
+  }
+}
+
 function pickInBrowser(type: FileType): Promise<File | null> {
   return new Promise((resolve) => {
     const input = document.createElement('input')

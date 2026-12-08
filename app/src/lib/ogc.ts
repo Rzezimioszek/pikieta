@@ -4,6 +4,7 @@ import WMTSCapabilities from 'ol/format/WMTSCapabilities'
 import { crsCode, type ServiceKind } from './services'
 import { request, type NetResponse } from './net.svelte'
 import { fetchAtom, probeCsw, type AtomFeed } from './sources'
+import { probeWcs, type WcsService } from './wcs'
 
 export interface Offer {
   /** Identyfikator warstwy w usłudze (WMS: Name, WMTS: Identifier, WFS: typeName, OGC API: id kolekcji). */
@@ -38,7 +39,7 @@ export function guessKind(url: string): ServiceKind {
   return 'wms'
 }
 
-const OGC_PARAMS = new Set(['service', 'request', 'version', 'layers', 'typename', 'typenames', 'acceptversions', 'f'])
+const OGC_PARAMS = new Set(['service', 'request', 'version', 'layers', 'typename', 'typenames', 'acceptversions', 'f', 'coverageid', 'subset', 'format'])
 
 /** Adres usługi bez parametrów OGC (zostają np. `map=...` w MapServerze). */
 export function baseUrl(url: string): string {
@@ -325,7 +326,7 @@ export async function probe(kind: ServiceKind, raw: string): Promise<Probe> {
 
 // --- Tryb Auto (jak w Power OGC): jedno pole, wszystkie rodzaje sprawdzane równolegle ---
 
-export type AutoKind = ServiceKind | 'atom' | 'csw'
+export type AutoKind = ServiceKind | 'atom' | 'csw' | 'wcs'
 
 export const AUTO_LABEL: Record<AutoKind, string> = {
   wms: 'WMS',
@@ -335,12 +336,14 @@ export const AUTO_LABEL: Record<AutoKind, string> = {
   oapif: 'OGC API Features',
   atom: 'ATOM',
   csw: 'Katalog CSW',
+  wcs: 'WCS',
 }
 
 export type AutoFound =
   | { kind: ServiceKind; probe: Probe }
   | { kind: 'atom'; feed: AtomFeed }
   | { kind: 'csw'; title: string; url: string }
+  | { kind: 'wcs'; service: WcsService }
 
 export interface AutoResult {
   found: AutoFound[]
@@ -351,18 +354,19 @@ export interface AutoResult {
 function explicitKind(url: string): AutoKind | null {
   if (/\{z\}/i.test(url) && /\{x\}/i.test(url)) return 'xyz'
   const s = /[?&]service=(\w+)/i.exec(url)?.[1]?.toLowerCase()
-  if (s === 'wms' || s === 'wmts' || s === 'wfs' || s === 'csw') return s
+  if (s === 'wms' || s === 'wmts' || s === 'wfs' || s === 'csw' || s === 'wcs') return s
   return null
 }
 
 /** Sprawdza adres jako każdy rodzaj źródła naraz; zwraca znalezione i powody braku pozostałych. */
 export async function probeAuto(url: string): Promise<AutoResult> {
   const only = explicitKind(url)
-  const kinds: AutoKind[] = only ? [only] : ['wms', 'wmts', 'wfs', 'oapif', 'atom', 'csw']
+  const kinds: AutoKind[] = only ? [only] : ['wms', 'wmts', 'wfs', 'wcs', 'oapif', 'atom', 'csw']
   const settled = await Promise.allSettled(
     kinds.map(async (kind): Promise<AutoFound> => {
       if (kind === 'atom') return { kind, feed: await fetchAtom(url.trim()) }
       if (kind === 'csw') return { kind, title: await probeCsw(url), url: url.trim() }
+      if (kind === 'wcs') return { kind, service: await probeWcs(url) }
       return { kind, probe: await probe(kind, url) }
     }),
   )

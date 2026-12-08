@@ -41,6 +41,7 @@
     'OGC API': 'oapif',
     ATOM: 'atom',
     CSW: 'csw',
+    WCS: 'wcs',
     XYZ: 'xyz',
   }
 

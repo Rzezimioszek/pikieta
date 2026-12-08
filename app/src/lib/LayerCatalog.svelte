@@ -18,6 +18,8 @@
   import { fetchAtom, probeCsw, type AtomFeed } from './sources'
   import AtomView from './AtomView.svelte'
   import CswView from './CswView.svelte'
+  import WcsView from './WcsView.svelte'
+  import { probeWcs, type WcsService } from './wcs'
   import { showNetLog } from './project.svelte'
   import { project, ui } from './project.svelte'
   import { crsName, grouped, isRaster, KIND_LABEL, OVERLAYS, requestCrs, type WmsService } from './services'
@@ -49,10 +51,11 @@
 
   // --- Usługa z adresu ---
   type Mode = 'auto' | AutoKind
-  const KINDS: Mode[] = ['auto', 'wms', 'wmts', 'wfs', 'oapif', 'xyz', 'atom', 'csw']
+  const KINDS: Mode[] = ['auto', 'wms', 'wmts', 'wfs', 'wcs', 'oapif', 'xyz', 'atom', 'csw']
   const MODE_LABEL = (k: Mode) => (k === 'auto' ? 'Auto (rozpoznaj)' : AUTO_LABEL[k])
   const EXAMPLES: Record<Mode, string> = {
-    auto: 'https://… (dowolna usługa: WMS, WMTS, WFS, OGC API, ATOM, CSW)',
+    auto: 'https://… (dowolna usługa: WMS, WMTS, WFS, WCS, OGC API, ATOM, CSW)',
+    wcs: 'https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMT/GRID1/WCS/DigitalTerrainModelFormatTIFF',
     wms: 'https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WMS/AdministrativeBoundaries',
     wmts: 'https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMTS/StandardResolution',
     wfs: 'https://sdi.gdos.gov.pl/wfs',
@@ -69,6 +72,7 @@
   let shown = $state<AutoKind | null>(null)
   let atom = $state<AtomFeed | null>(null)
   let csw = $state<{ url: string; title: string } | null>(null)
+  let wcs = $state<WcsService | null>(null)
   let kindTouched = $state(false)
   let busy = $state(false)
   let error = $state('')
@@ -99,6 +103,7 @@
     shown = null
     atom = null
     csw = null
+    wcs = null
     result = null
     picked = []
     error = ''
@@ -116,11 +121,12 @@
         found = r.found
         failed = r.failed
         if (!r.found.length) {
-          error = 'Pod tym adresem nie odpowiada żadna usługa (WMS, WMTS, WFS, OGC API, ATOM, CSW). Szczegóły każdej próby w debugerze usług.'
+          error = 'Pod tym adresem nie odpowiada żadna usługa (WMS, WMTS, WFS, WCS, OGC API, ATOM, CSW). Szczegóły każdej próby w debugerze usług.'
           manualMode = true
         } else show(r.found[0])
       } else if (kind === 'atom') show({ kind, feed: await fetchAtom(url.trim()) })
       else if (kind === 'csw') show({ kind, title: await probeCsw(url), url: url.trim() })
+      else if (kind === 'wcs') show({ kind, service: await probeWcs(url) })
       else show({ kind, probe: await probe(kind, url) })
     } catch (e) {
       error = e instanceof ProbeError ? e.message : `Nie udało się odczytać opisu usługi: ${(e as Error).message}`
@@ -136,10 +142,12 @@
     result = null
     atom = null
     csw = null
+    wcs = null
     picked = []
     error = ''
     if (f.kind === 'atom') atom = f.feed
     else if (f.kind === 'csw') csw = { url: f.url, title: f.title }
+    else if (f.kind === 'wcs') wcs = f.service
     else {
       const r = f.probe
       result = r
@@ -158,6 +166,8 @@
       ? `${f.feed.entries.length} wpisów`
       : f.kind === 'csw'
         ? 'wyszukiwanie'
+        : f.kind === 'wcs'
+          ? `${f.service.coverages.length} pokryć`
         : `${f.probe.offers.length} warstw`
 
   /** Odnośnik z katalogu CSW: ten sam formularz z nowym adresem. */
@@ -369,6 +379,7 @@
         {/if}
 
         {#if atom}<AtomView feed={atom} />{/if}
+        {#if wcs}{#key wcs.url}<WcsView service={wcs} />{/key}{/if}
         {#if csw}{#key csw.url}<CswView url={csw.url} title={csw.title} onopen={openFromCatalog} />{/key}{/if}
 
         {#if manualMode}

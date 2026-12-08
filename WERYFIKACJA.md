@@ -31,6 +31,10 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
 - [ ] **[P]** Prostokąt na mapie: „Narysuj na mapie”, przeciągnięcie, ramka zostaje, Esc anuluje rysowanie.
   W przeglądarce sprawdzone: LIDAR EVRF2007 dla prostokąta w Krakowie (35 arkuszy z 2025).
 - [ ] **[D]** Anulowanie długiego pobierania.
+- [ ] **[D]** Modele wysokościowe (WCS): NMT 1 m KRON86 (GeoTIFF), NMT EVRF2007 i NMPT (siatka ASCII `.asc`) dla
+  obrębu albo prostokąta; okno zapisu, plik otwiera się w QGIS w EPSG:2180 z wysokościami (Kraków ok. 200 m).
+  Zapis binarny przez `tauri-plugin-fs` (`writeFile`, nowe uprawnienie `fs:allow-write-file`). Obszar ponad 16 mln
+  komórek odrzucany z komunikatem.
 
 ## EZiUDP (moduł 4)
 
@@ -45,6 +49,10 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
 - [ ] **[P]** Tryb Auto na adresie z jednym rodzajem usługi i na adresie, który nie odpowiada (pigułka „Bez odpowiedzi”).
 - [ ] **[D]** ATOM: kanał planów miejscowych igeomap (w przeglądarce podwójny nagłówek CORS), „Pliki zbioru”,
   „Wczytaj GML”.
+- [ ] **[D]** WCS z adresu (Auto albo „WCS”), np.
+  `https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMT/GRID1/WCS/DigitalTerrainModel`: lista pokryć, opis (układ,
+  komórka, osie), format, obszar z widoku mapy albo prostokąta z „Pobierz dane”, „Odśwież” po przesunięciu mapy,
+  zapis pliku. W przeglądarce sprawdzone tylko odczyty opisów (zapisane odpowiedzi).
 - [ ] **[P]** CSW: katalog Geoportalu i `metadane.podgik.pl`, „tylko usługi”, otwarcie WMS/WFS z rekordu.
 
 ## Panel warstw i przybliżanie

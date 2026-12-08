@@ -41,6 +41,8 @@ export interface Dataset {
   years?: [number, number]
   /** Skorowidz arkuszy: obiekty mają adres pliku do pobrania (`url_do_pobrania`). */
   sheets?: boolean
+  /** Model wysokościowy z WCS (zamiast WFS): pokrycie, format pliku i wielkość komórki w metrach. */
+  wcs?: { coverage: string; format: string; cell: number }
 }
 
 export const DATASETS: Dataset[] = [
@@ -59,6 +61,23 @@ export const DATASETS: Dataset[] = [
   { id: 'prng-o1', label: 'Urzędowe nazwy obiektów fizjograficznych', group: 'Nazwy geograficzne (PRNG)', url: PRNG, layer: 'ms:O1_UrzedoweNazwyObiektowFizjograficznych', geom: 'msGeometry', sort: 'IDIIP' },
   { id: 'prng-o2', label: 'Zestandaryzowane nazwy obiektów fizjograficznych', group: 'Nazwy geograficzne (PRNG)', url: PRNG, layer: 'ms:O2_ZestandaryzowaneNazwyObiektowFizjograficznych', geom: 'msGeometry', sort: 'IDIIP' },
   { id: 'prng-o3', label: 'Pozostałe nazwy obiektów fizjograficznych', group: 'Nazwy geograficzne (PRNG)', url: PRNG, layer: 'ms:O3_PozostaleNazwyObiektowFizjograficznych', geom: 'msGeometry', sort: 'IDIIP' },
+  ...(
+    [
+      ['nmt-kron', 'NMT 1 m, Kronsztad 86 (GeoTIFF)', 'NMT/GRID1/WCS/DigitalTerrainModelFormatTIFF', 'DTM_PL-KRON86-NH_TIFF', 'image/tiff', 1],
+      ['nmt-evrf', 'NMT 1 m, EVRF2007 (siatka ASCII)', 'NMT/GRID1/WCS/DigitalTerrainModel', 'DTM_PL-EVRF2007-NH', 'image/x-aaigrid', 1],
+      ['nmpt-evrf', 'NMPT 0,5 m, EVRF2007 (siatka ASCII)', 'NMPT/GRID1/WCS/DigitalSurfaceModel', 'DSM_PL-EVRF2007-NH', 'image/x-aaigrid', 0.5],
+      ['nmpt-kron', 'NMPT 0,5 m, Kronsztad 86 (siatka ASCII)', 'NMPT/GRID1/WCS/DigitalSurfaceModel', 'DSM_PL-KRON86-NH', 'image/x-aaigrid', 0.5],
+    ] as [string, string, string, string, string, number][]
+  ).map(([id, label, path, coverage, format, cell]) => ({
+    id,
+    label,
+    group: 'Modele wysokościowe (WCS, plik rastrowy)',
+    url: `${PZGIK}/${path}`,
+    layer: coverage,
+    geom: '',
+    sort: '',
+    wcs: { coverage, format, cell },
+  })),
   ...(
     [
       ['sk-orto', 'Ortofotomapa', 'ORTO/WFS/Skorowidze', 'gugik:SkorowidzOrtofomapy', [1957, 2026]],
@@ -367,6 +386,12 @@ export async function download(
   return { gml, count, truncated }
 }
 
+/** Zasięg obszaru (jednostka, widok, prostokąt) jako `[minE, minN, maxE, maxN]` w EPSG:2180. */
+export function areaExtent(area: Area): number[] | null {
+  if (area.kind === 'ids') return null
+  return bboxExtent(area.kind === 'unit' ? area.unit.bbox : area.bbox)
+}
+
 /** Nazwa pliku do zapisu, np. `egib-dzialki_120907_4.0001.gml`. */
 export function suggestedName(ds: Dataset, area: Area, year: number | null = null): string {
   const what = `${ds.id.split('-')[0]}-${layerFor(ds, year).replace(/^\w+:/, '').toLowerCase()}`
@@ -384,6 +409,9 @@ export function setViewSource(f: typeof viewSource) {
 
 /** Prostokąt w EPSG:2180 jako zasięg mapy `[minE, minN, maxE, maxN]`. */
 export const bboxExtent = (b: Bbox2180) => [b[1], b[0], b[3], b[2]]
+
+/** Widok mapy: zasięg `[minE, minN, maxE, maxN]` i układ mapy. */
+export const currentView = () => viewSource?.() ?? null
 
 export function currentViewBbox(): Bbox2180 | null {
   const v = viewSource?.()

@@ -1,10 +1,12 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
   import { addLayer } from './gml.svelte'
-  import { saveText, type FileType } from './files.svelte'
+  import { saveBytes, saveText, type FileType } from './files.svelte'
+  import { cellCount, extensionOf, fetchCoverage } from './wcs'
   import {
     bboxArea,
     currentViewBbox,
+    areaExtent,
     DATASETS,
     datasetYears,
     download,
@@ -19,6 +21,41 @@
   import { nativeHttp } from './net.svelte'
   import { openExternal } from './portals.svelte'
   import { notify, showNetLog, ui } from './project.svelte'
+
+  /** Największy wycinek modelu wysokościowego (komórek), ok. 4 × 4 km przy 1 m. */
+  const MAX_CELLS = 16_000_000
+
+  /** Model wysokościowy z WCS: plik rastrowy zapisany na dysk (Pikieta nie wyświetla rastrów). */
+  async function runWcs(area: Area, signal: AbortSignal) {
+    const w = ds.wcs!
+    const ext = areaExtent(area)
+    if (!ext) throw new Error('Wybierz jednostkę, widok mapy albo prostokąt.')
+    const cells = cellCount(ext, w.cell) ?? 0
+    if (cells > MAX_CELLS) {
+      throw new Error(
+        `Obszar ma ok. ${(cells / 1e6).toFixed(0)} mln komórek; najwyżej ${MAX_CELLS / 1e6} mln (np. ${Math.round(Math.sqrt(MAX_CELLS) * w.cell / 1000)} × ${Math.round(Math.sqrt(MAX_CELLS) * w.cell / 1000)} km). Zmniejsz obszar.`,
+      )
+    }
+    const url = coverageFor(ds.url, w.coverage, ext, w.format)
+    gugik.progress = `Pobieranie ${ds.label}: ok. ${(cells / 1e6).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} mln komórek…`
+    const data = await fetchCoverage(url, `GUGiK: ${ds.label}`, w.format, signal)
+    const ext2 = extensionOf(w.format)
+    const where = area.kind === 'unit' ? area.unit.teryt : new Date().toISOString().slice(0, 10)
+    const type: FileType = { name: ext2 === 'tif' ? 'GeoTIFF' : 'Siatka ASCII', extensions: [ext2], mime: w.format }
+    gugik.progress = `Pobrano ${(data.length / 1e6).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} MB. Wybierz, gdzie zapisać plik…`
+    const saved = await saveBytes(`${ds.id}_${where}.${ext2}`, data, type)
+    gugik.progress = saved ? `Zapisano ${saved.split(/[\\/]/).pop()} (układ PL-1992, EPSG:2180).` : 'Nie zapisano pliku.'
+  }
+
+  /** GetCoverage z osiami x (wschód) i y (północ) w EPSG:2180, jak w usługach GUGiK. */
+  function coverageFor(url: string, id: string, ext: number[], format: string) {
+    const u = new URL(url)
+    for (const [k, v] of Object.entries({ SERVICE: 'WCS', VERSION: '2.0.1', REQUEST: 'GetCoverage', COVERAGEID: id, FORMAT: format })) u.searchParams.set(k, v)
+    const r = (v: number) => String(Math.round(v))
+    u.searchParams.append('SUBSET', `x(${r(ext[0])},${r(ext[2])})`)
+    u.searchParams.append('SUBSET', `y(${r(ext[1])},${r(ext[3])})`)
+    return u.toString()
+  }
 
   const TXT_FILE: FileType = { name: 'Lista adresów', extensions: ['txt'], mime: 'text/plain' }
 
@@ -118,6 +155,10 @@
         area = { kind: 'ids', ids }
       }
       gugik.sheets = []
+      if (ds.wcs) {
+        await runWcs(area, ctrl.signal)
+        return
+      }
       // Rok 0: od najnowszego wstecz, do pierwszego rocznika z obiektami w obszarze.
       const tryYears: (number | null)[] = !ds.years ? [null] : gugik.year ? [gugik.year] : years
       let year: number | null = null
@@ -279,7 +320,13 @@
     {/if}
   </fieldset>
 
-  {#if !ds.sheets}
+  {#if ds.wcs}
+    <p class="hint">
+      Model wysokościowy trafia do pliku {ds.wcs.format.includes('tiff') ? 'GeoTIFF' : 'siatki ASCII (.asc)'} w układzie
+      PL-1992 (komórka {String(ds.wcs.cell).replace('.', ',')} m) do otwarcia w QGIS; Pikieta go nie wyświetla. Najwyżej
+      {MAX_CELLS / 1e6} mln komórek naraz.
+    </p>
+  {:else if !ds.sheets}
     <label class="check">
       <input type="checkbox" bind:checked={gugik.geomOnly} disabled={gugik.busy} />
       Tylko geometria i identyfikator (szybciej, mniejszy plik)
@@ -288,7 +335,7 @@
 
   <div class="actions start">
     <button class="primary" onclick={run} disabled={!!whyDisabled} title={whyDisabled ?? ''}>
-      <Icon name="download" /> Pobierz i zapisz GML
+      <Icon name="download" /> {ds.wcs ? 'Pobierz i zapisz plik' : 'Pobierz i zapisz GML'}
     </button>
     {#if gugik.busy}<button onclick={() => ctrl?.abort()}>Anuluj</button>{/if}
   </div>
