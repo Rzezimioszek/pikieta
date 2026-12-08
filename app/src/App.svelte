@@ -31,7 +31,7 @@
   import { identify, layerStatus, serviceOf, setFitTarget } from './lib/layers.svelte'
   import { CRS_LIST, createMap, type MapHandle, type OverlaySpec, type Sketch } from './lib/map'
   import { currentPortal, openExternal, pin, portalUrl, type PinPick } from './lib/portals.svelte'
-  import { setViewSource } from './lib/gugik.svelte'
+  import { bboxExtent, gugik, setViewSource, viewBbox } from './lib/gugik.svelte'
   import { eziudp, unitsAt } from './lib/eziudp.svelte'
   import {
     addPoints,
@@ -250,6 +250,23 @@
   $effect(() => handle?.setSketch(ui.active?.kind === 'calc' ? sketch : { paths: [] }))
   $effect(() => handle?.setCrs(project.crs))
   $effect(() => handle?.setPinTool(pin.active ? onPinPick : eziudp.picking ? onUnitPick : null))
+  // Obszar pobierania GUGiK: rysowanie prostokąta i jego ramka, gdy panel pobierania jest otwarty.
+  $effect(() =>
+    handle?.setRectTool(
+      gugik.drawing
+        ? (ext, crs) => {
+            gugik.rect = viewBbox(ext, crs)
+            gugik.areaKind = 'rect'
+            gugik.drawing = false
+          }
+        : null,
+    ),
+  )
+  $effect(() => {
+    void project.crs
+    const r = ui.active?.kind === 'download' && gugik.areaKind === 'rect' && !gugik.drawing ? gugik.rect : null
+    handle?.showArea(r ? bboxExtent(r) : null, 'EPSG:2180')
+  })
   $effect(() => {
     const id = ui.basemap
     const service = id === 'none' ? null : (serviceOf(id) ?? serviceOf('orto')!)
@@ -314,6 +331,7 @@
         ui.addByClick = false
         pin.active = false
         eziudp.picking = false
+        gugik.drawing = false
       }
     }
     document.addEventListener('focusin', onFocus)
@@ -389,7 +407,7 @@
         <div class="mapcard surface">
           <div
             class="map"
-            class:picking={picker.fill !== null || ui.addByClick}
+            class:picking={picker.fill !== null || ui.addByClick || gugik.drawing}
             role="application"
             aria-label="Mapa. Strzałki przesuwają widok, plus i minus zmieniają skalę. Punkty są też w tabeli punktów."
             tabindex="0"
@@ -416,6 +434,8 @@
             </div>
           {:else if ui.addByClick}
             <div class="pill hintpill" role="status">Kliknij na mapie, żeby dodać punkt {nextId()} <kbd>Esc</kbd></div>
+          {:else if gugik.drawing}
+            <div class="pill hintpill" role="status">Przeciągnij po mapie, żeby zaznaczyć obszar pobierania <kbd>Esc</kbd></div>
           {/if}
 
           {#if cursor}

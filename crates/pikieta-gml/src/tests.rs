@@ -500,3 +500,27 @@ fn gugik_aggregate_wfs_gets_egib_styles() {
     assert_eq!((bu.code.as_str(), bu.label.as_str()), ("EGBU", "m3"));
     assert_eq!(d.to_xml(), xml);
 }
+
+#[test]
+fn gugik_names_and_index_sheets_are_labelled() {
+    let xml = r#"<?xml version='1.0' encoding="UTF-8" ?>
+<wfs:FeatureCollection xmlns:ms="http://mapserver.gis.umn.edu/mapserver" xmlns:gugik="http://www.gugik.gov.pl" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:wfs="http://www.opengis.net/wfs/2.0" numberMatched="2" numberReturned="2">
+    <wfs:member>
+      <ms:M1_UrzedoweNazwyMiejscowosci gml:id="M1.1">
+        <ms:msGeometry><gml:Point gml:id="g1" srsName="urn:ogc:def:crs:EPSG::2180"><gml:pos>250817.3 562802.25</gml:pos></gml:Point></ms:msGeometry>
+        <ms:NAZWAGLOWNA>Kraków</ms:NAZWAGLOWNA>
+      </ms:M1_UrzedoweNazwyMiejscowosci>
+    </wfs:member>
+    <wfs:member>
+      <gugik:SkorowidzNMT2022 gml:id="SkorowidzNMT2022.1">
+        <gugik:msGeometry><gml:Polygon gml:id="p1" srsName="urn:ogc:def:crs:EPSG::2180"><gml:exterior><gml:LinearRing>
+          <gml:posList srsDimension="2">0 0 0 10 10 10 10 0 0 0</gml:posList>
+        </gml:LinearRing></gml:exterior></gml:Polygon></gugik:msGeometry>
+        <gugik:godlo>M-34-64-D-a-2-3</gugik:godlo>
+      </gugik:SkorowidzNMT2022>
+    </wfs:member>
+</wfs:FeatureCollection>"#;
+    let d = GmlDocument::parse(xml).unwrap();
+    assert_eq!(d.features[0].label, "Kraków");
+    assert_eq!(d.features[1].label, "M-34-64-D-a-2-3");
+}

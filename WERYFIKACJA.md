@@ -1,0 +1,62 @@
+# Do weryfikacji
+
+Lista rzeczy zrobionych, ale niesprawdzonych przez autora, zwłaszcza w oknie aplikacji desktopowej
+(`cd app && npm run tauri dev`). Przy każdej: jak sprawdzić i czego się spodziewać. Po sprawdzeniu
+wpis można skreślić albo opisać, co nie działa.
+
+Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** da się też w przeglądarce.
+
+## Warstwa sieciowa i debuger (moduł 1)
+
+- [ ] **[D]** Nakładka bez CORS, np. „Uzbrojenie terenu” z katalogu, w układzie innym niż jej własny: obraz
+  powinien się przeliczać, a w debugerze (Usługi sieciowe → Debuger) zapytania mają stan, czas i treść.
+- [ ] **[D]** Debuger: filtr błędów, „Powtórz zapytanie”, zapis dziennika do JSON (okno zapisu).
+
+## Pokaż w portalu (moduł 2)
+
+- [ ] **[D]** „Wskaż” i kliknięcie na mapie otwiera portal w przeglądarce systemowej (wtyczka opener).
+- [ ] **[P]** StreetView: przeciągnięcie ustawia kierunek patrzenia.
+
+## Pobierz dane GUGiK (moduł 3)
+
+- [ ] **[D]** Działki EGiB dla obrębu, np. `120907_4.0001`: postęp, okno zapisu `.gml`, warstwa ze stylem EGiB
+  (opisy numerów działek).
+- [ ] **[D]** Budynki EGiB z widoku mapy; „Tylko geometria i identyfikator”: mniejszy plik, brak atrybutów.
+- [ ] **[D]** Granice PRG (np. gminy w powiecie `1209`).
+- [ ] **[D]** Lista identyfikatorów z `*`.
+- [ ] **[D]** Nazwy PRNG (miejscowości, obiekty fizjograficzne): punkty z nazwą jako opisem.
+- [ ] **[D]** Skorowidze: ortofotomapa, NMT, NMPT, LIDAR; lista lat z opisu usługi, opcja „najnowszy z arkuszami
+  w obszarze”, lista arkuszy z rozmiarem, „Pobierz” otwiera plik w przeglądarce systemowej, „Kopiuj adresy”,
+  „Lista .txt”. Siatka arkuszy na mapie z godłem jako opisem.
+- [ ] **[P]** Prostokąt na mapie: „Narysuj na mapie”, przeciągnięcie, ramka zostaje, Esc anuluje rysowanie.
+  W przeglądarce sprawdzone: LIDAR EVRF2007 dla prostokąta w Krakowie (35 arkuszy z 2025).
+- [ ] **[D]** Anulowanie długiego pobierania.
+
+## EZiUDP (moduł 4)
+
+- [ ] **[D]** Wyszukiwanie po TERYT (np. `1209`), „Z mapy” (gmina w klikniętym punkcie), filtry.
+- [ ] **[D]** „Zapisz listę na urządzeniu”, potem wyszukiwanie bez sieci.
+- [ ] **[D]** „+ WMS/WFS” otwiera „Usługę z adresu” i od razu ją sprawdza; „Geoportal”, „Walidator”, „Karta EZiUDP”
+  otwierają przeglądarkę systemową.
+- [ ] **[D]** „Przybliż” przy polu TERYT i „Na mapie” przy zbiorze przybliżają do jednostki (granica z PRG).
+
+## Usługi z adresu (moduł 5)
+
+- [ ] **[P]** Tryb Auto na adresie z jednym rodzajem usługi i na adresie, który nie odpowiada (pigułka „Bez odpowiedzi”).
+- [ ] **[D]** ATOM: kanał planów miejscowych igeomap (w przeglądarce podwójny nagłówek CORS), „Pliki zbioru”,
+  „Wczytaj GML”.
+- [ ] **[P]** CSW: katalog Geoportalu i `metadane.podgik.pl`, „tylko usługi”, otwarcie WMS/WFS z rekordu.
+
+## Panel warstw i przybliżanie
+
+- [ ] **[P]** Karty „Historia” i „Warstwy” w panelu bocznym; przycisk „Warstwy” na mapie i na karcie Mapa;
+  na wąskim ekranie panel nad mapą i zamyka się po przybliżeniu.
+- [ ] **[P]** „Przybliż do warstwy” przy nakładce dodanej z adresu (zasięg z opisu usługi) i przy nakładce
+  z katalogu (pierwsze kliknięcie pobiera opis).
+- [ ] Ustawienie z poprzedniej wersji: kto miał otwarty pływający panel warstw, powinien mieć kartę „Warstwy”.
+
+## Znane braki (nie do weryfikacji, tylko informacja)
+
+- Adresy, ulice i place KIN (`wss/ext/KrajowaIntegracjaNumeracjiAdresowej`): serwer ma wyłączone WFS
+  („WFS request not enabled”), działa tylko WMS. Pominięte.
+- BDOT10k: usługa `PobieranieBDOT10k` zwraca pustą warstwę, we wtyczce też wyłączone. Pominięte.

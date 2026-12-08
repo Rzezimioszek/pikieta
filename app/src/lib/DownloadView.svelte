@@ -6,16 +6,21 @@
     bboxArea,
     currentViewBbox,
     DATASETS,
+    datasetYears,
     download,
     findUnit,
     gugik,
     MAX_FEATURES,
+    sheetsOf,
     suggestedName,
     TERYT_HINT,
     type Area,
   } from './gugik.svelte'
   import { nativeHttp } from './net.svelte'
-  import { notify, showNetLog } from './project.svelte'
+  import { openExternal } from './portals.svelte'
+  import { notify, showNetLog, ui } from './project.svelte'
+
+  const TXT_FILE: FileType = { name: 'Lista adresów', extensions: ['txt'], mime: 'text/plain' }
 
   const GML_FILE: FileType = { name: 'Plik GML', extensions: ['gml'], mime: 'application/gml+xml' }
   const groups = [...new Set(DATASETS.map((d) => d.group))]
@@ -34,6 +39,42 @@
     if (gugik.areaKind === 'view') refreshView()
   })
 
+  // Lata skorowidza: z opisu usługi (w tle), wybór zostaje, jeśli rok jest na nowej liście.
+  let years = $state<number[]>([])
+  let yearsLoading = $state(false)
+  $effect(() => {
+    const d = ds
+    years = []
+    if (!d.years) return
+    yearsLoading = true
+    datasetYears(d).then((list) => {
+      if (d !== ds) return
+      years = list
+      yearsLoading = false
+      if (gugik.year === null || (gugik.year !== 0 && !list.includes(gugik.year))) gugik.year = 0
+    })
+  })
+
+  const rectArea = $derived(gugik.rect ? bboxArea(gugik.rect) : null)
+  function drawRect() {
+    gugik.drawing = !gugik.drawing
+    if (gugik.drawing && ui.view === 'calc') ui.view = 'split'
+  }
+
+  const sheetsMb = $derived(gugik.sheets.reduce((s, x) => s + (x.mb ?? 0), 0))
+  const mbText = (mb: number) => (mb >= 1024 ? `${(mb / 1024).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} GB` : `${Math.round(mb).toLocaleString('pl-PL')} MB`)
+  const fileOf = (url: string) => decodeURIComponent(url.split('/').pop() ?? url)
+  const openSheet = (url: string) => openExternal(url).catch((e: Error) => notify(e.message, 'error'))
+  async function copySheets() {
+    try {
+      await navigator.clipboard.writeText(gugik.sheets.map((s) => s.url).join('\n'))
+      notify(`Skopiowano ${gugik.sheets.length} adresów plików.`)
+    } catch (e) {
+      notify(`Nie udało się skopiować: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    }
+  }
+  const saveSheets = () => saveText('arkusze.txt', gugik.sheets.map((s) => s.url).join('\n') + '\n', TXT_FILE)
+
   const ids = $derived(gugik.ids.split(/[\n;,]+/).map((s) => s.trim()).filter(Boolean))
 
   const whyDisabled = $derived.by(() => {
@@ -43,6 +84,8 @@
     if (gugik.areaKind === 'unit' && !gugik.teryt.trim()) return 'Wpisz kod TERYT jednostki.'
     if (gugik.areaKind === 'ids' && !ds.idField) return 'Ten rodzaj danych nie ma identyfikatorów; wybierz jednostkę albo widok mapy.'
     if (gugik.areaKind === 'ids' && ids.length === 0) return 'Wklej identyfikatory, po jednym w wierszu.'
+    if (gugik.areaKind === 'rect' && !gugik.rect) return 'Narysuj prostokąt na mapie.'
+    if (ds.years && yearsLoading) return 'Wczytuję listę lat…'
     return null
   })
 
@@ -65,12 +108,36 @@
           return
         }
         area = { kind: 'view', bbox }
+      } else if (gugik.areaKind === 'rect') {
+        const bbox = gugik.rect!
+        if (bboxArea(bbox) > VIEW_WARN_KM2 && !confirm(`Prostokąt ma ok. ${Math.round(bboxArea(bbox))} km². Pobieranie może potrwać długo. Kontynuować?`)) {
+          return
+        }
+        area = { kind: 'rect', bbox }
       } else {
         area = { kind: 'ids', ids }
       }
-      const result = await download(ds, area, (p) => (gugik.progress = p.text), ctrl.signal)
+      gugik.sheets = []
+      // Rok 0: od najnowszego wstecz, do pierwszego rocznika z obiektami w obszarze.
+      const tryYears: (number | null)[] = !ds.years ? [null] : gugik.year ? [gugik.year] : years
+      let year: number | null = null
+      let result = { gml: '', count: 0, truncated: false }
+      for (const y of tryYears) {
+        year = y
+        if (tryYears.length > 1) gugik.progress = `Szukam arkuszy z roku ${y}…`
+        result = await download(ds, area, (p) => (gugik.progress = p.text), ctrl.signal, {
+          year,
+          geomOnly: gugik.geomOnly && !ds.sheets,
+        })
+        if (result.count) break
+      }
+      if (ds.sheets) gugik.sheets = sheetsOf(result.gml)
+      if (tryYears.length > 1 && year) notify(`Najnowsze arkusze w obszarze: rok ${year}.`)
       if (result.count === 0) {
-        gugik.progress = 'Usługa nie zwróciła żadnych obiektów dla tego obszaru.'
+        gugik.progress =
+          tryYears.length > 1
+            ? 'Żaden rocznik nie ma arkuszy w tym obszarze.'
+            : `Usługa nie zwróciła żadnych obiektów dla tego obszaru${year ? ` (rok ${year}; spróbuj innego albo „najnowszy z arkuszami”)` : ''}.`
         return
       }
       gugik.progress = `Pobrano ${result.count.toLocaleString('pl-PL')} obiektów. Wybierz, gdzie zapisać plik…`
@@ -79,14 +146,14 @@
       }
       if (!nativeHttp) {
         // Przeglądarka: plik do pobrania i warstwa z kopią w programie.
-        const name = (await saveText(suggestedName(ds, area), result.gml, GML_FILE)) ?? suggestedName(ds, area)
+        const name = (await saveText(suggestedName(ds, area, year), result.gml, GML_FILE)) ?? suggestedName(ds, area, year)
         gugik.progress = `Pobrano ${result.count.toLocaleString('pl-PL')} obiektów.`
         await addLayer(name, { text: result.gml })
         return
       }
       const { save } = await import('@tauri-apps/plugin-dialog')
       const { writeTextFile } = await import('@tauri-apps/plugin-fs')
-      const path = await save({ defaultPath: suggestedName(ds, area), filters: [{ name: 'Plik GML', extensions: ['gml'] }] })
+      const path = await save({ defaultPath: suggestedName(ds, area, year), filters: [{ name: 'Plik GML', extensions: ['gml'] }] })
       if (!path) {
         gugik.progress = 'Nie zapisano pliku.'
         return
@@ -112,8 +179,9 @@
 <div class="calc download">
   {#if !nativeHttp}
     <p class="warn" role="status">
-      Wersja przeglądarkowa: usługi EGiB i PRG nie zezwalają na pobieranie danych ze stron internetowych (brak nagłówka
-      CORS). Tu działają tylko transakcje RCN z widoku mapy; pełne pobieranie w aplikacji Pikieta na komputer.
+      Wersja przeglądarkowa: większość usług GUGiK nie zezwala na pobieranie danych ze stron internetowych (brak
+      nagłówka CORS). Tu działają tylko transakcje RCN i skorowidze LIDAR z widoku mapy albo prostokąta; pełne
+      pobieranie w aplikacji Pikieta na komputer.
     </p>
   {/if}
 
@@ -127,6 +195,21 @@
       {/each}
     </select>
   </label>
+  {#if ds.years}
+    <label class="field">
+      <span>Rok</span>
+      <select bind:value={gugik.year} disabled={gugik.busy || yearsLoading}>
+        <option value={0}>{yearsLoading ? 'wczytywanie lat…' : 'najnowszy z arkuszami w obszarze'}</option>
+        {#each years as y (y)}<option value={y}>{y}</option>{/each}
+      </select>
+    </label>
+  {/if}
+  {#if ds.sheets}
+    <p class="hint">
+      Skorowidz to siatka arkuszy z adresami plików ({ds.label}). Po pobraniu arkusze są na mapie jako warstwa, a pliki
+      otworzysz z listy poniżej.
+    </p>
+  {/if}
 
   <fieldset disabled={gugik.busy}>
     <legend>Obszar</legend>
@@ -162,6 +245,20 @@
         </p>
       </div>
     {/if}
+    <label class="radio"><input type="radio" bind:group={gugik.areaKind} value="rect" /> Prostokąt na mapie</label>
+    {#if gugik.areaKind === 'rect'}
+      <div class="sub">
+        <div class="row">
+          <button type="button" onclick={drawRect} aria-pressed={gugik.drawing}>
+            <Icon name="pin" size={15} />
+            {gugik.drawing ? 'Przeciągnij po mapie…' : gugik.rect ? 'Narysuj ponownie' : 'Narysuj na mapie'}
+          </button>
+          {#if gugik.rect && !gugik.drawing}
+            <span class="hint">ok. {rectArea! < 1 ? rectArea!.toFixed(2) : Math.round(rectArea!)} km²</span>
+          {/if}
+        </div>
+      </div>
+    {/if}
     <label class="radio" class:off={!ds.idField}>
       <input type="radio" bind:group={gugik.areaKind} value="ids" disabled={!ds.idField} /> Lista identyfikatorów
     </label>
@@ -182,6 +279,13 @@
     {/if}
   </fieldset>
 
+  {#if !ds.sheets}
+    <label class="check">
+      <input type="checkbox" bind:checked={gugik.geomOnly} disabled={gugik.busy} />
+      Tylko geometria i identyfikator (szybciej, mniejszy plik)
+    </label>
+  {/if}
+
   <div class="actions start">
     <button class="primary" onclick={run} disabled={!!whyDisabled} title={whyDisabled ?? ''}>
       <Icon name="download" /> Pobierz i zapisz GML
@@ -196,6 +300,29 @@
       <button class="link" onclick={showNetLog}>Otwórz debuger usług</button>
     </p>
   {/if}
+  {#if gugik.sheets.length}
+    <section class="sheets" aria-label="Pliki arkuszy">
+      <div class="row between">
+        <strong>Arkusze: {gugik.sheets.length}{sheetsMb ? ` · razem ${mbText(sheetsMb)}` : ''}</strong>
+        <span class="row">
+          <button onclick={copySheets} title="Adresy plików do menedżera pobierania albo wget"><Icon name="copy" size={14} /> Kopiuj adresy</button>
+          <button onclick={saveSheets}><Icon name="download" size={14} /> Lista .txt</button>
+        </span>
+      </div>
+      <ul>
+        {#each gugik.sheets.slice(0, 300) as s (s.url)}
+          <li>
+            <span class="g">{s.godlo || fileOf(s.url)}</span>
+            <span class="m">{[s.year, s.mb !== null ? mbText(s.mb) : ''].filter(Boolean).join(' · ')}</span>
+            <button onclick={() => openSheet(s.url)} title={s.url}>Pobierz</button>
+          </li>
+        {/each}
+      </ul>
+      {#if gugik.sheets.length > 300}<p class="hint">Pokazano 300 z {gugik.sheets.length}; całą listę zapiszesz do pliku.</p>{/if}
+      <p class="hint">„Pobierz” otwiera plik w przeglądarce systemowej, która zapisze go w folderze pobranych.</p>
+    </section>
+  {/if}
+
   <p class="hint">
     Wynik trafia do pliku GML 3.2 na dysku i wczytuje się jako warstwa (można go zwolnić z pamięci, edytować atrybuty
     i otworzyć w QGIS). Najwyżej {MAX_FEATURES.toLocaleString('pl-PL')} obiektów naraz.
@@ -260,6 +387,52 @@
     border-left: 3px solid var(--danger);
     border-radius: 6px;
     background: color-mix(in srgb, var(--danger) 10%, transparent);
+  }
+  .row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .between {
+    justify-content: space-between;
+  }
+  .row button,
+  .sheets button {
+    padding: 3px 9px;
+    font-size: 0.8rem;
+    border-radius: 8px;
+  }
+  .sheets {
+    display: grid;
+    gap: 6px;
+  }
+  .sheets ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 3px;
+    max-height: 40vh;
+    overflow: auto;
+  }
+  .sheets li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 8px;
+    border: 1px solid var(--field-edge);
+    border-radius: 8px;
+    font-size: 0.82rem;
+  }
+  .sheets .g {
+    flex: 1;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .sheets .m {
+    color: var(--ink-soft);
+    white-space: nowrap;
   }
   .link {
     padding: 0;

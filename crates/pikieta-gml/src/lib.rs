@@ -709,6 +709,9 @@ struct Described {
 /// Etykieta, wariant stylu i kod znaku umownego obiektu według katalogu znaków mapy zasadniczej
 /// (Dz.U. 2021 poz. 1385, zał. 4). Kody powstają z klasy i atrybutu rodzaju, tak jak w katalogu:
 /// BDOT500 `OT` + litera grupy + rodzaj, GESUT `SU` + sieć + rodzaj urządzenia, EGiB `EG..`.
+/// Przedrostki klas nazw geograficznych PRNG (miejscowości i obiekty fizjograficzne).
+const PRNG_CLASSES: [&str; 5] = ["M1_", "M2_", "O1_", "O2_", "O3_"];
+
 fn describe(class: &str, el: &Element) -> Described {
     let t = |n: &str| child_text(el, n);
     let id_label = || {
@@ -768,6 +771,9 @@ fn describe(class: &str, el: &Element) -> Described {
                 kst
             }
         }
+        // Nazwy geograficzne PRNG (WFS GUGiK) i arkusze skorowidzów (godło).
+        c if PRNG_CLASSES.iter().any(|p| c.starts_with(p)) => t("NAZWAGLOWNA"),
+        c if c.starts_with("Skorowidz") => t("godlo"),
         // Pikiety BDOT500 opisane wysokością.
         "OT_Rzedna" => t("rzedna"),
         "EGB_KonturUzytkuGruntowego" => t("OFU"),

@@ -13,6 +13,8 @@ export { nativeHttp }
 const EGIB = 'https://mapy.geoportal.gov.pl/wss/service/PZGIK/EGIB/WFS/UslugaZbiorcza'
 const RCN = 'https://mapy.geoportal.gov.pl/wss/service/rcn'
 const PRG = 'https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WFS/AdministrativeBoundaries'
+const PRNG = 'https://mapy.geoportal.gov.pl/wss/service/PZGiK/PRNG/WFS/GeographicalNames'
+const PZGIK = 'https://mapy.geoportal.gov.pl/wss/service/PZGIK'
 
 export interface Dataset {
   id: string
@@ -32,6 +34,13 @@ export interface Dataset {
    * te same obiekty trafiają na dwie strony, a inne nie trafiają na żadną.
    */
   sort: string
+  /**
+   * Warstwy rocznikowe (skorowidze): `layer` to przedrostek, do którego dopisywany jest rok.
+   * Lata odczytywane z opisu usługi; ten zakres `[od, do]` służy, gdy opisu nie da się pobrać.
+   */
+  years?: [number, number]
+  /** Skorowidz arkuszy: obiekty mają adres pliku do pobrania (`url_do_pobrania`). */
+  sheets?: boolean
 }
 
 export const DATASETS: Dataset[] = [
@@ -45,7 +54,89 @@ export const DATASETS: Dataset[] = [
   { id: 'prg-a03', label: 'Granice gmin', group: 'Państwowy rejestr granic (PRG)', url: PRG, layer: 'ms:A03_Granice_gmin', geom: 'msGeometry', sort: 'JPT_KOD_JE' },
   { id: 'prg-a05', label: 'Granice jednostek ewidencyjnych', group: 'Państwowy rejestr granic (PRG)', url: PRG, layer: 'ms:A05_Granice_jednostek_ewidencyjnych', geom: 'msGeometry', sort: 'JPT_KOD_JE' },
   { id: 'prg-a06', label: 'Granice obrębów ewidencyjnych', group: 'Państwowy rejestr granic (PRG)', url: PRG, layer: 'ms:A06_Granice_obrebow_ewidencyjnych', geom: 'msGeometry', sort: 'JPT_KOD_JE' },
+  { id: 'prng-m1', label: 'Urzędowe nazwy miejscowości', group: 'Nazwy geograficzne (PRNG)', url: PRNG, layer: 'ms:M1_UrzedoweNazwyMiejscowosci', geom: 'msGeometry', sort: 'IDIIP' },
+  { id: 'prng-m2', label: 'Pozostałe nazwy miejscowości', group: 'Nazwy geograficzne (PRNG)', url: PRNG, layer: 'ms:M2_PozostaleNazwyMiejscowosci', geom: 'msGeometry', sort: 'IDIIP' },
+  { id: 'prng-o1', label: 'Urzędowe nazwy obiektów fizjograficznych', group: 'Nazwy geograficzne (PRNG)', url: PRNG, layer: 'ms:O1_UrzedoweNazwyObiektowFizjograficznych', geom: 'msGeometry', sort: 'IDIIP' },
+  { id: 'prng-o2', label: 'Zestandaryzowane nazwy obiektów fizjograficznych', group: 'Nazwy geograficzne (PRNG)', url: PRNG, layer: 'ms:O2_ZestandaryzowaneNazwyObiektowFizjograficznych', geom: 'msGeometry', sort: 'IDIIP' },
+  { id: 'prng-o3', label: 'Pozostałe nazwy obiektów fizjograficznych', group: 'Nazwy geograficzne (PRNG)', url: PRNG, layer: 'ms:O3_PozostaleNazwyObiektowFizjograficznych', geom: 'msGeometry', sort: 'IDIIP' },
+  ...(
+    [
+      ['sk-orto', 'Ortofotomapa', 'ORTO/WFS/Skorowidze', 'gugik:SkorowidzOrtofomapy', [1957, 2026]],
+      ['sk-torto', 'Prawdziwa ortofotomapa', 'ORTO/WFS/SkorowidzPrawdziwejOrtofotomapy', 'gugik:SkorowidzPrawdziwejOrtofomapy', null],
+      ['sk-lidar-evrf', 'LIDAR (EVRF2007)', 'DanePomiaroweLidarEVRF2007/WFS/Skorowidze', 'gugik:SkorowidzDanychPomiarowychLIDAR', [2018, 2026], true],
+      ['sk-lidar-kron', 'LIDAR (Kronsztad 86)', 'DanePomiaroweLidarKRON86/WFS/Skorowidze', 'gugik:SkorowidzDanychPomiarowychLIDAR', [2010, 2019], true],
+      ['sk-nmt-evrf', 'NMT (EVRF2007)', 'NumerycznyModelTerenuEVRF2007/WFS/Skorowidze', 'gugik:SkorowidzNMT', [2018, 2026]],
+      ['sk-nmt-kron', 'NMT (Kronsztad 86)', 'NumerycznyModelTerenuKRON86/WFS/Skorowidze', 'gugik:SkorowidzNMT', [2000, 2019]],
+      ['sk-nmpt-evrf', 'NMPT (EVRF2007)', 'NumerycznyModelPokryciaTerenuEVRF2007/WFS/Skorowidze', 'gugik:SkorowidzNMPT', [2019, 2026]],
+      ['sk-nmpt-kron', 'NMPT (Kronsztad 86)', 'NumerycznyModelPokryciaTerenuKRON86/WFS/Skorowidze', 'gugik:SkorowidzNMPT', [2010, 2019]],
+    ] as [string, string, string, string, [number, number] | null, boolean?][]
+  ).map(([id, label, path, layer, years, cors]) => ({
+    id,
+    label,
+    group: 'Skorowidze arkuszy (pliki do pobrania)',
+    url: `${PZGIK}/${path}`,
+    layer,
+    geom: 'msGeometry',
+    sort: 'godlo',
+    years: years ?? undefined,
+    sheets: true,
+    cors,
+  })),
 ]
+
+/** Nazwa warstwy WFS dla roku (warstwy rocznikowe) albo stała. */
+export const layerFor = (ds: Dataset, year: number | null) => (ds.years && year ? `${ds.layer}${year}` : ds.layer)
+
+const yearCache = new Map<string, Promise<number[]>>()
+
+/** Lata dostępne w usłudze (od najnowszego), z opisu usługi; przy błędzie zakres z definicji. */
+export function datasetYears(ds: Dataset): Promise<number[]> {
+  if (!ds.years) return Promise.resolve([])
+  const fallback = () => {
+    const [a, b] = ds.years!
+    return Array.from({ length: b - a + 1 }, (_, i) => b - i)
+  }
+  let p = yearCache.get(ds.id)
+  if (!p) {
+    p = (async () => {
+      try {
+        const res = await request(withQuery(ds.url, { SERVICE: 'WFS', REQUEST: 'GetCapabilities' }), {
+          kind: 'capabilities',
+          service: `GUGiK: ${ds.label}`,
+        })
+        const prefix = ds.layer.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        const years = [...res.text.matchAll(new RegExp(`<Name>${prefix}(\\d{4})</Name>`, 'g'))].map((m) => Number(m[1]))
+        return years.length ? [...new Set(years)].sort((a, b) => b - a) : fallback()
+      } catch {
+        return fallback()
+      }
+    })()
+    yearCache.set(ds.id, p)
+  }
+  return p
+}
+
+/** Arkusz skorowidza z adresem pliku. */
+export interface Sheet {
+  godlo: string
+  url: string
+  /** Rozmiar pliku w MB (z atrybutu usługi), gdy podany. */
+  mb: number | null
+  year: string
+}
+
+/** Arkusze z pobranego GML skorowidza (bez powtórzeń adresów). */
+export function sheetsOf(gml: string): Sheet[] {
+  const out = new Map<string, Sheet>()
+  for (const m of gml.matchAll(/<wfs:member[\s>][\s\S]*?<\/wfs:member>/g)) {
+    const v = (f: string) => new RegExp(`<[\\w]+:${f}>([^<]*)<`).exec(m[0])?.[1]?.trim() ?? ''
+    const url = decodeAttr(v('url_do_pobrania'))
+    if (!url || out.has(url)) continue
+    const mb = Number(v('wlk_pliku_mb').replace(',', '.'))
+    out.set(url, { godlo: v('godlo'), url, mb: Number.isFinite(mb) && v('wlk_pliku_mb') ? mb : null, year: v('akt_rok') })
+  }
+  return [...out.values()].sort((a, b) => a.godlo.localeCompare(b.godlo))
+}
 
 /** Prostokąt w EPSG:2180 w kolejności osi układu: [minN, minE, maxN, maxE]. */
 export type Bbox2180 = [number, number, number, number]
@@ -149,6 +240,7 @@ function withQuery(base: string, params: Record<string, string>): string {
 export type Area =
   | { kind: 'unit'; unit: Unit; /** Tylko obiekty z identyfikatorem zaczynającym się od TERYT. */ strict: boolean }
   | { kind: 'view'; bbox: Bbox2180 }
+  | { kind: 'rect'; bbox: Bbox2180 }
   | { kind: 'ids'; ids: string[] }
 
 export interface Progress {
@@ -220,6 +312,7 @@ export async function download(
   area: Area,
   onProgress: (p: Progress) => void,
   signal: AbortSignal,
+  opts: { year?: number | null; geomOnly?: boolean } = {},
 ): Promise<{ gml: string; count: number; truncated: boolean }> {
   let header = ''
   const parts: string[] = []
@@ -227,17 +320,21 @@ export async function download(
   let pages = 0
   let truncated = false
   const seen = new Set<string>()
-  const service = `GUGiK: ${ds.label}`
+  const service = `GUGiK: ${ds.label}${opts.year ? ` ${opts.year}` : ''}`
+  const layer = layerFor(ds, opts.year ?? null)
+  if (ds.years && !opts.year) throw new Error('Wybierz rok skorowidza.')
 
   outer: for (const f of pageFilters(ds, area)) {
     let url: string | null = withQuery(ds.url, {
       SERVICE: 'WFS',
       VERSION: '2.0.0',
       REQUEST: 'GetFeature',
-      TYPENAMES: ds.layer,
+      TYPENAMES: layer,
       COUNT: String(PAGE),
       SORTBY: ds.sort,
       FILTER: f,
+      // „Tylko geometria”: bez atrybutów poza identyfikatorem (szybciej, mniejszy plik).
+      ...(opts.geomOnly ? { PROPERTYNAME: [ds.geom, ds.idField ?? ds.sort].join(',') } : {}),
     })
     let start = 0
     while (url) {
@@ -271,8 +368,8 @@ export async function download(
 }
 
 /** Nazwa pliku do zapisu, np. `egib-dzialki_120907_4.0001.gml`. */
-export function suggestedName(ds: Dataset, area: Area): string {
-  const what = `${ds.id.split('-')[0]}-${ds.layer.replace(/^ms:/, '').toLowerCase()}`
+export function suggestedName(ds: Dataset, area: Area, year: number | null = null): string {
+  const what = `${ds.id.split('-')[0]}-${layerFor(ds, year).replace(/^\w+:/, '').toLowerCase()}`
   const where =
     area.kind === 'unit' ? area.unit.teryt : area.kind === 'ids' ? `${area.ids.length}-id` : new Date().toISOString().slice(0, 10)
   return `${what}_${where}.gml`.replace(/[\\/:]/g, '_')
@@ -285,6 +382,9 @@ export function setViewSource(f: typeof viewSource) {
   viewSource = f
 }
 
+/** Prostokąt w EPSG:2180 jako zasięg mapy `[minE, minN, maxE, maxN]`. */
+export const bboxExtent = (b: Bbox2180) => [b[1], b[0], b[3], b[2]]
+
 export function currentViewBbox(): Bbox2180 | null {
   const v = viewSource?.()
   return v ? viewBbox(v.extent, v.crs) : null
@@ -293,8 +393,16 @@ export function currentViewBbox(): Bbox2180 | null {
 /** Stan okna pobierania (żyje dłużej niż sam widok). */
 export const gugik = $state({
   dataset: 'egib-dz',
-  areaKind: 'unit' as 'unit' | 'view' | 'ids',
+  areaKind: 'unit' as 'unit' | 'view' | 'rect' | 'ids',
   teryt: '',
+  /** Rok skorowidza (warstwy rocznikowe); 0 to najnowszy z arkuszami w obszarze. */
+  year: null as number | null,
+  geomOnly: false,
+  /** Prostokąt narysowany na mapie (EPSG:2180) i stan rysowania. */
+  rect: null as Bbox2180 | null,
+  drawing: false,
+  /** Arkusze z ostatnio pobranego skorowidza. */
+  sheets: [] as Sheet[],
   strict: true,
   ids: '',
   busy: false,

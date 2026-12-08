@@ -101,6 +101,13 @@ export interface MapHandle {
   setPinTool(onPick: ((pick: PinPick) => void) | null): void
   /** Przybliża do zasięgu `[minX, minY, maxX, maxY]` (oś wschód, północ) w układzie `crs`. */
   fitExtent(extent: number[], crs: string): void
+  /**
+   * Rysowanie prostokąta przeciągnięciem: `onDone` dostaje zasięg `[minE, minN, maxE, maxN]`
+   * w układzie mapy; w tym czasie przeciąganie nie przesuwa mapy. `null` wyłącza narzędzie.
+   */
+  setRectTool(onDone: ((extent: number[], crs: string) => void) | null): void
+  /** Pokazuje obszar (zasięg w układzie `crs`, oś wschód, północ) albo go chowa. */
+  showArea(extent: number[] | null, crs: string): void
   /** Zasięg widoku `[minE, minN, maxE, maxN]` i układ mapy. */
   viewExtent(): { extent: number[]; crs: string }
   identify(p: GeoPoint, onItem: (item: IdentifyItem) => void): number
@@ -262,10 +269,21 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
     }),
   })
   let pinTool: PointerInteraction | null = null
+  // Obszar pobierania narysowany prostokątem (przerywana ramka).
+  const areaSource = new VectorSource()
+  const areaLayer = new VectorLayer({
+    source: areaSource,
+    zIndex: 39,
+    style: new Style({
+      stroke: new Stroke({ color: '#2563eb', width: 2, lineDash: [8, 6] }),
+      fill: new Fill({ color: 'rgba(37, 99, 235, 0.08)' }),
+    }),
+  })
+  let rectTool: PointerInteraction | null = null
 
   const map = new Map({
     target,
-    layers: [sketchLayer, pointLayer, pinLayer],
+    layers: [sketchLayer, pointLayer, areaLayer, pinLayer],
     view: new View({
       projection: crs,
       center: transform([21.0122, 52.2297], 'EPSG:4326', crs),
@@ -463,6 +481,46 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
         },
       })
       map.addInteraction(pinTool)
+    },
+    setRectTool(onDone) {
+      if (rectTool) map.removeInteraction(rectTool)
+      rectTool = null
+      const el = map.getTargetElement()
+      if (el) el.style.cursor = onDone ? 'crosshair' : ''
+      if (!onDone) return
+      let p0: number[] | null = null
+      let box: Feature<Polygon> | null = null
+      const ring = (a: number[], b: number[]) => [[a, [b[0], a[1]], b, [a[0], b[1]], a]]
+      rectTool = new PointerInteraction({
+        handleDownEvent(e) {
+          p0 = e.coordinate
+          box = new Feature(new Polygon(ring(p0, p0)))
+          areaSource.clear()
+          areaSource.addFeature(box)
+          return true
+        },
+        handleDragEvent(e) {
+          if (p0) box?.getGeometry()?.setCoordinates(ring(p0, e.coordinate))
+        },
+        handleUpEvent(e) {
+          if (!p0) return false
+          const ext = boundingExtent([p0, e.coordinate])
+          p0 = null
+          // Kliknięcie bez przeciągnięcia nie jest obszarem.
+          if (ext[2] - ext[0] > 0 && ext[3] - ext[1] > 0) onDone(ext, crsNow())
+          else areaSource.clear()
+          return false
+        },
+      })
+      map.addInteraction(rectTool)
+    },
+    showArea(extent, crs) {
+      if (rectTool) return
+      areaSource.clear()
+      if (!extent) return
+      const ext = crs === crsNow() ? extent : transformExtent(extent, crs, crsNow())
+      const [a, b, c, d] = ext
+      areaSource.addFeature(new Feature(new Polygon([[[a, b], [c, b], [c, d], [a, d], [a, b]]])))
     },
     identify(p, onItem) {
       identifyCtrl?.abort()
