@@ -386,6 +386,58 @@ export async function download(
   return { gml, count, truncated }
 }
 
+// --- Gotowe paczki opendata.geoportal.gov.pl (jak we wtyczce): tylko pobranie pliku ---
+
+const OPENDATA = 'https://opendata.geoportal.gov.pl/InneDane/latest_exports'
+
+export interface Package {
+  label: string
+  url: string
+  /** Rozmiar i data z nagłówków (desktop), gdy już znane. */
+  size?: number
+  modified?: string
+}
+
+/**
+ * Paczki dla danych EGiB i RCN: GeoPackage całego powiatu (z kodu co najmniej 4-cyfrowego) i GeoParquet
+ * województwa (z 2 cyfr). Pikieta tych formatów nie czyta; plik pobiera przeglądarka systemowa.
+ */
+export function packagesFor(ds: Dataset, teryt: string): Package[] {
+  const t = teryt.trim()
+  const egib = ds.id.startsWith('egib-')
+  const rcn = ds.id.startsWith('rcn-')
+  if ((!egib && !rcn) || !/^\d{2}/.test(t)) return []
+  const what = ds.layer.replace(/^ms:/, '')
+  const out: Package[] = []
+  if (/^\d{4}/.test(t)) {
+    const p = t.slice(0, 4)
+    out.push(
+      egib
+        ? { label: `GeoPackage powiatu ${p} (działki i budynki EGiB)`, url: `${OPENDATA}/eziudp_wfs/GPKG/${p}.gpkg.zip` }
+        : { label: `GeoPackage powiatu ${p} (transakcje RCN)`, url: `${OPENDATA}/rcn_transakcje_ceny/GPKG/${p}_transakcje_ceny.gpkg.zip` },
+    )
+  }
+  const w = t.slice(0, 2)
+  out.push(
+    egib
+      ? { label: `GeoParquet województwa ${w} (${ds.label.toLowerCase()})`, url: `${OPENDATA}/eziudp_wfs/PARQUET/${w}_${what}.parquet` }
+      : { label: `GeoParquet województwa ${w} (${ds.label.toLowerCase()})`, url: `${OPENDATA}/rcn_transakcje_ceny/PARQUET/${w}_transakcje_ceny_${what}.parquet` },
+  )
+  return out
+}
+
+/** Rozmiar i data paczki (zapytanie HEAD); w przeglądarce bez CORS zostaje bez nich. */
+export async function packageInfo(p: Package): Promise<Package> {
+  if (!nativeHttp) return p
+  try {
+    const res = await request(p.url, { kind: 'other', service: 'opendata GUGiK', method: 'HEAD', read: false })
+    if (!res.ok) return p
+    return { ...p, size: Number(res.headers?.['content-length']) || undefined, modified: res.headers?.['last-modified'] }
+  } catch {
+    return p
+  }
+}
+
 /** Zasięg obszaru (jednostka, widok, prostokąt) jako `[minE, minN, maxE, maxN]` w EPSG:2180. */
 export function areaExtent(area: Area): number[] | null {
   if (area.kind === 'ids') return null

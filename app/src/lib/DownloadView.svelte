@@ -13,7 +13,10 @@
     findUnit,
     gugik,
     MAX_FEATURES,
+    packageInfo,
+    packagesFor,
     selectionBbox,
+    type Package,
     sheetsOf,
     suggestedName,
     TERYT_HINT,
@@ -92,6 +95,20 @@
       if (gugik.year === null || (gugik.year !== 0 && !list.includes(gugik.year))) gugik.year = 0
     })
   })
+
+  // Gotowe paczki opendata dla jednostki (powiat, województwo): rozmiar i data dociągane w tle.
+  let packages = $state<Package[]>([])
+  $effect(() => {
+    const list = gugik.areaKind === 'unit' ? packagesFor(ds, gugik.teryt) : []
+    packages = list
+    const key = list.map((p) => p.url).join()
+    for (const p of list)
+      packageInfo(p).then((info) => {
+        if (packages.map((x) => x.url).join() === key) packages = packages.map((x) => (x.url === info.url ? info : x))
+      })
+  })
+  const sizeOf = (b: number) => (b >= 1e9 ? `${(b / 1e9).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} GB` : `${Math.round(b / 1e6)} MB`)
+  const dateOf = (d: string) => new Date(d).toLocaleDateString('pl-PL')
 
   const rectArea = $derived(gugik.rect ? bboxArea(gugik.rect) : null)
   function fromSelection() {
@@ -283,6 +300,17 @@
         {:else}
           <p class="hint">Te dane pobierane są z prostokąta otaczającego jednostkę, więc obejmą też fragmenty sąsiednich.</p>
         {/if}
+        {#if packages.length}
+          <div class="packages">
+            <p class="hint">Gotowe paczki (cały powiat albo województwo, do QGIS; Pikieta ich nie wczytuje):</p>
+            {#each packages as p (p.url)}
+              <button type="button" onclick={() => openSheet(p.url)} title={p.url}>
+                <Icon name="download" size={14} />
+                {p.label}{p.size ? ` · ${sizeOf(p.size)}` : ''}{p.modified ? ` · ${dateOf(p.modified)}` : ''}
+              </button>
+            {/each}
+          </div>
+        {/if}
       </div>
     {/if}
     <label class="radio"><input type="radio" bind:group={gugik.areaKind} value="view" /> Bieżący widok mapy</label>
@@ -462,6 +490,18 @@
     padding: 3px 9px;
     font-size: 0.8rem;
     border-radius: 8px;
+  }
+  .packages {
+    display: grid;
+    gap: 4px;
+    justify-items: start;
+  }
+  .packages button {
+    padding: 3px 9px;
+    font-size: 0.8rem;
+    border-radius: 8px;
+    text-align: left;
+    white-space: normal;
   }
   .sheets {
     display: grid;

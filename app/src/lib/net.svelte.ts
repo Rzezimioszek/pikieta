@@ -111,6 +111,8 @@ export interface NetResponse {
   text: string
   /** Treść jako bajty (tylko z opcją `binary`). */
   data?: Uint8Array
+  /** Nagłówki odpowiedzi (nazwy małymi literami). */
+  headers?: Record<string, string>
   /**
    * Przeglądarka też odczytałaby tę odpowiedź (CORS). W przeglądarce zawsze prawda; w aplikacji
    * desktopowej według nagłówka `Access-Control-Allow-Origin`, bo obrazy nadal ładuje przeglądarka.
@@ -219,7 +221,7 @@ export async function request(url: string, o: RequestOptions): Promise<NetRespon
     truncated: text.length > MAX_BODY,
   })
   const cors = !nativeHttp || res.headers.has('access-control-allow-origin')
-  return { ok: res.ok, status: res.status, contentType, text, data, cors }
+  return { ok: res.ok, status: res.status, contentType, text, data, cors, headers: Object.fromEntries(headers) }
 }
 
 // --- Obrazy i kafle z OpenLayers ---
