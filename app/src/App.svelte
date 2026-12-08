@@ -32,6 +32,7 @@
   import { CRS_LIST, createMap, type MapHandle, type OverlaySpec, type Sketch } from './lib/map'
   import { currentPortal, openExternal, pin, portalUrl, type PinPick } from './lib/portals.svelte'
   import { setViewSource } from './lib/gugik.svelte'
+  import { eziudp, unitsAt } from './lib/eziudp.svelte'
   import {
     addPoints,
     env,
@@ -95,8 +96,23 @@
     )
   }
 
+  /** EZiUDP: jednostki we wskazanym miejscu i wyszukiwanie dla jednostki pasującej do rodzaju. */
+  function onUnitPick(pick: PinPick) {
+    eziudp.picking = false
+    pinPickedAt = Date.now()
+    unitsAt(pick.p0, pick.crs).then(
+      (place) => {
+        eziudp.place = place
+        const r = eziudp.query.rodzaj
+        eziudp.query.teryt = r === 'wojewodztwa' ? place.wojewodztwo : r === 'gminy' ? place.gmina.teryt : place.powiat
+        notify(`Gmina ${place.gmina.name} (${place.gmina.teryt}), powiat ${place.powiat}. Kliknij „Szukaj”.`)
+      },
+      (e: Error) => notify(`Nie udało się ustalić jednostki: ${e.message}`, 'error'),
+    )
+  }
+
   function onMapClick(p: XY, pointId: string | null, additive: boolean, gmlKey: string | null) {
-    if (pin.active || Date.now() - pinPickedAt < 800) return
+    if (pin.active || eziudp.picking || Date.now() - pinPickedAt < 800) return
     if (pointId !== null) {
       if (picker.fill) return picker.fill(pointId)
       untilFrame('zaznaczenie punktu')
@@ -232,7 +248,7 @@
   $effect(() => handle?.setSelection(new Set(selection)))
   $effect(() => handle?.setSketch(ui.active?.kind === 'calc' ? sketch : { paths: [] }))
   $effect(() => handle?.setCrs(project.crs))
-  $effect(() => handle?.setPinTool(pin.active ? onPinPick : null))
+  $effect(() => handle?.setPinTool(pin.active ? onPinPick : eziudp.picking ? onUnitPick : null))
   $effect(() => {
     const id = ui.basemap
     const service = id === 'none' ? null : (serviceOf(id) ?? serviceOf('orto')!)
@@ -296,6 +312,7 @@
         picker.fill = null
         ui.addByClick = false
         pin.active = false
+        eziudp.picking = false
       }
     }
     document.addEventListener('focusin', onFocus)

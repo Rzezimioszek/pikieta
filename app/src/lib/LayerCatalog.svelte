@@ -69,6 +69,17 @@
     if (!kindTouched && url.trim()) kind = guessKind(url)
   })
 
+  // Adres podany z zewnątrz (np. z EZiUDP): wpisz i od razu sprawdź usługę.
+  $effect(() => {
+    const p = catalog.prefill
+    if (!p || catalog.tab !== 'url') return
+    catalog.prefill = null
+    url = p.url
+    kind = p.kind
+    kindTouched = true
+    check()
+  })
+
   function reset() {
     result = null
     picked = []

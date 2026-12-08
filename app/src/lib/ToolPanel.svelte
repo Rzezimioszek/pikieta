@@ -5,6 +5,7 @@
   import ReportView from './ReportView.svelte'
   import NetView from './NetView.svelte'
   import DownloadView from './DownloadView.svelte'
+  import EziudpView from './EziudpView.svelte'
   import { netLog } from './net.svelte'
   import StartSteps from './StartSteps.svelte'
   import GmlView from './GmlView.svelte'
@@ -117,6 +118,8 @@
           ? 'Debuger usług'
           : ui.active?.kind === 'download'
             ? 'Pobierz dane GUGiK'
+            : ui.active?.kind === 'eziudp'
+              ? 'Usługi powiatów i gmin (EZiUDP)'
           : gmlLayer
             ? gmlLayer.name
             : 'Nowe obliczenie'}
@@ -167,6 +170,12 @@
         <strong class="title">Pobierz dane GUGiK</strong>
         <span class="sub">Usługi zbiorcze WFS: EGiB, RCN, PRG</span>
       </div>
+    {:else if ui.active?.kind === 'eziudp'}
+      <span class="ic"><Icon name="search" size={20} /></span>
+      <div class="titles">
+        <strong class="title">Usługi powiatów i gmin</strong>
+        <span class="sub">Ewidencja zbiorów i usług danych przestrzennych (EZiUDP)</span>
+      </div>
     {:else if gmlLayer}
       <span class="ic"><Icon name="layers" size={20} /></span>
       <div class="titles">
@@ -188,7 +197,7 @@
         <button class="close" title="Zamknij (zostaje w historii)" onclick={() => closeCalc(session.id)}>
           <Icon name="x" />
         </button>
-      {:else if ui.active?.kind === 'report' || ui.active?.kind === 'net' || ui.active?.kind === 'download' || gmlLayer}
+      {:else if ui.active?.kind === 'report' || ui.active?.kind === 'net' || ui.active?.kind === 'download' || ui.active?.kind === 'eziudp' || gmlLayer}
         <button class="close" title="Zamknij" onclick={() => (ui.active = null)}><Icon name="x" /></button>
       {/if}
     </div>
@@ -207,6 +216,8 @@
       <NetView />
     {:else if ui.active?.kind === 'download'}
       <DownloadView />
+    {:else if ui.active?.kind === 'eziudp'}
+      <EziudpView />
     {:else if gmlLayer}
       {#key gmlLayer.id}<GmlView layer={gmlLayer} onzoom={onzoomgml} onfocus={onfocusgml} />{/key}
     {:else}

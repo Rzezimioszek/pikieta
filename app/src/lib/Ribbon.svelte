@@ -25,6 +25,7 @@
     recentTypes,
     selection,
     showDownload,
+    showEziudp,
     showNetLog,
     showReport,
     startCalc,
@@ -328,6 +329,10 @@
         </div>
         <div class="group">
           <div class="btns">
+            {@render big('search', 'EZiUDP', showEziudp, {
+              on: ui.active?.kind === 'eziudp',
+              title: 'Usługi WMS i WFS powiatów i gmin z ewidencji zbiorów i usług danych przestrzennych',
+            })}
             {@render big('download', 'Pobierz dane', showDownload, {
               on: ui.active?.kind === 'download',
               title: nativeHttp

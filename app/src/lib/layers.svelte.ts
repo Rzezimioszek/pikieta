@@ -6,7 +6,7 @@ import type { IdentifyItem } from './identify'
 import type { LayerStatus } from './maplayers'
 import { project, ui } from './project.svelte'
 import { countText } from './vectorshared'
-import { BASEMAPS, OVERLAYS, isRaster, unavailable, type WmsService } from './services'
+import { BASEMAPS, OVERLAYS, isRaster, unavailable, type WmsService, type ServiceKind } from './services'
 
 /** Stan wczytywania warstw usług (nie zapisywany). */
 export const layerStatus = $state<Record<string, LayerStatus>>({})
@@ -15,7 +15,17 @@ export const layerStatus = $state<Record<string, LayerStatus>>({})
 export const identify = $state<{ at: XY | null; items: IdentifyItem[] }>({ at: null, items: [] })
 
 /** Okno dodawania warstw: karta katalogu albo adresu; `null` zamknięte. */
-export const catalog = $state<{ tab: 'catalog' | 'url' | null }>({ tab: null })
+/** Okno „Dodaj warstwę”; `prefill` otwiera kartę adresu z gotowym adresem i od razu go sprawdza. */
+export const catalog = $state<{ tab: 'catalog' | 'url' | null; prefill: { url: string; kind: ServiceKind } | null }>({
+  tab: null,
+  prefill: null,
+})
+
+/** Otwiera okno „Usługa z adresu” z adresem (np. z EZiUDP) i sprawdza usługę. */
+export function addServiceFromUrl(url: string, kind: ServiceKind) {
+  catalog.prefill = { url, kind }
+  catalog.tab = 'url'
+}
 
 export const serviceOf = (id: string): WmsService | undefined =>
   ui.services.find((s) => s.id === id) ?? OVERLAYS.find((s) => s.id === id) ?? BASEMAPS.find((s) => s.id === id)

@@ -72,6 +72,7 @@ export type ActiveDoc =
   | { kind: 'gml'; id: string }
   | { kind: 'net' }
   | { kind: 'download' }
+  | { kind: 'eziudp' }
   | null
 
 interface Ui {
@@ -421,6 +422,10 @@ export function showNetLog() {
 
 export function showDownload() {
   show({ kind: 'download' })
+}
+
+export function showEziudp() {
+  show({ kind: 'eziudp' })
 }
 
 /** Szkic otwartego obliczenia, dołączany do pozycji raportu przy zapisie. */
