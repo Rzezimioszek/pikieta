@@ -2,7 +2,7 @@
 // Nazwy warstw, obsługiwane układy i nagłówki CORS sprawdzone w GetCapabilities usług (23.11.2026).
 
 /** Rodzaj usługi: obrazy (WMS, WMTS, kafle XYZ) albo obiekty wektorowe (WFS, OGC API Features). */
-export type ServiceKind = 'wms' | 'wmts' | 'xyz' | 'wfs' | 'oapif'
+export type ServiceKind = 'wms' | 'wmts' | 'xyz' | 'wfs' | 'oapif' | 'mvt'
 
 export const KIND_LABEL: Record<ServiceKind, string> = {
   wms: 'WMS',
@@ -10,6 +10,7 @@ export const KIND_LABEL: Record<ServiceKind, string> = {
   xyz: 'Kafle XYZ',
   wfs: 'WFS',
   oapif: 'OGC API Features',
+  mvt: 'Kafle wektorowe',
 }
 
 export const isRaster = (k: ServiceKind) => k === 'wms' || k === 'wmts' || k === 'xyz'
@@ -44,6 +45,8 @@ export interface WmsService {
   user?: boolean
   /** Zasięg warstw w WGS 84 `[zachód, południe, wschód, północ]` z opisu usługi. */
   bbox?: number[]
+  /** Kafle (XYZ, wektorowe): najwyższy poziom powiększenia serwera. */
+  maxZoom?: number
 }
 
 /** Układy, w których umiemy przeliczać obraz i obiekty. */

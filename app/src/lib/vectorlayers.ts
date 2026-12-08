@@ -1,7 +1,8 @@
 // Warstwy wektorowe z usług WFS i OGC API Features. Obiekty są pobierane tylko dla bieżącego zasięgu
 // mapy, stronami, a po przesunięciu widoku zastępowane nowymi (pamięć nie rośnie). Gdy przeglądarka
 // ma WebGL, warstwa jest rysowana przez GPU, co pozwala pokazać dziesiątki tysięcy obiektów płynnie.
-import type Feature from 'ol/Feature'
+import Feature from 'ol/Feature'
+import MVT from 'ol/format/MVT'
 import type Map from 'ol/Map'
 import { unByKey } from 'ol/Observable'
 import { buffer, containsExtent, intersects, isEmpty, type Extent } from 'ol/extent'
@@ -214,6 +215,7 @@ class ViewLoader {
     private status: StatusFn,
     private max: number,
     private gpu: boolean,
+    private maxRes: number,
   ) {}
 
   attach(map: Map): () => void {
@@ -247,7 +249,7 @@ class ViewLoader {
     const size = map.getSize()
     const res = view.getResolution() ?? Infinity
     if (!size) return
-    if (res > VECTOR_MAX_RES) {
+    if (res > this.maxRes) {
       this.abort()
       this.source.clear(true)
       this.done = null
@@ -318,11 +320,11 @@ export async function queryAt(layer: BaseLayer, extent: Extent, signal: AbortSig
 }
 
 /** Warstwa wektorowa: GPU, gdy jest dostępne, w przeciwnym razie zwykłe rysowanie. */
-export function vectorLayer(s: WmsService, status: StatusFn, query: Query): BaseLayer {
+export function vectorLayer(s: WmsService, status: StatusFn, query: Query, maxRes = VECTOR_MAX_RES): BaseLayer {
   const source = new VectorSource({ wrapX: false })
   const color = s.color ?? '#e11d48'
   const [r, g, b] = rgb(color)
-  const common = { source, maxResolution: VECTOR_MAX_RES }
+  const common = { source, maxResolution: maxRes }
   const layer: BaseLayer = hasGpu
     ? new WebGLVectorLayer({
         ...common,
@@ -344,9 +346,100 @@ export function vectorLayer(s: WmsService, status: StatusFn, query: Query): Base
           image: new Circle({ radius: 5, fill: new Fill({ color }), stroke: new Stroke({ color: '#111', width: 1 }) }),
         }),
       })
-  const loader = new ViewLoader(layer, source, query, status, hasGpu ? MAX_GPU : MAX_CPU, hasGpu)
+  const loader = new ViewLoader(layer, source, query, status, hasGpu ? MAX_GPU : MAX_CPU, hasGpu, maxRes)
   layer.set('attach', (map: Map) => loader.attach(map))
   layer.set('query', query)
   layer.set('vector', true)
   return layer
+}
+
+// --- Kafle wektorowe (Mapbox Vector Tiles) w siatce Web Mercator ---
+
+/** Połowa obwodu Ziemi w Web Mercatorze (zasięg siatki kafli). */
+const WM = 20037508.342789244
+/** Najwięcej kafli na jeden widok; przy większej liczbie bierzemy mniej szczegółowy poziom. */
+const MAX_TILES = 36
+
+/** Adres kafla z szablonu `{z}/{x}/{y}` (także `{-y}` w układzie TMS). */
+export function tileUrl(template: string, z: number, x: number, y: number): string {
+  return template
+    .replace('{z}', String(z))
+    .replace('{x}', String(x))
+    .replace('{-y}', String(2 ** z - 1 - y))
+    .replace('{y}', String(y))
+}
+
+/** Kafle (z, x, y) pokrywające zasięg w EPSG:3857; poziom tak dobrany, żeby było ich najwyżej `MAX_TILES`. */
+export function tilesFor(e: Extent, maxZoom: number, minZoom = 0): { z: number; x: number; y: number }[] {
+  const c = [Math.max(e[0], -WM), Math.max(e[1], -WM), Math.min(e[2], WM), Math.min(e[3], WM)]
+  if (c[0] >= c[2] || c[1] >= c[3]) return []
+  // Około trzech kafli na szerokość widoku (kafel 256 px przy ekranie ok. 800 px).
+  let z = Math.min(maxZoom, Math.max(minZoom, Math.round(Math.log2((2 * WM * 3) / (c[2] - c[0])))))
+  for (;;) {
+    const size = (2 * WM) / 2 ** z
+    const x0 = Math.floor((c[0] + WM) / size)
+    const x1 = Math.floor((c[2] + WM) / size - 1e-9)
+    const y0 = Math.floor((WM - c[3]) / size)
+    const y1 = Math.floor((WM - c[1]) / size - 1e-9)
+    if ((x1 - x0 + 1) * (y1 - y0 + 1) <= MAX_TILES || z <= minZoom) {
+      const out: { z: number; x: number; y: number }[] = []
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) out.push({ z, x, y })
+      return out
+    }
+    z--
+  }
+}
+
+/**
+ * Kafle wektorowe: dla widoku pobiera kafle Web Mercatora, odczytuje obiekty (MVT) i przelicza je
+ * do układu mapy. OpenLayers nie przelicza warstw kafli wektorowych, stąd zwykła warstwa wektorowa.
+ * `s.layers`: nazwy warstw źródłowych po przecinku (puste albo `*` to wszystkie).
+ */
+export function mvtQuery(s: WmsService, mapCrs: string): Query {
+  const names = s.layers
+    .split(',')
+    .map((n) => n.trim())
+    .filter((n) => n && n !== '*')
+  const format = new MVT<Feature>({ featureClass: Feature, layers: names.length ? names : undefined })
+  const maxZoom = s.maxZoom ?? 14
+  return async (extent, _size, signal) => {
+    const tiles = tilesFor(transformExtent(extent, mapCrs, 'EPSG:3857'), maxZoom)
+    const features: Feature[] = []
+    let failed = 0
+    let lastError = ''
+    // Po 6 kafli naraz (jak przeglądarka na jeden serwer).
+    for (let i = 0; i < tiles.length; i += 6) {
+      await Promise.all(
+        tiles.slice(i, i + 6).map(async ({ z, x, y }) => {
+          const res = await request(tileUrl(s.url, z, x, y), { kind: 'tile', service: s.label, signal, binary: true })
+          // Brak kafla (poza zasięgiem danych) to nie błąd.
+          if (res.status === 404 || res.status === 204 || !res.data?.length) return
+          if (!res.ok) {
+            failed++
+            lastError = `HTTP ${res.status}`
+            return
+          }
+          const size = (2 * WM) / 2 ** z
+          const tileExtent = [-WM + x * size, WM - (y + 1) * size, -WM + (x + 1) * size, WM - y * size]
+          try {
+            const read = format.readFeatures(res.data.slice().buffer, {
+              extent: tileExtent,
+              featureProjection: 'EPSG:3857',
+            })
+            for (const f of read) {
+              // Identyfikatory powtarzają się w sąsiednich kaflach; bez nich nie znikną fragmenty obiektów.
+              f.setId(undefined)
+              f.getGeometry()?.transform('EPSG:3857', mapCrs)
+              features.push(f)
+            }
+          } catch (e) {
+            failed++
+            lastError = `nieczytelny kafel (${e instanceof Error ? e.message : String(e)})`
+          }
+        }),
+      )
+    }
+    if (failed && !features.length) throw new Error(`Nie udało się wczytać kafli: ${lastError}.`)
+    return { features }
+  }
 }

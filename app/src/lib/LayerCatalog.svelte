@@ -51,7 +51,7 @@
 
   // --- Usługa z adresu ---
   type Mode = 'auto' | AutoKind
-  const KINDS: Mode[] = ['auto', 'wms', 'wmts', 'wfs', 'wcs', 'oapif', 'xyz', 'atom', 'csw']
+  const KINDS: Mode[] = ['auto', 'wms', 'wmts', 'wfs', 'wcs', 'oapif', 'xyz', 'mvt', 'atom', 'csw']
   const MODE_LABEL = (k: Mode) => (k === 'auto' ? 'Auto (rozpoznaj)' : AUTO_LABEL[k])
   const EXAMPLES: Record<Mode, string> = {
     auto: 'https://… (dowolna usługa: WMS, WMTS, WFS, WCS, OGC API, ATOM, CSW)',
@@ -61,6 +61,7 @@
     wfs: 'https://sdi.gdos.gov.pl/wfs',
     oapif: 'https://serwer.pl/ogc/features',
     xyz: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    mvt: 'https://tiles.openfreemap.org/planet (TileJSON, OGC API Tiles albo …/{z}/{x}/{y}.pbf)',
     atom: 'https://mpzp.igeomap.pl/atom/',
     csw: 'https://mapy.geoportal.gov.pl/wss/service/CSW/guest/CSWStartup',
   }
@@ -211,7 +212,8 @@
       url: r.url,
       layers: list.map((o) => o.name).join(','),
       format: r.format,
-      crs: r.kind === 'xyz' ? ['EPSG:3857'] : crs,
+      crs: r.kind === 'xyz' || r.kind === 'mvt' ? ['EPSG:3857'] : crs,
+      maxZoom: r.maxZoom,
       cors: r.cors,
       attribution: `${r.title} (${host})`,
       version: r.version,
@@ -224,13 +226,13 @@
 
   const chosen = $derived(result ? result.offers.filter((o) => picked.includes(o.name)) : [])
   const canAdd = $derived(
-    !!result && (result.kind === 'xyz' ? result.cors : chosen.length > 0) && !busy,
+    !!result && (result.kind === 'xyz' ? result.cors : result.kind === 'mvt' || chosen.length > 0) && !busy,
   )
 
   function add(as: 'overlay' | 'basemap') {
     if (!result) return
     const r = result
-    if (r.kind === 'wms' || r.kind === 'xyz') addService(draft(chosen), as)
+    if (r.kind === 'wms' || r.kind === 'xyz' || r.kind === 'mvt') addService(draft(chosen), as)
     else for (const o of chosen) addService({ ...draft([o]), label: chosen.length === 1 && name.trim() ? name.trim() : o.title, color: isRaster(r.kind) ? undefined : (chosen.length > 1 ? nextColor() : color) }, as)
     finish()
   }
@@ -418,7 +420,11 @@
                 {/each}
               </div>
               <p class="hint">
-                {result.kind === 'wms' ? 'Zaznaczone warstwy WMS trafią na mapę jako jedna nakładka.' : 'Każda zaznaczona warstwa będzie osobną nakładką.'}
+                {result.kind === 'wms'
+                  ? 'Zaznaczone warstwy WMS trafią na mapę jako jedna nakładka.'
+                  : result.kind === 'mvt'
+                    ? 'Zaznaczone warstwy kafli trafią na mapę jako jedna nakładka; bez zaznaczenia wszystkie.'
+                    : 'Każda zaznaczona warstwa będzie osobną nakładką.'}
               </p>
             {/if}
             <div class="opts">
@@ -427,13 +433,17 @@
                 <label class="field color"><span>Kolor obiektów</span><input type="color" bind:value={color} /></label>
               {/if}
             </div>
-            {#if !raster}
+            {#if result.kind === 'mvt'}
+              <p class="hint">
+                Kafle wektorowe są przeliczane do układu mapy i rysowane jednym kolorem (bez stylu serwera i opisów).
+              </p>
+            {:else if !raster}
               <p class="hint">Obiekty są pobierane dla widocznego obszaru, dopiero po przybliżeniu mapy (ok. 1:150 000), do 2000 naraz.</p>
             {/if}
             <div class="actions">
               {#if raster}<button disabled={!canAdd} onclick={() => add('basemap')}>Ustaw jako podkład</button>{/if}
               <button class="primary" disabled={!canAdd} onclick={() => add('overlay')}>
-                Dodaj jako nakładkę{chosen.length > 1 && result.kind !== 'wms' ? ` (${chosen.length})` : ''}
+                Dodaj jako nakładkę{chosen.length > 1 && result.kind !== 'wms' && result.kind !== 'mvt' ? ` (${chosen.length})` : ''}
               </button>
             </div>
           </section>

@@ -53,6 +53,13 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
   `https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMT/GRID1/WCS/DigitalTerrainModel`: lista pokryć, opis (układ,
   komórka, osie), format, obszar z widoku mapy albo prostokąta z „Pobierz dane”, „Odśwież” po przesunięciu mapy,
   zapis pliku. W przeglądarce sprawdzone tylko odczyty opisów (zapisane odpowiedzi).
+- [ ] **[P]** Kafle wektorowe: „Usługa z adresu” → Auto albo „Kafle wektorowe / OGC API Tiles” z adresem
+  `https://tiles.openfreemap.org/planet` (TileJSON), wybór warstw (np. building, transportation), kolor; nakładka
+  w układzie PL-2000/PL-1992 zgodna z ortofotomapą, licznik obiektów w panelu warstw, krycie, „Przybliż do warstwy”.
+  W przeglądarce sprawdzone przez skrypt na Krakowie (3636 obiektów, zgodność z ortofotomapą); okno dodawania
+  nie było klikane.
+- [ ] **[P]** OGC API Tiles: `https://demo.ldproxy.net/daraa` (33 warstwy kafli wektorowych) i kolekcja
+  `…/daraa/collections/AgricultureSrf`. Mapa w Syrii, więc tylko sprawdzenie, że rysuje.
 - [ ] **[P]** CSW: katalog Geoportalu i `metadane.podgik.pl`, „tylko usługi”, otwarcie WMS/WFS z rekordu.
 
 ## Panel warstw i przybliżanie

@@ -157,7 +157,7 @@ async function wmtsLayer(s: WmsService, crs: string, status: StatusFn) {
 }
 
 function xyzLayer(s: WmsService, status: StatusFn) {
-  const source = new XYZ({ url: s.url, crossOrigin: 'anonymous', attributions: s.attribution, maxZoom: 19 })
+  const source = new XYZ({ url: s.url, crossOrigin: 'anonymous', attributions: s.attribution, maxZoom: s.maxZoom ?? 19 })
   const t = tracker(status)
   source.on('tileloadstart', () => t.start())
   source.on('tileloadend', () => t.end(true))
@@ -185,6 +185,11 @@ export async function buildLayer(s: WmsService, mapCrs: string, base: boolean, s
     case 'oapif': {
       const v = await import('./vectorlayers')
       return v.vectorLayer(s, status, v.oapifQuery(s, mapCrs))
+    }
+    // Kafle wektorowe: liczba kafli na widok jest ograniczona, więc bez limitu skali.
+    case 'mvt': {
+      const v = await import('./vectorlayers')
+      return v.vectorLayer(s, status, v.mvtQuery(s, mapCrs), Infinity)
     }
   }
 }

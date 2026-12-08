@@ -49,7 +49,7 @@ export function serviceExtent(s: WmsService): Promise<number[] | undefined> {
       if (kind === 'xyz') return undefined
       const r = await probe(kind, s.url)
       const names = new Set(s.layers.split(',').map((n) => n.trim()))
-      const all = s.layers.trim() === '*'
+      const all = s.layers.trim() === '*' || !s.layers.trim()
       const box = unionBbox(r.offers.filter((o) => all || names.has(o.name)).map((o) => o.bbox))
       const user = ui.services.find((u) => u.id === s.id)
       if (user && box) user.bbox = box

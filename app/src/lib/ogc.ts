@@ -27,11 +27,14 @@ export interface Probe {
   version?: string
   outputFormat?: string
   infoFormats?: string[]
+  /** Kafle: najwyższy poziom powiększenia. */
+  maxZoom?: number
 }
 
 /** Rodzaj usługi zgadnięty z adresu. */
 export function guessKind(url: string): ServiceKind {
   const u = url.toLowerCase()
+  if (isVectorTiles(u)) return 'mvt'
   if (/\{z\}|\{x\}/.test(u)) return 'xyz'
   if (/wmts/.test(u)) return 'wmts'
   if (/wfs/.test(u)) return 'wfs'
@@ -303,8 +306,113 @@ async function probeXyz(url: string): Promise<Probe> {
   return { kind: 'xyz', url: url.trim(), title: new URL(tile).hostname, offers: [], cors }
 }
 
+// --- Kafle: szablon {z}/{x}/{y}, TileJSON i OGC API Tiles (siatka Web Mercator) ---
+
+/** Adres wskazuje kafle wektorowe (szablon .pbf/.mvt albo TileJSON). */
+const isVectorTiles = (u: string) => (/\{z\}/i.test(u) && /\.(pbf|mvt)\b|f=mvt/i.test(u)) || /tilejson/i.test(u)
+
+const WEB_MERCATOR_QUAD = /WebMercatorQuad$/i
+
+interface OgcLink {
+  rel: string
+  type?: string
+  href: string
+  templated?: boolean
+}
+
+/** JSON pod adresem (z `f=json`, gdy adres go nie ma); `null`, gdy to nie JSON. */
+async function getJson(url: string): Promise<{ data: Record<string, unknown>; url: string } | null> {
+  const u = /[?&]f=/i.test(url) || /tilejson|\.json\b/i.test(url) ? url : withParams(url, { f: 'json' })
+  try {
+    return { data: JSON.parse(await getText(u)), url: u }
+  } catch {
+    return null
+  }
+}
+
+/** Szablon OGC API Tiles `{tileMatrix}/{tileRow}/{tileCol}` jako `{z}/{y}/{x}` z adresem bezwzględnym. */
+const ogcTemplate = (href: string, base: string) =>
+  decodeURI(new URL(href, base).toString()).replace('{tileMatrix}', '{z}').replace('{tileRow}', '{y}').replace('{tileCol}', '{x}')
+
+/** Kafle z TileJSON (`tiles`, `vector_layers`, `maxzoom`, `bounds`). */
+function fromTileJson(j: Record<string, unknown>, url: string): Probe {
+  const tiles = (j.tiles as string[])[0]
+  const layers = (j.vector_layers as { id: string; description?: string }[] | undefined) ?? []
+  const vector = layers.length > 0 || /\.(pbf|mvt)\b/i.test(tiles)
+  const b = j.bounds as number[] | undefined
+  const bbox = b && b.length === 4 && b.every(Number.isFinite) ? b : undefined
+  return {
+    kind: vector ? 'mvt' : 'xyz',
+    url: new URL(tiles, url).toString().replace(/%7B/gi, '{').replace(/%7D/gi, '}'),
+    title: (j.name as string) || new URL(url).hostname,
+    offers: layers.map((l) => ({ name: l.id, title: l.description || l.id, crs: ['EPSG:3857'], bbox })),
+    cors: corsOf(url),
+    maxZoom: typeof j.maxzoom === 'number' ? j.maxzoom : undefined,
+  }
+}
+
+/** Zestawy kafli OGC API (`tilesets`): zestaw w siatce WebMercatorQuad, najpierw wektorowy. */
+async function fromTilesets(j: Record<string, unknown>, url: string, title: string): Promise<Probe | null> {
+  const sets = ((j.tilesets as { dataType?: string; tileMatrixSetURI?: string; links: OgcLink[]; title?: string }[]) ?? []).filter(
+    (t) => WEB_MERCATOR_QUAD.test(t.tileMatrixSetURI ?? '') || t.links.some((l) => WEB_MERCATOR_QUAD.test(l.href.split('?')[0])),
+  )
+  sets.sort((a, b) => Number(b.dataType === 'vector') - Number(a.dataType === 'vector'))
+  for (const t of sets) {
+    const vector = t.dataType === 'vector'
+    const want = (l: OgcLink) => l.rel === 'item' && (vector ? /mvt|vector-tile/i.test(`${l.type} ${l.href}`) : /png|jpe?g|image/i.test(`${l.type} ${l.href}`))
+    let item = t.links.find(want)
+    let layers: { id: string; title?: string }[] = []
+    let base = url
+    // Lista zestawów bywa bez odnośników do kafli: wtedy opis zestawu.
+    const self = t.links.find((l) => l.rel === 'self' && (!l.type || /json/.test(l.type)))
+    if (self) {
+      const d = await getJson(new URL(self.href, url).toString())
+      if (d) {
+        item ??= ((d.data.links as OgcLink[]) ?? []).find(want)
+        layers = (d.data.layers as { id: string; title?: string }[]) ?? []
+        base = d.url
+      }
+    }
+    if (!item) continue
+    return {
+      kind: vector ? 'mvt' : 'xyz',
+      url: ogcTemplate(item.href, item.href.startsWith('http') ? item.href : base),
+      title: t.title || title,
+      offers: layers.map((l) => ({ name: l.id, title: l.title || l.id, crs: ['EPSG:3857'] })),
+      cors: corsOf(url),
+    }
+  }
+  return null
+}
+
+/** Kafle wektorowe albo obrazowe z szablonu, TileJSON albo OGC API Tiles. */
+async function probeTiles(raw: string): Promise<Probe> {
+  const url = raw.trim()
+  if (/\{z\}/i.test(url)) {
+    return { kind: 'mvt', url, title: new URL(url.replace(/\{[^}]+\}/g, '0')).hostname, offers: [], cors: true }
+  }
+  const first = await getJson(url)
+  if (first && Array.isArray(first.data.tiles)) return fromTileJson(first.data, first.url)
+  const title = (first?.data.title as string) || 'OGC API Tiles'
+  if (first && Array.isArray(first.data.tilesets)) {
+    const p = await fromTilesets(first.data, first.url, title)
+    if (p) return p
+  }
+  // Strona startowa albo kolekcja OGC API: kafle wektorowe pod /tiles, obrazowe pod /map/tiles.
+  const base = baseUrl(url).replace(/\/(tiles|map\/tiles)\/?$/, '').replace(/\/$/, '')
+  for (const path of ['tiles', 'map/tiles']) {
+    const d = await getJson(`${base}/${path}`)
+    if (d && Array.isArray(d.data.tilesets)) {
+      const p = await fromTilesets(d.data, d.url, title)
+      if (p) return p
+    }
+  }
+  throw new ProbeError('Pod tym adresem nie ma kafli w siatce Web Mercator (TileJSON, OGC API Tiles ani szablonu {z}/{x}/{y}).')
+}
+
 /** Pobiera i odczytuje opis usługi. Rzuca `ProbeError` z wyjaśnieniem po polsku. */
 export async function probe(kind: ServiceKind, raw: string): Promise<Probe> {
+  if (kind === 'mvt') return probeTiles(raw)
   if (kind === 'xyz') {
     if (!/\{z\}/.test(raw) || !/\{x\}/.test(raw)) throw new ProbeError('Adres kafli musi zawierać {z}, {x} i {y}.')
     return probeXyz(raw)
@@ -337,6 +445,7 @@ export const AUTO_LABEL: Record<AutoKind, string> = {
   atom: 'ATOM',
   csw: 'Katalog CSW',
   wcs: 'WCS',
+  mvt: 'Kafle wektorowe / OGC API Tiles',
 }
 
 export type AutoFound =
@@ -352,6 +461,7 @@ export interface AutoResult {
 
 /** Rodzaj wskazany wprost w adresie (parametr SERVICE, szablon kafli albo kanał ATOM). */
 function explicitKind(url: string): AutoKind | null {
+  if (isVectorTiles(url)) return 'mvt'
   if (/\{z\}/i.test(url) && /\{x\}/i.test(url)) return 'xyz'
   const s = /[?&]service=(\w+)/i.exec(url)?.[1]?.toLowerCase()
   if (s === 'wms' || s === 'wmts' || s === 'wfs' || s === 'csw' || s === 'wcs') return s
@@ -361,7 +471,7 @@ function explicitKind(url: string): AutoKind | null {
 /** Sprawdza adres jako każdy rodzaj źródła naraz; zwraca znalezione i powody braku pozostałych. */
 export async function probeAuto(url: string): Promise<AutoResult> {
   const only = explicitKind(url)
-  const kinds: AutoKind[] = only ? [only] : ['wms', 'wmts', 'wfs', 'wcs', 'oapif', 'atom', 'csw']
+  const kinds: AutoKind[] = only ? [only] : ['wms', 'wmts', 'wfs', 'wcs', 'oapif', 'mvt', 'atom', 'csw']
   const settled = await Promise.allSettled(
     kinds.map(async (kind): Promise<AutoFound> => {
       if (kind === 'atom') return { kind, feed: await fetchAtom(url.trim()) }

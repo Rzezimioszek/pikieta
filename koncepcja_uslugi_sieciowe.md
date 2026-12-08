@@ -127,6 +127,6 @@ Otwarte: obrazy WMS w desktopie natywnie (przeliczanie usług bez CORS), licencj
 - Moduł 2, „Pokaż w portalu”: zrobione.
 - Moduł 3, „Pobierz dane GUGiK”: EGiB, RCN, PRG, PRNG, skorowidze (z rokiem i listą plików), prostokąt na mapie i „tylko geometria” zrobione. Adresy KIN i BDOT10k pominięte: serwer KIN ma wyłączone WFS, a usługa BDOT10k zwraca pustą warstwę (we wtyczce też wyłączona). Bez paczek GeoParquet i obszaru z obiektu GML.
 - Moduł 4, EZiUDP: zrobione.
-- Moduł 5, Power OGC: Auto, ATOM, CSW i WCS (pobranie wycinka do pliku) zrobione; bez OGC API Tiles i Maps, kafli wektorowych i PostgreSQL.
+- Moduł 5, Power OGC: Auto, ATOM, CSW, WCS (pobranie wycinka do pliku), kafle wektorowe (szablon, TileJSON) i OGC API Tiles zrobione; bez OGC API Maps (brak dostępnej usługi do sprawdzenia) i PostgreSQL.
 
 Szczegóły i wyniki sprawdzeń w PLAN.md, rzeczy do sprawdzenia przez autora w WERYFIKACJA.md. Żaden moduł nie był jeszcze sprawdzony w oknie aplikacji desktopowej.
