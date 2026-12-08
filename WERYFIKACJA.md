@@ -60,6 +60,9 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
   nie było klikane.
 - [ ] **[P]** OGC API Tiles: `https://demo.ldproxy.net/daraa` (33 warstwy kafli wektorowych) i kolekcja
   `…/daraa/collections/AgricultureSrf`. Mapa w Syrii, więc tylko sprawdzenie, że rysuje.
+- [ ] **[P]** OGC API Maps: `https://demo.pygeoapi.io/master` (Auto znajduje Features i Maps) albo kolekcja
+  `…/collections/mapserver_world_map`; nakładka obrazowa przeliczana do układu mapy, „Ustaw jako podkład”.
+  W przeglądarce sprawdzone: dodanie przez okno i obraz nad Polską w PL-2000.
 - [ ] **[P]** CSW: katalog Geoportalu i `metadane.podgik.pl`, „tylko usługi”, otwarcie WMS/WFS z rekordu.
 
 ## Panel warstw i przybliżanie

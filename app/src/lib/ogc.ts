@@ -410,9 +410,42 @@ async function probeTiles(raw: string): Promise<Probe> {
   throw new ProbeError('Pod tym adresem nie ma kafli w siatce Web Mercator (TileJSON, OGC API Tiles ani szablonu {z}/{x}/{y}).')
 }
 
+// --- OGC API Maps: kolekcje z odnośnikiem do mapy (`…/map`) ---
+
+const hasMap = (links: OgcLink[] | undefined) => (links ?? []).some((l) => /\/map$/.test(l.rel) || /\/map(\?|$)/.test(l.href))
+
+async function probeMaps(raw: string): Promise<Probe> {
+  const url = baseUrl(raw.trim()).replace(/\/map\/?$/, '').replace(/\/$/, '')
+  const one = /\/collections\/[^/]+$/.test(url)
+  const base = one ? url.replace(/\/collections\/[^/]+$/, '') : url.replace(/\/collections$/, '')
+  type Col = Collection & { links?: OgcLink[] }
+  let cols: Col[]
+  if (one) {
+    const d = await getJson(url)
+    if (!d) throw new ProbeError('Odpowiedź serwera nie jest opisem kolekcji OGC API (JSON).')
+    cols = [d.data as unknown as Col]
+  } else {
+    const d = await getJson(`${base}/collections`)
+    if (!d) throw new ProbeError('Odpowiedź serwera nie jest opisem OGC API (JSON).')
+    cols = (d.data.collections as Col[]) ?? []
+  }
+  const maps = cols.filter((c) => hasMap(c.links))
+  if (!maps.length) throw new ProbeError('Usługa nie udostępnia map (OGC API Maps) dla żadnej kolekcji.')
+  return {
+    kind: 'oapim',
+    url: base,
+    title: one ? maps[0].title || maps[0].id : 'OGC API Maps',
+    // Obraz zamawiany w Web Mercatorze albo CRS84 i przeliczany do układu mapy.
+    offers: maps.map((c) => ({ name: c.id, title: c.title || c.id, crs: ['EPSG:3857', 'EPSG:4326'], bbox: colBbox(c) })),
+    cors: corsOf(base),
+    format: 'image/png',
+  }
+}
+
 /** Pobiera i odczytuje opis usługi. Rzuca `ProbeError` z wyjaśnieniem po polsku. */
 export async function probe(kind: ServiceKind, raw: string): Promise<Probe> {
   if (kind === 'mvt') return probeTiles(raw)
+  if (kind === 'oapim') return probeMaps(raw)
   if (kind === 'xyz') {
     if (!/\{z\}/.test(raw) || !/\{x\}/.test(raw)) throw new ProbeError('Adres kafli musi zawierać {z}, {x} i {y}.')
     return probeXyz(raw)
@@ -446,6 +479,7 @@ export const AUTO_LABEL: Record<AutoKind, string> = {
   csw: 'Katalog CSW',
   wcs: 'WCS',
   mvt: 'Kafle wektorowe / OGC API Tiles',
+  oapim: 'OGC API Maps',
 }
 
 export type AutoFound =
@@ -471,7 +505,7 @@ function explicitKind(url: string): AutoKind | null {
 /** Sprawdza adres jako każdy rodzaj źródła naraz; zwraca znalezione i powody braku pozostałych. */
 export async function probeAuto(url: string): Promise<AutoResult> {
   const only = explicitKind(url)
-  const kinds: AutoKind[] = only ? [only] : ['wms', 'wmts', 'wfs', 'wcs', 'oapif', 'mvt', 'atom', 'csw']
+  const kinds: AutoKind[] = only ? [only] : ['wms', 'wmts', 'wfs', 'wcs', 'oapif', 'oapim', 'mvt', 'atom', 'csw']
   const settled = await Promise.allSettled(
     kinds.map(async (kind): Promise<AutoFound> => {
       if (kind === 'atom') return { kind, feed: await fetchAtom(url.trim()) }

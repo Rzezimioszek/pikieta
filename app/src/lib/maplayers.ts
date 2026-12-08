@@ -5,6 +5,9 @@ import type BaseLayer from 'ol/layer/Base'
 import ImageLayer from 'ol/layer/Image'
 import TileLayer from 'ol/layer/Tile'
 import { get as getProjection, transformExtent } from 'ol/proj'
+import { load as loadImage } from 'ol/Image'
+import { getCenter, getHeight, getWidth } from 'ol/extent'
+import ImageSource from 'ol/source/Image'
 import ImageWMS from 'ol/source/ImageWMS'
 import WMTS from 'ol/source/WMTS'
 import XYZ from 'ol/source/XYZ'
@@ -101,6 +104,49 @@ async function wmsLayer(s: WmsService, crs: string, mapCrs: string, base: boolea
   return new ImageLayer({ source })
 }
 
+/** Identyfikator układu w OGC API (CRS84 dla stopni w kolejności długość, szerokość). */
+const crsUri = (crs: string) =>
+  crs === 'EPSG:4326' ? 'http://www.opengis.net/def/crs/OGC/1.3/CRS84' : `http://www.opengis.net/def/crs/EPSG/0/${crs.split(':')[1]}`
+
+/**
+ * OGC API Maps: obraz mapy kolekcji (`/collections/{id}/map`) dla widoku. Zasięg zawsze w Web Mercatorze
+ * albo CRS84 (kolejność osi wschód, północ), obraz przeliczany do układu mapy jak WMS.
+ */
+function mapsLayer(s: WmsService, crs: string, mapCrs: string, base: boolean, status: StatusFn) {
+  const req = crs === 'EPSG:3857' || crs === 'EPSG:4326' ? crs : 'EPSG:3857'
+  const source = new ImageSource({
+    projection: req === mapCrs ? undefined : req,
+    attributions: s.attribution,
+    loader: (extent, resolution, pixelRatio) => {
+      // Zapas 20 % wokół widoku, jak w źródle WMS OpenLayers.
+      const [cx, cy] = getCenter(extent)
+      const w = getWidth(extent) * 1.2
+      const h = getHeight(extent) * 1.2
+      const ext = [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2]
+      const width = Math.max(1, Math.round((w / resolution) * pixelRatio))
+      const height = Math.max(1, Math.round((h / resolution) * pixelRatio))
+      const url = withParams(`${s.url.replace(/\/$/, '')}/collections/${encodeURIComponent(s.layers)}/map`, {
+        bbox: ext.join(','),
+        'bbox-crs': crsUri(req),
+        crs: crsUri(req),
+        width: String(Math.min(width, 4096)),
+        height: String(Math.min(height, 4096)),
+        f: s.format === 'image/jpeg' ? 'jpeg' : 'png',
+        transparent: base ? 'false' : 'true',
+      })
+      const image = new Image()
+      if (s.cors) image.crossOrigin = 'anonymous'
+      return loadImage(image, url).then((img) => ({ image: img, extent: ext, pixelRatio }))
+    },
+  })
+  const t = tracker(status)
+  source.on('imageloadstart', () => t.start())
+  source.on('imageloadend', () => t.end(true))
+  source.on('imageloaderror', () => t.end(false))
+  trackImages(source, s.label)
+  return new ImageLayer({ source })
+}
+
 async function wmtsLayer(s: WmsService, crs: string, status: StatusFn) {
   const caps: WmtsCaps = await wmtsCapabilities(s.url)
   const setId = wmtsMatrixSets(caps, s.layers)[crs]
@@ -177,6 +223,8 @@ export async function buildLayer(s: WmsService, mapCrs: string, base: boolean, s
       return wmtsLayer(s, crs, status)
     case 'xyz':
       return xyzLayer(s, status)
+    case 'oapim':
+      return mapsLayer(s, crs, mapCrs, base, status)
     // Warstwy wektorowe (WebGL, formaty WFS/GML) ładowane przy pierwszym użyciu.
     case 'wfs': {
       const v = await import('./vectorlayers')

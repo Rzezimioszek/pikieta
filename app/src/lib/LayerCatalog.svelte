@@ -51,7 +51,7 @@
 
   // --- Usługa z adresu ---
   type Mode = 'auto' | AutoKind
-  const KINDS: Mode[] = ['auto', 'wms', 'wmts', 'wfs', 'wcs', 'oapif', 'xyz', 'mvt', 'atom', 'csw']
+  const KINDS: Mode[] = ['auto', 'wms', 'wmts', 'wfs', 'wcs', 'oapif', 'oapim', 'xyz', 'mvt', 'atom', 'csw']
   const MODE_LABEL = (k: Mode) => (k === 'auto' ? 'Auto (rozpoznaj)' : AUTO_LABEL[k])
   const EXAMPLES: Record<Mode, string> = {
     auto: 'https://… (dowolna usługa: WMS, WMTS, WFS, WCS, OGC API, ATOM, CSW)',
@@ -60,6 +60,7 @@
     wmts: 'https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMTS/StandardResolution',
     wfs: 'https://sdi.gdos.gov.pl/wfs',
     oapif: 'https://serwer.pl/ogc/features',
+    oapim: 'https://demo.pygeoapi.io/master (strona startowa albo kolekcja)',
     xyz: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     mvt: 'https://tiles.openfreemap.org/planet (TileJSON, OGC API Tiles albo …/{z}/{x}/{y}.pbf)',
     atom: 'https://mpzp.igeomap.pl/atom/',

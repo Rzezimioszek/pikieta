@@ -2,7 +2,7 @@
 // Nazwy warstw, obsługiwane układy i nagłówki CORS sprawdzone w GetCapabilities usług (23.11.2026).
 
 /** Rodzaj usługi: obrazy (WMS, WMTS, kafle XYZ) albo obiekty wektorowe (WFS, OGC API Features). */
-export type ServiceKind = 'wms' | 'wmts' | 'xyz' | 'wfs' | 'oapif' | 'mvt'
+export type ServiceKind = 'wms' | 'wmts' | 'xyz' | 'wfs' | 'oapif' | 'mvt' | 'oapim'
 
 export const KIND_LABEL: Record<ServiceKind, string> = {
   wms: 'WMS',
@@ -11,9 +11,10 @@ export const KIND_LABEL: Record<ServiceKind, string> = {
   wfs: 'WFS',
   oapif: 'OGC API Features',
   mvt: 'Kafle wektorowe',
+  oapim: 'OGC API Maps',
 }
 
-export const isRaster = (k: ServiceKind) => k === 'wms' || k === 'wmts' || k === 'xyz'
+export const isRaster = (k: ServiceKind) => k === 'wms' || k === 'wmts' || k === 'xyz' || k === 'oapim'
 
 export interface WmsService {
   id: string
