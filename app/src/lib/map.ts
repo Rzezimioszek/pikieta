@@ -3,6 +3,7 @@ import Feature from 'ol/Feature'
 import Map from 'ol/Map'
 import View from 'ol/View'
 import { boundingExtent, buffer } from 'ol/extent'
+import PointerInteraction from 'ol/interaction/Pointer'
 import { LineString, Point, Polygon } from 'ol/geom'
 import type BaseLayer from 'ol/layer/Base'
 import ImageLayer from 'ol/layer/Image'
@@ -17,6 +18,7 @@ import { GmlMapLayers, type GmlLayerData } from './gmlmap'
 import type { IdentifyItem } from './identify'
 import { buildLayer, VECTOR_MAX_RES, type LayerStatus } from './maplayers'
 import type { WmsService } from './services'
+import type { PinPick } from './portals.svelte'
 
 /** Punkt w konwencji geodezyjnej: x na północ, y na wschód. */
 export interface GeoPoint {
@@ -92,6 +94,11 @@ export interface MapHandle {
    * Informacje o obiektach nakładek pod punktem (od wierzchniej). `onItem` jest wołane dla każdej
    * nakładki najpierw ze stanem „loading”, potem z wynikiem. Przerywa poprzednie zapytanie.
    */
+  /**
+   * Narzędzie „Pokaż w portalu”: kliknięcie albo przeciągnięcie (kierunek) wywołuje `onPick`;
+   * w tym czasie przeciąganie nie przesuwa mapy. `null` wyłącza narzędzie.
+   */
+  setPinTool(onPick: ((pick: PinPick) => void) | null): void
   identify(p: GeoPoint, onItem: (item: IdentifyItem) => void): number
   clearIdentify(): void
   destroy(): void
@@ -241,9 +248,20 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
     fill: new Fill({ color: 'rgb(251 191 36 / 0.18)' }),
   })
 
+  const pinSource = new VectorSource()
+  const pinLayer = new VectorLayer({
+    source: pinSource,
+    zIndex: 40,
+    style: new Style({
+      stroke: new Stroke({ color: '#dc2626', width: 3 }),
+      image: new Circle({ radius: 6, fill: new Fill({ color: '#dc2626' }), stroke: new Stroke({ color: '#fff', width: 2 }) }),
+    }),
+  })
+  let pinTool: PointerInteraction | null = null
+
   const map = new Map({
     target,
-    layers: [sketchLayer, pointLayer],
+    layers: [sketchLayer, pointLayer, pinLayer],
     view: new View({
       projection: crs,
       center: transform([21.0122, 52.2297], 'EPSG:4326', crs),
@@ -395,6 +413,43 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
       if (!ext) return
       const view = map.getView()
       view.fit(ext, { padding: [60, 60, 60, 60], maxZoom: view.getZoomForResolution(0.1), duration: 300 })
+    },
+    setPinTool(onPick) {
+      if (pinTool) map.removeInteraction(pinTool)
+      pinTool = null
+      pinSource.clear()
+      const el = map.getTargetElement()
+      if (el) el.style.cursor = onPick ? 'crosshair' : ''
+      if (!onPick) return
+      let p0: number[] | null = null
+      let line: Feature<LineString> | null = null
+      pinTool = new PointerInteraction({
+        handleDownEvent(e) {
+          p0 = e.coordinate
+          line = new Feature(new LineString([p0, p0]))
+          pinSource.clear()
+          pinSource.addFeatures([new Feature(new Point(p0)), line])
+          return true
+        },
+        handleDragEvent(e) {
+          if (p0) line?.getGeometry()?.setCoordinates([p0, e.coordinate])
+        },
+        handleUpEvent(e) {
+          if (!p0) return false
+          const view = map.getView()
+          onPick({
+            p0,
+            p1: e.coordinate,
+            extent: view.calculateExtent(map.getSize()),
+            resolution: view.getResolution() ?? 1,
+            crs: crsNow(),
+          })
+          p0 = null
+          setTimeout(() => pinSource.clear(), 800)
+          return false
+        },
+      })
+      map.addInteraction(pinTool)
     },
     identify(p, onItem) {
       identifyCtrl?.abort()

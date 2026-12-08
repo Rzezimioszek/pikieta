@@ -30,6 +30,7 @@
   } from './lib/gml.svelte'
   import { identify, layerStatus, serviceOf } from './lib/layers.svelte'
   import { CRS_LIST, createMap, type MapHandle, type OverlaySpec, type Sketch } from './lib/map'
+  import { currentPortal, openExternal, pin, portalUrl, type PinPick } from './lib/portals.svelte'
   import {
     addPoints,
     env,
@@ -78,7 +79,23 @@
     handle?.zoomTo(points)
   }
 
+  /** Kliknięcie kończące wskazanie w portalu nie jest zwykłym kliknięciem na mapie. */
+  let pinPickedAt = 0
+
+  function onPinPick(pick: PinPick) {
+    const portal = currentPortal()
+    const url = portalUrl(portal, pick)
+    pin.lastUrl = url
+    pin.active = false
+    pinPickedAt = Date.now()
+    openExternal(url).then(
+      () => notify(`Otwieram miejsce w: ${portal.name}.`),
+      (e: Error) => notify(`Nie udało się otworzyć adresu: ${e.message}`, 'error'),
+    )
+  }
+
   function onMapClick(p: XY, pointId: string | null, additive: boolean, gmlKey: string | null) {
+    if (pin.active || Date.now() - pinPickedAt < 800) return
     if (pointId !== null) {
       if (picker.fill) return picker.fill(pointId)
       untilFrame('zaznaczenie punktu')
@@ -214,6 +231,7 @@
   $effect(() => handle?.setSelection(new Set(selection)))
   $effect(() => handle?.setSketch(ui.active?.kind === 'calc' ? sketch : { paths: [] }))
   $effect(() => handle?.setCrs(project.crs))
+  $effect(() => handle?.setPinTool(pin.active ? onPinPick : null))
   $effect(() => {
     const id = ui.basemap
     const service = id === 'none' ? null : (serviceOf(id) ?? serviceOf('orto')!)
@@ -276,6 +294,7 @@
       } else if (e.key === 'Escape') {
         picker.fill = null
         ui.addByClick = false
+        pin.active = false
       }
     }
     document.addEventListener('focusin', onFocus)

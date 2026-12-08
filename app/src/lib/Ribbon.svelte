@@ -15,6 +15,7 @@
   import type { IconName } from './icons'
   import { catalog } from './layers.svelte'
   import { nativeHttp, netLog } from './net.svelte'
+  import { choosePortal, pin, PORTALS } from './portals.svelte'
   import { CRS_LIST } from './map'
   import CrsChange from './CrsChange.svelte'
   import {
@@ -64,6 +65,24 @@
     ['map', 'Mapa'],
     ['net', 'Usługi sieciowe'],
   ]
+
+  function togglePin() {
+    pin.active = !pin.active
+    if (pin.active) {
+      ui.addByClick = false
+      if (ui.view === 'calc') ui.view = 'split'
+      notify('Kliknij miejsce na mapie (przy StreetView przeciągnij w stronę patrzenia). Esc anuluje.')
+    }
+  }
+
+  async function copyPinLink() {
+    try {
+      await navigator.clipboard.writeText(pin.lastUrl)
+      notify('Skopiowano adres.')
+    } catch {
+      notify('Nie udało się skopiować do schowka.', 'error')
+    }
+  }
 
   function pickTab(t: RibbonTab) {
     if (ui.ribbonTab === t && !ui.ribbonCollapsed) ui.ribbonCollapsed = true
@@ -314,6 +333,25 @@
             })}
           </div>
           <span class="cap">{nativeHttp ? 'Diagnostyka' : 'Diagnostyka (przeglądarka: CORS)'}</span>
+        </div>
+        <div class="group">
+          <div class="btns">
+            <label class="stack wide">
+              <span>Portal</span>
+              <select value={pin.portal} onchange={(e) => choosePortal(e.currentTarget.value)}>
+                {#each PORTALS as p (p.id)}<option value={p.id}>{p.name}{p.angle ? ' (kierunek)' : ''}</option>{/each}
+              </select>
+            </label>
+            {@render big('pin', 'Wskaż', togglePin, {
+              on: pin.active,
+              title: 'Kliknij miejsce na mapie, żeby otworzyć je w portalu; przy StreetView przeciągnij w stronę patrzenia. Esc anuluje.',
+            })}
+            {@render big('copy', 'Kopiuj link', copyPinLink, {
+              disabled: !pin.lastUrl,
+              title: 'Kopiuj adres ostatnio otwartego miejsca',
+            })}
+          </div>
+          <span class="cap">Pokaż w portalu</span>
         </div>
       {/if}
     </div>

@@ -8,6 +8,8 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         // Zapytania do usług sieciowych z Rusta: bez ograniczeń CORS przeglądarki.
         .plugin(tauri_plugin_http::init())
+        // Otwieranie adresów portali w przeglądarce systemowej.
+        .plugin(tauri_plugin_opener::init())
         .manage(gml::Docs::default())
         .invoke_handler(tauri::generate_handler![
             gml::gml_open,
