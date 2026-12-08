@@ -444,7 +444,10 @@ fn spatial_planning_codes_and_labels() {
 fn bytes_utf8_are_read_without_copy_and_round_trip() {
     let text = decode_bytes(EGIB.as_bytes());
     assert!(matches!(text, std::borrow::Cow::Borrowed(_)));
-    assert_eq!(GmlDocument::parse_bytes(EGIB.as_bytes()).unwrap().to_xml(), EGIB);
+    assert_eq!(
+        GmlDocument::parse_bytes(EGIB.as_bytes()).unwrap().to_xml(),
+        EGIB
+    );
 }
 
 #[test]
