@@ -33,6 +33,12 @@
       {#each project.report as entry, i (i)}
         <li>
           <span>{i + 1}. {entry.title}</span>
+          {#if entry.drawing}
+            <label class="drw" title="Rysunek szkicu w raporcie HTML i PDF">
+              <input type="checkbox" checked={!entry.noDrawing} onchange={() => (entry.noDrawing = !entry.noDrawing)} />
+              rysunek
+            </label>
+          {/if}
           <button class="ib" title={`Usuń pozycję ${i + 1}`} onclick={() => project.report.splice(i, 1)}>
             <Icon name="x" size={15} />
           </button>
@@ -69,6 +75,15 @@
   }
   .entries li:hover {
     background: color-mix(in srgb, var(--ink) 7%, transparent);
+  }
+  .drw {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+    font-size: 0.78rem;
+    color: var(--ink-soft);
+    white-space: nowrap;
   }
   .entries span {
     overflow: hidden;

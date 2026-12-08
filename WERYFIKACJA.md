@@ -77,6 +77,13 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
   z katalogu (pierwsze kliknięcie pobiera opis).
 - [ ] Ustawienie z poprzedniej wersji: kto miał otwarty pływający panel warstw, powinien mieć kartę „Warstwy”.
 
+## Raport
+
+- [ ] **[P]** Rysunek w raporcie: przy gęstych punktach opisy nie zachodzą na siebie ani na znaki (sprawdzone
+  skryptem dla trzech punktów w odległości poniżej 1 m); przełącznik „rysunek” przy pozycji raportu usuwa rysunek
+  z podglądu, wydruku i HTML i przywraca go po ponownym zaznaczeniu.
+- [ ] **[D]** Druk do PDF z rysunkiem w oknie desktopowym.
+
 ## Znane braki (nie do weryfikacji, tylko informacja)
 
 - Adresy, ulice i place KIN (`wss/ext/KrajowaIntegracjaNumeracjiAdresowej`): serwer ma wyłączone WFS

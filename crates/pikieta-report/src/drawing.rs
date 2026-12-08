@@ -182,15 +182,27 @@ impl Drawing {
                 );
             }
         }
-        for p in self.points.iter().filter(|p| !p.label.is_empty()) {
-            let (px, py) = to_paper([p.x, p.y]);
+        let marks: Vec<(f64, f64)> = self.points.iter().map(|p| to_paper([p.x, p.y])).collect();
+        let labelled: Vec<(usize, &DrawPoint)> = self
+            .points
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| !p.label.is_empty())
+            .collect();
+        let boxes = place_labels(
+            &labelled
+                .iter()
+                .map(|&(i, p)| (marks[i], p.label.chars().count()))
+                .collect::<Vec<_>>(),
+            &marks,
+            [WIDTH, height - BAND],
+        );
+        for (&(_, p), (x, y)) in labelled.iter().zip(boxes) {
             let fill = if p.result { "#c62828" } else { "#111" };
             let _ = write!(
                 out,
-                "<text x=\"{:.2}\" y=\"{:.2}\" font-size=\"2.6\" fill=\"{fill}\" stroke=\"#fff\" stroke-width=\"0.6\" \
+                "<text x=\"{x:.2}\" y=\"{y:.2}\" font-size=\"{LABEL_SIZE}\" fill=\"{fill}\" stroke=\"#fff\" stroke-width=\"0.6\" \
                  paint-order=\"stroke\">{}</text>",
-                px + 1.3,
-                py - 1.1,
                 super::esc(&p.label)
             );
         }
@@ -252,6 +264,80 @@ impl Drawing {
         }
         s
     }
+}
+
+/// Wysokość opisu punktu w mm i przybliżona szerokość znaku (czcionka bezszeryfowa).
+const LABEL_SIZE: f64 = 2.6;
+const CHAR_WIDTH: f64 = 1.45;
+/// Połowa boku znaku punktu w mm (kolizja opisu ze znakiem).
+const MARK_HALF: f64 = 0.9;
+
+type Rect = [f64; 4];
+
+fn overlap(a: &Rect, b: &Rect) -> f64 {
+    let w = a[2].min(b[2]) - a[0].max(b[0]);
+    let h = a[3].min(b[3]) - a[1].max(b[1]);
+    if w > 0.0 && h > 0.0 {
+        w * h
+    } else {
+        0.0
+    }
+}
+
+/// Położenie opisów (lewy dolny róg tekstu, mm): dla każdego punktu pierwsze z ośmiu miejsc wokół znaku,
+/// które nie zachodzi na wcześniejsze opisy, znaki punktów ani brzeg rysunku; bez wolnego miejsca to
+/// z najmniejszym nałożeniem. `labels`: położenie znaku i liczba znaków opisu.
+fn place_labels(
+    labels: &[((f64, f64), usize)],
+    marks: &[(f64, f64)],
+    size: [f64; 2],
+) -> Vec<(f64, f64)> {
+    let mark_rects: Vec<Rect> = marks
+        .iter()
+        .map(|&(x, y)| [x - MARK_HALF, y - MARK_HALF, x + MARK_HALF, y + MARK_HALF])
+        .collect();
+    let mut placed: Vec<Rect> = Vec::new();
+    let mut out = Vec::with_capacity(labels.len());
+    for &((px, py), chars) in labels {
+        let w = chars as f64 * CHAR_WIDTH;
+        let h = LABEL_SIZE;
+        let gap = 1.3;
+        // Kolejność jak w opisach na mapach: prawo-góra, lewo-góra, prawo-dół, lewo-dół, prawo, lewo, góra, dół.
+        let candidates = [
+            (px + gap, py - 1.1),
+            (px - gap - w, py - 1.1),
+            (px + gap, py + h + 0.6),
+            (px - gap - w, py + h + 0.6),
+            (px + gap, py + h / 2.0 - 0.3),
+            (px - gap - w, py + h / 2.0 - 0.3),
+            (px - w / 2.0, py - gap - 0.4),
+            (px - w / 2.0, py + gap + h),
+        ];
+        let mut best = (f64::INFINITY, candidates[0]);
+        for &(x, y) in &candidates {
+            let r: Rect = [x, y - h * 0.8, x + w, y + h * 0.2];
+            let outside = (0.5 - r[0]).max(0.0)
+                + (r[2] - size[0] + 0.5).max(0.0)
+                + (0.5 - r[1]).max(0.0)
+                + (r[3] - size[1]).max(0.0);
+            let cost: f64 = placed
+                .iter()
+                .chain(mark_rects.iter())
+                .map(|o| overlap(&r, o))
+                .sum::<f64>()
+                + outside * 10.0;
+            if cost < best.0 {
+                best = (cost, (x, y));
+                if cost == 0.0 {
+                    break;
+                }
+            }
+        }
+        let (x, y) = best.1;
+        placed.push([x, y - h * 0.8, x + w, y + h * 0.2]);
+        out.push((x, y));
+    }
+    out
 }
 
 #[cfg(test)]
@@ -345,5 +431,35 @@ mod tests {
         assert!(c.starts_with("Rysunek w skali 1:2000"));
         assert!(c.contains("PL-2000 strefa 7"));
         assert!(c.contains("Czerwone"));
+    }
+
+    #[test]
+    fn close_labels_do_not_overlap() {
+        let marks = [(50.0, 30.0), (51.0, 30.0), (50.5, 31.0)];
+        let labels: Vec<((f64, f64), usize)> = marks.iter().map(|&m| (m, 4)).collect();
+        let pos = place_labels(&labels, &marks, [170.0, 80.0]);
+        let rects: Vec<Rect> = pos
+            .iter()
+            .map(|&(x, y)| {
+                [
+                    x,
+                    y - LABEL_SIZE * 0.8,
+                    x + 4.0 * CHAR_WIDTH,
+                    y + LABEL_SIZE * 0.2,
+                ]
+            })
+            .collect();
+        for a in 0..rects.len() {
+            for b in a + 1..rects.len() {
+                assert_eq!(
+                    overlap(&rects[a], &rects[b]),
+                    0.0,
+                    "opisy {a} i {b} zachodzą na siebie"
+                );
+            }
+        }
+        // Samotny punkt ma opis w domyślnym miejscu (prawo-góra).
+        let alone = place_labels(&[((50.0, 30.0), 4)], &[(50.0, 30.0)], [170.0, 80.0]);
+        assert_eq!(alone[0], (51.3, 28.9));
     }
 }

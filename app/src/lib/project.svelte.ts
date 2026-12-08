@@ -17,6 +17,8 @@ export interface ReportEntry {
   lines?: string[]
   /** Szkic obliczenia z chwili zapisu; układ odpowiada `pikieta_report::Drawing`. */
   drawing?: ReportDrawing
+  /** Rysunek zapisany, ale pominięty w raporcie (można go przywrócić). */
+  noDrawing?: boolean
 }
 
 /** Rysunek w raporcie: współrzędne `[x, y]` w układzie projektu z chwili zapisu. */
@@ -500,6 +502,6 @@ export function reportData(crsLabel: string) {
     date: new Date().toLocaleString('pl-PL'),
     crs: crsLabel,
     notes: ['Współrzędne i długości w metrach, kąty w gradach.', 'Wyniki zaokrąglone regułą „do parzystej”.'],
-    entries: project.report,
+    entries: project.report.map(({ noDrawing, ...e }) => (noDrawing ? { ...e, drawing: undefined } : e)),
   }
 }
