@@ -120,3 +120,13 @@ Każdy krok kończy się wpisem w PLAN.md i commitem, jak dotąd.
 - **Pobrane dane GUGiK:** zapis do pliku `.gml` na dysku i wczytanie jak zwykłej warstwy GML.
 
 Otwarte: obrazy WMS w desktopie natywnie (przeliczanie usług bez CORS), licencja kodu z repozytorium „Pobierz dane GUGiK”.
+
+## Stan wdrożenia (08.12.2026)
+
+- Moduł 1, debuger i warstwa sieciowa: zrobione.
+- Moduł 2, „Pokaż w portalu”: zrobione.
+- Moduł 3, „Pobierz dane GUGiK”: EGiB, RCN, PRG zrobione; bez adresów KIN, PRNG, BDOT10k, skorowidzów i prostokąta rysowanego na mapie.
+- Moduł 4, EZiUDP: zrobione.
+- Moduł 5, Power OGC: Auto, ATOM i CSW zrobione; bez OGC API Tiles i Maps, kafli wektorowych, WCS i PostgreSQL.
+
+Szczegóły i wyniki sprawdzeń w PLAN.md. Żaden moduł nie był jeszcze sprawdzony w oknie aplikacji desktopowej.

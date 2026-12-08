@@ -1,6 +1,7 @@
 <script lang="ts">
   // Okno dodawania warstw: katalog usług (GUGiK i inne instytucje oraz usługi dodane wcześniej)
-  // albo nowa usługa po adresie: WMS, WMTS, WFS, OGC API Features, kafle XYZ.
+  // albo nowa usługa po adresie: WMS, WMTS, WFS, OGC API Features, kafle XYZ, kanał ATOM, katalog CSW;
+  // w trybie Auto wszystkie rodzaje są sprawdzane naraz (jak w Power OGC).
   import { rovingKeys } from './a11y'
   import Icon from './Icon.svelte'
   import {
@@ -13,9 +14,13 @@
     removeService,
     whyUnavailable,
   } from './layers.svelte'
-  import { guessKind, probe, ProbeError, type Offer, type Probe } from './ogc'
+  import { AUTO_LABEL, probe, probeAuto, ProbeError, type AutoFound, type AutoKind, type Offer, type Probe } from './ogc'
+  import { fetchAtom, probeCsw, type AtomFeed } from './sources'
+  import AtomView from './AtomView.svelte'
+  import CswView from './CswView.svelte'
+  import { showNetLog } from './project.svelte'
   import { project, ui } from './project.svelte'
-  import { crsName, grouped, isRaster, KIND_LABEL, OVERLAYS, requestCrs, type ServiceKind, type WmsService } from './services'
+  import { crsName, grouped, isRaster, KIND_LABEL, OVERLAYS, requestCrs, type WmsService } from './services'
 
   let dialog = $state<HTMLDialogElement>()
   $effect(() => {
@@ -43,16 +48,27 @@
   }
 
   // --- Usługa z adresu ---
-  const KINDS: ServiceKind[] = ['wms', 'wmts', 'wfs', 'oapif', 'xyz']
-  const EXAMPLES: Record<ServiceKind, string> = {
+  type Mode = 'auto' | AutoKind
+  const KINDS: Mode[] = ['auto', 'wms', 'wmts', 'wfs', 'oapif', 'xyz', 'atom', 'csw']
+  const MODE_LABEL = (k: Mode) => (k === 'auto' ? 'Auto (rozpoznaj)' : AUTO_LABEL[k])
+  const EXAMPLES: Record<Mode, string> = {
+    auto: 'https://… (dowolna usługa: WMS, WMTS, WFS, OGC API, ATOM, CSW)',
     wms: 'https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WMS/AdministrativeBoundaries',
     wmts: 'https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMTS/StandardResolution',
     wfs: 'https://sdi.gdos.gov.pl/wfs',
     oapif: 'https://serwer.pl/ogc/features',
     xyz: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    atom: 'https://mpzp.igeomap.pl/atom/',
+    csw: 'https://mapy.geoportal.gov.pl/wss/service/CSW/guest/CSWStartup',
   }
   let url = $state('')
-  let kind = $state<ServiceKind>('wms')
+  let kind = $state<Mode>('auto')
+  /** Tryb Auto: wszystkie znalezione źródła i rodzaje bez odpowiedzi. */
+  let found = $state<AutoFound[]>([])
+  let failed = $state<{ kind: AutoKind; error: string }[]>([])
+  let shown = $state<AutoKind | null>(null)
+  let atom = $state<AtomFeed | null>(null)
+  let csw = $state<{ url: string; title: string } | null>(null)
   let kindTouched = $state(false)
   let busy = $state(false)
   let error = $state('')
@@ -65,9 +81,6 @@
   let manual = $state('')
   let manualMode = $state(false)
 
-  $effect(() => {
-    if (!kindTouched && url.trim()) kind = guessKind(url)
-  })
 
   // Adres podany z zewnątrz (np. z EZiUDP): wpisz i od razu sprawdź usługę.
   $effect(() => {
@@ -81,6 +94,11 @@
   })
 
   function reset() {
+    found = []
+    failed = []
+    shown = null
+    atom = null
+    csw = null
     result = null
     picked = []
     error = ''
@@ -93,15 +111,17 @@
     reset()
     busy = true
     try {
-      const r = await probe(kind, url)
-      result = r
-      name = r.kind === 'xyz' ? r.title : ''
-      color = nextColor()
-      if (r.offers.length === 1) picked = [r.offers[0].name]
-      if (r.kind === 'xyz' && !r.cors) {
-        error =
-          'Serwer kafli nie zezwala na odczyt z przeglądarki (brak CORS). Kafle XYZ są w układzie Web Mercator i bez tego nie da się ich przeliczyć do układu mapy.'
-      }
+      if (kind === 'auto') {
+        const r = await probeAuto(url)
+        found = r.found
+        failed = r.failed
+        if (!r.found.length) {
+          error = 'Pod tym adresem nie odpowiada żadna usługa (WMS, WMTS, WFS, OGC API, ATOM, CSW). Szczegóły każdej próby w debugerze usług.'
+          manualMode = true
+        } else show(r.found[0])
+      } else if (kind === 'atom') show({ kind, feed: await fetchAtom(url.trim()) })
+      else if (kind === 'csw') show({ kind, title: await probeCsw(url), url: url.trim() })
+      else show({ kind, probe: await probe(kind, url) })
     } catch (e) {
       error = e instanceof ProbeError ? e.message : `Nie udało się odczytać opisu usługi: ${(e as Error).message}`
       if (kind === 'wms') manualMode = true
@@ -110,10 +130,48 @@
     }
   }
 
+  /** Pokazuje jedno ze znalezionych źródeł. */
+  function show(f: AutoFound) {
+    shown = f.kind
+    result = null
+    atom = null
+    csw = null
+    picked = []
+    error = ''
+    if (f.kind === 'atom') atom = f.feed
+    else if (f.kind === 'csw') csw = { url: f.url, title: f.title }
+    else {
+      const r = f.probe
+      result = r
+      name = r.kind === 'xyz' ? r.title : ''
+      color = nextColor()
+      if (r.offers.length === 1) picked = [r.offers[0].name]
+      if (r.kind === 'xyz' && !r.cors) {
+        error =
+          'Serwer kafli nie zezwala na odczyt z przeglądarki (brak CORS). Kafle XYZ są w układzie Web Mercator i bez tego nie da się ich przeliczyć do układu mapy.'
+      }
+    }
+  }
+
+  const foundText = (f: AutoFound) =>
+    f.kind === 'atom'
+      ? `${f.feed.entries.length} wpisów`
+      : f.kind === 'csw'
+        ? 'wyszukiwanie'
+        : `${f.probe.offers.length} warstw`
+
+  /** Odnośnik z katalogu CSW: ten sam formularz z nowym adresem. */
+  function openFromCatalog(u: string, k: Mode) {
+    url = u
+    kind = k
+    kindTouched = true
+    check()
+  }
+
   const offers = $derived(
     result?.offers.filter((o) => !filter.trim() || fold(`${o.name} ${o.title}`).includes(fold(filter.trim()))) ?? [],
   )
-  const raster = $derived(isRaster(kind))
+  const raster = $derived(result ? isRaster(result.kind) : false)
 
   /** Jak warstwa będzie pokazana w układzie mapy. */
   function fitText(o: Offer): { text: string; ok: boolean } {
@@ -196,6 +254,7 @@
 
   function finish() {
     url = ''
+    kind = 'auto'
     kindTouched = false
     name = ''
     reset()
@@ -280,17 +339,36 @@
                 reset()
               }}
             >
-              {#each KINDS as k (k)}<option value={k}>{KIND_LABEL[k]}</option>{/each}
+              {#each KINDS as k (k)}<option value={k}>{MODE_LABEL(k)}</option>{/each}
             </select>
           </label>
           <button class="primary" type="submit" disabled={busy || !url.trim()}>{busy ? 'Sprawdzanie…' : 'Sprawdź usługę'}</button>
         </form>
         <p class="hint">
           Wklej adres usługi bez parametrów albo z nimi (np. skopiowany z Geoportalu). Rodzaj rozpoznaję z adresu; zmień
-          go, jeśli się pomylę. Dla kafli XYZ adres zawiera {'{z}'}, {'{x}'} i {'{y}'}.
+          go, jeśli się pomylę. Tryb Auto sprawdza naraz wszystkie rodzaje usług. Dla kafli XYZ adres zawiera {'{z}'}, {'{x}'}
+          i {'{y}'}.
         </p>
 
         {#if error}<p class="error" role="alert">{error}</p>{/if}
+
+        {#if found.length > 1 || (found.length && failed.length && kind === 'auto')}
+          <div class="pills" role="group" aria-label="Znalezione źródła">
+            {#each found as f (f.kind)}
+              <button class="pill" class:on={shown === f.kind} aria-pressed={shown === f.kind} onclick={() => show(f)}>
+                {AUTO_LABEL[f.kind]} <small>{foundText(f)}</small>
+              </button>
+            {/each}
+            {#if failed.length}
+              <button class="pill off" title={failed.map((x) => `${AUTO_LABEL[x.kind]}: ${x.error}`).join('\n')} onclick={showNetLog}>
+                Bez odpowiedzi: {failed.map((x) => AUTO_LABEL[x.kind]).join(', ')}
+              </button>
+            {/if}
+          </div>
+        {/if}
+
+        {#if atom}<AtomView feed={atom} />{/if}
+        {#if csw}{#key csw.url}<CswView url={csw.url} title={csw.title} onopen={openFromCatalog} />{/key}{/if}
 
         {#if manualMode}
           <fieldset>
@@ -537,5 +615,26 @@
     .probe {
       grid-template-columns: 1fr;
     }
+  }
+  .pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .pill {
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+  }
+  .pill.on {
+    background: var(--select-bg);
+    border-color: var(--accent);
+  }
+  .pill.off {
+    opacity: 0.7;
+    font-size: 0.78rem;
+  }
+  .pill small {
+    opacity: 0.75;
   }
 </style>

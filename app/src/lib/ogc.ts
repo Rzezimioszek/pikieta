@@ -3,6 +3,7 @@
 import WMTSCapabilities from 'ol/format/WMTSCapabilities'
 import { crsCode, type ServiceKind } from './services'
 import { request, type NetResponse } from './net.svelte'
+import { fetchAtom, probeCsw, type AtomFeed } from './sources'
 
 export interface Offer {
   /** Identyfikator warstwy w usłudze (WMS: Name, WMTS: Identifier, WFS: typeName, OGC API: id kolekcji). */
@@ -268,4 +269,56 @@ export async function probe(kind: ServiceKind, raw: string): Promise<Probe> {
   if (kind === 'wms') params.VERSION = '1.3.0'
   const doc = xml(await getText(withParams(url, params)))
   return kind === 'wms' ? parseWms(doc, url) : parseWfs(doc, url)
+}
+
+// --- Tryb Auto (jak w Power OGC): jedno pole, wszystkie rodzaje sprawdzane równolegle ---
+
+export type AutoKind = ServiceKind | 'atom' | 'csw'
+
+export const AUTO_LABEL: Record<AutoKind, string> = {
+  wms: 'WMS',
+  wmts: 'WMTS',
+  xyz: 'Kafle XYZ',
+  wfs: 'WFS',
+  oapif: 'OGC API Features',
+  atom: 'ATOM',
+  csw: 'Katalog CSW',
+}
+
+export type AutoFound =
+  | { kind: ServiceKind; probe: Probe }
+  | { kind: 'atom'; feed: AtomFeed }
+  | { kind: 'csw'; title: string; url: string }
+
+export interface AutoResult {
+  found: AutoFound[]
+  failed: { kind: AutoKind; error: string }[]
+}
+
+/** Rodzaj wskazany wprost w adresie (parametr SERVICE, szablon kafli albo kanał ATOM). */
+function explicitKind(url: string): AutoKind | null {
+  if (/\{z\}/i.test(url) && /\{x\}/i.test(url)) return 'xyz'
+  const s = /[?&]service=(\w+)/i.exec(url)?.[1]?.toLowerCase()
+  if (s === 'wms' || s === 'wmts' || s === 'wfs' || s === 'csw') return s
+  return null
+}
+
+/** Sprawdza adres jako każdy rodzaj źródła naraz; zwraca znalezione i powody braku pozostałych. */
+export async function probeAuto(url: string): Promise<AutoResult> {
+  const only = explicitKind(url)
+  const kinds: AutoKind[] = only ? [only] : ['wms', 'wmts', 'wfs', 'oapif', 'atom', 'csw']
+  const settled = await Promise.allSettled(
+    kinds.map(async (kind): Promise<AutoFound> => {
+      if (kind === 'atom') return { kind, feed: await fetchAtom(url.trim()) }
+      if (kind === 'csw') return { kind, title: await probeCsw(url), url: url.trim() }
+      return { kind, probe: await probe(kind, url) }
+    }),
+  )
+  const found: AutoFound[] = []
+  const failed: AutoResult['failed'] = []
+  settled.forEach((s, i) => {
+    if (s.status === 'fulfilled') found.push(s.value)
+    else failed.push({ kind: kinds[i], error: s.reason instanceof Error ? s.reason.message : String(s.reason) })
+  })
+  return { found, failed }
 }
