@@ -127,3 +127,17 @@ export async function openExternal(url: string) {
     window.open(url, '_blank', 'noopener,noreferrer')
   }
 }
+
+/**
+ * Otwiera punkt (X północ, Y wschód w układzie `crs`) w wybranym portalu, w skali ok. 1:2000
+ * (widok 400 × 300 m wokół punktu, bez kierunku patrzenia).
+ */
+export function openPointInPortal(x: number, y: number, crs: string): Promise<string> {
+  const p0 = [y, x]
+  const resolution = 0.5
+  const pick: PinPick = { p0, p1: p0, extent: [y - 200, x - 150, y + 200, x + 150], resolution, crs }
+  const portal = currentPortal()
+  const url = portalUrl(portal, pick)
+  pin.lastUrl = url
+  return openExternal(url).then(() => portal.name)
+}

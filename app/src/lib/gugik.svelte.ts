@@ -410,6 +410,21 @@ export function setViewSource(f: typeof viewSource) {
 /** Prostokąt w EPSG:2180 jako zasięg mapy `[minE, minN, maxE, maxN]`. */
 export const bboxExtent = (b: Bbox2180) => [b[1], b[0], b[3], b[2]]
 
+let selectionSource: (() => { extent: number[]; crs: string } | null) | null = null
+
+/** Skąd brać zasięg zaznaczonych obiektów GML (ustawia `App.svelte`). */
+export function setSelectionSource(f: typeof selectionSource) {
+  selectionSource = f
+}
+
+/** Prostokąt otaczający zaznaczone obiekty GML w EPSG:2180, z zapasem 1 m. */
+export function selectionBbox(): Bbox2180 | null {
+  const s = selectionSource?.()
+  if (!s) return null
+  const [a, b, c, d] = viewBbox(s.extent, s.crs)
+  return [a - 1, b - 1, c + 1, d + 1]
+}
+
 /** Widok mapy: zasięg `[minE, minN, maxE, maxN]` i układ mapy. */
 export const currentView = () => viewSource?.() ?? null
 

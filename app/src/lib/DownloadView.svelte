@@ -1,6 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
-  import { addLayer } from './gml.svelte'
+  import { addLayer, gmlSelection } from './gml.svelte'
   import { saveBytes, saveText, type FileType } from './files.svelte'
   import { cellCount, extensionOf, fetchCoverage } from './wcs'
   import {
@@ -13,6 +13,7 @@
     findUnit,
     gugik,
     MAX_FEATURES,
+    selectionBbox,
     sheetsOf,
     suggestedName,
     TERYT_HINT,
@@ -93,6 +94,13 @@
   })
 
   const rectArea = $derived(gugik.rect ? bboxArea(gugik.rect) : null)
+  function fromSelection() {
+    const b = selectionBbox()
+    if (!b) return notify('Zaznaczone obiekty nie mają geometrii.', 'error')
+    gugik.drawing = false
+    gugik.rect = b
+  }
+
   function drawRect() {
     gugik.drawing = !gugik.drawing
     if (gugik.drawing && ui.view === 'calc') ui.view = 'split'
@@ -294,6 +302,11 @@
             <Icon name="pin" size={15} />
             {gugik.drawing ? 'Przeciągnij po mapie…' : gugik.rect ? 'Narysuj ponownie' : 'Narysuj na mapie'}
           </button>
+          {#if gmlSelection.size}
+            <button type="button" onclick={fromSelection} title="Prostokąt otaczający obiekty zaznaczone na warstwach GML">
+              <Icon name="layers" size={15} /> Z zaznaczonych GML ({gmlSelection.size})
+            </button>
+          {/if}
           {#if gugik.rect && !gugik.drawing}
             <span class="hint">ok. {rectArea! < 1 ? rectArea!.toFixed(2) : Math.round(rectArea!)} km²</span>
           {/if}

@@ -31,7 +31,7 @@
   import { identify, layerStatus, serviceOf, setFitTarget } from './lib/layers.svelte'
   import { CRS_LIST, createMap, type MapHandle, type OverlaySpec, type Sketch } from './lib/map'
   import { currentPortal, openExternal, pin, portalUrl, type PinPick } from './lib/portals.svelte'
-  import { bboxExtent, gugik, setViewSource, viewBbox } from './lib/gugik.svelte'
+  import { bboxExtent, gugik, setSelectionSource, setViewSource, viewBbox } from './lib/gugik.svelte'
   import { eziudp, unitsAt } from './lib/eziudp.svelte'
   import {
     addPoints,
@@ -344,6 +344,10 @@
     })
     handle = h
     setViewSource(() => h.viewExtent())
+    setSelectionSource(() => {
+      const ext = h.gmlExtent([...gmlSelection])
+      return ext ? { extent: ext, crs: h.viewExtent().crs } : null
+    })
     setFitTarget((ext, crs) => {
       if (ui.view === 'calc') ui.view = 'split'
       if (env.narrow) ui.sidebar = false

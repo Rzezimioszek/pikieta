@@ -88,6 +88,8 @@ export interface MapHandle {
   setGmlLabel(id: string, i: number, label: string): void
   keepGmlLayers(ids: string[]): void
   setGmlSelection(keys: Iterable<string>): void
+  /** Zasięg obiektów GML (klucze `warstwa:numer`) w układzie mapy; `null`, gdy żaden nie ma geometrii. */
+  gmlExtent(keys: string[]): number[] | null
   /** Przybliża do obiektów GML (klucze `warstwa:numer`) albo całej warstwy. */
   zoomToGml(target: string[] | { layer: string }): void
   /**
@@ -430,6 +432,7 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
     setGmlLabel: (id, i, label) => gmlLayers.setLabel(id, i, label),
     keepGmlLayers: (ids) => gmlLayers.keep(ids),
     setGmlSelection: (keys) => gmlLayers.setSelection(keys),
+    gmlExtent: (keys) => (keys.length ? gmlLayers.extent(keys) : null),
     zoomToGml(target) {
       const ext = gmlLayers.extent(target)
       if (!ext) return

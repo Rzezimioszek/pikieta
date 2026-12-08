@@ -16,6 +16,7 @@
     selection,
   } from './project.svelte'
   import type { Column } from './table'
+  import { currentPortal, openPointInPortal } from './portals.svelte'
 
   interface Props {
     onzoom: (points: Pt[]) => void
@@ -105,6 +106,15 @@
 
   const selectedPoints = () => project.points.filter((p) => selection.has(p.id))
 
+  function showInPortal() {
+    const p = selectedPoints()[0]
+    if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return notify('Zaznaczony punkt nie ma współrzędnych.', 'error')
+    openPointInPortal(p.x, p.y, project.crs).then(
+      (name) => notify(`Otwieram punkt ${p.id} w: ${name}.`),
+      (e: Error) => notify(`Nie udało się otworzyć adresu: ${e.message}`, 'error'),
+    )
+  }
+
   function remove() {
     const n = selection.size
     if (n === 0) return
@@ -156,6 +166,14 @@
         onclick={() => onzoom(selectedPoints())}
       >
         <Icon name="fit" />
+      </button>
+      <button
+        class="ib"
+        title={`Pokaż zaznaczony punkt w portalu (${currentPortal().name}; portal wybierzesz na karcie Usługi sieciowe)`}
+        disabled={selection.size !== 1}
+        onclick={showInPortal}
+      >
+        <Icon name="pin" />
       </button>
       <button
         class="ib"

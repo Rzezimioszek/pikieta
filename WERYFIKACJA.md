@@ -16,6 +16,8 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
 
 - [ ] **[D]** „Wskaż” i kliknięcie na mapie otwiera portal w przeglądarce systemowej (wtyczka opener).
 - [ ] **[P]** StreetView: przeciągnięcie ustawia kierunek patrzenia.
+- [ ] **[D]** Tabela punktów: zaznacz jeden punkt, przycisk ze szpilką otwiera go w wybranym portalu (skala ok. 1:2000).
+  Adresy sprawdzone skryptem dla PKiN (Geoportal, Geoportal2, C-Geoportal).
 
 ## Pobierz dane GUGiK (moduł 3)
 
@@ -30,6 +32,8 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
   „Lista .txt”. Siatka arkuszy na mapie z godłem jako opisem.
 - [ ] **[P]** Prostokąt na mapie: „Narysuj na mapie”, przeciągnięcie, ramka zostaje, Esc anuluje rysowanie.
   W przeglądarce sprawdzone: LIDAR EVRF2007 dla prostokąta w Krakowie (35 arkuszy z 2025).
+- [ ] **[D]** Obszar „Z zaznaczonych GML (N)”: zaznacz działki na warstwie GML (Ctrl+klik), w „Prostokąt na mapie”
+  przycisk ustawia prostokąt otaczający (zapas 1 m), np. do pobrania budynków dla wybranych działek.
 - [ ] **[D]** Anulowanie długiego pobierania.
 - [ ] **[D]** Modele wysokościowe (WCS): NMT 1 m KRON86 (GeoTIFF), NMT EVRF2007 i NMPT (siatka ASCII `.asc`) dla
   obrębu albo prostokąta; okno zapisu, plik otwiera się w QGIS w EPSG:2180 z wysokościami (Kraków ok. 200 m).
