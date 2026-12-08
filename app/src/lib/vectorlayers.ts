@@ -17,6 +17,7 @@ import { withParams } from './ogc'
 import type { WmsService } from './services'
 import type { LayerStatus, StatusFn } from './maplayers'
 import { countText, NORTH_FIRST, VECTOR_MAX_RES } from './vectorshared'
+import { request } from './net.svelte'
 
 /** Rozmiar strony w zapytaniu WFS i OGC API. */
 const PAGE = 1000
@@ -76,16 +77,10 @@ function fixAxes(features: Feature[], asked: Extent) {
   for (const f of features) f.getGeometry()?.applyTransform(swapXY)
 }
 
-async function fetchText(url: string, signal: AbortSignal): Promise<string> {
-  let res: Response
-  try {
-    res = await fetch(url, { signal })
-  } catch (e) {
-    if (signal.aborted) throw e
-    throw new Error('Brak połączenia z serwerem albo serwer nie zezwala na odczyt z przeglądarki (CORS).')
-  }
+async function fetchText(url: string, signal: AbortSignal, service: string): Promise<string> {
+  const res = await request(url, { kind: 'features', service, signal })
   if (!res.ok) throw new Error(`Serwer odpowiedział błędem HTTP ${res.status}.`)
-  return res.text()
+  return res.text
 }
 
 /** Zapytanie trzeba powtórzyć od początku (np. serwer wymaga sortowania przy stronicowaniu). */
@@ -120,7 +115,7 @@ export function wfsQuery(s: WmsService, crs: string, mapCrs: string): Query {
     if (start > 0) params.STARTINDEX = String(start)
     if (sortBy) params.SORTBY = sortBy
     if (s.outputFormat) params.OUTPUTFORMAT = s.outputFormat
-    const text = await fetchText(withParams(s.url, params), signal)
+    const text = await fetchText(withParams(s.url, params), signal, s.label)
     if (/ExceptionReport|ServiceException/.test(text.slice(0, 600))) {
       const msg = /<(?:ows:)?ExceptionText>([\s\S]*?)</.exec(text)?.[1] ?? 'Serwer zgłosił błąd zapytania.'
       throw new Error(msg.trim())
@@ -176,7 +171,7 @@ export function wfsQuery(s: WmsService, crs: string, mapCrs: string): Query {
 export function oapifQuery(s: WmsService, mapCrs: string): Query {
   const format = new GeoJSON()
   const page = async (url: string, signal: AbortSignal): Promise<Page> => {
-    const json = JSON.parse(await fetchText(url, signal))
+    const json = JSON.parse(await fetchText(url, signal, s.label))
     const features = format.readFeatures(json, { dataProjection: 'EPSG:4326', featureProjection: mapCrs }) as Feature[]
     const next = (json.links ?? []).find((l: { rel: string; href: string }) => l.rel === 'next')?.href as
       string | undefined

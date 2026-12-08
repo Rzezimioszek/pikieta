@@ -65,8 +65,13 @@ export interface OverlayEntry {
 }
 
 export type ViewMode = 'map' | 'split' | 'calc'
-export type RibbonTab = 'project' | 'calc' | 'map'
-export type ActiveDoc = { kind: 'calc'; id: string } | { kind: 'report' } | { kind: 'gml'; id: string } | null
+export type RibbonTab = 'project' | 'calc' | 'map' | 'net'
+export type ActiveDoc =
+  | { kind: 'calc'; id: string }
+  | { kind: 'report' }
+  | { kind: 'gml'; id: string }
+  | { kind: 'net' }
+  | null
 
 interface Ui {
   view: ViewMode
@@ -207,7 +212,7 @@ export const ui = $state<Ui>({ ...UI_DEFAULTS, ...savedUi, addByClick: false })
 if (!Array.isArray(ui.services)) ui.services = []
 if (!Array.isArray(ui.layers)) ui.layers = []
 // Ustawienia zapisane przez starszą wersję mogą wskazywać kartę albo widok, których już nie ma.
-if (!['project', 'calc', 'map'].includes(ui.ribbonTab)) ui.ribbonTab = UI_DEFAULTS.ribbonTab
+if (!['project', 'calc', 'map', 'net'].includes(ui.ribbonTab)) ui.ribbonTab = UI_DEFAULTS.ribbonTab
 if (!['map', 'split', 'calc'].includes(ui.view)) ui.view = UI_DEFAULTS.view
 if (ui.active?.kind === 'calc' && !project.calcs.some((s) => s.id === (ui.active as { id: string }).id)) {
   ui.active = null
@@ -407,6 +412,10 @@ export function deleteCalc(id: string) {
 
 export function showReport() {
   show({ kind: 'report' })
+}
+
+export function showNetLog() {
+  show({ kind: 'net' })
 }
 
 /** Szkic otwartego obliczenia, dołączany do pozycji raportu przy zapisie. */

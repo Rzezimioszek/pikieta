@@ -3,6 +3,8 @@
   import { untrack } from 'svelte'
   import Icon from './Icon.svelte'
   import ReportView from './ReportView.svelte'
+  import NetView from './NetView.svelte'
+  import { netLog } from './net.svelte'
   import StartSteps from './StartSteps.svelte'
   import GmlView from './GmlView.svelte'
   import { findLayer, type GmlLayer } from './gml.svelte'
@@ -106,7 +108,15 @@
 
 <section class="tool surface" aria-labelledby="tool-heading">
   <h2 id="tool-heading" class="sr-only">
-    {session ? calcTitle(session) : ui.active?.kind === 'report' ? 'Raport obliczeń' : gmlLayer ? gmlLayer.name : 'Nowe obliczenie'}
+    {session
+      ? calcTitle(session)
+      : ui.active?.kind === 'report'
+        ? 'Raport obliczeń'
+        : ui.active?.kind === 'net'
+          ? 'Debuger usług'
+          : gmlLayer
+            ? gmlLayer.name
+            : 'Nowe obliczenie'}
   </h2>
   <header>
     {#if session}
@@ -142,6 +152,12 @@
         <strong class="title">Raport obliczeń</strong>
         <span class="sub">Pozycje: {project.report.length} · {crsLabel}</span>
       </div>
+    {:else if ui.active?.kind === 'net'}
+      <span class="ic"><Icon name="pulse" size={20} /></span>
+      <div class="titles">
+        <strong class="title">Debuger usług</strong>
+        <span class="sub">Zapytania do usług sieciowych{netLog.errors ? ` · błędy: ${netLog.errors}` : ''}</span>
+      </div>
     {:else if gmlLayer}
       <span class="ic"><Icon name="layers" size={20} /></span>
       <div class="titles">
@@ -163,7 +179,7 @@
         <button class="close" title="Zamknij (zostaje w historii)" onclick={() => closeCalc(session.id)}>
           <Icon name="x" />
         </button>
-      {:else if ui.active?.kind === 'report' || gmlLayer}
+      {:else if ui.active?.kind === 'report' || ui.active?.kind === 'net' || gmlLayer}
         <button class="close" title="Zamknij" onclick={() => (ui.active = null)}><Icon name="x" /></button>
       {/if}
     </div>
@@ -178,6 +194,8 @@
       {/key}
     {:else if ui.active?.kind === 'report'}
       <ReportView {crsLabel} />
+    {:else if ui.active?.kind === 'net'}
+      <NetView />
     {:else if gmlLayer}
       {#key gmlLayer.id}<GmlView layer={gmlLayer} onzoom={onzoomgml} onfocus={onfocusgml} />{/key}
     {:else}

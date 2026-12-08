@@ -12,6 +12,7 @@ import WMTSTileGrid from 'ol/tilegrid/WMTS'
 import { withParams, wmtsCapabilities, wmtsMatrixSets, type WmtsCaps } from './ogc'
 import { requestCrs, unavailable, type WmsService } from './services'
 import { NORTH_FIRST } from './vectorshared'
+import { request, trackImages, trackTiles } from './net.svelte'
 
 export { VECTOR_MAX_RES } from './vectorshared'
 
@@ -33,9 +34,9 @@ function allLayers(url: string): Promise<string> {
   let p = capabilities.get(url)
   if (!p) {
     p = (async () => {
-      const res = await fetch(`${url}?SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.1.1`)
+      const res = await request(`${url}?SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.1.1`, { kind: 'capabilities' })
       if (!res.ok) throw new Error(`GetCapabilities: HTTP ${res.status}`)
-      const doc = new DOMParser().parseFromString(await res.text(), 'text/xml')
+      const doc = new DOMParser().parseFromString(res.text, 'text/xml')
       const names = Array.from(doc.querySelectorAll('Layer > Name'), (n) => n.textContent ?? '')
       if (names.length === 0) throw new Error('GetCapabilities: brak warstw')
       // Capabilities wymienia warstwy od wierzchniej, a LAYERS rysuje od spodniej.
@@ -96,6 +97,7 @@ async function wmsLayer(s: WmsService, crs: string, mapCrs: string, base: boolea
   source.on('imageloadstart', () => t.start())
   source.on('imageloadend', () => t.end(true))
   source.on('imageloaderror', () => t.end(false))
+  trackImages(source, s.label)
   return new ImageLayer({ source })
 }
 
@@ -150,6 +152,7 @@ async function wmtsLayer(s: WmsService, crs: string, status: StatusFn) {
   source.on('tileloadstart', () => t.start())
   source.on('tileloadend', () => t.end(true))
   source.on('tileloaderror', () => t.end(false))
+  trackTiles(source, s.label)
   return new TileLayer({ source })
 }
 
@@ -159,6 +162,7 @@ function xyzLayer(s: WmsService, status: StatusFn) {
   source.on('tileloadstart', () => t.start())
   source.on('tileloadend', () => t.end(true))
   source.on('tileloaderror', () => t.end(false))
+  trackTiles(source, s.label)
   return new TileLayer({ source })
 }
 

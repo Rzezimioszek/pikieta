@@ -24,7 +24,8 @@
     statusText,
     whyUnavailable,
   } from './layers.svelte'
-  import { project, ui } from './project.svelte'
+  import { project, showNetLog, ui } from './project.svelte'
+  import { netLog } from './net.svelte'
   import { grouped, KIND_LABEL } from './services'
 
   let { onzoomgml }: { onzoomgml: (target: { layer: string }) => void } = $props()
@@ -162,6 +163,15 @@
                   </span>
                   <span class="sub">{KIND_LABEL[s.kind ?? 'wms']}{s.user ? ' · dodana' : ''}</span>
                   {#if st}<span class="sub" class:err={st.tone === 'error'} role={st.tone === 'error' ? 'status' : undefined}>{st.text}</span>{/if}
+                  {#if st?.tone === 'error'}
+                    <button
+                      class="link"
+                      onclick={() => {
+                        netLog.service = s.label
+                        showNetLog()
+                      }}>Szczegóły w debugerze</button
+                    >
+                  {/if}
                 </div>
                 <span class="tools">
                   <button class="ib" title="Wyżej" aria-label={`Wyżej: ${s.label}`} disabled={i === 0} onclick={() => moveOverlay(o.id, 1)}>
@@ -413,5 +423,15 @@
   }
   select {
     font-size: 0.85rem;
+  }
+  .link {
+    justify-self: start;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font-size: 0.78rem;
+    text-decoration: underline;
+    cursor: pointer;
   }
 </style>

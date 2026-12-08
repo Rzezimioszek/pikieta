@@ -1,0 +1,364 @@
+// Wspólna droga zapytań do usług sieciowych i dziennik debugera.
+//
+// Zapytania tekstowe (opisy usług, obiekty WFS, informacje o obiektach) idą przez `request`:
+// w aplikacji desktopowej i na Androidzie wysyła je Rust (wtyczka HTTP Tauri), więc nie obowiązuje
+// CORS; w przeglądarce zwykłe `fetch`. Obrazy i kafle ładuje OpenLayers; do dziennika trafiają
+// z jego zdarzeń (`trackImages`, `trackTiles`).
+import { isTauri } from '@tauri-apps/api/core'
+import type ImageSource from 'ol/source/Image'
+import type TileSource from 'ol/source/Tile'
+
+export type NetKind = 'capabilities' | 'map' | 'tile' | 'features' | 'info' | 'other'
+
+export const NET_KIND_LABEL: Record<NetKind, string> = {
+  capabilities: 'Opis usługi',
+  map: 'Obraz mapy',
+  tile: 'Kafle',
+  features: 'Obiekty',
+  info: 'Informacja o obiekcie',
+  other: 'Inne',
+}
+
+export type NetState = 'pending' | 'ok' | 'error' | 'aborted'
+
+export interface NetEntry {
+  id: number
+  /** Chwila wysłania (ms od epoki). */
+  started: number
+  service: string
+  kind: NetKind
+  url: string
+  method: string
+  state: NetState
+  status?: number
+  /** Czas odpowiedzi w ms. */
+  ms?: number
+  bytes?: number
+  contentType?: string
+  headers?: [string, string][]
+  /** Treść odpowiedzi tekstowej (początek). */
+  body?: string
+  truncated?: boolean
+  /** Komunikat błędu z przeglądarki albo z Rusta. */
+  error?: string
+  /** Wyjaśnienie błędu słowami. */
+  diagnosis?: string
+  /** Zapytanie wysłał Rust (bez CORS). */
+  native: boolean
+  /** Kafle: liczba wczytanych w tej grupie. */
+  count?: number
+  /** Kafle: liczba błędów w tej grupie. */
+  failed?: number
+}
+
+/** Rust wysyła zapytania w aplikacji desktopowej i na Androidzie. */
+export const nativeHttp = isTauri()
+
+const MAX_ENTRIES = 500
+const MAX_BODY = 200_000
+/** Kafle z błędem zapisywane osobno, najwyżej tyle na usługę. */
+const MAX_TILE_ERRORS = 30
+
+let entries: NetEntry[] = []
+let nextId = 1
+
+/** Licznik zmian dziennika; widoki czytają go, żeby odświeżyć się po zmianie. */
+export const netLog = $state({ rev: 0, paused: false, errors: 0, /** Filtr usługi w debugerze. */ service: '' })
+
+let bumpPending = false
+function bump() {
+  if (bumpPending) return
+  bumpPending = true
+  requestAnimationFrame(() => {
+    bumpPending = false
+    netLog.errors = entries.reduce((n, e) => n + (e.state === 'error' ? 1 : 0), 0)
+    netLog.rev++
+  })
+}
+
+/** Wpisy od najnowszego. */
+export function netEntries(): readonly NetEntry[] {
+  return entries
+}
+
+export function clearNetLog() {
+  entries = []
+  tileGroups.clear()
+  bump()
+}
+
+function add(e: Omit<NetEntry, 'id' | 'started'>): NetEntry {
+  const entry: NetEntry = { id: nextId++, started: Date.now(), ...e }
+  if (netLog.paused) return entry
+  entries.unshift(entry)
+  if (entries.length > MAX_ENTRIES) entries.length = MAX_ENTRIES
+  bump()
+  return entry
+}
+
+function update(entry: NetEntry, patch: Partial<NetEntry>) {
+  Object.assign(entry, patch)
+  if (entry.state === 'error' && !entry.diagnosis) entry.diagnosis = diagnose(entry)
+  bump()
+}
+
+// --- Zapytania ---
+
+export interface NetResponse {
+  ok: boolean
+  status: number
+  contentType: string
+  text: string
+  /**
+   * Przeglądarka też odczytałaby tę odpowiedź (CORS). W przeglądarce zawsze prawda; w aplikacji
+   * desktopowej według nagłówka `Access-Control-Allow-Origin`, bo obrazy nadal ładuje przeglądarka.
+   */
+  cors: boolean
+}
+
+/** Brak odpowiedzi serwera (sieć, CORS, przerwanie). Komunikat jest już wyjaśnieniem. */
+export class NetError extends Error {
+  constructor(
+    message: string,
+    readonly aborted = false,
+  ) {
+    super(message)
+  }
+}
+
+export interface RequestOptions {
+  kind: NetKind
+  /** Nazwa usługi lub warstwy w dzienniku; domyślnie nazwa serwera. */
+  service?: string
+  signal?: AbortSignal
+  method?: string
+  body?: string
+  headers?: Record<string, string>
+  /** Czy czytać treść odpowiedzi (domyślnie tak). */
+  read?: boolean
+}
+
+let httpFetch: Promise<typeof fetch> | null = null
+function nativeFetch(): Promise<typeof fetch> {
+  httpFetch ??= import('@tauri-apps/plugin-http').then((m) => m.fetch as typeof fetch)
+  return httpFetch
+}
+
+const host = (url: string) => {
+  try {
+    return new URL(url).host
+  } catch {
+    return url
+  }
+}
+
+/**
+ * Wysyła zapytanie i zapisuje je w dzienniku. Odpowiedź z błędem HTTP nie rzuca wyjątku
+ * (`ok` jest wtedy fałszywe); brak odpowiedzi rzuca `NetError` z wyjaśnieniem.
+ */
+export async function request(url: string, o: RequestOptions): Promise<NetResponse> {
+  const method = o.method ?? (o.body ? 'POST' : 'GET')
+  const entry = add({
+    service: o.service || host(url),
+    kind: o.kind,
+    url,
+    method,
+    state: 'pending',
+    native: nativeHttp,
+  })
+  const t0 = performance.now()
+  let res: Response
+  try {
+    const f = nativeHttp ? await nativeFetch() : fetch
+    res = await f(url, { method, body: o.body, headers: o.headers, signal: o.signal })
+  } catch (e) {
+    const aborted = !!o.signal?.aborted
+    update(entry, {
+      state: aborted ? 'aborted' : 'error',
+      ms: performance.now() - t0,
+      error: e instanceof Error ? e.message : String(e),
+    })
+    if (aborted) throw new NetError('Zapytanie przerwane.', true)
+    throw new NetError(entry.diagnosis!)
+  }
+  const contentType = res.headers.get('content-type') ?? ''
+  const headers = [...res.headers.entries()]
+  let text = ''
+  if (o.read !== false && !/^image\//.test(contentType)) {
+    try {
+      text = await res.text()
+    } catch (e) {
+      update(entry, { state: 'error', status: res.status, ms: performance.now() - t0, error: String(e) })
+      throw new NetError('Połączenie przerwane w trakcie odbierania odpowiedzi.')
+    }
+  }
+  const bytes = Number(res.headers.get('content-length')) || text.length || undefined
+  const exception = serviceException(text)
+  update(entry, {
+    state: res.ok && !exception ? 'ok' : 'error',
+    status: res.status,
+    ms: performance.now() - t0,
+    bytes,
+    contentType,
+    headers,
+    body: text.length > MAX_BODY ? text.slice(0, MAX_BODY) : text || undefined,
+    truncated: text.length > MAX_BODY,
+  })
+  const cors = !nativeHttp || res.headers.has('access-control-allow-origin')
+  return { ok: res.ok, status: res.status, contentType, text, cors }
+}
+
+// --- Obrazy i kafle z OpenLayers ---
+
+type Loadable = { getImage?: () => unknown }
+const srcOf = (x: Loadable | undefined): string => {
+  const img = x?.getImage?.()
+  return img instanceof HTMLImageElement ? img.src : ''
+}
+
+/** Zapisuje w dzienniku każdy obraz źródła obrazowego (np. WMS GetMap). */
+export function trackImages(source: ImageSource, service: string) {
+  const open = new WeakMap<object, { entry: NetEntry; t0: number }>()
+  source.on('imageloadstart', (e) => {
+    const entry = add({ service, kind: 'map', url: srcOf(e.image as Loadable), method: 'GET', state: 'pending', native: false })
+    open.set(e.image, { entry, t0: performance.now() })
+  })
+  const done = (ok: boolean) => (e: { image: object }) => {
+    const o = open.get(e.image)
+    if (!o) return
+    open.delete(e.image)
+    update(o.entry, {
+      state: ok ? 'ok' : 'error',
+      url: o.entry.url || srcOf(e.image as Loadable),
+      ms: performance.now() - o.t0,
+    })
+  }
+  source.on('imageloadend', done(true))
+  source.on('imageloaderror', done(false))
+}
+
+const tileGroups = new Map<string, NetEntry>()
+
+/** Kafle źródła: jeden zbiorczy wpis na usługę z licznikiem, błędne kafle osobno. */
+export function trackTiles(source: TileSource, service: string) {
+  let errors = 0
+  const group = () => {
+    let g = tileGroups.get(service)
+    if (!g || !entries.includes(g)) {
+      g = add({ service, kind: 'tile', url: '', method: 'GET', state: 'pending', native: false, count: 0, failed: 0 })
+      tileGroups.set(service, g)
+    }
+    return g
+  }
+  source.on('tileloadend', (e) => {
+    const g = group()
+    update(g, { state: 'ok', count: (g.count ?? 0) + 1, url: srcOf(e.tile as Loadable) || g.url })
+  })
+  source.on('tileloaderror', (e) => {
+    const g = group()
+    const url = srcOf(e.tile as Loadable)
+    update(g, { failed: (g.failed ?? 0) + 1, url: url || g.url, state: (g.count ?? 0) > 0 ? 'ok' : 'error' })
+    if (errors++ < MAX_TILE_ERRORS) add({ service, kind: 'tile', url, method: 'GET', state: 'error', native: false, diagnosis: diagnoseImage() })
+  })
+}
+
+// --- Diagnoza ---
+
+/** Treść wyjątku usługi OGC (`ServiceException`, `ExceptionText`) z kodem, jeśli jest. */
+export function serviceException(text: string): { code: string; text: string } | null {
+  if (!text || !/Exception/.test(text.slice(0, 2000))) return null
+  const code = /exceptionCode="([^"]+)"|code="([^"]+)"/.exec(text)
+  const msg =
+    /<(?:\w+:)?ExceptionText[^>]*>([\s\S]*?)<\/(?:\w+:)?ExceptionText>/.exec(text)?.[1] ??
+    /<(?:\w+:)?ServiceException(?:\s[^>]*)?>([\s\S]*?)<\/(?:\w+:)?ServiceException>/.exec(text)?.[1]
+  if (msg === undefined && !code) return null
+  return {
+    code: code?.[1] ?? code?.[2] ?? '',
+    text: (msg ?? '')
+      .replace(/<!\[CDATA\[|\]\]>/g, '')
+      .replace(/\s+/g, ' ')
+      .trim(),
+  }
+}
+
+const OGC_CODES: Record<string, string> = {
+  LayerNotDefined: 'usługa nie ma warstwy o tej nazwie (parametr LAYERS albo TYPENAMES)',
+  InvalidSRS: 'usługa nie obsługuje tego układu współrzędnych',
+  InvalidCRS: 'usługa nie obsługuje tego układu współrzędnych',
+  InvalidFormat: 'usługa nie obsługuje tego formatu (parametr FORMAT albo INFO_FORMAT)',
+  StyleNotDefined: 'usługa nie ma takiego stylu (parametr STYLES)',
+  MissingParameterValue: 'w zapytaniu brakuje wymaganego parametru',
+  InvalidParameterValue: 'parametr zapytania ma niepoprawną wartość',
+  OperationNotSupported: 'usługa nie obsługuje tej operacji',
+  VersionNegotiationFailed: 'usługa nie obsługuje tej wersji protokołu',
+  LayerNotQueryable: 'warstwa nie odpowiada na pytania o obiekty (GetFeatureInfo)',
+  InvalidPoint: 'punkt zapytania leży poza obrazem',
+  TileOutOfRange: 'kafel poza zasięgiem warstwy',
+  NoApplicableCode: 'błąd po stronie serwera',
+}
+
+function diagnoseImage(): string {
+  return nativeHttp
+    ? 'Serwer nie zwrócił obrazu. Użyj „Sprawdź odpowiedź”, żeby zobaczyć, co odesłał.'
+    : 'Serwer nie zwrócił obrazu albo zwrócił komunikat błędu zamiast obrazu. Użyj „Sprawdź odpowiedź”, żeby go zobaczyć (w przeglądarce tylko przy usługach z CORS).'
+}
+
+/** Wyjaśnienie błędu słowami. */
+export function diagnose(e: NetEntry): string {
+  if (e.state === 'aborted') return 'Zapytanie przerwane, zwykle przez zmianę widoku mapy. To nie jest błąd usługi.'
+  if (e.status === undefined && e.error !== undefined) {
+    return e.native
+      ? `Brak połączenia z serwerem: zły adres, brak sieci, serwer wyłączony albo nieufny certyfikat (${e.error}).`
+      : 'Brak odpowiedzi. Serwer jest niedostępny albo nie zezwala na odczyt z przeglądarki (brak nagłówka CORS). W aplikacji na komputer CORS nie obowiązuje.'
+  }
+  if (e.status === undefined) return diagnoseImage()
+  const ex = serviceException(e.body ?? '')
+  if (ex) {
+    const known = OGC_CODES[ex.code]
+    const what = known ? `${known[0].toUpperCase()}${known.slice(1)}` : 'Usługa zgłosiła błąd'
+    return `${what}${ex.code ? ` (${ex.code})` : ''}${ex.text ? `: ${ex.text}` : '.'}`
+  }
+  const s = e.status
+  if (s === 401) return 'Usługa wymaga zalogowania (HTTP 401).'
+  if (s === 403) return 'Serwer odmówił dostępu (HTTP 403): usługa może wymagać klucza albo blokuje takie zapytania.'
+  if (s === 404) return 'Pod tym adresem nic nie ma (HTTP 404). Sprawdź adres usługi.'
+  if (s === 400) return 'Serwer uznał zapytanie za niepoprawne (HTTP 400). Sprawdź parametry w szczegółach.'
+  if (s === 429) return 'Za dużo zapytań naraz (HTTP 429). Odczekaj chwilę.'
+  if (s >= 500) return `Błąd po stronie serwera (HTTP ${s}). Usługa może być chwilowo niedostępna.`
+  if (s >= 300 && s < 400) return `Przekierowanie (HTTP ${s}) bez dalszego adresu.`
+  if (/text\/html/.test(e.contentType ?? '') && e.kind !== 'info') {
+    return 'Serwer zwrócił stronę HTML zamiast odpowiedzi usługi: zły adres, przekierowanie na stronę logowania albo strona błędu.'
+  }
+  return `Odpowiedź z błędem (HTTP ${s}).`
+}
+
+// --- Prywatność ---
+
+const SECRET = /^(api[_-]?key|key|token|access[_-]?token|auth|password|passwd|pass|secret|signature|sig)$/i
+
+/** Adres z ukrytymi wartościami parametrów wyglądających na klucze. */
+export function maskUrl(url: string): string {
+  try {
+    const u = new URL(url)
+    let changed = false
+    for (const k of [...u.searchParams.keys()]) {
+      if (SECRET.test(k)) {
+        u.searchParams.set(k, '***')
+        changed = true
+      }
+    }
+    if (u.password) {
+      u.password = '***'
+      changed = true
+    }
+    return changed ? u.toString() : url
+  } catch {
+    return url
+  }
+}
+
+/** Dziennik do pliku (JSON) z ukrytymi kluczami. */
+export function netLogJson(): string {
+  const safe = entries.map((e) => ({ ...e, url: maskUrl(e.url), started: new Date(e.started).toISOString() }))
+  return JSON.stringify({ generator: 'Pikieta', native: nativeHttp, entries: safe }, null, 2)
+}

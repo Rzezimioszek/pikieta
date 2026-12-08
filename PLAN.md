@@ -318,7 +318,9 @@ Słownik pojęć interfejsu (te słowa i tylko w tym znaczeniu):
 
 - rysunek w raporcie (07.12.2026, B2 z `concepts_brief.md`): „Zapisz w raporcie” dołącza szkic otwartego obliczenia (łamane, wielobok, punkty wyznaczone) we współrzędnych projektu, wierzchołki opisane numerami punktów projektu o tych samych współrzędnych; `pikieta-report` rysuje go w HTML i PDF jako SVG w milimetrach: szerokość 170 mm, wysokość 60–120 mm, skala z szeregu 1:100, 1:200, 1:250, 1:500, 1:1000… dobrana do zasięgu, strzałka północy siatki, podziałka, punkty wyznaczone na czerwono, podpis ze skalą i układem; w TXT tylko adnotacja. Bez podkładu z usług (CORS). Do decyzji: wyłączenie rysunku dla pojedynczej pozycji, rozsuwanie nachodzących opisów.
 
-Następne według briefu: „Zapisz wynik”, wklejanie obserwacji w tachimetrii.
+- debuger usług sieciowych i wspólna warstwa sieciowa (07.12.2026, moduł 1 z `koncepcja_uslugi_sieciowe.md`): wszystkie zapytania tekstowe (opisy usług, WFS i OGC API, GetFeatureInfo) idą przez `net.svelte.ts`; w aplikacji desktopowej i na Androidzie wysyła je Rust (`tauri-plugin-http`, dozwolone `http(s)://*`), więc CORS ich nie dotyczy, a obsługa CORS dla obrazów jest ustalana z nagłówka odpowiedzi; obrazy WMS i kafle WMTS/XYZ trafiają do dziennika ze zdarzeń OpenLayers (kafle zbiorczo na usługę, błędne osobno). Nowa karta wstążki „Usługi sieciowe” z przyciskiem „Debuger” (licznik błędów) i panel z listą ostatnich 500 zapytań: filtr usługi, rodzaju i błędów, szczegóły z rozbiciem parametrów, nagłówkami, treścią (XML z wcięciami, JSON) i podglądem obrazu, diagnoza słowami (wyjątki OGC z kodem, HTTP 401/403/404/5xx, HTML zamiast odpowiedzi, brak CORS albo połączenia), „Sprawdź odpowiedź”/„Powtórz zapytanie”, zapis dziennika do JSON; klucze w adresach ukryte. Z panelu warstw przy nakładce z błędem link „Szczegóły w debugerze”. Niesprawdzone w oknie desktopowym (natywne zapytania), tylko kompilacja.
+
+Następne według briefu: „Zapisz wynik”, wklejanie obserwacji w tachimetrii. Następne z usług sieciowych: Power Pin, Pobierz dane GUGiK, Power EZiUDP, rozszerzenia Power OGC (`koncepcja_uslugi_sieciowe.md`).
 
 ## Eksport wyników (wątek na później)
 

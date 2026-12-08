@@ -6,6 +6,7 @@ import WMSGetFeatureInfo from 'ol/format/WMSGetFeatureInfo'
 import type ImageLayer from 'ol/layer/Image'
 import type ImageWMS from 'ol/source/ImageWMS'
 import { requestCrs, type WmsService } from './services'
+import { nativeHttp, request } from './net.svelte'
 
 export interface InfoFeature {
   title: string
@@ -66,8 +67,8 @@ const formatsCache = new Map<string, Promise<string[]>>()
 function catalogFormats(url: string): Promise<string[]> {
   let p = formatsCache.get(url)
   if (!p) {
-    p = fetch(`${url}?SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.1.1`)
-      .then((r) => r.text())
+    p = request(`${url}?SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.1.1`, { kind: 'capabilities' })
+      .then((r) => r.text)
       .then((t) => {
         const doc = new DOMParser().parseFromString(t, 'text/xml')
         const gfi = doc.getElementsByTagName('GetFeatureInfo')[0]
@@ -95,14 +96,15 @@ export async function featureInfo(
   if (!source) return { state: 'empty', features: [] }
   const url = (format: string) =>
     source.getFeatureInfoUrl(coord, res, mapCrs, { INFO_FORMAT: format, FEATURE_COUNT: 10 }) ?? ''
-  // Bez CORS odpowiedzi nie da się odczytać: pokazujemy ją w ramce (HTML wyświetla każda usługa).
-  if (!s.cors) return { state: 'done', features: [], htmlUrl: url('text/html'), source: 'GetFeatureInfo' }
+  // Bez CORS przeglądarka nie odczyta odpowiedzi: pokazujemy ją w ramce (HTML wyświetla każda usługa).
+  // W aplikacji desktopowej zapytanie wysyła Rust, więc CORS nie obowiązuje.
+  if (!s.cors && !nativeHttp) return { state: 'done', features: [], htmlUrl: url('text/html'), source: 'GetFeatureInfo' }
 
   const offered = s.infoFormats ?? (await catalogFormats(s.url))
   const format = PREFERRED.find((f) => offered.includes(f)) ?? (offered.length ? offered[0] : 'text/html')
-  const r = await fetch(url(format), { signal })
+  const r = await request(url(format), { kind: 'info', service: s.label, signal })
   if (!r.ok) throw new Error(`Serwer odpowiedział błędem HTTP ${r.status}.`)
-  const text = await r.text()
+  const text = r.text
   if (/ServiceException/.test(text.slice(0, 500))) {
     throw new Error(/<ServiceException[^>]*>([\s\S]*?)</.exec(text)?.[1]?.trim() || 'Serwer zgłosił błąd zapytania.')
   }

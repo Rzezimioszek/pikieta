@@ -6,6 +6,8 @@ pub fn run() {
         // Okna otwierania i zapisu plików oraz zapis do ścieżek z tych okien.
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        // Zapytania do usług sieciowych z Rusta: bez ograniczeń CORS przeglądarki.
+        .plugin(tauri_plugin_http::init())
         .manage(gml::Docs::default())
         .invoke_handler(tauri::generate_handler![
             gml::gml_open,

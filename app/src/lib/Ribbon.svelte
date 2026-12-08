@@ -14,6 +14,7 @@
   import { exportPointsGml, gml, importGml, replaceLayers } from './gml.svelte'
   import type { IconName } from './icons'
   import { catalog } from './layers.svelte'
+  import { nativeHttp, netLog } from './net.svelte'
   import { CRS_LIST } from './map'
   import CrsChange from './CrsChange.svelte'
   import {
@@ -22,6 +23,7 @@
     project,
     recentTypes,
     selection,
+    showNetLog,
     showReport,
     startCalc,
     ui,
@@ -60,6 +62,7 @@
     ['project', 'Projekt'],
     ['calc', 'Obliczenia'],
     ['map', 'Mapa'],
+    ['net', 'Usługi sieciowe'],
   ]
 
   function pickTab(t: RibbonTab) {
@@ -290,6 +293,27 @@
             })}
           </div>
           <span class="cap">Punkty</span>
+        </div>
+      {:else if ui.ribbonTab === 'net'}
+        <div class="group">
+          <div class="btns">
+            {@render big('plus', 'Z katalogu', () => (catalog.tab = 'catalog'), {
+              title: 'Dodaj nakładkę z katalogu usług GUGiK i innych instytucji',
+            })}
+            {@render big('globe', 'Z adresu', () => (catalog.tab = 'url'), {
+              title: 'Dodaj usługę WMS, WMTS, WFS, OGC API Features albo kafle XYZ po adresie',
+            })}
+          </div>
+          <span class="cap">Dodaj usługę</span>
+        </div>
+        <div class="group">
+          <div class="btns">
+            {@render big('pulse', netLog.errors ? `Debuger (${netLog.errors})` : 'Debuger', showNetLog, {
+              on: ui.active?.kind === 'net',
+              title: 'Zapytania do usług: adresy, odpowiedzi, czasy i wyjaśnienie błędów',
+            })}
+          </div>
+          <span class="cap">{nativeHttp ? 'Diagnostyka' : 'Diagnostyka (przeglądarka: CORS)'}</span>
         </div>
       {/if}
     </div>

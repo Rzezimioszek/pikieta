@@ -2,6 +2,7 @@
 // Wynik to lista warstw z układami, w których usługa je udostępnia.
 import WMTSCapabilities from 'ol/format/WMTSCapabilities'
 import { crsCode, type ServiceKind } from './services'
+import { request, type NetResponse } from './net.svelte'
 
 export interface Offer {
   /** Identyfikator warstwy w usłudze (WMS: Name, WMTS: Identifier, WFS: typeName, OGC API: id kolekcji). */
@@ -55,17 +56,30 @@ export function withParams(url: string, params: Record<string, string>): string 
 
 export class ProbeError extends Error {}
 
-async function getText(url: string): Promise<string> {
-  let res: Response
+/** CORS serwera z ostatniego opisu usługi (po nazwie hosta): obrazy i kafle ładuje przeglądarka. */
+const corsByHost = new Map<string, boolean>()
+const corsOf = (url: string) => {
   try {
-    res = await fetch(url)
+    return corsByHost.get(new URL(url).host) ?? true
   } catch {
-    throw new ProbeError(
-      'Nie udało się pobrać opisu usługi. Serwer jest niedostępny albo nie zezwala na odczyt z przeglądarki (brak nagłówków CORS).',
-    )
+    return true
+  }
+}
+
+async function getText(url: string): Promise<string> {
+  let res: NetResponse
+  try {
+    res = await request(url, { kind: 'capabilities' })
+  } catch (e) {
+    throw new ProbeError(`Nie udało się pobrać opisu usługi. ${e instanceof Error ? e.message : ''}`.trim())
   }
   if (!res.ok) throw new ProbeError(`Serwer odpowiedział błędem HTTP ${res.status}.`)
-  return res.text()
+  try {
+    corsByHost.set(new URL(url).host, res.cors)
+  } catch {
+    /* adres względny */
+  }
+  return res.text
 }
 
 function xml(text: string): Document {
@@ -108,7 +122,7 @@ function parseWms(doc: Document, url: string): Probe {
     url,
     title: text(service, 'Title') || 'Usługa WMS',
     offers,
-    cors: true,
+    cors: corsOf(url),
     format: formats.includes('image/png') || !formats.includes('image/jpeg') ? 'image/png' : 'image/jpeg',
     infoFormats,
   }
@@ -156,7 +170,7 @@ async function probeWmts(url: string): Promise<Probe> {
     title: l.Title || l.Identifier,
     crs: sortCrs(Object.keys(wmtsMatrixSets(caps, l.Identifier))),
   }))
-  return { kind: 'wmts', url, title: caps.ServiceIdentification?.Title || 'Usługa WMTS', offers, cors: true }
+  return { kind: 'wmts', url, title: caps.ServiceIdentification?.Title || 'Usługa WMTS', offers, cors: corsOf(url) }
 }
 
 function parseWfs(doc: Document, url: string): Probe {
@@ -225,8 +239,9 @@ async function probeXyz(url: string): Promise<Probe> {
     .replace(/\{[a-c](-[a-c])?\}/, 'a')
   let cors = true
   try {
-    const res = await fetch(tile)
+    const res = await request(tile, { kind: 'tile', read: false })
     if (!res.ok) throw new ProbeError(`Serwer kafli odpowiedział błędem HTTP ${res.status}.`)
+    cors = res.cors
   } catch (e) {
     if (e instanceof ProbeError) throw e
     cors = false
