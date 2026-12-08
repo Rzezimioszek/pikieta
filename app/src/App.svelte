@@ -28,7 +28,7 @@
     restoreLayers,
     type GmlLayer,
   } from './lib/gml.svelte'
-  import { identify, layerStatus, serviceOf } from './lib/layers.svelte'
+  import { identify, layerStatus, serviceOf, setFitTarget } from './lib/layers.svelte'
   import { CRS_LIST, createMap, type MapHandle, type OverlaySpec, type Sketch } from './lib/map'
   import { currentPortal, openExternal, pin, portalUrl, type PinPick } from './lib/portals.svelte'
   import { setViewSource } from './lib/gugik.svelte'
@@ -49,6 +49,7 @@
     setReportSketch,
     toasts,
     ui,
+    toggleLayersSide,
   } from './lib/project.svelte'
 
   let mapEl = $state<HTMLDivElement>()
@@ -325,9 +326,15 @@
     })
     handle = h
     setViewSource(() => h.viewExtent())
+    setFitTarget((ext, crs) => {
+      if (ui.view === 'calc') ui.view = 'split'
+      if (env.narrow) ui.sidebar = false
+      h.fitExtent(ext, crs)
+    })
     if (project.points.length) setTimeout(() => h.zoomTo(project.points))
 
     return () => {
+      setFitTarget(null)
       h.destroy()
       narrow.removeEventListener('change', sync)
       window.removeEventListener('pagehide', flushProjectSave)
@@ -353,8 +360,22 @@
 
   <div class="main" class:with-sidebar={ui.sidebar}>
     {#if ui.sidebar}
-      {#if env.narrow}<button class="scrim" aria-label="Zamknij historię obliczeń" onclick={() => (ui.sidebar = false)}></button>{/if}
-      <CalcList {coreVersion} />
+      {#if env.narrow}<button class="scrim" aria-label="Zamknij panel boczny" onclick={() => (ui.sidebar = false)}></button>{/if}
+      <aside class="sidebar surface" aria-label={ui.side === 'layers' ? 'Warstwy mapy' : 'Historia obliczeń'}>
+        <div class="sidetabs" role="tablist" aria-label="Panel boczny" use:rovingKeys>
+          <button role="tab" aria-selected={ui.side === 'history'} tabindex={ui.side === 'history' ? 0 : -1} class:on={ui.side === 'history'} onclick={() => (ui.side = 'history')}>
+            <Icon name="menu" size={15} /> Historia
+          </button>
+          <button role="tab" aria-selected={ui.side === 'layers'} tabindex={ui.side === 'layers' ? 0 : -1} class:on={ui.side === 'layers'} onclick={() => (ui.side = 'layers')}>
+            <Icon name="layers" size={15} /> Warstwy
+          </button>
+        </div>
+        {#if ui.side === 'layers'}
+          <LayersPanel onzoomgml={zoomToGml} />
+        {:else}
+          <CalcList {coreVersion} />
+        {/if}
+      </aside>
     {/if}
 
     <main
@@ -381,15 +402,13 @@
             <div class="tr" class:below={!toolVisible}><IdentifyPanel onclose={closeIdentify} /></div>
           {/if}
 
-          <div class="tl">
-            {#if ui.layersPanel}
-              <LayersPanel onzoomgml={zoomToGml} />
-            {:else}
-              <button class="layersbtn" title="Warstwy mapy: kolejność, widoczność, usługi" aria-expanded="false" onclick={() => (ui.layersPanel = true)}>
+          {#if !(ui.sidebar && ui.side === 'layers')}
+            <div class="tl">
+              <button class="layersbtn" title="Warstwy mapy w panelu bocznym: kolejność, widoczność, usługi" onclick={toggleLayersSide}>
                 <Icon name="layers" size={18} /> Warstwy
               </button>
-            {/if}
-          </div>
+            </div>
+          {/if}
 
           {#if picker.fill}
             <div class="pill hintpill" role="status">
@@ -494,7 +513,43 @@
     min-height: 0;
   }
   .main.with-sidebar {
-    grid-template-columns: 272px 1fr;
+    grid-template-columns: 300px 1fr;
+  }
+  .sidebar {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    gap: 10px;
+    min-height: 0;
+    padding: 10px 12px 12px;
+  }
+  .sidetabs {
+    display: flex;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 12px;
+    background: var(--field-bg);
+    border: 1px solid var(--field-edge);
+  }
+  .sidetabs button {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 5px 8px;
+    border: none;
+    border-radius: 9px;
+    background: none;
+    font-size: 0.85rem;
+    font-weight: 500;
+  }
+  .sidetabs button.on {
+    background: var(--surface);
+    box-shadow: 0 1px 3px rgb(15 23 42 / 0.15);
+    font-weight: 650;
+  }
+  .sidetabs button.on :global(svg) {
+    color: var(--accent);
   }
   .workspace {
     display: grid;
@@ -550,10 +605,6 @@
   }
   .tl > :global(*) {
     pointer-events: auto;
-  }
-  .tl :global(.layers) {
-    width: min(360px, 100%);
-    max-height: 100%;
   }
   /* Prawy górny róg mapy: informacje o obiektach (pod przełącznikiem widoku, gdy jest). */
   .tr {

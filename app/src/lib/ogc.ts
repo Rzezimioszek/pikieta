@@ -11,6 +11,8 @@ export interface Offer {
   title: string
   /** Obsługiwane układy z listy znanych. */
   crs: string[]
+  /** Zasięg w WGS 84 `[zachód, południe, wschód, północ]`, gdy usługa go podaje. */
+  bbox?: number[]
 }
 
 export interface Probe {
@@ -100,20 +102,61 @@ const known = (list: string[]) => [...new Set(list.map(crsCode).filter((c): c is
 /** Kolejność obsługiwanych układów: najpierw polskie, potem pozostałe. */
 const sortCrs = (list: string[]) => [...list].sort()
 
+/** Poprawny zasięg w stopniach albo `undefined`. */
+function okBbox(b: number[]): number[] | undefined {
+  const [w, s, e, n] = b
+  return b.length === 4 && b.every(Number.isFinite) && w <= e && s <= n && w >= -180 && e <= 180 && s >= -90 && n <= 90
+    ? b
+    : undefined
+}
+
+/** Suma zasięgów (pomija brakujące). */
+export function unionBbox(list: (number[] | undefined)[]): number[] | undefined {
+  const ok = list.filter((b): b is number[] => !!b)
+  if (!ok.length) return undefined
+  return [Math.min(...ok.map((b) => b[0])), Math.min(...ok.map((b) => b[1])), Math.max(...ok.map((b) => b[2])), Math.max(...ok.map((b) => b[3]))]
+}
+
+/** WMS: `EX_GeographicBoundingBox` (1.3.0) albo `LatLonBoundingBox` (1.1). */
+function wmsBbox(layer: Element): number[] | undefined {
+  const ex = kid(layer, 'EX_GeographicBoundingBox')
+  if (ex) {
+    const v = (n: string) => Number(text(ex, n))
+    return okBbox([v('westBoundLongitude'), v('southBoundLatitude'), v('eastBoundLongitude'), v('northBoundLatitude')])
+  }
+  const ll = kid(layer, 'LatLonBoundingBox')
+  if (ll) return okBbox(['minx', 'miny', 'maxx', 'maxy'].map((a) => Number(ll.getAttribute(a))))
+  return undefined
+}
+
+/** WFS: `ows:WGS84BoundingBox` (1.1, 2.0) albo `LatLongBoundingBox` (1.0). */
+function wfsBbox(ft: Element): number[] | undefined {
+  const box = kid(ft, 'WGS84BoundingBox')
+  if (box) {
+    const lo = text(box, 'LowerCorner').split(/\s+/).map(Number)
+    const up = text(box, 'UpperCorner').split(/\s+/).map(Number)
+    return okBbox([lo[0], lo[1], up[0], up[1]])
+  }
+  const ll = kid(ft, 'LatLongBoundingBox')
+  if (ll) return okBbox(['minx', 'miny', 'maxx', 'maxy'].map((a) => Number(ll.getAttribute(a))))
+  return undefined
+}
+
 function parseWms(doc: Document, url: string): Probe {
   const root = doc.documentElement
   const service = kid(root, 'Service')
   const cap = kid(root, 'Capability')
   if (!cap) throw new ProbeError('To nie jest opis usługi WMS.')
   const offers: Offer[] = []
-  const walk = (layer: Element, inherited: string[]) => {
+  const walk = (layer: Element, inherited: string[], parentBox: number[] | undefined) => {
     const own = [...kids(layer, 'CRS'), ...kids(layer, 'SRS')].flatMap((e) => (e.textContent ?? '').split(/\s+/))
     const crs = [...new Set([...inherited, ...known(own)])]
+    const bbox = wmsBbox(layer) ?? parentBox
     const name = text(layer, 'Name')
-    if (name) offers.push({ name, title: text(layer, 'Title') || name, crs: sortCrs(crs) })
-    for (const sub of kids(layer, 'Layer')) walk(sub, crs)
+    if (name) offers.push({ name, title: text(layer, 'Title') || name, crs: sortCrs(crs), bbox })
+    for (const sub of kids(layer, 'Layer')) walk(sub, crs, bbox)
   }
-  for (const l of kids(cap, 'Layer')) walk(l, [])
+  for (const l of kids(cap, 'Layer')) walk(l, [], undefined)
   const getMap = kid(kid(cap, 'Request') ?? cap, 'GetMap')
   const formats = getMap ? kids(getMap, 'Format').map((f) => f.textContent?.trim()) : []
   const info = kid(kid(cap, 'Request') ?? cap, 'GetFeatureInfo')
@@ -170,6 +213,7 @@ async function probeWmts(url: string): Promise<Probe> {
     name: l.Identifier,
     title: l.Title || l.Identifier,
     crs: sortCrs(Object.keys(wmtsMatrixSets(caps, l.Identifier))),
+    bbox: Array.isArray(l.WGS84BoundingBox) ? okBbox(l.WGS84BoundingBox.map(Number)) : undefined,
   }))
   return { kind: 'wmts', url, title: caps.ServiceIdentification?.Title || 'Usługa WMTS', offers, cors: corsOf(url) }
 }
@@ -183,7 +227,7 @@ function parseWfs(doc: Document, url: string): Probe {
       kids(ft, n).map((e) => e.textContent ?? ''),
     )
     const name = text(ft, 'Name')
-    return { name, title: text(ft, 'Title') || name, crs: sortCrs(known(crs)) }
+    return { name, title: text(ft, 'Title') || name, crs: sortCrs(known(crs)), bbox: wfsBbox(ft) }
   })
   // Format GeoJSON: parametr outputFormat operacji GetFeature albo lista formatów warstw.
   const values = [...doc.getElementsByTagNameNS('*', 'Value'), ...doc.getElementsByTagNameNS('*', 'Format')].map(
@@ -206,6 +250,14 @@ interface Collection {
   id: string
   title?: string
   crs?: string[]
+  extent?: { spatial?: { bbox?: number[][] } }
+}
+
+/** Zasięg kolekcji OGC API (także 3D: `[w, s, zmin, e, n, zmax]`). */
+function colBbox(c: Collection): number[] | undefined {
+  const b = c.extent?.spatial?.bbox?.[0]
+  if (!Array.isArray(b)) return undefined
+  return okBbox(b.length === 6 ? [b[0], b[1], b[3], b[4]] : b.slice(0, 4))
 }
 
 async function probeOapif(url: string): Promise<Probe> {
@@ -227,7 +279,7 @@ async function probeOapif(url: string): Promise<Probe> {
     url: base,
     title: one ? cols[0].title || cols[0].id : 'OGC API Features',
     // Obiekty pobieramy zawsze w WGS 84 (CRS84), więc każda kolekcja jest dostępna w każdym układzie.
-    offers: cols.map((c) => ({ name: c.id, title: c.title || c.id, crs: ['EPSG:4326'] })),
+    offers: cols.map((c) => ({ name: c.id, title: c.title || c.id, crs: ['EPSG:4326'], bbox: colBbox(c) })),
     cors: true,
   }
 }

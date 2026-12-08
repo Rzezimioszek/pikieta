@@ -42,6 +42,8 @@ export interface WmsService {
   color?: string
   /** Usługa dodana przez użytkownika (adres wpisany ręcznie). */
   user?: boolean
+  /** Zasięg warstw w WGS 84 `[zachód, południe, wschód, północ]` z opisu usługi. */
+  bbox?: number[]
 }
 
 /** Układy, w których umiemy przeliczać obraz i obiekty. */

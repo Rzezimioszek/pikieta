@@ -6,6 +6,7 @@ import type { IdentifyItem } from './identify'
 import type { LayerStatus } from './maplayers'
 import { project, ui } from './project.svelte'
 import { countText } from './vectorshared'
+import { probe, unionBbox } from './ogc'
 import { BASEMAPS, OVERLAYS, isRaster, unavailable, type WmsService, type ServiceKind } from './services'
 
 /** Stan wczytywania warstw usług (nie zapisywany). */
@@ -25,6 +26,47 @@ export const catalog = $state<{ tab: 'catalog' | 'url' | null; prefill: { url: s
 export function addServiceFromUrl(url: string, kind: ServiceKind) {
   catalog.prefill = { url, kind }
   catalog.tab = 'url'
+}
+
+// --- Przybliżanie do zasięgu (nakładki, jednostki TERYT) ---
+
+type FitFn = (extent: number[], crs: string) => void
+let fitFn: FitFn | null = null
+/** Mapa rejestruje tu przybliżanie do zasięgu `[minX, minY, maxX, maxY]` w danym układzie (oś wschód, północ). */
+export const setFitTarget = (fn: FitFn | null) => (fitFn = fn)
+export const fitTo: FitFn = (extent, crs) => fitFn?.(extent, crs)
+
+/** Zasięgi usług ustalone z opisu (wbudowane usługi nie mają ich zapisanych). */
+const extents = new Map<string, Promise<number[] | undefined>>()
+
+/** Zasięg nakładki w WGS 84: zapisany przy dodaniu albo odczytany z opisu usługi. */
+export function serviceExtent(s: WmsService): Promise<number[] | undefined> {
+  if (s.bbox) return Promise.resolve(s.bbox)
+  let p = extents.get(s.id)
+  if (!p) {
+    p = (async () => {
+      const kind = s.kind ?? 'wms'
+      if (kind === 'xyz') return undefined
+      const r = await probe(kind, s.url)
+      const names = new Set(s.layers.split(',').map((n) => n.trim()))
+      const all = s.layers.trim() === '*'
+      const box = unionBbox(r.offers.filter((o) => all || names.has(o.name)).map((o) => o.bbox))
+      const user = ui.services.find((u) => u.id === s.id)
+      if (user && box) user.bbox = box
+      return box
+    })()
+    p.catch(() => extents.delete(s.id))
+    extents.set(s.id, p)
+  }
+  return p
+}
+
+/** Przybliża mapę do nakładki; `false`, gdy usługa nie podaje zasięgu. */
+export async function zoomToService(s: WmsService): Promise<boolean> {
+  const box = await serviceExtent(s)
+  if (!box) return false
+  fitTo(box, 'EPSG:4326')
+  return true
 }
 
 export const serviceOf = (id: string): WmsService | undefined =>

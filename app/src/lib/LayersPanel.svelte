@@ -23,8 +23,10 @@
     serviceOf,
     statusText,
     whyUnavailable,
+    zoomToService,
   } from './layers.svelte'
-  import { project, showNetLog, ui } from './project.svelte'
+  import { notify, project, showNetLog, ui } from './project.svelte'
+  import type { WmsService } from './services'
   import { netLog } from './net.svelte'
   import { grouped, KIND_LABEL } from './services'
 
@@ -42,6 +44,19 @@
     ui.tableTab = l.id
   }
 
+  /** Usługa, dla której właśnie ustalamy zasięg (opis usługi). */
+  let zooming = $state('')
+  async function zoomService(s: WmsService) {
+    zooming = s.id
+    try {
+      if (!(await zoomToService(s))) notify(`Usługa „${s.label}” nie podaje zasięgu warstw.`, 'error')
+    } catch (e) {
+      notify(`Nie udało się odczytać zasięgu „${s.label}”: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    } finally {
+      zooming = ''
+    }
+  }
+
   function gmlSub(l: GmlLayer) {
     if (l.released) return `zwolniona z pamięci${l.source ? ` · ${sizeText(l.source.size)}` : ''}`
     if (l.status === 'loading') return 'wczytywanie…'
@@ -50,23 +65,9 @@
     const size = l.source ? ` · ${sizeText(l.source.size)}` : ''
     return `${l.count.toLocaleString('pl-PL')} obiektów${size}${l.issues.some((i) => i.severity === 'error') ? ' · błędy w pliku' : ''}`
   }
-
-  function onKey(e: KeyboardEvent) {
-    if (e.key === 'Escape') {
-      e.stopPropagation()
-      ui.layersPanel = false
-    }
-  }
 </script>
 
-<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section class="layers" aria-labelledby="layers-title" onkeydown={onKey}>
-  <header>
-    <h2 id="layers-title"><Icon name="layers" size={18} /> Warstwy</h2>
-    <button class="ib" title="Zamknij panel warstw" aria-label="Zamknij panel warstw" onclick={() => (ui.layersPanel = false)}>
-      <Icon name="x" size={16} />
-    </button>
-  </header>
+<section class="layers" aria-label="Warstwy mapy">
   <p class="lead">Od góry: rysowane na wierzchu. Kolejność zmienisz strzałkami w obrębie grupy.</p>
 
   <div class="bands">
@@ -174,6 +175,17 @@
                   {/if}
                 </div>
                 <span class="tools">
+                  {#if (s.kind ?? 'wms') !== 'xyz'}
+                    <button
+                      class="ib"
+                      title={zooming === s.id ? 'Odczytuję zasięg z opisu usługi…' : 'Przybliż do zasięgu warstwy'}
+                      aria-label={`Przybliż do: ${s.label}`}
+                      disabled={zooming === s.id}
+                      onclick={() => zoomService(s)}
+                    >
+                      <Icon name="fit" size={15} />
+                    </button>
+                  {/if}
                   <button class="ib" title="Wyżej" aria-label={`Wyżej: ${s.label}`} disabled={i === 0} onclick={() => moveOverlay(o.id, 1)}>
                     <Icon name="chevronUp" size={15} />
                   </button>
@@ -225,32 +237,11 @@
 <style>
   .layers {
     display: grid;
-    grid-template-rows: auto auto 1fr;
+    grid-template-rows: auto 1fr;
     gap: 6px;
-    width: min(360px, calc(100% - 20px));
-    max-height: calc(100% - 20px);
-    padding: 12px 12px 10px;
-    border-radius: 16px;
-    border: 1px solid var(--field-edge);
-    background: var(--menu-bg);
-    box-shadow: 0 8px 24px rgb(15 23 42 / 0.25);
+    min-height: 0;
     color: var(--ink);
     font-size: 0.85rem;
-  }
-  header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  h2 {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0;
-    font-size: 1rem;
-  }
-  h2 :global(svg) {
-    color: var(--accent);
   }
   .lead {
     margin: 0;

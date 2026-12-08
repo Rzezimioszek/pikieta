@@ -106,7 +106,7 @@
   </li>
 {/snippet}
 
-<aside class="sidebar surface" aria-label="Historia obliczeń">
+<div class="pane">
   <button class="primary new" onclick={() => openTaskPicker()} title="Wybierz zadanie (Ctrl+K)" aria-haspopup="dialog">
     <Icon name="plus" /> Nowe obliczenie
   </button>
@@ -137,15 +137,14 @@
     </button>
     <span class="ver">{coreVersion ? `rdzeń ${coreVersion}` : 'ładowanie rdzenia…'}</span>
   </footer>
-</aside>
+</div>
 
 <style>
-  .sidebar {
+  .pane {
     display: grid;
     grid-template-rows: auto auto 1fr auto;
     gap: 10px;
     min-height: 0;
-    padding: 12px;
   }
   .new {
     display: flex;

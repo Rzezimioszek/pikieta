@@ -14,7 +14,7 @@
     removeService,
     whyUnavailable,
   } from './layers.svelte'
-  import { AUTO_LABEL, probe, probeAuto, ProbeError, type AutoFound, type AutoKind, type Offer, type Probe } from './ogc'
+  import { AUTO_LABEL, probe, unionBbox, probeAuto, ProbeError, type AutoFound, type AutoKind, type Offer, type Probe } from './ogc'
   import { fetchAtom, probeCsw, type AtomFeed } from './sources'
   import AtomView from './AtomView.svelte'
   import CswView from './CswView.svelte'
@@ -208,6 +208,7 @@
       outputFormat: r.outputFormat,
       infoFormats: r.infoFormats,
       color: isRaster(r.kind) ? undefined : color,
+      bbox: unionBbox(list.map((o) => o.bbox)),
     }
   }
 

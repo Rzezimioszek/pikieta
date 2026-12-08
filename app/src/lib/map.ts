@@ -8,7 +8,7 @@ import { LineString, Point, Polygon } from 'ol/geom'
 import type BaseLayer from 'ol/layer/Base'
 import ImageLayer from 'ol/layer/Image'
 import VectorLayer from 'ol/layer/Vector'
-import { transform } from 'ol/proj'
+import { transform, transformExtent } from 'ol/proj'
 import { register } from 'ol/proj/proj4'
 import ImageWMS from 'ol/source/ImageWMS'
 import VectorSource from 'ol/source/Vector'
@@ -99,6 +99,8 @@ export interface MapHandle {
    * w tym czasie przeciąganie nie przesuwa mapy. `null` wyłącza narzędzie.
    */
   setPinTool(onPick: ((pick: PinPick) => void) | null): void
+  /** Przybliża do zasięgu `[minX, minY, maxX, maxY]` (oś wschód, północ) w układzie `crs`. */
+  fitExtent(extent: number[], crs: string): void
   /** Zasięg widoku `[minE, minN, maxE, maxN]` i układ mapy. */
   viewExtent(): { extent: number[]; crs: string }
   identify(p: GeoPoint, onItem: (item: IdentifyItem) => void): number
@@ -415,6 +417,12 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
       if (!ext) return
       const view = map.getView()
       view.fit(ext, { padding: [60, 60, 60, 60], maxZoom: view.getZoomForResolution(0.1), duration: 300 })
+    },
+    fitExtent(extent, crs) {
+      const view = map.getView()
+      const ext = crs === crsNow() ? extent : transformExtent(extent, crs, crsNow())
+      if (!ext.every(Number.isFinite)) return
+      view.fit(ext, { padding: [40, 40, 40, 40], maxZoom: view.getZoomForResolution(0.25), duration: 300 })
     },
     viewExtent() {
       return { extent: map.getView().calculateExtent(map.getSize()), crs: crsNow() }

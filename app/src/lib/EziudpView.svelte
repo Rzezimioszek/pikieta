@@ -15,6 +15,7 @@
     type ServiceLink,
   } from './eziudp.svelte'
   import { addServiceFromUrl } from './layers.svelte'
+  import { zoomToTeryt } from './gugik.svelte'
   import { nativeHttp } from './net.svelte'
   import { openExternal } from './portals.svelte'
   import { notify, showNetLog, ui } from './project.svelte'
@@ -70,6 +71,22 @@
     }
   }
 
+  /** Kod TERYT, do którego właśnie przybliżamy (wyszukiwanie granicy w PRG). */
+  let zooming = $state('')
+  async function zoomTeryt(t: string) {
+    const code = t.trim()
+    if (!code || zooming) return
+    zooming = code
+    try {
+      const u = await zoomToTeryt(code)
+      notify(`Mapa: ${u.kind} ${u.name} (${u.teryt}).`)
+    } catch (e) {
+      notify(`Nie udało się przybliżyć do ${code}: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    } finally {
+      zooming = ''
+    }
+  }
+
   function useTeryt(t: string) {
     eziudp.query.teryt = t
     run()
@@ -118,6 +135,15 @@
         <button type="button" onclick={pickOnMap} aria-pressed={eziudp.picking} title="Wskaż miejsce na mapie">
           <Icon name="pin" size={16} />
           {eziudp.picking ? 'Kliknij na mapie…' : 'Z mapy'}
+        </button>
+        <button
+          type="button"
+          onclick={() => zoomTeryt(eziudp.query.teryt)}
+          disabled={!eziudp.query.teryt.trim() || !!zooming}
+          title="Przybliż mapę do jednostki o tym kodzie (granica z PRG)"
+        >
+          <Icon name="fit" size={16} />
+          {zooming && zooming === eziudp.query.teryt.trim() ? 'Szukam…' : 'Przybliż'}
         </button>
       </div>
     </label>
@@ -191,6 +217,11 @@
           <div class="title">{d.zbior}</div>
           <div class="sub">{d.organ} · TERYT {d.teryt || '—'}{d.obszar ? ` · ${d.obszar}` : ''}</div>
           <div class="btns">
+            {#if d.teryt}
+              <button onclick={() => zoomTeryt(d.teryt)} disabled={!!zooming} title={`Przybliż mapę do jednostki ${d.teryt}`}>
+                <Icon name="fit" size={14} /> {zooming === d.teryt ? 'Szukam…' : 'Na mapie'}
+              </button>
+            {/if}
             {#each services as s (s.url)}
               <button
                 class="add"

@@ -92,7 +92,8 @@ interface Ui {
   /** Usługi dodane po adresie (na tym urządzeniu). */
   services: WmsService[]
   pointsVisible: boolean
-  layersPanel: boolean
+  /** Karta panelu bocznego: historia obliczeń albo warstwy mapy. */
+  side: 'history' | 'layers'
   addByClick: boolean
   /** Karta dolnej tabeli: `points` albo identyfikator warstwy GML. */
   tableTab: string
@@ -198,7 +199,7 @@ const UI_DEFAULTS: Ui = {
   layers: [],
   services: [],
   pointsVisible: true,
-  layersPanel: false,
+  side: 'history',
   addByClick: false,
   tableTab: 'points',
 }
@@ -210,6 +211,18 @@ if (!Array.isArray(savedUi.layers) && Array.isArray(savedUi.overlays)) {
     .map((id) => ({ id, visible: true, opacity: findService(id)?.opacity ?? 1 }))
 }
 delete savedUi.overlays
+// Starsza wersja miała pływający panel warstw na mapie.
+if ((savedUi as { layersPanel?: boolean }).layersPanel) savedUi.side = 'layers'
+delete (savedUi as { layersPanel?: boolean }).layersPanel
+/** Otwiera panel boczny na karcie warstw albo go zamyka, gdy już ją pokazuje. */
+export function toggleLayersSide() {
+  if (ui.sidebar && ui.side === 'layers') ui.sidebar = false
+  else {
+    ui.side = 'layers'
+    ui.sidebar = true
+  }
+}
+
 export const ui = $state<Ui>({ ...UI_DEFAULTS, ...savedUi, addByClick: false })
 if (!Array.isArray(ui.services)) ui.services = []
 if (!Array.isArray(ui.layers)) ui.layers = []

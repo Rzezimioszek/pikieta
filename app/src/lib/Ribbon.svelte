@@ -29,6 +29,7 @@
     showNetLog,
     showReport,
     startCalc,
+    toggleLayersSide,
     ui,
     type Precision,
     type RibbonTab,
@@ -47,11 +48,7 @@
 
   /** Układ wybrany na liście, czekający na decyzję, co zrobić z punktami. */
   let pendingCrs = $state<string | null>(null)
-  /** Panel warstw leży na mapie: w trybie pełnego ekranu obliczenia przełączamy na podział. */
-  function showLayers() {
-    ui.layersPanel = !ui.layersPanel
-    if (ui.layersPanel && ui.view === 'calc') ui.view = 'split'
-  }
+  const showLayers = () => toggleLayersSide()
 
   function pickCrs(e: Event & { currentTarget: HTMLSelectElement }) {
     const code = e.currentTarget.value
@@ -145,7 +142,7 @@
 
 <header class="ribbon surface" class:collapsed={ui.ribbonCollapsed}>
   <div class="strip">
-    <button class="burger" title="Historia obliczeń" aria-label="Historia obliczeń" aria-pressed={ui.sidebar} onclick={() => (ui.sidebar = !ui.sidebar)}>
+    <button class="burger" title="Panel boczny: historia obliczeń i warstwy" aria-label="Panel boczny" aria-pressed={ui.sidebar} onclick={() => (ui.sidebar = !ui.sidebar)}>
       <Icon name="menu" />
     </button>
     <h1 class="brand">Pikieta</h1>
@@ -286,7 +283,7 @@
         <div class="group">
           <div class="btns">
             {@render big('layers', 'Warstwy', showLayers, {
-              on: ui.layersPanel,
+              on: ui.sidebar && ui.side === 'layers',
               title: 'Panel warstw: podkład, nakładki, GML i punkty, ich kolejność i widoczność',
             })}
             {@render big('plus', 'Z katalogu', () => (catalog.tab = 'catalog'), {

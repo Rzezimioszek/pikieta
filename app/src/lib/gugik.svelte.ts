@@ -5,6 +5,7 @@
 // Usługi poza RCN nie wysyłają nagłówków CORS, więc działają tylko w aplikacji desktopowej
 // i na Androidzie (zapytania wysyła Rust, `net.svelte.ts`); granice PRG (jednostki) także.
 import { transformExtent } from 'ol/proj'
+import { fitTo } from './layers.svelte'
 import { nativeHttp, request, serviceException } from './net.svelte'
 
 export { nativeHttp }
@@ -127,6 +128,14 @@ export async function findUnit(teryt: string, signal?: AbortSignal): Promise<Uni
   const [n1, e1] = upper.trim().split(/\s+/).map(Number)
   const name = /<ms:JPT_NAZWA_>([^<]*)</.exec(res.text)?.[1] ?? ''
   return { teryt: q.code, kind: q.kind, name, bbox: [n0, e0, n1, e1] }
+}
+
+/** Przybliża mapę do jednostki o kodzie TERYT (prostokąt z PRG). */
+export async function zoomToTeryt(teryt: string, signal?: AbortSignal): Promise<Unit> {
+  const u = await findUnit(teryt, signal)
+  const [n0, e0, n1, e1] = u.bbox
+  fitTo([e0, n0, e1, n1], 'EPSG:2180')
+  return u
 }
 
 function withQuery(base: string, params: Record<string, string>): string {
