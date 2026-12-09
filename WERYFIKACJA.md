@@ -115,6 +115,10 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
   H = 203,96 m jak w GDAL, cieniowanie widoczne (wały Wisły, Wawel).
 - [ ] **[P]** Krycie, kolejność, „Przybliż do rastra”, usuwanie; raster w PL-1992 na mapie w PL-2000 (lekko obrócony).
 - [ ] **[D]** WCS z adresu: zapisany GeoTIFF albo ASC też wczytuje się na mapę.
+- [ ] **[P]** Obliczenie „Profil terenu” (grupa Wysokości, Ctrl+K „profil”): wierzchołki z punktów, krok, tabela
+  z H i spadkami, wykres z wierzchołkami, wyniki (najniżej, najwyżej, spadki), szkic na mapie, zapis w raporcie
+  z próbkami (co któraś przy długim profilu). Sprawdzone w przeglądarce na profilu przez Wawel (793 m, 399 próbek,
+  H wierzchołków zgodne z GDAL do interpolacji).
 
 ## Znane braki (nie do weryfikacji, tylko informacja)
 

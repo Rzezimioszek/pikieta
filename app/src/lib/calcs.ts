@@ -20,6 +20,7 @@ export type CalcType =
   | 'transform'
   | 'areaAdjust'
   | 'division'
+  | 'profile'
 
 export interface AzimuthData {
   rows: { from: string; to: string }[]
@@ -160,6 +161,13 @@ export interface TraverseData {
   /** Dopuszczalna odchyłka względna 1 : N; puste: bez sprawdzania. */
   relLimit: string
   rows: { id: string; angle: string; dist: string }[]
+}
+
+export interface ProfileData {
+  /** Wierzchołki linii profilu (co najmniej dwa punkty). */
+  rows: { id: string }[]
+  /** Krok próbkowania [m]. */
+  step: string
 }
 
 export interface CalcInfo {
@@ -374,6 +382,16 @@ export const CALCS: Record<CalcType, CalcInfo> = {
       return `Pole ${ids.slice(0, 4).join('-')}${ids.length > 4 ? '…' : ''}`
     },
   },
+  profile: {
+    label: 'Profil terenu',
+    icon: 'mountain',
+    hint: 'Wysokości z NMT wzdłuż linii przez punkty: wykres, tabela, spadki.',
+    init: (): ProfileData => ({ rows: [{ id: '' }], step: '1' }),
+    title: (d: ProfileData) => {
+      const ids = d.rows.map((r) => r.id.trim()).filter(Boolean)
+      return ids.length >= 2 ? `Profil ${ids[0]}–${ids[ids.length - 1]}` : 'Profil terenu'
+    },
+  },
 }
 
 export const CALC_GROUPS: { label: string; types: CalcType[] }[] = [
@@ -385,6 +403,7 @@ export const CALC_GROUPS: { label: string; types: CalcType[] }[] = [
   { label: 'Konstrukcje', types: ['construct'] },
   { label: 'Transformacje', types: ['transform'] },
   { label: 'Pola', types: ['area', 'areaAdjust', 'division'] },
+  { label: 'Wysokości', types: ['profile'] },
 ]
 
 export const calcTitle = (s: CalcSession) => s.name ?? CALCS[s.type].title(s.data)

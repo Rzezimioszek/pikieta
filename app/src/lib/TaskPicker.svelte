@@ -22,6 +22,7 @@
     area: 'powierzchnia gauss działka hektary',
     areaAdjust: 'użytki kontury odchyłka rozrzucenie zaokrąglenie',
     division: 'podział działki wydzielenie nowe granice',
+    profile: 'przekrój nmt wysokości spadek niweleta teren raster',
   }
 
   /** Porównanie bez wielkości liter i polskich znaków: „wciecie” znajduje „Wcięcie”. */

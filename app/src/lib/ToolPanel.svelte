@@ -21,6 +21,7 @@
   import FromOffset from './calcs/FromOffset.svelte'
   import LineInt from './calcs/LineInt.svelte'
   import Offset from './calcs/Offset.svelte'
+  import Profile from './calcs/Profile.svelte'
   import Polar from './calcs/Polar.svelte'
   import Resection from './calcs/Resection.svelte'
   import Transform from './calcs/Transform.svelte'
@@ -62,6 +63,7 @@
     transform: Transform,
     areaAdjust: AreaAdjust,
     division: Division,
+    profile: Profile,
     angleInt: AngleInt,
     combinedInt: CombinedInt,
     construct: Construct,
