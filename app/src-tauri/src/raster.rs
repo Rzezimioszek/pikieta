@@ -1,10 +1,13 @@
 //! Odczyt plików wskazanych przez użytkownika (rastry wysokościowe także po ponownym uruchomieniu,
-//! gdy ścieżki z okna wyboru nie ma już w zakresie wtyczki plików, i rysunki DXF). Tylko te
+//! gdy ścieżki z okna wyboru nie ma już w zakresie wtyczki plików, rysunki DXF, Shapefile z plikami
+//! towarzyszącymi i archiwa ZIP). Tylko te
 //! rozszerzenia; rdzeń (WASM) dekoduje bajty.
 
 use tauri::ipc::Response;
 
-const EXTENSIONS: [&str; 4] = ["tif", "tiff", "asc", "dxf"];
+const EXTENSIONS: [&str; 9] = [
+    "tif", "tiff", "asc", "dxf", "shp", "dbf", "prj", "cpg", "zip",
+];
 
 #[tauri::command]
 pub async fn raster_read(path: String) -> Result<Response, String> {

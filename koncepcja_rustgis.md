@@ -126,6 +126,7 @@ Kolejność według wartości dla geodety i nakładu.
 - Rastry wysokościowe (1): zrobione 09.12.2026, z profilem terenu.
 - DXF (2): eksport punktów i warstw GML oraz import (jako warstwa GML) zrobione 09.12.2026.
 - Excel i ODS (4): import wykazu z .xlsx i .ods zrobiony 09.12.2026 (w TypeScript; `calamine` za bardzo powiększał WASM).
+- Shapefile (3): import jako warstwa (także z ZIP) zrobiony 09.12.2026; GeoParquet i GeoPackage do zrobienia.
 
 ## Proponowana kolejność
 

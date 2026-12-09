@@ -7,8 +7,14 @@
 const MAX_COLS = 200
 const MAX_ROWS = 200_000
 
-/** Pliki archiwum ZIP: nazwa → zawartość (rozpakowywana na żądanie). */
+/** Pliki archiwum ZIP jako tekst: nazwa → zawartość. */
 async function unzip(data: Uint8Array, wanted: (name: string) => boolean): Promise<Map<string, string>> {
+  const utf8 = new TextDecoder()
+  return new Map([...(await unzipBytes(data, wanted))].map(([k, v]) => [k, utf8.decode(v)]))
+}
+
+/** Pliki archiwum ZIP: nazwa → bajty (rozpakowywane tylko wybrane). */
+export async function unzipBytes(data: Uint8Array, wanted: (name: string) => boolean): Promise<Map<string, Uint8Array>> {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength)
   // Koniec katalogu centralnego: sygnatura 0x06054b50 w ostatnich 64 KB.
   let eocd = -1
@@ -18,10 +24,10 @@ async function unzip(data: Uint8Array, wanted: (name: string) => boolean): Promi
       break
     }
   }
-  if (eocd < 0) throw new Error('To nie jest arkusz XLSX ani ODS (plik nie jest archiwum ZIP).')
+  if (eocd < 0) throw new Error('Plik nie jest archiwum ZIP.')
   const count = view.getUint16(eocd + 10, true)
   let at = view.getUint32(eocd + 16, true)
-  const out = new Map<string, string>()
+  const out = new Map<string, Uint8Array>()
   const utf8 = new TextDecoder()
   for (let n = 0; n < count && at + 46 <= data.length; n++) {
     if (view.getUint32(at, true) !== 0x02014b50) break
@@ -36,10 +42,10 @@ async function unzip(data: Uint8Array, wanted: (name: string) => boolean): Promi
     if (!wanted(name)) continue
     const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true)
     const raw = data.subarray(start, start + size)
-    if (method === 0) out.set(name, utf8.decode(raw))
+    if (method === 0) out.set(name, raw.slice())
     else if (method === 8) {
       const stream = new Blob([raw as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
-      out.set(name, await new Response(stream).text())
+      out.set(name, new Uint8Array(await new Response(stream).arrayBuffer()))
     } else throw new Error(`Nieobsługiwana kompresja w archiwum (metoda ${method}).`)
   }
   return out

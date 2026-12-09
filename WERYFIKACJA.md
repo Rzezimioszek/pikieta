@@ -150,6 +150,16 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
   tekstem. Stary .xls odrzucany z prośbą o zapis jako .xlsx. Sprawdzone: pliki z LibreOffice (xlsx i ods)
   z nagłówkiem, pustą wysokością i polskimi literami.
 
+## Shapefile
+
+- [ ] **[P]** „Wczytaj GML, DXF, SHP”: w przeglądarce wybrać razem .shp, .dbf, .prj, .cpg (albo jeden .zip);
+  warstwa z atrybutami, układ z PRJ (komunikat podaje EPSG), polskie litery (UTF-8 albo Windows-1250 z CPG,
+  bez CPG zgadywane), etykiety z pól `NUMER…`/`NAZWA…`. Sprawdzone: 1000 działek z GDAL w UTF-8 (PL-1992) i
+  w Windows-1250 (PL-2000 strefa 7, z ZIP), bez błędów geometrii.
+- [ ] **[D]** W desktopie wybór samego .shp: pliki .dbf, .prj, .cpg obok są dociągane same; ZIP też.
+- [ ] Shapefile z innych programów: ESRI (PRJ bez kodu EPSG), QGIS, z ośrodka (Windows-1250 bez CPG), punkty 3D
+  (wysokość w atrybucie `z`), wieloboki z otworami i wieloczęściowe.
+
 ## Znane braki (nie do weryfikacji, tylko informacja)
 
 - Adresy, ulice i place KIN (`wss/ext/KrajowaIntegracjaNumeracjiAdresowej`): serwer ma wyłączone WFS

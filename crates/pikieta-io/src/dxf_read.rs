@@ -482,7 +482,7 @@ fn poly(verts: &[([f64; 3], f64)], closed: bool) -> Geom {
     }
 }
 
-fn xml_escape(s: &str) -> String {
+pub(crate) fn xml_escape(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
@@ -490,7 +490,7 @@ fn xml_escape(s: &str) -> String {
 }
 
 /// Nazwa warstwy jako nazwa elementu XML (litery, cyfry, `_`, `-`, `.`; nie od cyfry).
-fn element_name(layer: &str) -> String {
+pub(crate) fn element_name(layer: &str) -> String {
     let mut s: String = layer
         .chars()
         .map(|c| {

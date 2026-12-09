@@ -700,6 +700,18 @@ fn describe(class: &str, el: &Element) -> Described {
                 let v = t(k);
                 (!v.is_empty()).then(|| short_label(k, &v))
             })
+            // Pola z innych programów (np. DBF z Shapefile: `NUMER_DZIA`, `NAZWA`): po początku nazwy.
+            .or_else(|| {
+                el.elements().find_map(|c| {
+                    let n = c.local_name().to_ascii_lowercase();
+                    let v = c.text().trim().to_string();
+                    (["numer", "nazwa", "nr_", "name"]
+                        .iter()
+                        .any(|p| n.starts_with(p))
+                        && !v.is_empty())
+                    .then_some(v)
+                })
+            })
             .unwrap_or_default()
     };
     let mut variant = 0;

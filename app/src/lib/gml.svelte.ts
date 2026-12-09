@@ -9,7 +9,8 @@ import { saveBytes, saveText, type FileType } from './files.svelte'
 import { note, perfLog } from './perf'
 import { record } from './history.svelte'
 import { addPoints, findPoint, notify, project, ui } from './project.svelte'
-import { dxf_to_gml, points_to_gml } from './wasm/pikieta.js'
+import { dxf_to_gml, points_to_gml, shp_to_gml } from './wasm/pikieta.js'
+import { unzipBytes } from './sheets'
 import { invoke } from '@tauri-apps/api/core'
 
 export type { GmlIssue } from './gml-engine'
@@ -304,29 +305,35 @@ export async function render(layer: GmlLayer) {
 
 const newId = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
 
-/** Okno wyboru pliku GML: ścieżka w Tauri, plik w przeglądarce. */
-async function pickSource(): Promise<{ name: string; src: GmlSource } | null> {
+/** Wybrany plik: ścieżka w Tauri, plik w przeglądarce. */
+type Picked = { name: string; src: GmlSource }
+
+const LAYER_EXT = ['gml', 'xml', 'dxf', 'shp', 'zip']
+
+/** Okno wyboru plików warstw (GML, DXF, Shapefile, ZIP); w przeglądarce także pliki towarzyszące SHP. */
+async function pickSources(): Promise<Picked[]> {
   if (engine.native) {
     const { open } = await import('@tauri-apps/plugin-dialog')
-    const path = await open({
-      multiple: false,
+    const paths = await open({
+      multiple: true,
       filters: [
-        { name: 'GML albo DXF', extensions: [...GML.extensions, 'dxf'] },
+        { name: 'Warstwy (GML, DXF, Shapefile, ZIP)', extensions: LAYER_EXT },
         { name: GML.name, extensions: GML.extensions },
         { name: 'Rysunek DXF', extensions: ['dxf'] },
+        { name: 'Shapefile', extensions: ['shp'] },
+        { name: 'Archiwum ZIP z Shapefile', extensions: ['zip'] },
       ],
     })
-    return path ? { name: path.split(/[\\/]/).pop() ?? path, src: { path } } : null
+    const list = Array.isArray(paths) ? paths : paths ? [paths] : []
+    return list.map((path) => ({ name: path.split(/[\\/]/).pop() ?? path, src: { path } }))
   }
   return new Promise((resolve) => {
     const input = document.createElement('input')
     input.type = 'file'
-    input.accept = '.gml,.xml,.dxf'
-    input.onchange = () => {
-      const f = input.files?.[0]
-      resolve(f ? { name: f.name, src: { file: f } } : null)
-    }
-    input.oncancel = () => resolve(null)
+    input.multiple = true
+    input.accept = '.gml,.xml,.dxf,.shp,.dbf,.prj,.cpg,.shx,.zip'
+    input.onchange = () => resolve([...(input.files ?? [])].map((f) => ({ name: f.name, src: { file: f } })))
+    input.oncancel = () => resolve([])
     input.click()
   })
 }
@@ -340,12 +347,111 @@ function summary(l: GmlLayer) {
   )
 }
 
-/** Wczytuje plik GML albo rysunek DXF jako nową warstwę (w tle). */
+/** Bajty wybranego pliku (desktop: polecenie rdzenia, które dopuszcza tylko pliki warstw i rastrów). */
+async function bytesOf(src: GmlSource): Promise<Uint8Array> {
+  if ('path' in src) return new Uint8Array(await invoke<ArrayBuffer>('raster_read', { path: src.path }))
+  if ('file' in src) return new Uint8Array(await src.file.arrayBuffer())
+  return new TextEncoder().encode(src.text)
+}
+
+const ext = (name: string) => name.split('.').pop()?.toLowerCase() ?? ''
+const stem = (name: string) => name.replace(/\.[^.\\/]+$/, '')
+
+/** Wczytuje pliki GML, rysunki DXF i Shapefile (także w ZIP) jako nowe warstwy (w tle). */
 export async function importGml(): Promise<GmlLayer | null> {
-  const picked = await pickSource()
-  if (!picked) return null
-  if (/\.dxf$/i.test(picked.name)) return importDxf(picked.name, picked.src)
-  return addLayer(picked.name, picked.src)
+  const picked = await pickSources()
+  let last: GmlLayer | null = null
+  // Pliki towarzyszące SHP (przeglądarka): według nazwy bez rozszerzenia.
+  const side = new Map(picked.filter((p) => ['dbf', 'prj', 'cpg'].includes(ext(p.name))).map((p) => [stem(p.name).toLowerCase() + '.' + ext(p.name), p.src]))
+  for (const p of picked) {
+    const e = ext(p.name)
+    if (e === 'dxf') last = (await importDxf(p.name, p.src)) ?? last
+    else if (e === 'shp') last = (await importShp(p.name, p.src, side)) ?? last
+    else if (e === 'zip') last = (await importZip(p.name, p.src)) ?? last
+    else if (e === 'gml' || e === 'xml') last = (await addLayer(p.name, p.src)) ?? last
+    else if (!['dbf', 'prj', 'cpg', 'shx'].includes(e)) notify(`${p.name}: nieobsługiwany rodzaj pliku.`, 'error')
+  }
+  if (picked.length && picked.every((p) => ['dbf', 'prj', 'cpg', 'shx'].includes(ext(p.name)))) {
+    notify('Wybierz też plik .shp (pliki .dbf, .prj, .cpg tylko go uzupełniają).', 'error')
+  }
+  return last
+}
+
+/** Warstwa z GML przygotowanego przez rdzeń z innego formatu (DXF, Shapefile). */
+async function addConverted(name: string, convert: () => { gml(): string; summary(): string; free(): void }, note: string) {
+  let gmlText: string
+  let summary: string
+  try {
+    const r = convert()
+    gmlText = r.gml()
+    summary = r.summary()
+    r.free()
+  } catch (e) {
+    notify(`${name}: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    return null
+  }
+  const layer = await addLayer(name, { text: gmlText })
+  if (layer) notify(`${name} (${note}): ${summary}.`)
+  return layer
+}
+
+/**
+ * Shapefile jako warstwa: rdzeń czyta SHP z DBF (atrybuty), PRJ (układ) i CPG (kodowanie).
+ * W desktopie pliki towarzyszące są obok pliku .shp; w przeglądarce wybiera się je razem z nim.
+ */
+async function importShp(name: string, src: GmlSource, side: Map<string, GmlSource>): Promise<GmlLayer | null> {
+  const base = stem(name)
+  const sibling = async (e: string): Promise<Uint8Array | null> => {
+    try {
+      if ('path' in src) return await bytesOf({ path: `${stem(src.path)}.${e}` })
+      const s = side.get(`${base.toLowerCase()}.${e}`)
+      return s ? await bytesOf(s) : null
+    } catch {
+      return null
+    }
+  }
+  let shp: Uint8Array
+  try {
+    shp = await bytesOf(src)
+  } catch (e) {
+    notify(`Nie udało się odczytać ${name}: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    return null
+  }
+  const [dbf, prj, cpg] = await Promise.all([sibling('dbf'), sibling('prj'), sibling('cpg')])
+  const text = (b: Uint8Array | null) => (b ? new TextDecoder().decode(b) : '')
+  if (!dbf) notify(`${name}: brak pliku ${base}.dbf, warstwa bez atrybutów.`, 'error')
+  return addConverted(`${base}.shp`, () => shp_to_gml(base, shp, dbf ?? new Uint8Array(), text(prj), text(cpg), epsgOf(project.crs)), 'Shapefile')
+}
+
+/** Archiwum ZIP: każdy Shapefile (z plikami towarzyszącymi) i każdy GML w nim jako osobna warstwa. */
+async function importZip(name: string, src: GmlSource): Promise<GmlLayer | null> {
+  let files: Map<string, Uint8Array>
+  try {
+    files = await unzipBytes(await bytesOf(src), (n) => /\.(shp|dbf|prj|cpg|gml|dxf)$/i.test(n))
+  } catch (e) {
+    notify(`${name}: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    return null
+  }
+  const side = new Map([...files].filter(([n]) => /\.(dbf|prj|cpg)$/i.test(n)).map(([n, b]) => [n.toLowerCase(), { file: new Blob([b as BlobPart]) } as GmlSource]))
+  let last: GmlLayer | null = null
+  let any = false
+  for (const [n, b] of files) {
+    const short = n.split('/').pop() ?? n
+    const e = ext(n)
+    if (e === 'shp') {
+      any = true
+      const s = new Map([...side].filter(([k]) => k.startsWith(stem(n).toLowerCase() + '.')).map(([k, v]) => [k.split('/').pop()!, v]))
+      last = (await importShp(short, { file: new Blob([b as BlobPart]) }, s)) ?? last
+    } else if (e === 'dxf') {
+      any = true
+      last = (await importDxf(short, { file: new Blob([b as BlobPart]) })) ?? last
+    } else if (e === 'gml') {
+      any = true
+      last = (await addLayer(short, { file: new Blob([b as BlobPart]) })) ?? last
+    }
+  }
+  if (!any) notify(`${name}: w archiwum nie ma plików .shp, .gml ani .dxf.`, 'error')
+  return last
 }
 
 /**
@@ -355,27 +461,12 @@ export async function importGml(): Promise<GmlLayer | null> {
 export async function importDxf(name: string, src: GmlSource): Promise<GmlLayer | null> {
   let bytes: Uint8Array
   try {
-    if ('path' in src) bytes = new Uint8Array(await invoke<ArrayBuffer>('raster_read', { path: src.path }))
-    else if ('file' in src) bytes = new Uint8Array(await src.file.arrayBuffer())
-    else bytes = new TextEncoder().encode(src.text)
+    bytes = await bytesOf(src)
   } catch (e) {
     notify(`Nie udało się odczytać ${name}: ${e instanceof Error ? e.message : String(e)}`, 'error')
     return null
   }
-  let gmlText: string
-  let summary: string
-  try {
-    const r = dxf_to_gml(bytes, epsgOf(project.crs))
-    gmlText = r.gml()
-    summary = r.summary()
-    r.free()
-  } catch (e) {
-    notify(`${name}: ${e instanceof Error ? e.message : String(e)}`, 'error')
-    return null
-  }
-  const layer = await addLayer(name, { text: gmlText })
-  if (layer) notify(`${name} (DXF, przyjęto układ projektu): ${summary}.`)
-  return layer
+  return addConverted(name, () => dxf_to_gml(bytes, epsgOf(project.crs)), 'DXF, przyjęto układ projektu')
 }
 
 export async function addLayer(name: string, src: GmlSource): Promise<GmlLayer | null> {
@@ -499,7 +590,7 @@ export async function reloadLayer(layer: GmlLayer) {
 
 /** Nowe źródło warstwy (plik przeniesiony albo usunięty); zmiany nakładane tylko na ten sam plik. */
 export async function relinkLayer(layer: GmlLayer) {
-  const picked = await pickSource()
+  const picked = (await pickSources()).find((p) => /\.(gml|xml)$/i.test(p.name))
   if (!picked) return
   unload(layer)
   layer.released = false

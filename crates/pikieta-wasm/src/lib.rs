@@ -819,15 +819,15 @@ pub fn points_dxf(
     )
 }
 
-/// Rysunek DXF zamieniony na GML (warstwa w Pikiecie) z opisem tego, co wczytano.
+/// Plik zamieniony na GML (warstwa w Pikiecie: DXF, Shapefile) z opisem tego, co wczytano.
 #[wasm_bindgen]
-pub struct DxfGml {
+pub struct Converted {
     gml: String,
     summary: String,
 }
 
 #[wasm_bindgen]
-impl DxfGml {
+impl Converted {
     pub fn gml(&self) -> String {
         self.gml.clone()
     }
@@ -840,7 +840,7 @@ impl DxfGml {
 
 /// DXF (tekstowy) → GML w układzie `epsg` (rysunek nie zapisuje układu).
 #[wasm_bindgen]
-pub fn dxf_to_gml(bytes: &[u8], epsg: u32) -> Result<DxfGml, JsError> {
+pub fn dxf_to_gml(bytes: &[u8], epsg: u32) -> Result<Converted, JsError> {
     let (gml, r) = pikieta_io::dxf_read::dxf_to_gml(bytes, epsg).map_err(|e| JsError::new(&e))?;
     let list = |m: &std::collections::BTreeMap<String, usize>| {
         m.iter()
@@ -861,5 +861,42 @@ pub fn dxf_to_gml(bytes: &[u8], epsg: u32) -> Result<DxfGml, JsError> {
         summary.push_str(&format!("; pominięte: {}", list(&r.skipped)));
     }
     summary.push_str(&format!("; tekst {}", r.encoding));
-    Ok(DxfGml { gml, summary })
+    Ok(Converted { gml, summary })
+}
+
+/// Shapefile → GML: `dbf`, `prj`, `cpg` puste, gdy ich nie ma; `epsg` przyjęty, gdy PRJ nie wskazuje układu.
+#[wasm_bindgen]
+pub fn shp_to_gml(
+    name: &str,
+    shp: &[u8],
+    dbf: &[u8],
+    prj: &str,
+    cpg: &str,
+    epsg: u32,
+) -> Result<Converted, JsError> {
+    let opt = |s: &str| (!s.trim().is_empty()).then(|| s.to_string());
+    let (gml, r) = pikieta_io::shp::shp_to_gml(
+        name,
+        shp,
+        (!dbf.is_empty()).then_some(dbf),
+        opt(prj).as_deref(),
+        opt(cpg).as_deref(),
+        epsg,
+    )
+    .map_err(|e| JsError::new(&e))?;
+    let mut summary = format!(
+        "{} obiektów ({}), pola: {}",
+        r.records, r.shape_type, r.fields
+    );
+    if r.nulls > 0 {
+        summary.push_str(&format!(", bez geometrii: {}", r.nulls));
+    }
+    summary.push_str(&match r.epsg_from_prj {
+        Some(c) => format!(", układ z PRJ: EPSG:{c}"),
+        None => format!(", układ przyjęty: EPSG:{epsg} (brak albo nieznany PRJ)"),
+    });
+    if r.encoding != "—" {
+        summary.push_str(&format!(", tekst {}", r.encoding));
+    }
+    Ok(Converted { gml, summary })
 }
