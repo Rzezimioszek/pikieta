@@ -67,30 +67,6 @@ pub fn convert(name: &str, bytes: &[u8], epsg: u32) -> Result<(String, String), 
     Ok((model::to_gml(&features, epsg, "w"), summary))
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn geojson_to_gml_reads_back_in_project_crs() {
-        let gj = r#"{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"nazwa":"PKiN"},"geometry":{"type":"Point","coordinates":[21.00654,52.23181]}}]}"#;
-        let (gml, summary) = convert("obiekty.geojson", gj.as_bytes(), 2180).unwrap();
-        assert!(
-            summary.contains("przeliczono z EPSG:4326 do EPSG:2180"),
-            "{summary}"
-        );
-        let doc = pikieta_gml::GmlDocument::parse(&gml).unwrap();
-        assert_eq!(doc.features.len(), 1);
-        assert_eq!(doc.features[0].label, "PKiN");
-        // PKiN w PL-1992: ok. X 487 000, Y 637 000.
-        let v = doc.features[0].geometry.as_ref().unwrap().vertices()[0];
-        assert!(
-            (v[0] - 487_000.0).abs() < 500.0 && (v[1] - 637_000.0).abs() < 500.0,
-            "{v:?}"
-        );
-    }
-}
-
 /// Warstwa GeoPackage jako GML w układzie `epsg` projektu (najwyżej `limit` obiektów; `bbox` w
 /// układzie warstwy). Zwraca GML, podsumowanie i czy przycięto do limitu.
 #[cfg(feature = "gpkg")]
@@ -123,4 +99,28 @@ pub fn convert_gpkg(
         }
     );
     Ok((model::to_gml(&features, epsg, "w"), summary, truncated))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn geojson_to_gml_reads_back_in_project_crs() {
+        let gj = r#"{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"nazwa":"PKiN"},"geometry":{"type":"Point","coordinates":[21.00654,52.23181]}}]}"#;
+        let (gml, summary) = convert("obiekty.geojson", gj.as_bytes(), 2180).unwrap();
+        assert!(
+            summary.contains("przeliczono z EPSG:4326 do EPSG:2180"),
+            "{summary}"
+        );
+        let doc = pikieta_gml::GmlDocument::parse(&gml).unwrap();
+        assert_eq!(doc.features.len(), 1);
+        assert_eq!(doc.features[0].label, "PKiN");
+        // PKiN w PL-1992: ok. X 487 000, Y 637 000.
+        let v = doc.features[0].geometry.as_ref().unwrap().vertices()[0];
+        assert!(
+            (v[0] - 487_000.0).abs() < 500.0 && (v[1] - 637_000.0).abs() < 500.0,
+            "{v:?}"
+        );
+    }
 }
