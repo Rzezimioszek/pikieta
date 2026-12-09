@@ -1,0 +1,67 @@
+// Cofanie i ponawianie (Ctrl+Z, Ctrl+Y): wspólny stos kroków projektu (punkty, obliczenia, raport,
+// układ) i zmian atrybutów GML. Krok wie, jak się cofnąć i ponowić; ten moduł nie zna szczegółów.
+
+export interface Step {
+  /** Co zmieniono, np. „punkty” albo „atrybut NUMER_DZIALKI”. */
+  label: string
+  /** Przybliżony rozmiar w pamięci (znaki), do limitu historii. */
+  size: number
+  undo(): void | Promise<void>
+  redo(): void | Promise<void>
+}
+
+/** Najwięcej kroków i łączny rozmiar (ok. 80 MB przy 2 bajtach na znak). */
+const MAX_STEPS = 100
+const MAX_SIZE = 40_000_000
+
+const done: Step[] = []
+const undone: Step[] = []
+
+/** Stan dla przycisków: opisy kroków do cofnięcia i ponowienia (puste, gdy brak). */
+export const history = $state({ undo: '', redo: '', busy: false })
+
+/** Zapis odroczonych zmian przed cofnięciem (ustawia projekt), żeby ostatnia zmiana też była krokiem. */
+let flush: (() => void) | null = null
+export const setHistoryFlush = (f: () => void) => (flush = f)
+
+function sync() {
+  history.undo = done.at(-1)?.label ?? ''
+  history.redo = undone.at(-1)?.label ?? ''
+}
+
+/** Nowa zmiana: trafia na stos cofania i kasuje możliwość ponowienia. Podczas cofania nic nie zapisuje. */
+export function record(step: Step) {
+  if (history.busy) return
+  done.push(step)
+  undone.length = 0
+  let size = done.reduce((s, x) => s + x.size, 0)
+  while (done.length > 1 && (done.length > MAX_STEPS || size > MAX_SIZE)) size -= done.shift()!.size
+  sync()
+}
+
+async function move(from: Step[], to: Step[], dir: 'undo' | 'redo'): Promise<string | null> {
+  if (history.busy) return null
+  flush?.()
+  const step = from.pop()
+  if (!step) return null
+  history.busy = true
+  try {
+    await step[dir]()
+    to.push(step)
+    return step.label
+  } finally {
+    // Krok, którego nie da się wykonać (wyjątek), znika z historii.
+    history.busy = false
+    sync()
+  }
+}
+
+export const undo = () => move(done, undone, 'undo')
+export const redo = () => move(undone, done, 'redo')
+
+/** Czyści historię (np. po otwarciu innego projektu z pliku, gdy cofanie nie miałoby sensu). */
+export function clearHistory() {
+  done.length = 0
+  undone.length = 0
+  sync()
+}

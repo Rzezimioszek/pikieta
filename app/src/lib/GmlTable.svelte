@@ -44,6 +44,7 @@
   $effect(() => {
     // Najpierw geometria dla mapy (silnik wykonuje zadania po kolei), potem atrybuty tabeli.
     const [doc, c, ready] = [layer.doc, cls, layer.status === 'ready' && layer.geomRev > 0]
+    void layer.attrRev
     data = null
     error = ''
     if (!ready || !c) return

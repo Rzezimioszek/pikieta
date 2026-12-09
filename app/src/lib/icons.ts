@@ -5,6 +5,8 @@ const circle = (cx: number, cy: number, r: number) =>
 
 export const ICONS = {
   menu: 'M4 6h16M4 12h16M4 18h16',
+  undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
+  redo: 'M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
   plus: 'M12 5v14M5 12h14',
   x: 'M6 6l12 12M18 6 6 18',
   search: `${circle(11, 11, 6)}M20 20l-4.5-4.5`,

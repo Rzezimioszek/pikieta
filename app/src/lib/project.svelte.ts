@@ -1,5 +1,6 @@
 // Stan projektu (punkty, obliczenia, raport) i interfejsu, zapisywany w pamięci przeglądarki.
 import { timed } from './perf'
+import { history, record, redo, setHistoryFlush, undo } from './history.svelte'
 import { SvelteSet } from 'svelte/reactivity'
 import { CALCS, type CalcType } from './calcs'
 import type { Pt } from './core'
@@ -119,8 +120,12 @@ function read<T>(key: string): Partial<T> {
 let quotaWarned = false
 
 function write(key: string, value: unknown) {
+  writeRaw(key, JSON.stringify(value))
+}
+
+function writeRaw(key: string, text: string) {
   try {
-    timed(`zapis stanu (${key})`, () => localStorage.setItem(key, JSON.stringify(value)))
+    timed(`zapis stanu (${key})`, () => localStorage.setItem(key, text))
     if (key === PROJECT_KEY) quotaWarned = false
   } catch (e) {
     // Tryb prywatny: stan zostaje tylko w tej sesji. Brak miejsca w dużym projekcie: mówimy o tym.
@@ -180,13 +185,96 @@ export function scheduleProjectSave() {
   saveTimer = setTimeout(flushProjectSave, Math.min(SAVE_DELAY, Math.max(0, dirtySince + SAVE_MAX_WAIT - now)))
 }
 
+// --- Historia zmian (cofanie): migawki projektu z chwili zapisu ---
+
+/**
+ * Projekt jako JSON po częściach. Niezmienione części kolejnych migawek to te same napisy, więc
+ * historia trzyma w pamięci tylko to, co się zmieniło. `calcsKey` pomija otwarcie i datę zmiany
+ * obliczenia: samo otwarcie karty nie jest krokiem cofania.
+ */
+interface Parts {
+  crs: string
+  precision: string
+  points: string
+  calcs: string
+  calcsKey: string
+  report: string
+}
+const PART_LABEL: Record<Exclude<keyof Parts, 'calcs'>, string> = {
+  crs: 'układ współrzędnych',
+  precision: 'dokładność',
+  points: 'punkty',
+  calcsKey: 'obliczenia',
+  report: 'raport',
+}
+
+function partsOf(prev: Parts | null): Parts {
+  const s = (v: unknown) => JSON.stringify(v)
+  const calcs = s(project.calcs)
+  const p: Parts = {
+    crs: s(project.crs),
+    precision: s(project.precision),
+    points: s(project.points),
+    calcs,
+    calcsKey: JSON.stringify(project.calcs, (k, v) => (k === 'open' || k === 'updated' ? undefined : v)),
+    report: s(project.report),
+  }
+  // Te same napisy co w poprzedniej migawce: pamięć zajmują raz.
+  if (prev) for (const k of Object.keys(p) as (keyof Parts)[]) if (p[k] === prev[k]) p[k] = prev[k]
+  return p
+}
+
+const changedParts = (a: Parts, b: Parts) =>
+  (Object.keys(PART_LABEL) as (keyof typeof PART_LABEL)[]).filter((k) => a[k] !== b[k])
+
+/** Ostatnio zapisana migawka (punkt odniesienia dla kolejnego kroku). */
+let lastParts: Parts | null = null
+
+/** Przywraca projekt z migawki (cofanie, ponawianie); otwarte karty obliczeń zostają otwarte. */
+function restoreParts(p: Parts) {
+  const cur = lastParts
+  if (!cur || cur.crs !== p.crs) project.crs = JSON.parse(p.crs)
+  if (!cur || cur.precision !== p.precision) project.precision = JSON.parse(p.precision)
+  if (!cur || cur.report !== p.report) project.report = JSON.parse(p.report)
+  if (!cur || cur.points !== p.points) {
+    project.points = JSON.parse(p.points)
+    const ids = new Set(project.points.map((x) => x.id))
+    for (const id of [...selection]) if (!ids.has(id)) selection.delete(id)
+  }
+  if (!cur || cur.calcsKey !== p.calcsKey) {
+    const open = new Set(project.calcs.filter((c) => c.open).map((c) => c.id))
+    project.calcs = (JSON.parse(p.calcs) as CalcSession[]).map((c) => ({ ...c, open: open.has(c.id) }))
+    if (ui.active?.kind === 'calc' && !findCalc(ui.active.id)) ui.active = null
+  }
+  // Następny zapis porównuje z przywróconą migawką, więc nie tworzy nowego kroku.
+  lastParts = partsOf(p)
+  scheduleProjectSave()
+}
+
 /** Zapisuje od razu, jeśli są niezapisane zmiany (zamknięcie strony, ukrycie karty). */
 export function flushProjectSave() {
   if (!dirtySince) return
   clearTimeout(saveTimer)
   dirtySince = 0
-  write(PROJECT_KEY, project)
+  const prev = lastParts
+  const parts = timed('migawka projektu', () => partsOf(prev))
+  writeRaw(
+    PROJECT_KEY,
+    `{"crs":${parts.crs},"points":${parts.points},"report":${parts.report},"calcs":${parts.calcs},"precision":${parts.precision}}`,
+  )
+  lastParts = parts
+  const changed = prev ? changedParts(prev, parts) : []
+  if (prev && changed.length) {
+    record({
+      label: changed.map((k) => PART_LABEL[k]).join(', '),
+      size: changed.reduce((n, k) => n + prev[k].length + (k === 'calcsKey' ? prev.calcs.length : 0), 0),
+      undo: () => restoreParts(prev),
+      redo: () => restoreParts(parts),
+    })
+  }
 }
+setHistoryFlush(flushProjectSave)
+lastParts = partsOf(null)
 
 const UI_DEFAULTS: Ui = {
   view: 'map',
@@ -503,5 +591,16 @@ export function reportData(crsLabel: string) {
     crs: crsLabel,
     notes: ['Współrzędne i długości w metrach, kąty w gradach.', 'Wyniki zaokrąglone regułą „do parzystej”.'],
     entries: project.report.map(({ noDrawing, ...e }) => (noDrawing ? { ...e, drawing: undefined } : e)),
+  }
+}
+
+/** Cofa albo ponawia ostatnią zmianę i mówi, co zrobiono. */
+export async function stepHistory(dir: 'undo' | 'redo') {
+  try {
+    const label = await (dir === 'undo' ? undo() : redo())
+    if (label) notify(`${dir === 'undo' ? 'Cofnięto' : 'Ponowiono'}: ${label}.`)
+    else if (!history.busy) notify(dir === 'undo' ? 'Nie ma czego cofnąć.' : 'Nie ma czego ponowić.')
+  } catch (e) {
+    notify(e instanceof Error ? e.message : String(e), 'error')
   }
 }

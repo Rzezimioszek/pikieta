@@ -48,6 +48,7 @@
   let attrs = $state.raw<[string, string, boolean][]>([])
   $effect(() => {
     const i = selected[0]
+    void layer.attrRev
     attrs = []
     if (i === undefined || layer.status !== 'ready' || layer.released) return
     let stale = false

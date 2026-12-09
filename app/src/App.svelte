@@ -49,6 +49,7 @@
     setReportSketch,
     toasts,
     ui,
+    stepHistory,
     toggleLayersSide,
   } from './lib/project.svelte'
 
@@ -81,6 +82,10 @@
     if (ui.view === 'calc') ui.view = 'split'
     handle?.zoomTo(points)
   }
+
+  /** Pole, w którym Ctrl+Z cofa wpisany tekst, a nie zmianę projektu. */
+  const editable = (t: EventTarget | null) =>
+    t instanceof HTMLElement && (t.isContentEditable || (t instanceof HTMLInputElement && !['checkbox', 'radio', 'range', 'button'].includes(t.type)) || t instanceof HTMLTextAreaElement)
 
   /** Kliknięcie kończące wskazanie w portalu nie jest zwykłym kliknięciem na mapie. */
   let pinPickedAt = 0
@@ -320,6 +325,10 @@
       if (ctrl && e.key.toLowerCase() === 's') {
         e.preventDefault()
         saveProjectFile()
+      } else if (ctrl && !e.altKey && ['z', 'y'].includes(e.key.toLowerCase()) && !editable(e.target)) {
+        // W polu tekstowym działa cofanie przeglądarki (tekst pola); poza nim cofanie projektu.
+        e.preventDefault()
+        stepHistory(e.key.toLowerCase() === 'y' || e.shiftKey ? 'redo' : 'undo')
       } else if (ctrl && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         openTaskPicker()

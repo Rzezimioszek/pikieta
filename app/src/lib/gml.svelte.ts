@@ -7,6 +7,7 @@ import { decode, parts, vertices, type Decoded } from './gmlbuf'
 import { decodeText } from './textdecode'
 import { saveText, type FileType } from './files.svelte'
 import { note, perfLog } from './perf'
+import { record } from './history.svelte'
 import { addPoints, findPoint, notify, project, ui } from './project.svelte'
 import { points_to_gml } from './wasm/pikieta.js'
 
@@ -53,6 +54,8 @@ export class GmlLayer {
   issues = $state.raw<GmlIssue[]>([])
   /** Zmienia się po każdym nowym buforze geometrii (dla mapy). */
   geomRev = $state(0)
+  /** Zmienia się po cofnięciu albo ponowieniu zmiany atrybutu: tabela i widok pobierają wartości od nowa. */
+  attrRev = $state(0)
   /** Dokument w silniku. */
   doc = ''
   origin = $state.raw<Origin>({ stored: true })
@@ -556,8 +559,16 @@ export function removeLayer(layer: GmlLayer, ask = true) {
   tx('gmlsrc', (s) => s.delete(layer.id))
 }
 
-/** Zmienia atrybut obiektu; zwraca `false`, gdy rdzeń odmówi. */
-export async function setGmlProperty(layer: GmlLayer, feature: number, key: string, value: string): Promise<boolean> {
+/** Zmienia atrybut obiektu; zwraca `false`, gdy rdzeń odmówi. Zmiana trafia do historii cofania. */
+export async function setGmlProperty(layer: GmlLayer, feature: number, key: string, value: string, recordStep = true): Promise<boolean> {
+  let old: string | undefined
+  if (recordStep) {
+    try {
+      old = (await engine.properties(layer.doc, feature)).find(([k]) => k === key)?.[1]
+    } catch {
+      old = undefined
+    }
+  }
   try {
     const label = await engine.setProperty(layer.doc, feature, key, value)
     if (layer.index && layer.index.label[feature] !== label) {
@@ -572,6 +583,17 @@ export async function setGmlProperty(layer: GmlLayer, feature: number, key: stri
   layer.edits.push([feature, key, value])
   layer.dirty = true
   persistLayer(layer)
+  if (recordStep && old !== undefined && old !== value) {
+    const id = layer.id
+    const apply = async (v: string) => {
+      // Warstwa mogła zniknąć albo zostać zwolniona z pamięci od czasu zmiany.
+      const l = gml.layers.find((x) => x.id === id)
+      if (!l || l.released || l.status !== 'ready') throw new Error(`Warstwa ${layer.name} nie jest wczytana; tej zmiany nie da się cofnąć.`)
+      if (!(await setGmlProperty(l, feature, key, v, false))) throw new Error(`Nie udało się zmienić atrybutu ${key}.`)
+      l.attrRev++
+    }
+    record({ label: `atrybut ${key} (${layer.name})`, size: key.length + value.length + old.length + 64, undo: () => apply(old!), redo: () => apply(value) })
+  }
   return true
 }
 

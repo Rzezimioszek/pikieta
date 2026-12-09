@@ -120,6 +120,10 @@ Kolejność według wartości dla geodety i nakładu.
   w aplikacji: duże, poza profilem geodety (MCP z punktu 11 daje podobną możliwość taniej).
 - Baz danych (PostGIS, MySQL, SQL Server): wcześniej uznane za poza zakresem.
 
+## Stan
+
+- Cofanie (9): zrobione 09.12.2026.
+
 ## Proponowana kolejność
 
 1. Cofanie (9): podstawowa wygoda, niezależne od reszty.

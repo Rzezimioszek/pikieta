@@ -87,6 +87,20 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
   z podglądu, wydruku i HTML i przywraca go po ponownym zaznaczeniu.
 - [ ] **[D]** Druk do PDF z rysunkiem w oknie desktopowym.
 
+## Cofanie (Ctrl+Z, Ctrl+Y)
+
+- [ ] **[P]** Przyciski ze strzałkami obok nazwy programu i skróty Ctrl+Z, Ctrl+Y (Ctrl+Shift+Z): podpowiedź mówi,
+  co zostanie cofnięte. Sprawdzić na: dodaniu i usunięciu punktów, edycji w tabeli punktów, zmianie układu
+  z przeliczeniem, wpisywaniu danych w oknie obliczenia, dodaniu i usunięciu pozycji raportu, wczytaniu
+  wykazu i otwarciu projektu z pliku. Krok powstaje po przerwie w pracy (0,4 s, najwyżej co 2 s), więc szybkie
+  wpisywanie cofa się porcjami.
+- [ ] **[P]** W polu tekstowym (wyszukiwanie, komórka tabeli w edycji, pole obliczenia) Ctrl+Z cofa tylko wpisany
+  tekst, nie projekt.
+- [ ] **[P]** Okno obliczenia po cofnięciu pokazuje przywrócone dane (nie stare wartości z pamięci komponentu).
+- [ ] **[D]** Zmiana atrybutu w tabeli GML, cofnięcie i ponowienie: wartość w tabeli, widoku obiektu i opis na
+  mapie. Po usunięciu albo zwolnieniu warstwy cofnięcie kończy się komunikatem. Sprawdzone skryptem
+  w przeglądarce (punkty, obliczenia, atrybut działki, opis na mapie, komunikat po usunięciu warstwy).
+
 ## Znane braki (nie do weryfikacji, tylko informacja)
 
 - Adresy, ulice i place KIN (`wss/ext/KrajowaIntegracjaNumeracjiAdresowej`): serwer ma wyłączone WFS

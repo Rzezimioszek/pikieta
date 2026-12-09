@@ -18,6 +18,7 @@
   import { choosePortal, pin, PORTALS } from './portals.svelte'
   import { CRS_LIST } from './map'
   import CrsChange from './CrsChange.svelte'
+  import { history } from './history.svelte'
   import {
     notify,
     openTaskPicker,
@@ -29,6 +30,7 @@
     showNetLog,
     showReport,
     startCalc,
+    stepHistory,
     toggleLayersSide,
     ui,
     type Precision,
@@ -146,6 +148,12 @@
       <Icon name="menu" />
     </button>
     <h1 class="brand">Pikieta</h1>
+    <button class="burger" title={history.undo ? `Cofnij: ${history.undo} (Ctrl+Z)` : 'Nie ma czego cofnąć (Ctrl+Z)'} aria-label="Cofnij" disabled={!history.undo || history.busy} onclick={() => stepHistory('undo')}>
+      <Icon name="undo" />
+    </button>
+    <button class="burger" title={history.redo ? `Ponów: ${history.redo} (Ctrl+Y)` : 'Nie ma czego ponowić (Ctrl+Y)'} aria-label="Ponów" disabled={!history.redo || history.busy} onclick={() => stepHistory('redo')}>
+      <Icon name="redo" />
+    </button>
     <div class="tabs" role="tablist" aria-label="Wstążka" use:rovingKeys>
       {#each TABS as [id, label] (id)}
         <button
