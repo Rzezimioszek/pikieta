@@ -54,7 +54,7 @@ pub fn features(
     let mut labels: Vec<String> = Vec::with_capacity(doc.features.len());
     let mut groups: Vec<(u32, Vec<usize>)> = Vec::new();
     for (i, f) in doc.features.iter().enumerate() {
-        if f.class == "PrezentacjaGraficzna" || hidden.iter().any(|h| *h == f.class) {
+        if f.class == "PrezentacjaGraficzna" || hidden.contains(&f.class) {
             continue;
         }
         let attrs: Vec<(String, String)> = doc

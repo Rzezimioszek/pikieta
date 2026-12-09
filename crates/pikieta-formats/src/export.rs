@@ -97,7 +97,7 @@ pub fn kml(features: &[Feature], labels: &[String], name: &str) -> String {
     let mut out = String::new();
     let _ = write!(out, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<kml xmlns=\"http://www.opengis.net/kml/2.2\"><Document><name>{}</name>\n", xml_escape(name));
     for (class, idx) in by_class {
-        let _ = write!(out, "<Folder><name>{}</name>\n", xml_escape(class));
+        let _ = writeln!(out, "<Folder><name>{}</name>", xml_escape(class));
         for i in idx {
             let f = &features[i];
             let geom = match &f.geom {
