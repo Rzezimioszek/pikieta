@@ -3,6 +3,7 @@
 import { decodeText } from './textdecode'
 import { isTauri } from '@tauri-apps/api/core'
 import { parsePoints, pointsDxf, renderReport, writePoints, type Pt } from './core'
+import { isSheet, sheetToText } from './sheets'
 import { layersForProject, replaceLayers } from './gml.svelte'
 import {
   addPoints,
@@ -23,6 +24,13 @@ export interface FileType {
 }
 
 export const TXT: FileType = { name: 'Plik tekstowy', extensions: ['txt', 'csv', 'xyz'], mime: 'text/plain' }
+/** Wykaz współrzędnych: tekst albo arkusz kalkulacyjny. */
+export const POINTS_FILE: FileType = {
+  name: 'Wykaz współrzędnych (TXT, CSV, Excel .xlsx, ODS)',
+  extensions: ['txt', 'csv', 'xyz', 'xlsx', 'ods'],
+  mime: 'text/plain',
+}
+
 export const HTML: FileType = { name: 'Strona HTML', extensions: ['html'], mime: 'text/html' }
 export const PROJECT: FileType = { name: 'Projekt Pikiety', extensions: ['pikieta'], mime: 'application/json' }
 
@@ -116,6 +124,14 @@ function pickInBrowser(type: FileType): Promise<File | null> {
 }
 
 /** Wczytuje plik tekstowy wybrany przez użytkownika; `null` po anulowaniu. */
+/** Tekst pliku; arkusz kalkulacyjny jako tekst z tabulatorami (pierwszy niepusty arkusz). */
+async function asText(name: string, data: ArrayBuffer | Uint8Array): Promise<string> {
+  if (!isSheet(name)) return decodeText(data)
+  const { text, sheet } = await sheetToText(name, data instanceof Uint8Array ? data : new Uint8Array(data))
+  notify(`${name}: arkusz „${sheet}”.`)
+  return text
+}
+
 export async function openText(type: FileType): Promise<{ name: string; text: string } | null> {
   try {
     if (isTauri()) {
@@ -123,10 +139,10 @@ export async function openText(type: FileType): Promise<{ name: string; text: st
       const { readFile } = await import('@tauri-apps/plugin-fs')
       const path = await open({ multiple: false, filters: [{ name: type.name, extensions: type.extensions }] })
       if (!path) return null
-      return { name: basename(path), text: decodeText(await readFile(path)) }
+      return { name: basename(path), text: await asText(basename(path), await readFile(path)) }
     }
     const file = await pickInBrowser(type)
-    return file ? { name: file.name, text: decodeText(await file.arrayBuffer()) } : null
+    return file ? { name: file.name, text: await asText(file.name, await file.arrayBuffer()) } : null
   } catch (e) {
     notify(`Nie udało się wczytać pliku: ${e instanceof Error ? e.message : String(e)}`, 'error')
     return null
@@ -143,7 +159,7 @@ let settle: ((pts: Pt[]) => void) | null = null
 
 /** Wybór pliku i okno podglądu; zwraca wczytane punkty (pusta lista po anulowaniu). */
 export async function importPoints(): Promise<Pt[]> {
-  const file = await openText(TXT)
+  const file = await openText(POINTS_FILE)
   if (!file) return []
   const parsed = parsePoints(file.text, false)
   settle?.([])

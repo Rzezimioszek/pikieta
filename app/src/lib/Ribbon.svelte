@@ -198,7 +198,7 @@
         </div>
         <div class="group">
           <div class="btns">
-            {@render big('upload', 'Wczytaj', doImport, { title: 'Wczytaj wykaz współrzędnych (TXT) z podglądem' })}
+            {@render big('upload', 'Wczytaj', doImport, { title: 'Wczytaj wykaz współrzędnych (TXT, CSV, Excel, ODS) z podglądem' })}
             {@render big('download', 'Zapisz', exportPoints, {
               title: 'Zapisz wykaz współrzędnych (TXT)',
               disabled: project.points.length === 0,

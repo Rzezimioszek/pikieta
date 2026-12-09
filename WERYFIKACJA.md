@@ -142,6 +142,14 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
   import punktów z polskimi literami.
 - [ ] **[D]** To samo w desktopie (odczyt pliku poleceniem `raster_read`, które teraz przyjmuje też `.dxf`).
 
+## Arkusze kalkulacyjne
+
+- [ ] **[P]** Karta Projekt → „Wczytaj” wykaz z pliku .xlsx (Excel) i .ods (LibreOffice): pierwszy niepusty arkusz,
+  podgląd jak dla TXT (rozpoznanie kolumn, zamiana X/Y), komunikat z nazwą arkusza. Sprawdzić na arkuszu z Excela
+  (z formułami: brana jest ostatnia obliczona wartość), z kilkoma arkuszami i z przecinkiem dziesiętnym jako
+  tekstem. Stary .xls odrzucany z prośbą o zapis jako .xlsx. Sprawdzone: pliki z LibreOffice (xlsx i ods)
+  z nagłówkiem, pustą wysokością i polskimi literami.
+
 ## Znane braki (nie do weryfikacji, tylko informacja)
 
 - Adresy, ulice i place KIN (`wss/ext/KrajowaIntegracjaNumeracjiAdresowej`): serwer ma wyłączone WFS

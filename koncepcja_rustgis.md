@@ -125,6 +125,7 @@ Kolejność według wartości dla geodety i nakładu.
 - Cofanie (9): zrobione 09.12.2026.
 - Rastry wysokościowe (1): zrobione 09.12.2026, z profilem terenu.
 - DXF (2): eksport punktów i warstw GML oraz import (jako warstwa GML) zrobione 09.12.2026.
+- Excel i ODS (4): import wykazu z .xlsx i .ods zrobiony 09.12.2026 (w TypeScript; `calamine` za bardzo powiększał WASM).
 
 ## Proponowana kolejność
 
