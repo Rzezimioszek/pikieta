@@ -147,7 +147,6 @@
 
   const whyDisabled = $derived.by(() => {
     if (!nativeHttp && !ds.cors) return 'Ta usługa GUGiK nie zezwala na pobieranie ze stron internetowych (brak CORS). Działa w aplikacji na komputer.'
-    if (!nativeHttp && gugik.areaKind === 'unit') return 'Granice jednostek (PRG) nie są dostępne w przeglądarce (brak CORS). Wybierz widok mapy albo użyj aplikacji na komputer.'
     if (gugik.busy) return 'Trwa pobieranie.'
     if (gugik.areaKind === 'unit' && !gugik.teryt.trim()) return 'Wpisz kod TERYT jednostki.'
     if (gugik.areaKind === 'ids' && !ds.idField) return 'Ten rodzaj danych nie ma identyfikatorów; wybierz jednostkę albo widok mapy.'
@@ -165,7 +164,7 @@
     try {
       let area: Area
       if (gugik.areaKind === 'unit') {
-        gugik.progress = 'Szukam granicy jednostki w PRG…'
+        gugik.progress = 'Szukam granicy jednostki (ULDK)…'
         const unit = await findUnit(gugik.teryt, ctrl.signal)
         gugik.progress = `${unit.kind} ${unit.name} (${unit.teryt}): pobieranie…`
         area = { kind: 'unit', unit, strict: gugik.strict }

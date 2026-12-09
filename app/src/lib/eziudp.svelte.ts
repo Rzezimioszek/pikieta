@@ -2,10 +2,10 @@
 // jak wtyczka QGIS Power EZiUDP: wyszukiwanie po TERYT, organie i zbiorze, TERYT z kliknięcia na mapie,
 // kopia całej listy na urządzeniu do pracy bez sieci.
 import { transform } from 'ol/proj'
+import { unitsAtPoint } from './gugik.svelte'
 import { nativeHttp, request } from './net.svelte'
 
 export const EZIUDP = 'https://integracja.gugik.gov.pl/eziudp/index.php'
-const PRG = 'https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WFS/AdministrativeBoundaries'
 
 export interface ServiceLink {
   url: string
@@ -227,7 +227,7 @@ export async function search(q: Query, signal?: AbortSignal): Promise<SearchResu
   return { items: filterOffline(copy.list, q), offline: copy.saved, reason }
 }
 
-// --- TERYT z punktu (PRG) ---
+// --- TERYT z punktu (ULDK) ---
 
 export interface PlaceUnits {
   gmina: { teryt: string; name: string }
@@ -238,34 +238,8 @@ export interface PlaceUnits {
 /** Gmina, powiat i województwo w punkcie mapy (OpenLayers `[wschód, północ]` w układzie `crs`). */
 export async function unitsAt(coord: number[], crs: string, signal?: AbortSignal): Promise<PlaceUnits> {
   const [e, n] = transform(coord, crs, 'EPSG:2180')
-  // MapServer nie przyjmuje `gml:Envelope` w `Intersects`; punkt tak (kolejność osi EPSG:2180: północ, wschód).
-  const f =
-    `<fes:Filter xmlns:fes="http://www.opengis.net/fes/2.0" xmlns:gml="http://www.opengis.net/gml/3.2">` +
-    `<fes:Intersects><fes:ValueReference>msGeometry</fes:ValueReference>` +
-    `<gml:Point gml:id="p" srsName="EPSG:2180"><gml:pos>${n.toFixed(2)} ${e.toFixed(2)}</gml:pos></gml:Point>` +
-    `</fes:Intersects></fes:Filter>`
-  const u = new URL(PRG)
-  for (const [k, v] of Object.entries({
-    SERVICE: 'WFS',
-    VERSION: '2.0.0',
-    REQUEST: 'GetFeature',
-    TYPENAMES: 'ms:A03_Granice_gmin',
-    PROPERTYNAME: 'JPT_KOD_JE,JPT_NAZWA_',
-    COUNT: '5',
-    FILTER: f,
-  })) {
-    u.searchParams.set(k, v)
-  }
-  const res = await request(u.toString(), { kind: 'features', service: 'PRG: gmina w punkcie', signal })
-  if (!res.ok) throw new Error(`PRG odpowiedział błędem HTTP ${res.status}.`)
-  const code = /<ms:JPT_KOD_JE>(\d{7})</.exec(res.text)?.[1]
-  if (!code) throw new Error('W tym miejscu nie ma gminy (poza Polską?).')
-  const name = /<ms:JPT_NAZWA_>([^<]*)</.exec(res.text)?.[1] ?? ''
-  return {
-    gmina: { teryt: `${code.slice(0, 6)}_${code[6]}`, name },
-    powiat: code.slice(0, 4),
-    wojewodztwo: code.slice(0, 2),
-  }
+  const u = await unitsAtPoint(e, n, signal)
+  return { gmina: { teryt: u.gmina, name: u.name }, powiat: u.powiat, wojewodztwo: u.wojewodztwo }
 }
 
 // --- Odnośniki zewnętrzne ---

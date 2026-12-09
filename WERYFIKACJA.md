@@ -49,7 +49,9 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
 - [ ] **[D]** „Zapisz listę na urządzeniu”, potem wyszukiwanie bez sieci.
 - [ ] **[D]** „+ WMS/WFS” otwiera „Usługę z adresu” i od razu ją sprawdza; „Geoportal”, „Walidator”, „Karta EZiUDP”
   otwierają przeglądarkę systemową.
-- [ ] **[D]** „Przybliż” przy polu TERYT i „Na mapie” przy zbiorze przybliżają do jednostki (granica z PRG).
+- [ ] **[P]** „Przybliż” przy polu TERYT i „Na mapie” przy zbiorze przybliżają do jednostki (zasięg z ULDK, działa
+  też w przeglądarce). „Z mapy” (gmina w punkcie) też przez ULDK. Sprawdzone w przeglądarce: województwo, powiat,
+  gmina, obręb, punkt w Krakowie.
 
 ## Usługi z adresu (moduł 5)
 
@@ -185,7 +187,10 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
   (199 MB): 1831 działek z widoku 2 × 2 km w 0,08 s, 81 136 budynków w 0,76 s, bez błędów geometrii.
 - [ ] **[P]** W przeglądarce .gpkg daje komunikat, że działa tylko w aplikacji na komputer.
 
-## Znane braki (nie do weryfikacji, tylko informacja)
+## Znane braki
+
+- ULDK nie ma zapytania o jednostkę ewidencyjną: dla kodu `120907_4` zwraca całą gminę (`120907_3`), więc
+  przybliżenie i prostokąt pobierania obejmują całą gminę (filtr identyfikatora w pobieraniu i tak zawęża dane). (nie do weryfikacji, tylko informacja)
 
 - Adresy, ulice i place KIN (`wss/ext/KrajowaIntegracjaNumeracjiAdresowej`): serwer ma wyłączone WFS
   („WFS request not enabled”), działa tylko WMS. Pominięte.

@@ -71,7 +71,7 @@
     }
   }
 
-  /** Kod TERYT, do którego właśnie przybliżamy (wyszukiwanie granicy w PRG). */
+  /** Kod TERYT, do którego właśnie przybliżamy (wyszukiwanie granicy w ULDK). */
   let zooming = $state('')
   async function zoomTeryt(t: string) {
     const code = t.trim()
@@ -116,7 +116,7 @@
 <div class="calc ez">
   {#if !nativeHttp}
     <p class="hint">
-      Wersja przeglądarkowa: EZiUDP i granice PRG mogą nie odpowiadać stronom internetowym (brak CORS). Pełne działanie w
+      Wersja przeglądarkowa: EZiUDP może nie odpowiadać stronom internetowym (brak CORS). Pełne działanie w
       aplikacji na komputer.
     </p>
   {/if}
@@ -140,7 +140,7 @@
           type="button"
           onclick={() => zoomTeryt(eziudp.query.teryt)}
           disabled={!eziudp.query.teryt.trim() || !!zooming}
-          title="Przybliż mapę do jednostki o tym kodzie (granica z PRG)"
+          title="Przybliż mapę do jednostki o tym kodzie (granica z ULDK)"
         >
           <Icon name="fit" size={16} />
           {zooming && zooming === eziudp.query.teryt.trim() ? 'Szukam…' : 'Przybliż'}

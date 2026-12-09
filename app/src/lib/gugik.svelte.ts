@@ -3,7 +3,7 @@
 // w jeden plik GML 3.2, zapisywany na dysk i wczytywany jako warstwa.
 //
 // Usługi poza RCN nie wysyłają nagłówków CORS, więc działają tylko w aplikacji desktopowej
-// i na Androidzie (zapytania wysyła Rust, `net.svelte.ts`); granice PRG (jednostki) także.
+// i na Androidzie (zapytania wysyła Rust, `net.svelte.ts`). Granice jednostek (TERYT) z ULDK mają CORS.
 import { transformExtent } from 'ol/proj'
 import { fitTo } from './layers.svelte'
 import { nativeHttp, request, serviceException } from './net.svelte'
@@ -202,45 +202,66 @@ export interface Unit {
   bbox: Bbox2180
 }
 
-/** Warstwa PRG i wartość JPT_KOD_JE dla kodu TERYT (jak we wtyczce). */
-function unitQuery(teryt: string): { layer: string; kind: string; code: string } | null {
+// Jednostki z ULDK (Usługa Lokalizacji Działek Katastralnych GUGiK): granice z PRG, nagłówki CORS,
+// więc działa też w przeglądarce. WFS PRG służy tylko do pobierania samych granic jako danych.
+const ULDK = 'https://uldk.gugik.gov.pl/'
+
+/** Zapytanie ULDK dla kodu TERYT. ULDK nie ma jednostek ewidencyjnych: dla nich prostokąt całej gminy. */
+function unitQuery(teryt: string): { request: string; kind: string; code: string; name: string } | null {
   const t = teryt.trim()
-  if (/^\d{2}$/.test(t)) return { layer: 'ms:A01_Granice_wojewodztw', kind: 'województwo', code: t }
-  if (/^\d{4}$/.test(t)) return { layer: 'ms:A02_Granice_powiatow', kind: 'powiat', code: t }
-  if (/^\d{6}_\d$/.test(t)) return { layer: 'ms:A05_Granice_jednostek_ewidencyjnych', kind: 'jednostka ewidencyjna', code: t }
-  if (/^\d{7}$/.test(t)) return { layer: 'ms:A03_Granice_gmin', kind: 'gmina', code: t }
-  if (/^\d{6}_\d\.\d{4}$/.test(t)) return { layer: 'ms:A06_Granice_obrebow_ewidencyjnych', kind: 'obręb', code: t }
+  if (/^\d{2}$/.test(t)) return { request: 'GetVoivodeshipById', kind: 'województwo', code: t, name: 'voivodeship' }
+  if (/^\d{4}$/.test(t)) return { request: 'GetCountyById', kind: 'powiat', code: t, name: 'county' }
+  if (/^\d{6}_\d$/.test(t)) return { request: 'GetCommuneById', kind: 'jednostka ewidencyjna', code: t, name: 'commune' }
+  if (/^\d{7}$/.test(t)) return { request: 'GetCommuneById', kind: 'gmina', code: t, name: 'commune' }
+  if (/^\d{6}_\d\.\d{4}$/.test(t)) return { request: 'GetRegionById', kind: 'obręb', code: t, name: 'region' }
   return null
 }
 
 export const TERYT_HINT =
   'Województwo 12, powiat 1209, gmina 1209074, jednostka ewidencyjna 120907_4, obręb 120907_4.0001'
 
-/** Granica jednostki z PRG: nazwa i prostokąt otaczający. */
+/**
+ * Odpowiedź ULDK: pierwszy wiersz `0` (wynik) albo `-1 opis`, potem pola rozdzielone `|`.
+ * Rzuca błąd z opisem.
+ */
+async function uldk(params: Record<string, string>, service: string, signal?: AbortSignal): Promise<string[]> {
+  const res = await request(withQuery(ULDK, params), { kind: 'features', service, signal })
+  if (!res.ok) throw new Error(`ULDK odpowiedział błędem HTTP ${res.status}.`)
+  const [status, line = ''] = res.text.trim().split(/\r?\n/)
+  if (status.trim() !== '0') throw new Error(status.replace(/^-1\s*/, '').trim() || 'brak wyników')
+  return line.split('|')
+}
+
+/** Granica jednostki (prostokąt otaczający) i nazwa z ULDK. */
 export async function findUnit(teryt: string, signal?: AbortSignal): Promise<Unit> {
   const q = unitQuery(teryt)
   if (!q) throw new Error(`Nieznany format kodu TERYT. Przykłady: ${TERYT_HINT}.`)
-  const f =
-    `<fes:Filter ${FES} xmlns:ms="http://mapserver.gis.umn.edu/mapserver"><fes:PropertyIsEqualTo>` +
-    `<fes:ValueReference>ms:JPT_KOD_JE</fes:ValueReference><fes:Literal>${xmlEsc(q.code)}</fes:Literal>` +
-    `</fes:PropertyIsEqualTo></fes:Filter>`
-  const url = withQuery(PRG, { SERVICE: 'WFS', VERSION: '2.0.0', REQUEST: 'GetFeature', TYPENAMES: q.layer, FILTER: f })
-  const res = await request(url, { kind: 'features', service: 'PRG: granica jednostki', signal })
-  if (!res.ok) throw new Error(`PRG odpowiedział błędem HTTP ${res.status}.`)
-  const ex = serviceException(res.text)
-  if (ex) throw new Error(`PRG zgłosił błąd: ${ex.text || ex.code}`)
-  const lower = /<gml:lowerCorner>([^<]+)</.exec(res.text)?.[1]
-  const upper = /<gml:upperCorner>([^<]+)</.exec(res.text)?.[1]
-  if (!lower || !upper || /numberReturned="0"/.test(res.text)) {
-    throw new Error(`W PRG nie ma jednostki ${q.kind} o kodzie ${q.code}.`)
+  let f: string[]
+  try {
+    f = await uldk({ request: q.request, id: q.code, result: `geom_extent,teryt,${q.name}`, srid: '2180' }, 'ULDK: granica jednostki', signal)
+  } catch (e) {
+    throw new Error(`Nie znaleziono jednostki (${q.kind}) o kodzie ${q.code}: ${e instanceof Error ? e.message : String(e)}.`)
   }
-  const [n0, e0] = lower.trim().split(/\s+/).map(Number)
-  const [n1, e1] = upper.trim().split(/\s+/).map(Number)
-  const name = /<ms:JPT_NAZWA_>([^<]*)</.exec(res.text)?.[1] ?? ''
-  return { teryt: q.code, kind: q.kind, name, bbox: [n0, e0, n1, e1] }
+  // Zasięg w EPSG:2180: min wschód, min północ, max wschód, max północ.
+  const [e0, n0, e1, n1] = (f[0] ?? '').split(',').map(Number)
+  if (![e0, n0, e1, n1].every(Number.isFinite)) throw new Error(`ULDK nie podał zasięgu jednostki ${q.code}.`)
+  return { teryt: q.code, kind: q.kind, name: f[2] ?? '', bbox: [n0, e0, n1, e1] }
 }
 
-/** Przybliża mapę do jednostki o kodzie TERYT (prostokąt z PRG). */
+/** Jednostki w punkcie (EPSG:2180, wschód i północ): gmina (TERYT `WWPPGG_R`) z nazwą, powiat, województwo. */
+export async function unitsAtPoint(e: number, n: number, signal?: AbortSignal): Promise<{ gmina: string; name: string; powiat: string; wojewodztwo: string }> {
+  let f: string[]
+  try {
+    f = await uldk({ request: 'GetCommuneByXY', xy: `${e.toFixed(2)},${n.toFixed(2)},2180`, result: 'teryt,commune' }, 'ULDK: jednostki w punkcie', signal)
+  } catch (err) {
+    throw new Error(`W tym miejscu nie ma gminy (poza Polską?): ${err instanceof Error ? err.message : String(err)}.`)
+  }
+  const code = f[0] ?? ''
+  if (!/^\d{6}_\d$/.test(code)) throw new Error('ULDK nie podał gminy w tym miejscu.')
+  return { gmina: code, name: f[1] ?? '', powiat: code.slice(0, 4), wojewodztwo: code.slice(0, 2) }
+}
+
+/** Przybliża mapę do jednostki o kodzie TERYT (prostokąt z ULDK). */
 export async function zoomToTeryt(teryt: string, signal?: AbortSignal): Promise<Unit> {
   const u = await findUnit(teryt, signal)
   const [n0, e0, n1, e1] = u.bbox
