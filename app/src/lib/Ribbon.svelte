@@ -215,7 +215,7 @@
         </div>
         <div class="group">
           <div class="btns">
-            {@render big('layers', 'Wczytaj warstwę', doImportGml, { title: 'Wczytaj plik GML (np. EGiB) jako warstwę' })}
+            {@render big('layers', 'Wczytaj warstwę', doImportGml, { title: 'Wczytaj plik GML (np. EGiB) albo rysunek DXF jako warstwę' })}
             {@render big('download', 'Punkty do GML', exportPointsGml, {
               title: 'Zapisz punkty projektu jako GML 3.2',
               disabled: project.points.length === 0,

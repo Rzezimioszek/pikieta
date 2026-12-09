@@ -1,10 +1,10 @@
-//! Odczyt plików rastrów wysokościowych wskazanych wcześniej przez użytkownika (także po ponownym
-//! uruchomieniu, gdy ścieżki z okna wyboru nie ma już w zakresie wtyczki plików). Tylko rozszerzenia
-//! rastrów; rdzeń (WASM) dekoduje bajty.
+//! Odczyt plików wskazanych przez użytkownika (rastry wysokościowe także po ponownym uruchomieniu,
+//! gdy ścieżki z okna wyboru nie ma już w zakresie wtyczki plików, i rysunki DXF). Tylko te
+//! rozszerzenia; rdzeń (WASM) dekoduje bajty.
 
 use tauri::ipc::Response;
 
-const EXTENSIONS: [&str; 3] = ["tif", "tiff", "asc"];
+const EXTENSIONS: [&str; 4] = ["tif", "tiff", "asc", "dxf"];
 
 #[tauri::command]
 pub async fn raster_read(path: String) -> Result<Response, String> {
@@ -15,7 +15,7 @@ pub async fn raster_read(path: String) -> Result<Response, String> {
         .unwrap_or_default();
     if !EXTENSIONS.contains(&ext.as_str()) {
         return Err(format!(
-            "To nie jest plik rastra ({}).",
+            "Nieobsługiwany rodzaj pliku (tylko {}).",
             EXTENSIONS.join(", ")
         ));
     }

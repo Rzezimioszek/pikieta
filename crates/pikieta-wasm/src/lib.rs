@@ -818,3 +818,48 @@ pub fn points_dxf(
         },
     )
 }
+
+/// Rysunek DXF zamieniony na GML (warstwa w Pikiecie) z opisem tego, co wczytano.
+#[wasm_bindgen]
+pub struct DxfGml {
+    gml: String,
+    summary: String,
+}
+
+#[wasm_bindgen]
+impl DxfGml {
+    pub fn gml(&self) -> String {
+        self.gml.clone()
+    }
+
+    /// Opis wczytanych i pominiętych obiektów po polsku.
+    pub fn summary(&self) -> String {
+        self.summary.clone()
+    }
+}
+
+/// DXF (tekstowy) → GML w układzie `epsg` (rysunek nie zapisuje układu).
+#[wasm_bindgen]
+pub fn dxf_to_gml(bytes: &[u8], epsg: u32) -> Result<DxfGml, JsError> {
+    let (gml, r) = pikieta_io::dxf_read::dxf_to_gml(bytes, epsg).map_err(|e| JsError::new(&e))?;
+    let list = |m: &std::collections::BTreeMap<String, usize>| {
+        m.iter()
+            .map(|(k, v)| format!("{k} {v}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let mut summary = format!(
+        "warstwy: {}, obiekty: {}",
+        r.layers,
+        if r.read.is_empty() {
+            "brak".into()
+        } else {
+            list(&r.read)
+        }
+    );
+    if !r.skipped.is_empty() {
+        summary.push_str(&format!("; pominięte: {}", list(&r.skipped)));
+    }
+    summary.push_str(&format!("; tekst {}", r.encoding));
+    Ok(DxfGml { gml, summary })
+}

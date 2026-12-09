@@ -9,7 +9,8 @@ import { saveBytes, saveText, type FileType } from './files.svelte'
 import { note, perfLog } from './perf'
 import { record } from './history.svelte'
 import { addPoints, findPoint, notify, project, ui } from './project.svelte'
-import { points_to_gml } from './wasm/pikieta.js'
+import { dxf_to_gml, points_to_gml } from './wasm/pikieta.js'
+import { invoke } from '@tauri-apps/api/core'
 
 export type { GmlIssue } from './gml-engine'
 
@@ -307,13 +308,20 @@ const newId = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toSt
 async function pickSource(): Promise<{ name: string; src: GmlSource } | null> {
   if (engine.native) {
     const { open } = await import('@tauri-apps/plugin-dialog')
-    const path = await open({ multiple: false, filters: [{ name: GML.name, extensions: GML.extensions }] })
+    const path = await open({
+      multiple: false,
+      filters: [
+        { name: 'GML albo DXF', extensions: [...GML.extensions, 'dxf'] },
+        { name: GML.name, extensions: GML.extensions },
+        { name: 'Rysunek DXF', extensions: ['dxf'] },
+      ],
+    })
     return path ? { name: path.split(/[\\/]/).pop() ?? path, src: { path } } : null
   }
   return new Promise((resolve) => {
     const input = document.createElement('input')
     input.type = 'file'
-    input.accept = '.gml,.xml'
+    input.accept = '.gml,.xml,.dxf'
     input.onchange = () => {
       const f = input.files?.[0]
       resolve(f ? { name: f.name, src: { file: f } } : null)
@@ -332,11 +340,42 @@ function summary(l: GmlLayer) {
   )
 }
 
-/** Wczytuje plik GML jako nową warstwę (w tle). */
+/** Wczytuje plik GML albo rysunek DXF jako nową warstwę (w tle). */
 export async function importGml(): Promise<GmlLayer | null> {
   const picked = await pickSource()
   if (!picked) return null
+  if (/\.dxf$/i.test(picked.name)) return importDxf(picked.name, picked.src)
   return addLayer(picked.name, picked.src)
+}
+
+/**
+ * Rysunek DXF jako warstwa: rdzeń zamienia go na GML (klasa to warstwa DXF). DXF nie zapisuje
+ * układu, więc przyjmowany jest układ projektu.
+ */
+export async function importDxf(name: string, src: GmlSource): Promise<GmlLayer | null> {
+  let bytes: Uint8Array
+  try {
+    if ('path' in src) bytes = new Uint8Array(await invoke<ArrayBuffer>('raster_read', { path: src.path }))
+    else if ('file' in src) bytes = new Uint8Array(await src.file.arrayBuffer())
+    else bytes = new TextEncoder().encode(src.text)
+  } catch (e) {
+    notify(`Nie udało się odczytać ${name}: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    return null
+  }
+  let gmlText: string
+  let summary: string
+  try {
+    const r = dxf_to_gml(bytes, epsgOf(project.crs))
+    gmlText = r.gml()
+    summary = r.summary()
+    r.free()
+  } catch (e) {
+    notify(`${name}: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    return null
+  }
+  const layer = await addLayer(name, { text: gmlText })
+  if (layer) notify(`${name} (DXF, przyjęto układ projektu): ${summary}.`)
+  return layer
 }
 
 export async function addLayer(name: string, src: GmlSource): Promise<GmlLayer | null> {

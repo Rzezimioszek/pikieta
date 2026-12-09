@@ -5,6 +5,7 @@
 //! innych separatorów) przecinkami. Liczby mogą mieć kropkę albo przecinek dziesiętny.
 
 pub mod dxf;
+pub mod dxf_read;
 
 use pikieta_core::round_half_even;
 

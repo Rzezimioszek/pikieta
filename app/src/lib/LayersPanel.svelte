@@ -153,7 +153,7 @@
       {:else}
         <p class="empty">Brak. Plik GML (np. z PZGiK) wczytasz poniżej.</p>
       {/if}
-      <button class="add" onclick={() => importGml()}><Icon name="upload" size={15} /> Wczytaj plik GML</button>
+      <button class="add" onclick={() => importGml()}><Icon name="upload" size={15} /> Wczytaj GML albo DXF</button>
     </section>
 
     <section aria-labelledby="band-over">

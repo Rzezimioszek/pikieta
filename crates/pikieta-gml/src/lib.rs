@@ -118,6 +118,8 @@ const LABEL_KEYS: &[&str] = &[
     "oznaczenie",
     "nazwa",
     "name",
+    // Rysunki DXF zamienione na GML: tekst opisu i nazwa bloku.
+    "tekst",
 ];
 
 fn is_member(name: &str) -> bool {

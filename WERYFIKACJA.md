@@ -132,6 +132,16 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
   Sprawdzone: 1000 działek z WFS GUGiK w GDAL, przeliczenie PL-1992 → PL-2000 w przeglądarce. Do sprawdzenia
   w AutoCAD: położenie i obrót tekstów kartograficznych na prawdziwym pliku z ośrodka.
 
+## Import DXF
+
+- [ ] **[P]** Panel Warstwy → „Wczytaj GML albo DXF” albo karta Projekt → „Wczytaj warstwę” z plikiem `.dxf`:
+  rysunek jako warstwa (klasa = warstwa DXF), tabela atrybutów (warstwa, typ, tekst, z, kąt), opisy z tekstów,
+  układ projektu. Sprawdzić na prawdziwych rysunkach: mapa zasadnicza z ośrodka (bloki jako punkty z nazwą
+  bloku), rysunek z AutoCAD 2018+ (UTF-8), z C-Geo albo Geo-Info (Windows-1250), łuki w polilinii, kreskowania.
+  Sprawdzone: 1000 działek zapisanych przez GDAL jako HATCH (0,12 s, geometria jak w źródle), obieg eksport →
+  import punktów z polskimi literami.
+- [ ] **[D]** To samo w desktopie (odczyt pliku poleceniem `raster_read`, które teraz przyjmuje też `.dxf`).
+
 ## Znane braki (nie do weryfikacji, tylko informacja)
 
 - Adresy, ulice i place KIN (`wss/ext/KrajowaIntegracjaNumeracjiAdresowej`): serwer ma wyłączone WFS
