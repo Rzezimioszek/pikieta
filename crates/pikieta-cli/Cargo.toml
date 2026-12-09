@@ -13,3 +13,5 @@ path = "src/main.rs"
 pikieta-core.workspace = true
 pikieta-calc.workspace = true
 pikieta-crs.workspace = true
+pikieta-io.workspace = true
+serde_json = "1"

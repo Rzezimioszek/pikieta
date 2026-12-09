@@ -2829,6 +2829,8 @@ dependencies = [
  "pikieta-calc",
  "pikieta-core",
  "pikieta-crs",
+ "pikieta-io",
+ "serde_json",
 ]
 
 [[package]]

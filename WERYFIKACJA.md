@@ -160,6 +160,13 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
 - [ ] Shapefile z innych programów: ESRI (PRJ bez kodu EPSG), QGIS, z ośrodka (Windows-1250 bez CPG), punkty 3D
   (wysokość w atrybucie `z`), wieloboki z otworami i wieloczęściowe.
 
+## Serwer MCP
+
+- [ ] `cargo build --release -p pikieta-cli`, potem `claude mcp add pikieta -- <ścieżka>/target/release/pikieta mcp`
+  i w Claude Code np. „przelicz punkt X 5788456.49 Y 7500833.51 z 2000/7 do 1992” albo „policz ciąg zamknięty…”:
+  agent widzi 11 narzędzi Pikiety, wyniki zgodne z aplikacją. Sprawdzone: testy i sesja przez stdin (inicjalizacja,
+  ciąg zamknięty, Helmert); nie sprawdzone z prawdziwym klientem MCP.
+
 ## Znane braki (nie do weryfikacji, tylko informacja)
 
 - Adresy, ulice i place KIN (`wss/ext/KrajowaIntegracjaNumeracjiAdresowej`): serwer ma wyłączone WFS

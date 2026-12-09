@@ -1,5 +1,7 @@
 //! `pikieta`: transformacje układów i obliczenia geodezyjne z wiersza poleceń.
 
+mod mcp;
+
 use pikieta_calc::{area, azimuth_distance};
 use pikieta_core::{rad_to_grad, Point2};
 use pikieta_crs::{transform, Crs, Geodetic};
@@ -15,6 +17,7 @@ Użycie:
   pikieta skala <EPSG> <X> <Y>                     skala odwzorowania i zbieżność południków (grady)
   pikieta redukcja <EPSG> <Xa> <Ya> <Xb> <Yb>      długość z XY, skala odcinka, długość na elipsoidzie
   pikieta pole-elipsoida <EPSG> <X1> <Y1> ...      pole wieloboku zredukowane na elipsoidę
+  pikieta mcp                                      serwer MCP dla agentów AI (stdin/stdout)
 
 X to północ, Y to wschód. Układy: 2176-2179 (PL-2000), 2180 (PL-1992), 25833-25835 (UTM).
 Liczby można pisać z kropką albo przecinkiem.";
@@ -107,6 +110,15 @@ fn main() -> ExitCode {
     if args.is_empty() || matches!(args[0].as_str(), "-h" | "--help" | "pomoc") {
         println!("{USAGE}");
         return ExitCode::SUCCESS;
+    }
+    if args[0] == "mcp" {
+        return match mcp::serve() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("Błąd serwera MCP: {e}");
+                ExitCode::FAILURE
+            }
+        };
     }
     match run(&args) {
         Ok(out) => {

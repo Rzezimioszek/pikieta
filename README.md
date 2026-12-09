@@ -40,6 +40,15 @@ cargo run -p pikieta-cli -- transformuj 2178 2180 5788456.49 7500833.51
 cargo run -p pikieta-cli -- pomoc
 ```
 
+Serwer MCP dla agentów AI (Claude Code, Claude Desktop, Cursor): obliczenia Pikiety jako narzędzia
+(przeliczenia układów, azymuty, pola, metoda biegunowa, ciąg poligonowy, transformacja Helmerta i afiniczna,
+wcięcia, odczyt wykazu). Klucz API nie jest potrzebny, model daje klient.
+
+```bash
+cargo build --release -p pikieta-cli
+claude mcp add pikieta -- "$PWD/target/release/pikieta" mcp
+```
+
 Android wymaga Android SDK i NDK oraz JDK 17: `npm run tauri android init`, potem `npm run tauri android dev`.
 
 ## Licencje
