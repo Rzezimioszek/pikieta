@@ -4,6 +4,8 @@
 //! Odczyt: GeoJSON, KML (KMZ rozpakowuje wywołujący), GPX, CSV z kolumną WKT.
 
 pub mod csv;
+pub mod export;
+pub mod from_gml;
 pub mod geojson;
 #[cfg(feature = "gpkg")]
 pub mod gpkg;
@@ -99,6 +101,39 @@ pub fn convert_gpkg(
         }
     );
     Ok((model::to_gml(&features, epsg, "w"), summary, truncated))
+}
+
+/// Formaty eksportu warstwy: (kod, opis, rozszerzenie pliku).
+pub const EXPORT_FORMATS: &[(&str, &str, &str)] = &[
+    ("geojson", "GeoJSON (WGS 84)", "geojson"),
+    ("kml", "KML (Google Earth, WGS 84)", "kml"),
+    ("gpx", "GPX (odbiorniki GNSS, WGS 84)", "gpx"),
+    ("csv", "CSV z geometrią WKT", "csv"),
+    ("shp", "Shapefile (ZIP)", "zip"),
+];
+
+/// Warstwa GML jako plik w formacie `format` (patrz [`EXPORT_FORMATS`]); `epsg` to układ projektu
+/// dla CSV i Shapefile, GeoJSON, KML i GPX są zawsze w WGS 84. Klasy z `hidden` są pomijane.
+pub fn export_layer(
+    doc: &pikieta_gml::GmlDocument,
+    format: &str,
+    epsg: u32,
+    hidden: &[String],
+    name: &str,
+) -> Result<Vec<u8>, String> {
+    let wgs = matches!(format, "geojson" | "kml" | "gpx");
+    let (features, labels) = from_gml::features(doc, if wgs { 4326 } else { epsg }, hidden)?;
+    if features.is_empty() {
+        return Err("Warstwa nie ma obiektów do zapisu (sprawdź ukryte klasy).".into());
+    }
+    Ok(match format {
+        "geojson" => export::geojson(&features).into_bytes(),
+        "kml" => export::kml(&features, &labels, name).into_bytes(),
+        "gpx" => export::gpx(&features, &labels).into_bytes(),
+        "csv" => export::csv(&features).into_bytes(),
+        "shp" => export::shapefile_zip(&features, epsg, &model::element_name(name)),
+        other => return Err(format!("Nieznany format eksportu {other}.")),
+    })
 }
 
 #[cfg(test)]

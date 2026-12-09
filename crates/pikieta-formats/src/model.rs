@@ -65,6 +65,20 @@ pub fn reproject(features: &mut [Feature], from: u32, to: u32) -> Result<(), Str
     if from == to {
         return Ok(());
     }
+    // Do WGS 84 (długość, szerokość): z układu płaskiego przez współrzędne geodezyjne.
+    if to == 4326 {
+        let source =
+            Crs::from_epsg(from).ok_or_else(|| format!("nieobsługiwany układ EPSG:{from}"))?;
+        let f = |p: P| {
+            let g = source.inverse(Point2::new(p[1], p[0]));
+            [g.lon, g.lat, p[2]]
+        };
+        features
+            .iter_mut()
+            .filter_map(|x| x.geom.as_mut())
+            .for_each(|g| g.map(&f));
+        return Ok(());
+    }
     let target =
         Crs::from_epsg(to).ok_or_else(|| format!("nieobsługiwany układ docelowy EPSG:{to}"))?;
     if from == 4326 {
