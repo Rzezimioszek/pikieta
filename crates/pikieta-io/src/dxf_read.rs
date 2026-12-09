@@ -29,6 +29,8 @@ pub struct DxfReport {
     pub layers: usize,
     /// Strona kodowa tekstu (`UTF-8` albo `Windows-1250`).
     pub encoding: &'static str,
+    /// Układ rozpoznany po współrzędnych (PL-2000, PL-1992); `None`: przyjęty układ wywołującego.
+    pub epsg_guess: Option<u32>,
 }
 
 #[derive(Debug, Clone)]
@@ -189,7 +191,16 @@ pub fn dxf_to_gml(bytes: &[u8], epsg: u32) -> Result<(String, DxfReport), String
         ..Default::default()
     };
     let entities = read_entities(&p, &mut report)?;
-    let gml = to_gml(&entities, epsg);
+    // Rysunek nie zapisuje układu: rozpoznanie po współrzędnych (tylko układy płaskie PL).
+    let first = entities.iter().find_map(|e| match &e.geom {
+        Geom::Point(p) => Some(*p),
+        Geom::Line(v) | Geom::Polygon(v) => v.first().copied(),
+        Geom::Rings(r) => r.first().and_then(|v| v.first()).copied(),
+    });
+    report.epsg_guess = first
+        .and_then(|p| pikieta_crs::guess_epsg(p[0], p[1]))
+        .filter(|c| (2176..=2180).contains(c));
+    let gml = to_gml(&entities, report.epsg_guess.unwrap_or(epsg));
     report.layers = entities
         .iter()
         .map(|e| e.layer.as_str())

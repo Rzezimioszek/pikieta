@@ -861,6 +861,10 @@ pub fn dxf_to_gml(bytes: &[u8], epsg: u32) -> Result<Converted, JsError> {
         summary.push_str(&format!("; pominięte: {}", list(&r.skipped)));
     }
     summary.push_str(&format!("; tekst {}", r.encoding));
+    summary.push_str(&match r.epsg_guess {
+        Some(c) => format!("; układ rozpoznany po współrzędnych: EPSG:{c}"),
+        None => format!("; przyjęto układ projektu EPSG:{epsg}"),
+    });
     Ok(Converted { gml, summary })
 }
 
@@ -891,12 +895,21 @@ pub fn shp_to_gml(
     if r.nulls > 0 {
         summary.push_str(&format!(", bez geometrii: {}", r.nulls));
     }
-    summary.push_str(&match r.epsg_from_prj {
-        Some(c) => format!(", układ z PRJ: EPSG:{c}"),
-        None => format!(", układ przyjęty: EPSG:{epsg} (brak albo nieznany PRJ)"),
+    summary.push_str(&match (r.epsg_from_prj, r.epsg_guess) {
+        (Some(c), _) => format!(", układ z PRJ: EPSG:{c}"),
+        (None, Some(c)) => format!(", układ rozpoznany po współrzędnych: EPSG:{c} (brak PRJ)"),
+        (None, None) => format!(", układ przyjęty: EPSG:{epsg} (brak albo nieznany PRJ)"),
     });
     if r.encoding != "—" {
         summary.push_str(&format!(", tekst {}", r.encoding));
     }
+    Ok(Converted { gml, summary })
+}
+
+/// Warstwa z pliku GeoJSON, KML, GPX albo CSV z WKT (po rozszerzeniu `name`) jako GML w układzie `epsg`.
+#[wasm_bindgen]
+pub fn convert_layer(name: &str, bytes: &[u8], epsg: u32) -> Result<Converted, JsError> {
+    let (gml, summary) =
+        pikieta_formats::convert(name, bytes, epsg).map_err(|e| JsError::new(&e))?;
     Ok(Converted { gml, summary })
 }

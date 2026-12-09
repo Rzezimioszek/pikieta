@@ -12,6 +12,7 @@ default-members = [
     "crates/pikieta-io",
     "crates/pikieta-report",
     "crates/pikieta-raster",
+    "crates/pikieta-formats",
 ]
 
 [workspace.package]
@@ -26,6 +27,7 @@ pikieta-crs = { path = "crates/pikieta-crs", version = "0.1.0" }
 pikieta-io = { path = "crates/pikieta-io", version = "0.1.0" }
 pikieta-report = { path = "crates/pikieta-report", version = "0.1.0" }
 pikieta-raster = { path = "crates/pikieta-raster", version = "0.1.0" }
+pikieta-formats = { path = "crates/pikieta-formats", version = "0.1.0" }
 
 [profile.release]
 lto = true

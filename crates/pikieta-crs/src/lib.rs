@@ -147,6 +147,22 @@ impl Crs {
 }
 
 /// Przelicza punkt między dwoma układami płaskimi.
+/// Układ odgadnięty z wielkości współrzędnych (wschód, północ) dla plików bez opisu układu (CSV,
+/// DXF, Shapefile bez PRJ): PL-2000 (strefa z pierwszej cyfry wschodniej), PL-1992 albo WGS 84
+/// w granicach Polski. `None`, gdy współrzędne nie pasują do żadnego (np. lokalny układ rysunku).
+pub fn guess_epsg(e: f64, n: f64) -> Option<u32> {
+    if (5_000_000.0..9_000_000.0).contains(&e) && (5_300_000.0..6_200_000.0).contains(&n) {
+        return Some(2171 + (e / 1_000_000.0).floor() as u32);
+    }
+    if (100_000.0..=900_000.0).contains(&e) && (100_000.0..=800_000.0).contains(&n) {
+        return Some(2180);
+    }
+    if (13.0..=25.0).contains(&e) && (48.0..=56.0).contains(&n) {
+        return Some(4326);
+    }
+    None
+}
+
 pub fn transform(p: Point2, from: Crs, to: Crs) -> Point2 {
     if from == to {
         return p;
@@ -157,6 +173,15 @@ pub fn transform(p: Point2, from: Crs, to: Crs) -> Point2 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn guess_epsg_from_coordinates() {
+        assert_eq!(guess_epsg(7_500_833.51, 5_788_456.49), Some(2178));
+        assert_eq!(guess_epsg(5_499_000.0, 5_900_000.0), Some(2176));
+        assert_eq!(guess_epsg(637_000.0, 487_000.0), Some(2180));
+        assert_eq!(guess_epsg(19.94, 50.06), Some(4326));
+        assert_eq!(guess_epsg(10.0, 20.0), None);
+    }
 
     /// (EPSG, długość, szerokość, wschód, północ) z programu `proj` (PROJ, +ellps=GRS80).
     /// Część punktów leży celowo daleko poza strefą.

@@ -167,6 +167,15 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
   agent widzi 11 narzędzi Pikiety, wyniki zgodne z aplikacją. Sprawdzone: testy i sesja przez stdin (inicjalizacja,
   ciąg zamknięty, Helmert); nie sprawdzone z prawdziwym klientem MCP.
 
+## Wczytywanie: GeoJSON, KML/KMZ, GPX, CSV z WKT
+
+- [ ] **[P]** „Wczytaj warstwę z pliku”: GeoJSON (WGS 84 i dawne pole `crs` z EPSG), KML i KMZ (foldery jako klasy,
+  ExtendedData jako atrybuty), GPX (punkty, trasy, ślady), CSV z kolumną WKT (także CURVEPOLYGON/MULTISURFACE
+  z GDAL). Współrzędne przeliczane do układu projektu; komunikat podaje układ źródła. Sprawdzone: pliki z GDAL
+  (1000 działek) w każdym formacie, wierzchołki zgodne ze źródłem.
+- [ ] **[P]** Rozpoznawanie układu po współrzędnych, gdy plik go nie podaje (CSV, DXF, Shapefile bez PRJ):
+  PL-2000 (strefa z pierwszej cyfry Y), PL-1992; inaczej układ projektu. Sprawdzić na DXF z ośrodka i CSV z QGIS.
+
 ## Znane braki (nie do weryfikacji, tylko informacja)
 
 - Adresy, ulice i place KIN (`wss/ext/KrajowaIntegracjaNumeracjiAdresowej`): serwer ma wyłączone WFS

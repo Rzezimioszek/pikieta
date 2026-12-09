@@ -19,6 +19,8 @@ pub struct ShpReport {
     pub fields: usize,
     /// Układ rozpoznany z PRJ (`None`: przyjęty domyślny).
     pub epsg_from_prj: Option<u32>,
+    /// Układ rozpoznany po współrzędnych, gdy brak PRJ.
+    pub epsg_guess: Option<u32>,
     pub encoding: &'static str,
 }
 
@@ -297,7 +299,25 @@ pub fn shp_to_gml(
         None => None,
     };
     let from_prj = prj.and_then(epsg_from_prj);
-    let epsg = from_prj.unwrap_or(default_epsg);
+    // Bez PRJ: rozpoznanie po współrzędnych pierwszego obiektu (PL-2000, PL-1992).
+    let guess = || {
+        shapes
+            .iter()
+            .find_map(|s| match s {
+                Shape::Points(p) => p.first().map(|q| [q[0], q[1]]),
+                Shape::Lines(l) => l.first().and_then(|v| v.first()).copied(),
+                Shape::Polygons(p) => p
+                    .first()
+                    .and_then(|r| r.first())
+                    .and_then(|v| v.first())
+                    .copied(),
+                Shape::Null => None,
+            })
+            .and_then(|p| pikieta_crs::guess_epsg(p[0], p[1]))
+            .filter(|c| (2176..=2180).contains(c))
+    };
+    let guessed = if from_prj.is_none() { guess() } else { None };
+    let epsg = from_prj.or(guessed).unwrap_or(default_epsg);
     let srs = format!("urn:ogc:def:crs:EPSG::{epsg}");
     let class = element_name(name);
     let fields: Vec<String> = table
@@ -393,6 +413,7 @@ pub fn shp_to_gml(
         shape_type: type_name(file_type),
         fields: fields.len(),
         epsg_from_prj: from_prj,
+        epsg_guess: guessed,
         encoding: table.as_ref().map_or("—", |t| t.encoding),
     };
     Ok((out, report))

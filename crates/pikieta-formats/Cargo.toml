@@ -1,0 +1,13 @@
+[package]
+name = "pikieta-formats"
+description = "Formaty wymiany warstw: GeoJSON, KML, GPX, CSV z WKT (odczyt jako GML i zapis)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+pikieta-core.workspace = true
+pikieta-crs.workspace = true
+pikieta-io.workspace = true
+pikieta-gml = { path = "../pikieta-gml" }
+serde_json = { version = "1", features = ["preserve_order"] }

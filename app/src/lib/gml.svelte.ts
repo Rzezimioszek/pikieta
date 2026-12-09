@@ -9,7 +9,7 @@ import { saveBytes, saveText, type FileType } from './files.svelte'
 import { note, perfLog } from './perf'
 import { record } from './history.svelte'
 import { addPoints, findPoint, notify, project, ui } from './project.svelte'
-import { dxf_to_gml, points_to_gml, shp_to_gml } from './wasm/pikieta.js'
+import { convert_layer, dxf_to_gml, points_to_gml, shp_to_gml } from './wasm/pikieta.js'
 import { unzipBytes } from './sheets'
 import { invoke } from '@tauri-apps/api/core'
 
@@ -308,7 +308,9 @@ const newId = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toSt
 /** Wybrany plik: ścieżka w Tauri, plik w przeglądarce. */
 type Picked = { name: string; src: GmlSource }
 
-const LAYER_EXT = ['gml', 'xml', 'dxf', 'shp', 'zip']
+const LAYER_EXT = ['gml', 'xml', 'dxf', 'shp', 'zip', 'geojson', 'json', 'kml', 'kmz', 'gpx', 'csv']
+/** Formaty zamieniane na GML przez rdzeń (`pikieta-formats`). */
+const CONVERTED = ['geojson', 'json', 'kml', 'gpx', 'csv']
 
 /** Okno wyboru plików warstw (GML, DXF, Shapefile, ZIP); w przeglądarce także pliki towarzyszące SHP. */
 async function pickSources(): Promise<Picked[]> {
@@ -317,7 +319,7 @@ async function pickSources(): Promise<Picked[]> {
     const paths = await open({
       multiple: true,
       filters: [
-        { name: 'Warstwy (GML, DXF, Shapefile, ZIP)', extensions: LAYER_EXT },
+        { name: 'Warstwy (GML, DXF, Shapefile, GeoJSON, KML, GPX, CSV z WKT, ZIP)', extensions: LAYER_EXT },
         { name: GML.name, extensions: GML.extensions },
         { name: 'Rysunek DXF', extensions: ['dxf'] },
         { name: 'Shapefile', extensions: ['shp'] },
@@ -331,7 +333,7 @@ async function pickSources(): Promise<Picked[]> {
     const input = document.createElement('input')
     input.type = 'file'
     input.multiple = true
-    input.accept = '.gml,.xml,.dxf,.shp,.dbf,.prj,.cpg,.shx,.zip'
+    input.accept = '.gml,.xml,.dxf,.shp,.dbf,.prj,.cpg,.shx,.zip,.geojson,.json,.kml,.kmz,.gpx,.csv'
     input.onchange = () => resolve([...(input.files ?? [])].map((f) => ({ name: f.name, src: { file: f } })))
     input.oncancel = () => resolve([])
     input.click()
@@ -368,6 +370,8 @@ export async function importGml(): Promise<GmlLayer | null> {
     if (e === 'dxf') last = (await importDxf(p.name, p.src)) ?? last
     else if (e === 'shp') last = (await importShp(p.name, p.src, side)) ?? last
     else if (e === 'zip') last = (await importZip(p.name, p.src)) ?? last
+    else if (e === 'kmz') last = (await importKmz(p.name, p.src)) ?? last
+    else if (CONVERTED.includes(e)) last = (await importConvertedFile(p.name, p.src)) ?? last
     else if (e === 'gml' || e === 'xml') last = (await addLayer(p.name, p.src)) ?? last
     else if (!['dbf', 'prj', 'cpg', 'shx'].includes(e)) notify(`${p.name}: nieobsługiwany rodzaj pliku.`, 'error')
   }
@@ -423,11 +427,36 @@ async function importShp(name: string, src: GmlSource, side: Map<string, GmlSour
   return addConverted(`${base}.shp`, () => shp_to_gml(base, shp, dbf ?? new Uint8Array(), text(prj), text(cpg), epsgOf(project.crs)), 'Shapefile')
 }
 
+/** GeoJSON, KML, GPX, CSV z WKT: rdzeń zamienia plik na GML w układzie projektu. */
+async function importConvertedFile(name: string, src: GmlSource, bytes?: Uint8Array): Promise<GmlLayer | null> {
+  let data: Uint8Array
+  try {
+    data = bytes ?? (await bytesOf(src))
+  } catch (e) {
+    notify(`Nie udało się odczytać ${name}: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    return null
+  }
+  return addConverted(name, () => convert_layer(name, data, epsgOf(project.crs)), name.split('.').pop()!.toUpperCase())
+}
+
+/** KMZ: archiwum z dokumentem KML (zwykle `doc.kml`). */
+async function importKmz(name: string, src: GmlSource): Promise<GmlLayer | null> {
+  try {
+    const files = await unzipBytes(await bytesOf(src), (n) => /\.kml$/i.test(n))
+    const [kml] = [...files].sort(([a], [b]) => Number(b === 'doc.kml') - Number(a === 'doc.kml'))
+    if (!kml) throw new Error('w archiwum KMZ nie ma pliku KML')
+    return importConvertedFile(name.replace(/\.kmz$/i, '.kml'), src, kml[1])
+  } catch (e) {
+    notify(`${name}: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    return null
+  }
+}
+
 /** Archiwum ZIP: każdy Shapefile (z plikami towarzyszącymi) i każdy GML w nim jako osobna warstwa. */
 async function importZip(name: string, src: GmlSource): Promise<GmlLayer | null> {
   let files: Map<string, Uint8Array>
   try {
-    files = await unzipBytes(await bytesOf(src), (n) => /\.(shp|dbf|prj|cpg|gml|dxf)$/i.test(n))
+    files = await unzipBytes(await bytesOf(src), (n) => /\.(shp|dbf|prj|cpg|gml|dxf|geojson|json|kml|gpx|csv)$/i.test(n))
   } catch (e) {
     notify(`${name}: ${e instanceof Error ? e.message : String(e)}`, 'error')
     return null
@@ -448,9 +477,12 @@ async function importZip(name: string, src: GmlSource): Promise<GmlLayer | null>
     } else if (e === 'gml') {
       any = true
       last = (await addLayer(short, { file: new Blob([b as BlobPart]) })) ?? last
+    } else if (CONVERTED.includes(e)) {
+      any = true
+      last = (await importConvertedFile(short, { file: new Blob([b as BlobPart]) }, b)) ?? last
     }
   }
-  if (!any) notify(`${name}: w archiwum nie ma plików .shp, .gml ani .dxf.`, 'error')
+  if (!any) notify(`${name}: w archiwum nie ma plików warstw (.shp, .gml, .dxf, .geojson, .kml, .gpx, .csv).`, 'error')
   return last
 }
 
@@ -466,7 +498,7 @@ export async function importDxf(name: string, src: GmlSource): Promise<GmlLayer 
     notify(`Nie udało się odczytać ${name}: ${e instanceof Error ? e.message : String(e)}`, 'error')
     return null
   }
-  return addConverted(name, () => dxf_to_gml(bytes, epsgOf(project.crs)), 'DXF, przyjęto układ projektu')
+  return addConverted(name, () => dxf_to_gml(bytes, epsgOf(project.crs)), 'DXF')
 }
 
 export async function addLayer(name: string, src: GmlSource): Promise<GmlLayer | null> {
