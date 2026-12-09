@@ -120,6 +120,18 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
   z próbkami (co któraś przy długim profilu). Sprawdzone w przeglądarce na profilu przez Wawel (793 m, 399 próbek,
   H wierzchołków zgodne z GDAL do interpolacji).
 
+## Eksport DXF
+
+- [ ] **[P]** Karta Projekt → grupa DXF → „Punkty”: plik otwiera się w AutoCAD/BricsCAD, QGIS i C-Geo; warstwy
+  PUNKTY, NUMERY, WYSOKOSCI, KODY; X rysunku to wschód, Y północ, Z wysokość; polskie litery w kodach poprawne
+  (Windows-1250). Wysokość opisów według „Opisy 1:…” (2 mm na papierze). Sprawdzone: GDAL (ogrinfo) czyta punkty,
+  opisy i polskie litery.
+- [ ] **[D]** Widok warstwy GML → „DXF” albo karta Projekt → „Warstwa GML”: każda klasa EGiB na osobnej warstwie,
+  działki i budynki jako zamknięte linie, opisy (numery działek) na warstwach `…_OPIS`, teksty kartograficzne
+  (`PrezentacjaGraficzna`) na warstwie OPISY z obrotem i wyrównaniem; ukryte klasy pominięte; układ projektu.
+  Sprawdzone: 1000 działek z WFS GUGiK w GDAL, przeliczenie PL-1992 → PL-2000 w przeglądarce. Do sprawdzenia
+  w AutoCAD: położenie i obrót tekstów kartograficznych na prawdziwym pliku z ośrodka.
+
 ## Znane braki (nie do weryfikacji, tylko informacja)
 
 - Adresy, ulice i place KIN (`wss/ext/KrajowaIntegracjaNumeracjiAdresowej`): serwer ma wyłączone WFS

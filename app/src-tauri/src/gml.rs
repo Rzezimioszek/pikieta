@@ -171,6 +171,26 @@ pub async fn gml_xml(id: String, state: State<'_, Docs>) -> Result<String, Strin
     state.with(&id, |d| Ok(d.to_xml())).await
 }
 
+/// Rysunek DXF warstwy (bajty w Windows-1250).
+#[tauri::command]
+pub async fn gml_dxf(
+    id: String,
+    epsg: u32,
+    text_height: f64,
+    hidden: Vec<String>,
+    state: State<'_, Docs>,
+) -> Result<Response, String> {
+    state
+        .with(&id, move |d| {
+            Ok(Response::new(d.to_dxf(
+                (epsg != 0).then_some(epsg),
+                text_height,
+                &hidden,
+            )))
+        })
+        .await
+}
+
 #[tauri::command]
 pub fn gml_close(id: String, state: State<'_, Docs>) {
     let doc = state.docs.lock().ok().and_then(|mut docs| docs.remove(&id));

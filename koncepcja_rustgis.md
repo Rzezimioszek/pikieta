@@ -124,6 +124,7 @@ Kolejność według wartości dla geodety i nakładu.
 
 - Cofanie (9): zrobione 09.12.2026.
 - Rastry wysokościowe (1): zrobione 09.12.2026, z profilem terenu.
+- DXF (2): eksport punktów i warstw GML zrobiony 09.12.2026; import do zrobienia.
 
 ## Proponowana kolejność
 

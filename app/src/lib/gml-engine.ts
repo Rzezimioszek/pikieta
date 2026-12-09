@@ -73,6 +73,8 @@ export interface GmlEngine {
   /** Zwraca nową etykietę obiektu. */
   setProperty(id: string, feature: number, key: string, value: string): Promise<string>
   xml(id: string): Promise<string>
+  /** Rysunek DXF warstwy (R12, Windows-1250) w układzie `epsg`, bez klas `hidden`. */
+  dxf(id: string, epsg: number, textHeight: number, hidden: string[]): Promise<ArrayBuffer>
   /** Tylko natywnie: zapis do pliku. */
   save(id: string, path: string): Promise<void>
   close(id: string): void
@@ -104,6 +106,7 @@ function workerEngine(): GmlEngine {
     properties: (id, f) => call('properties', id, f),
     setProperty: (id, f, k, v) => call('setProperty', id, f, k, v),
     xml: (id) => call('xml', id),
+    dxf: (id, epsg, textHeight, hidden) => call('dxf', id, epsg, textHeight, hidden),
     save: () => Promise.reject(new Error('zapis do ścieżki działa tylko w aplikacji desktopowej')),
     close: (id) => void call('close', id),
   }
@@ -133,6 +136,7 @@ function tauriEngine(): GmlEngine {
     properties: (id, feature) => json(invoke<string>('gml_properties', { id, feature })),
     setProperty: (id, feature, key, value) => invoke<string>('gml_set', { id, feature, key, value }),
     xml: (id) => invoke<string>('gml_xml', { id }),
+    dxf: (id, epsg, textHeight, hidden) => invoke<ArrayBuffer>('gml_dxf', { id, epsg, textHeight, hidden }),
     save: (id, path) => invoke<void>('gml_save', { id, path }),
     close: (id) => void invoke('gml_close', { id }),
   }

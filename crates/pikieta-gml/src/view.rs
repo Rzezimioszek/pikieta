@@ -158,6 +158,110 @@ impl GmlDocument {
         Value::Array(list).to_string()
     }
 
+    /// Rysunek DXF (R12) w układzie `target_epsg` (wschód, północ): każda klasa na osobnej warstwie
+    /// (wieloboki jako zamknięte linie, linie, punkty), etykiety obiektów na warstwie klasy z
+    /// przyrostkiem `_OPIS`, teksty kartograficzne (`PrezentacjaGraficzna`) na warstwie `OPISY` z
+    /// obrotem i wyrównaniem. Klasy z `hidden` są pomijane. `text_height` w metrach terenu.
+    pub fn to_dxf(&self, target_epsg: Option<u32>, text_height: f64, hidden: &[String]) -> Vec<u8> {
+        use pikieta_io::dxf::DxfWriter;
+        const COLORS: [i16; 12] = [1, 3, 5, 6, 4, 2, 30, 140, 200, 40, 90, 170];
+        let fallback = self.epsg();
+        let mut cache: HashMap<Option<u32>, Option<Reproject>> = HashMap::new();
+        let mut w = DxfWriter::new();
+        let mut layers: HashMap<&str, (String, String)> = HashMap::new();
+        let skip = |c: &str| c == "PrezentacjaGraficzna" || hidden.iter().any(|h| h == c);
+        let described: std::collections::HashSet<usize> =
+            self.carto_texts().iter().filter_map(|t| t.target).collect();
+        for (i, f) in self.features.iter().enumerate() {
+            let Some(g) = &f.geometry else { continue };
+            if skip(&f.class) {
+                continue;
+            }
+            let src = f.srs.as_deref().and_then(epsg_from_srs).or(fallback);
+            let re = cache
+                .entry(src)
+                .or_insert_with(|| Reproject::new(src, target_epsg))
+                .as_ref();
+            // Kolejność osi pliku (północ, wschód) na kolejność rysunku (wschód, północ).
+            let en = |p: P| {
+                let [n, e] = re.map_or(p, |r| r.apply(p));
+                [e, n, 0.0]
+            };
+            let n = layers.len();
+            let (layer, label_layer) = layers
+                .entry(f.class.as_str())
+                .or_insert_with(|| {
+                    let color = COLORS[n % COLORS.len()];
+                    let base: String = f.class.chars().take(26).collect();
+                    (
+                        w.layer(&f.class, color),
+                        w.layer(&format!("{base}_OPIS"), color),
+                    )
+                })
+                .clone();
+            let mut parts = vec![g];
+            let mut flat: Vec<&Geometry> = Vec::new();
+            while let Some(x) = parts.pop() {
+                match x {
+                    Geometry::Multi(m) => parts.extend(m.iter()),
+                    other => flat.push(other),
+                }
+            }
+            for part in flat.into_iter().rev() {
+                match part {
+                    Geometry::Point(p) => w.point(&layer, en(*p)[0], en(*p)[1], 0.0),
+                    Geometry::Line(l) => {
+                        w.polyline(&layer, &l.iter().map(|&p| en(p)).collect::<Vec<_>>(), false)
+                    }
+                    Geometry::Polygon(rings) => {
+                        for r in rings {
+                            // Zamknięcie pierścienia (ostatni = pierwszy) zapisuje flaga, nie wierzchołek.
+                            let mut pts: Vec<[f64; 3]> = r.iter().map(|&p| en(p)).collect();
+                            if pts.len() > 1 && pts.first() == pts.last() {
+                                pts.pop();
+                            }
+                            w.polyline(&layer, &pts, true);
+                        }
+                    }
+                    Geometry::Multi(_) => {}
+                }
+            }
+            // Etykieta (np. numer działki) w środku wierzchołków, gdy plik nie ma dla obiektu tekstu.
+            if !f.label.is_empty() && !described.contains(&i) {
+                let v = g
+                    .rings()
+                    .first()
+                    .map(|r| r.to_vec())
+                    .unwrap_or_else(|| g.vertices());
+                if !v.is_empty() {
+                    let c = v.iter().fold([0.0, 0.0], |a, p| [a[0] + p[0], a[1] + p[1]]);
+                    let at = en([c[0] / v.len() as f64, c[1] / v.len() as f64]);
+                    w.text_just(&label_layer, at, text_height, 0.0, &f.label, 5);
+                }
+            }
+        }
+        let texts = self.carto_texts();
+        if !texts.is_empty() {
+            let layer = w.layer("OPISY", 7);
+            for t in texts {
+                let src = t.srs.as_deref().and_then(epsg_from_srs).or(fallback);
+                let re = cache
+                    .entry(src)
+                    .or_insert_with(|| Reproject::new(src, target_epsg));
+                let [n, e] = re.as_ref().map_or(t.at, |r| r.apply(t.at));
+                w.text_just(
+                    &layer,
+                    [e, n, 0.0],
+                    text_height,
+                    t.angle.to_degrees(),
+                    &t.text,
+                    t.justification,
+                );
+            }
+        }
+        w.finish()
+    }
+
     /// Najczęstszy kod EPSG geometrii.
     pub fn epsg(&self) -> Option<u32> {
         self.srs().as_deref().and_then(epsg_from_srs)

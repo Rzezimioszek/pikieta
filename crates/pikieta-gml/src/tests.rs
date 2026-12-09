@@ -527,3 +527,22 @@ fn gugik_names_and_index_sheets_are_labelled() {
     assert_eq!(d.features[0].label, "Kraków");
     assert_eq!(d.features[1].label, "M-34-64-D-a-2-3");
 }
+
+#[test]
+fn egib_exports_to_dxf_with_class_layers() {
+    let d = GmlDocument::parse(EGIB).unwrap();
+    let bytes = d.to_dxf(None, 1.0, &["EGB_PunktGraniczny".to_string()]);
+    let dxf: String = bytes
+        .iter()
+        .map(|&b| pikieta_core::cp1250::decode(b))
+        .collect();
+    assert!(dxf.contains("  2\nEGB_DZIALKAEWIDENCYJNA\n"));
+    assert!(dxf.contains("  2\nEGB_DZIALKAEWIDENCYJNA_OPIS\n"));
+    // Klasa ukryta nie trafia do rysunku.
+    assert!(!dxf.contains("EGB_PUNKTGRANICZNY"));
+    // Działki jako zamknięte linie, numery na środku (wyrównanie 5: poziomo 1, pionowo 2).
+    assert!(dxf.contains("  0\nPOLYLINE\n  8\nEGB_DZIALKAEWIDENCYJNA\n"));
+    assert!(dxf.contains(" 72\n1\n"));
+    assert!(dxf.contains(" 73\n2\n"));
+    assert!(dxf.ends_with("  0\nEOF\n"));
+}

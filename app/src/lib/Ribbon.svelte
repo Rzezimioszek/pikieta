@@ -3,7 +3,9 @@
   import Icon from './Icon.svelte'
   import { CALC_GROUPS, CALCS } from './calcs'
   import {
+    dxfTextHeight,
     exportPoints,
+    exportPointsDxf,
     exportReport,
     importPoints,
     openProjectFile,
@@ -11,7 +13,7 @@
     projectFile,
     saveProjectFile,
   } from './files.svelte'
-  import { exportPointsGml, gml, importGml, replaceLayers } from './gml.svelte'
+  import { exportLayerDxf, exportPointsGml, gml, importGml, replaceLayers } from './gml.svelte'
   import type { IconName } from './icons'
   import { catalog } from './layers.svelte'
   import { nativeHttp, netLog } from './net.svelte'
@@ -47,6 +49,11 @@
   let { crsLabel, onzoom, onchangecrs }: Props = $props()
 
   const recent = $derived(recentTypes(4))
+  /** Warstwa GML do DXF: otwarta w panelu, a gdy jest jedna, ta jedna. */
+  const dxfLayer = $derived(
+    gml.layers.find((l) => ui.active?.kind === 'gml' && ui.active.id === l.id && !l.released) ??
+      (gml.layers.filter((l) => !l.released).length === 1 ? gml.layers.find((l) => !l.released) : undefined),
+  )
 
   /** Układ wybrany na liście, czekający na decyzję, co zrobić z punktami. */
   let pendingCrs = $state<string | null>(null)
@@ -215,6 +222,27 @@
             })}
           </div>
           <span class="cap">GML</span>
+        </div>
+        <div class="group">
+          <div class="btns">
+            {@render big('download', 'Punkty', exportPointsDxf, {
+              title: 'Punkty projektu jako DXF: znak, numer, wysokość i kod na osobnych warstwach (AutoCAD, QGIS, C-Geo)',
+              disabled: project.points.length === 0,
+            })}
+            {@render big('download', 'Warstwa GML', () => dxfLayer && exportLayerDxf(dxfLayer, dxfTextHeight(), ui.dxfScale || 500), {
+              title: dxfLayer
+                ? `Warstwa ${dxfLayer.name} jako DXF (klasy na osobnych warstwach)`
+                : 'Otwórz warstwę GML (panel Warstwy), żeby zapisać ją jako DXF',
+              disabled: !dxfLayer,
+            })}
+            <label class="stack">
+              <span>Opisy</span>
+              <select bind:value={ui.dxfScale} aria-label="Skala opisów w DXF" title="Wysokość tekstu 2 mm na papierze w tej skali">
+                {#each [250, 500, 1000, 2000, 5000] as s (s)}<option value={s}>1:{s}</option>{/each}
+              </select>
+            </label>
+          </div>
+          <span class="cap">DXF</span>
         </div>
         <div class="group">
           <div class="btns">

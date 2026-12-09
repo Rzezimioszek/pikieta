@@ -22,6 +22,7 @@ pub fn run() {
             gml::gml_save,
             gml::gml_xml,
             gml::gml_close,
+            gml::gml_dxf,
             raster::raster_read,
         ])
         .setup(|app| {

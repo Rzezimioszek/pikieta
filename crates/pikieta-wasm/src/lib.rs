@@ -282,6 +282,15 @@ impl GmlDoc {
         self.0.texts_json((target_epsg != 0).then_some(target_epsg))
     }
 
+    /// Rysunek DXF (R12, Windows-1250) w układzie `target_epsg`; klasy z `hidden` pominięte.
+    pub fn to_dxf(&self, target_epsg: u32, text_height: f64, hidden: Vec<String>) -> Vec<u8> {
+        self.0.to_dxf(
+            (target_epsg != 0).then_some(target_epsg),
+            text_height,
+            &hidden,
+        )
+    }
+
     pub fn class_table_json(&self, class: &str) -> String {
         self.0.class_table_json(class)
     }
@@ -775,4 +784,37 @@ impl Raster {
     pub fn hillshade(&self, max_side: usize) -> Vec<u8> {
         self.grid.hillshade(max_side)
     }
+}
+
+/// Punkty jako DXF (R12, Windows-1250): `coords` to trójki `[x, y, h]`, brak wysokości to `NaN`.
+#[wasm_bindgen]
+pub fn points_dxf(
+    ids: Vec<String>,
+    coords: &[f64],
+    codes: Vec<String>,
+    text_height: f64,
+    heights: bool,
+    with_codes: bool,
+) -> Vec<u8> {
+    let points: Vec<PointRecord> = ids
+        .into_iter()
+        .zip(coords.as_chunks::<3>().0)
+        .zip(codes)
+        .map(|((id, c), code)| PointRecord {
+            id,
+            x: c[0],
+            y: c[1],
+            h: (!c[2].is_nan()).then_some(c[2]),
+            code,
+        })
+        .collect();
+    pikieta_io::dxf::points_to_dxf(
+        &points,
+        &pikieta_io::dxf::PointsDxf {
+            text_height,
+            heights,
+            codes: with_codes,
+            h_decimals: 2,
+        },
+    )
 }

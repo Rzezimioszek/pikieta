@@ -2,7 +2,7 @@
 // Chromium, a w pozostałych przeglądarkach zwykłe pobieranie i wybór pliku.
 import { decodeText } from './textdecode'
 import { isTauri } from '@tauri-apps/api/core'
-import { parsePoints, renderReport, writePoints, type Pt } from './core'
+import { parsePoints, pointsDxf, renderReport, writePoints, type Pt } from './core'
 import { layersForProject, replaceLayers } from './gml.svelte'
 import {
   addPoints,
@@ -175,6 +175,25 @@ export async function exportPoints() {
   if (project.points.length === 0) return notify('Brak punktów do eksportu.', 'error')
   const name = await saveText('punkty.txt', writePoints(project.points, ui.yx, project.precision.coord), TXT)
   if (name) notify(`Zapisano ${project.points.length} pkt do ${name}.`)
+}
+
+// --- DXF ---
+
+export const DXF: FileType = { name: 'Rysunek DXF', extensions: ['dxf'], mime: 'application/dxf' }
+
+/** Wysokość opisów w metrach terenu dla skali opisów (2 mm na papierze). */
+export const dxfTextHeight = () => (ui.dxfScale || 500) / 500
+
+export async function exportPointsDxf() {
+  if (project.points.length === 0) return notify('Brak punktów do eksportu.', 'error')
+  const withH = project.points.some((p) => p.h !== null)
+  const withCodes = project.points.some((p) => p.code.trim() !== '')
+  const bytes = pointsDxf(project.points, dxfTextHeight(), withH, withCodes)
+  const saved = await saveBytes('punkty.dxf', bytes, DXF)
+  if (saved) {
+    const layers = ['PUNKTY', 'NUMERY', ...(withH ? ['WYSOKOSCI'] : []), ...(withCodes ? ['KODY'] : [])]
+    notify(`Zapisano ${project.points.length} pkt do ${saved.split(/[\\/]/).pop()} (warstwy ${layers.join(', ')}; opisy dla skali 1:${ui.dxfScale || 500}).`)
+  }
 }
 
 // --- Raport ---

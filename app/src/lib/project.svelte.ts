@@ -103,6 +103,8 @@ interface Ui {
   tableTab: string
   /** Rastry z plików na dysku (desktop), wczytywane przy starcie. */
   rasters: SavedRaster[]
+  /** Skala opisów w eksporcie DXF (mianownik): wysokość tekstu 2 mm na papierze. */
+  dxfScale: number
 }
 
 const PROJECT_KEY = 'pikieta.project.v1'
@@ -296,6 +298,7 @@ const UI_DEFAULTS: Ui = {
   addByClick: false,
   tableTab: 'points',
   rasters: [],
+  dxfScale: 500,
 }
 const savedUi = read<Ui & { overlays?: unknown }>(UI_KEY)
 // Starsza wersja zapisywała same identyfikatory włączonych nakładek.

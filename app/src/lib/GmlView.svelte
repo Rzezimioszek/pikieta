@@ -9,6 +9,7 @@
     className,
     discardEdits,
     exportGml,
+    exportLayerDxf,
     featureKey,
     gmlSelection,
     persistLayer,
@@ -21,7 +22,8 @@
     type GmlLayer,
   } from './gml.svelte'
   import { CRS_LIST } from './map'
-  import { project } from './project.svelte'
+  import { project, ui } from './project.svelte'
+  import { dxfTextHeight } from './files.svelte'
 
   interface Props {
     layer: GmlLayer
@@ -101,6 +103,12 @@
     <div class="actions start">
       <div class="group">
         <button class="primary" onclick={() => exportGml(layer)}><Icon name="download" /> Eksportuj GML</button>
+        <button
+          onclick={() => exportLayerDxf(layer, dxfTextHeight(), ui.dxfScale || 500)}
+          title={`Rysunek DXF w układzie projektu: każda klasa na osobnej warstwie, opisy dla skali 1:${ui.dxfScale || 500} (zmienisz na karcie Projekt); bez ukrytych klas`}
+        >
+          <Icon name="download" /> DXF
+        </button>
         <button onclick={() => onzoom({ layer: layer.id })}><Icon name="fit" /> Pokaż</button>
         {#if hasBoundary}
           <button onclick={() => boundaryPointsToProject(layer)} title="Dodaj punkty graniczne do punktów projektu">

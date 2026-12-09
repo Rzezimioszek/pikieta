@@ -5,7 +5,7 @@ import { epsgOf, type Pt, type XY } from './core'
 import { engine, type CartoText, type GmlIndex, type GmlIssue, type GmlSource } from './gml-engine'
 import { decode, parts, vertices, type Decoded } from './gmlbuf'
 import { decodeText } from './textdecode'
-import { saveText, type FileType } from './files.svelte'
+import { saveBytes, saveText, type FileType } from './files.svelte'
 import { note, perfLog } from './perf'
 import { record } from './history.svelte'
 import { addPoints, findPoint, notify, project, ui } from './project.svelte'
@@ -710,4 +710,20 @@ export async function exportPointsGml() {
   )
   const name = await saveText('punkty.gml', text, GML)
   if (name) notify(`Zapisano ${project.points.length} pkt do ${name}.`)
+}
+
+/** Warstwa GML jako rysunek DXF w układzie projektu (bez ukrytych klas). */
+export async function exportLayerDxf(layer: GmlLayer, textHeight: number, scale: number) {
+  if (layer.released || layer.status !== 'ready') return notify('Warstwa nie jest wczytana do pamięci.', 'error')
+  try {
+    const buf = await engine.dxf(layer.doc, epsgOf(project.crs), textHeight, layer.hidden)
+    const name = layer.name.replace(/\.(gml|xml)$/i, '') + '.dxf'
+    const saved = await saveBytes(name, new Uint8Array(buf), { name: 'Rysunek DXF', extensions: ['dxf'], mime: 'application/dxf' })
+    if (saved) {
+      const hidden = layer.hidden.length ? `; pominięte ukryte klasy: ${layer.hidden.length}` : ''
+      notify(`Zapisano ${layer.name} do ${saved.split(/[\\/]/).pop()} (klasy na osobnych warstwach, opisy dla skali 1:${scale}${hidden}).`)
+    }
+  } catch (e) {
+    notify(`Nie udało się zapisać DXF: ${e instanceof Error ? e.message : String(e)}`, 'error')
+  }
 }

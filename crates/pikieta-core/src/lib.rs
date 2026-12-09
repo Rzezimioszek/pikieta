@@ -2,6 +2,8 @@
 //!
 //! Konwencja osi jest geodezyjna: `x` rośnie na północ, `y` na wschód.
 
+pub mod cp1250;
+
 use std::f64::consts::PI;
 
 mod format;

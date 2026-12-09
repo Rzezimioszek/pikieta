@@ -4,6 +4,8 @@
 //! Pola mogą być rozdzielone spacjami, tabulatorami, średnikami albo (gdy nie ma
 //! innych separatorów) przecinkami. Liczby mogą mieć kropkę albo przecinek dziesiętny.
 
+pub mod dxf;
+
 use pikieta_core::round_half_even;
 
 /// Punkt z wykazu współrzędnych. `x` to północ, `y` to wschód.

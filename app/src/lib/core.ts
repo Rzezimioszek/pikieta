@@ -263,6 +263,18 @@ export function writePoints(points: Pt[], yx: boolean, decimals: number): string
   )
 }
 
+/** Punkty jako DXF (R12, Windows-1250): znak, numer, wysokość i kod na osobnych warstwach. */
+export function pointsDxf(points: Pt[], textHeight: number, heights: boolean, codes: boolean): Uint8Array {
+  return w.points_dxf(
+    points.map((p) => p.id),
+    points.flatMap((p) => [p.x, p.y, p.h ?? NaN]),
+    points.map((p) => p.code),
+    textHeight,
+    heights,
+    codes,
+  )
+}
+
 /** Transformacja płaska z punktów dostosowania i przeliczenie punktów (Helmert albo afiniczna). */
 export function planeTransform(kind: 'helmert' | 'affine', from: XY[], to: XY[], points: XY[], hausbrandt: boolean) {
   const r = w.plane_transform(kind === 'helmert' ? 0 : 1, flat(from), flat(to), flat(points), hausbrandt)

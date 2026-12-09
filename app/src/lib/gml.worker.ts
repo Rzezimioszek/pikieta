@@ -52,6 +52,7 @@ const ops: Record<string, (...args: never[]) => unknown> = {
   properties: (id: string, feature: number) => JSON.parse(doc(id).properties_json(feature)),
   setProperty: (id: string, feature: number, key: string, value: string) => doc(id).set_property(feature, key, value),
   xml: (id: string) => doc(id).to_xml(),
+  dxf: (id: string, epsg: number, textHeight: number, hidden: string[]) => doc(id).to_dxf(epsg, textHeight, hidden).buffer,
   close(id: string) {
     docs.get(id)?.free()
     docs.delete(id)
