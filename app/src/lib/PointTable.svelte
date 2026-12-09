@@ -17,6 +17,7 @@
   } from './project.svelte'
   import type { Column } from './table'
   import { currentPortal, openPointInPortal } from './portals.svelte'
+  import { heightAt, rasters } from './raster.svelte'
 
   interface Props {
     onzoom: (points: Pt[]) => void
@@ -106,6 +107,31 @@
 
   const selectedPoints = () => project.points.filter((p) => selection.has(p.id))
 
+  /** Wysokość H z rastra wysokościowego dla zaznaczonych punktów (bez zaznaczenia: dla wszystkich). */
+  function heightsFromRaster() {
+    const list = selection.size ? selectedPoints() : project.points
+    let set = 0
+    let missing = 0
+    let source = ''
+    for (const p of list) {
+      const r = heightAt(p.y, p.x, project.crs)
+      if (!r) {
+        missing++
+        continue
+      }
+      p.h = Math.round(r.h * 100) / 100
+      source = r.layer.name
+      set++
+    }
+    if (set) pointsChanged()
+    notify(
+      set
+        ? `Wysokość z ${source}: ${set} pkt${missing ? `; ${missing} poza rastrem (bez zmian)` : ''}. Cofniesz Ctrl+Z.`
+        : 'Żaden punkt nie leży na wczytanym rastrze wysokościowym.',
+      set ? 'info' : 'error',
+    )
+  }
+
   function showInPortal() {
     const p = selectedPoints()[0]
     if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return notify('Zaznaczony punkt nie ma współrzędnych.', 'error')
@@ -166,6 +192,16 @@
         onclick={() => onzoom(selectedPoints())}
       >
         <Icon name="fit" />
+      </button>
+      <button
+        class="ib"
+        title={rasters.layers.length
+          ? `Wysokość H z rastra wysokościowego (${selection.size ? 'zaznaczone punkty' : 'wszystkie punkty'})`
+          : 'Wysokość H z NMT: najpierw wczytaj raster (panel Warstwy albo Pobierz dane GUGiK)'}
+        disabled={!rasters.layers.length || !project.points.length}
+        onclick={heightsFromRaster}
+      >
+        <Icon name="mountain" />
       </button>
       <button
         class="ib"

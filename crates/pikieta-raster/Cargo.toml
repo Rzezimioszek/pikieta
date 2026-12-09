@@ -1,0 +1,9 @@
+[package]
+name = "pikieta-raster"
+description = "Rastry wysokościowe: GeoTIFF i siatka ASCII, wysokość w punkcie, profil, cieniowanie rzeźby."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+tiff = { version = "0.11", default-features = false, features = ["deflate", "lzw"] }

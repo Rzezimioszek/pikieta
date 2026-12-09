@@ -101,6 +101,21 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
   mapie. Po usunięciu albo zwolnieniu warstwy cofnięcie kończy się komunikatem. Sprawdzone skryptem
   w przeglądarce (punkty, obliczenia, atrybut działki, opis na mapie, komunikat po usunięciu warstwy).
 
+## Rastry wysokościowe (NMT)
+
+- [ ] **[D]** „Pobierz dane GUGiK” → NMT 1 m KRON86 (GeoTIFF) albo EVRF2007 (siatka ASCII) dla obrębu: po zapisie
+  raster jest od razu na mapie (cieniowanie z kolorem wysokości), w panelu Warstwy w paśmie „Rastry wysokościowe”.
+- [ ] **[D]** Po ponownym uruchomieniu aplikacji raster z pliku wraca (ścieżka w ustawieniach, odczyt poleceniem
+  `raster_read`); po usunięciu pliku komunikat i wpis znika z listy.
+- [ ] **[P]** Panel Warstwy → „Wczytaj NMT z pliku” (GeoTIFF float, siatka ASCII); obraz RGB z GUGiK odrzucony
+  z wyjaśnieniem; dla siatki ASCII wybór układu (PL-1992 domyślnie, PL-2000 strefy) przesuwa raster.
+- [ ] **[P]** Wysokość pod kursorem (H w pasku współrzędnych), zgodna z QGIS w tym samym miejscu.
+- [ ] **[P]** Tabela punktów → przycisk z górą: H z NMT dla zaznaczonych (bez zaznaczenia dla wszystkich), punkty
+  poza rastrem bez zmian, Ctrl+Z cofa. Sprawdzone w przeglądarce: Kraków 1500 × 1000 komórek wczytany w 0,4 s,
+  H = 203,96 m jak w GDAL, cieniowanie widoczne (wały Wisły, Wawel).
+- [ ] **[P]** Krycie, kolejność, „Przybliż do rastra”, usuwanie; raster w PL-1992 na mapie w PL-2000 (lekko obrócony).
+- [ ] **[D]** WCS z adresu: zapisany GeoTIFF albo ASC też wczytuje się na mapę.
+
 ## Znane braki (nie do weryfikacji, tylko informacja)
 
 - Adresy, ulice i place KIN (`wss/ext/KrajowaIntegracjaNumeracjiAdresowej`): serwer ma wyłączone WFS

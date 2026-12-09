@@ -3,6 +3,8 @@
   import { addLayer, gmlSelection } from './gml.svelte'
   import { saveBytes, saveText, type FileType } from './files.svelte'
   import { cellCount, extensionOf, fetchCoverage } from './wcs'
+  import { addRaster } from './raster.svelte'
+  import { isTauri } from '@tauri-apps/api/core'
   import {
     bboxArea,
     currentViewBbox,
@@ -49,6 +51,10 @@
     gugik.progress = `Pobrano ${(data.length / 1e6).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} MB. Wybierz, gdzie zapisać plik…`
     const saved = await saveBytes(`${ds.id}_${where}.${ext2}`, data, type)
     gugik.progress = saved ? `Zapisano ${saved.split(/[\\/]/).pop()} (układ PL-1992, EPSG:2180).` : 'Nie zapisano pliku.'
+    // Na mapę od razu (cieniowanie, wysokości punktów); w desktopie z plikiem, który wróci po ponownym uruchomieniu.
+    if (saved && addRaster(saved.split(/[\\/]/).pop() ?? saved, data, 'EPSG:2180', isTauri() ? saved : undefined)) {
+      gugik.progress += ' Wczytano jako raster wysokościowy (panel Warstwy).'
+    }
   }
 
   /** GetCoverage z osiami x (wschód) i y (północ) w EPSG:2180, jak w usługach GUGiK. */

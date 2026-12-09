@@ -2,6 +2,8 @@
   // Usługa WCS: wybór pokrycia i formatu, wycinek z widoku mapy albo prostokąta, zapis pliku rastrowego.
   import Icon from './Icon.svelte'
   import { saveBytes, type FileType } from './files.svelte'
+  import { addRaster } from './raster.svelte'
+  import { isTauri } from '@tauri-apps/api/core'
   import { bboxArea, bboxExtent, currentView, currentViewBbox, gugik } from './gugik.svelte'
   import { showNetLog } from './project.svelte'
   import {
@@ -92,6 +94,10 @@
       status = `Pobrano ${(data.length / 1e6).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} MB. Wybierz, gdzie zapisać plik…`
       const saved = await saveBytes(`${coverage.replace(/[^\w.-]+/g, '_')}.${ext}`, data, type)
       status = saved ? `Zapisano ${saved.split(/[\\/]/).pop()} (${info.crs}).` : 'Nie zapisano pliku.'
+      // GeoTIFF i siatka ASCII z jednym kanałem trafiają też na mapę jako raster wysokościowy.
+      if (saved && (ext === 'tif' || ext === 'asc') && addRaster(saved.split(/[\\/]/).pop() ?? saved, data, info.crs, isTauri() ? saved : undefined, true)) {
+        status += ' Wczytano na mapę (panel Warstwy).'
+      }
     } catch (e) {
       status = ''
       error = ctrl?.signal.aborted ? 'Anulowano.' : e instanceof Error ? e.message : String(e)

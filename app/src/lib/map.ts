@@ -10,6 +10,7 @@ import ImageLayer from 'ol/layer/Image'
 import VectorLayer from 'ol/layer/Vector'
 import { transform, transformExtent } from 'ol/proj'
 import { register } from 'ol/proj/proj4'
+import ImageSource from 'ol/source/Image'
 import ImageWMS from 'ol/source/ImageWMS'
 import VectorSource from 'ol/source/Vector'
 import { Circle, Fill, Stroke, Style, Text } from 'ol/style'
@@ -110,11 +111,23 @@ export interface MapHandle {
   setRectTool(onDone: ((extent: number[], crs: string) => void) | null): void
   /** Pokazuje obszar (zasięg w układzie `crs`, oś wschód, północ) albo go chowa. */
   showArea(extent: number[] | null, crs: string): void
+  /** Rastry wysokościowe (obraz cieniowania) od spodu; leżą nad podkładem, pod nakładkami. */
+  setRasters(list: RasterSpec[]): void
   /** Zasięg widoku `[minE, minN, maxE, maxN]` i układ mapy. */
   viewExtent(): { extent: number[]; crs: string }
   identify(p: GeoPoint, onItem: (item: IdentifyItem) => void): number
   clearIdentify(): void
   destroy(): void
+}
+
+export interface RasterSpec {
+  id: string
+  canvas: HTMLCanvasElement
+  /** `[zachód, południe, wschód, północ]` w układzie `crs`. */
+  extent: number[]
+  crs: string
+  visible: boolean
+  opacity: number
 }
 
 interface Callbacks {
@@ -282,6 +295,7 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
     }),
   })
   let rectTool: PointerInteraction | null = null
+  const rasterLayers = new globalThis.Map<string, { layer: ImageLayer<ImageSource>; canvas: HTMLCanvasElement; crs: string }>()
 
   const map = new Map({
     target,
@@ -444,6 +458,35 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
       const ext = crs === crsNow() ? extent : transformExtent(extent, crs, crsNow())
       if (!ext.every(Number.isFinite)) return
       view.fit(ext, { padding: [40, 40, 40, 40], maxZoom: view.getZoomForResolution(0.25), duration: 300 })
+    },
+    setRasters(list) {
+      const ids = new Set(list.map((r) => r.id))
+      for (const [id, r] of rasterLayers) {
+        if (!ids.has(id)) {
+          map.removeLayer(r.layer)
+          rasterLayers.delete(id)
+        }
+      }
+      list.forEach((r, i) => {
+        let have = rasterLayers.get(r.id)
+        if (have && (have.canvas !== r.canvas || have.crs !== r.crs)) {
+          map.removeLayer(have.layer)
+          have = undefined
+        }
+        if (!have) {
+          // Obraz w układzie rastra; OpenLayers przelicza go do układu mapy.
+          const source = new ImageSource({
+            projection: r.crs,
+            loader: () => ({ image: r.canvas, extent: r.extent }),
+          })
+          have = { layer: new ImageLayer({ source }), canvas: r.canvas, crs: r.crs }
+          rasterLayers.set(r.id, have)
+          map.addLayer(have.layer)
+        }
+        have.layer.setZIndex(0.2 + (0.6 * i) / Math.max(1, list.length))
+        have.layer.setVisible(r.visible)
+        have.layer.setOpacity(r.opacity)
+      })
     },
     viewExtent() {
       return { extent: map.getView().calculateExtent(map.getSize()), crs: crsNow() }

@@ -24,9 +24,11 @@
     statusText,
     whyUnavailable,
     zoomToService,
+    fitTo,
   } from './layers.svelte'
   import { notify, project, showNetLog, ui } from './project.svelte'
-  import type { WmsService } from './services'
+  import { crsName, KNOWN_CRS, type WmsService } from './services'
+  import { importRaster, moveRaster, persistRaster, rasters, removeRaster, type RasterLayer } from './raster.svelte'
   import { netLog } from './net.svelte'
   import { grouped, KIND_LABEL } from './services'
 
@@ -43,6 +45,12 @@
     ui.active = { kind: 'gml', id: l.id }
     ui.tableTab = l.id
   }
+
+  const rastersTop = $derived([...rasters.layers].reverse())
+  const rasterSub = (l: RasterLayer) =>
+    `${l.size[0]} × ${l.size[1]} · komórka ${String(l.cell).replace('.', ',')} m${l.range.length ? ` · H ${l.range[0].toFixed(1)}–${l.range[1].toFixed(1)} m` : ''}`
+  /** Siatka ASCII nie zapisuje układu: można go poprawić (GeoTIFF ma własny). */
+  const PLANAR = KNOWN_CRS.filter((c) => c !== 'EPSG:4326' && c !== 'EPSG:3857')
 
   /** Usługa, dla której właśnie ustalamy zasięg (opis usługi). */
   let zooming = $state('')
@@ -212,6 +220,56 @@
         <button class="add" onclick={() => (catalog.tab = 'catalog')} aria-haspopup="dialog"><Icon name="plus" size={15} /> Dodaj z katalogu</button>
         <button class="add" onclick={() => (catalog.tab = 'url')} aria-haspopup="dialog"><Icon name="globe" size={15} /> Dodaj usługę z adresu</button>
       </div>
+    </section>
+
+    <section aria-labelledby="band-raster">
+      <h3 id="band-raster">Rastry wysokościowe</h3>
+      {#if rastersTop.length}
+        <ul>
+          {#each rastersTop as l, i (l.id)}
+            <li class="over">
+              <input
+                type="checkbox"
+                aria-label={`Widoczny: ${l.name}`}
+                bind:checked={l.visible}
+                onchange={persistRaster}
+              />
+              <div class="txt">
+                <span class="name">{l.name}</span>
+                <span class="sub">{rasterSub(l)}</span>
+                <label class="sub crs">
+                  Układ
+                  <select bind:value={l.crs} onchange={persistRaster} aria-label={`Układ: ${l.name}`}>
+                    {#each PLANAR as c (c)}<option value={c}>{crsName(c)}</option>{/each}
+                  </select>
+                </label>
+              </div>
+              <span class="tools">
+                <button class="ib" title="Przybliż do rastra" aria-label={`Przybliż do: ${l.name}`} onclick={() => fitTo(l.extent, l.crs)}>
+                  <Icon name="fit" size={15} />
+                </button>
+                <button class="ib" title="Wyżej" aria-label={`Wyżej: ${l.name}`} disabled={i === 0} onclick={() => moveRaster(l, 1)}>
+                  <Icon name="chevronUp" size={15} />
+                </button>
+                <button class="ib" title="Niżej" aria-label={`Niżej: ${l.name}`} disabled={i === rastersTop.length - 1} onclick={() => moveRaster(l, -1)}>
+                  <Icon name="chevronDown" size={15} />
+                </button>
+                <button class="ib" title="Usuń z mapy" aria-label={`Usuń z mapy: ${l.name}`} onclick={() => removeRaster(l)}>
+                  <Icon name="x" size={15} />
+                </button>
+              </span>
+              <label class="opacity">
+                <span>Krycie</span>
+                <input type="range" min="0.1" max="1" step="0.05" bind:value={l.opacity} onchange={persistRaster} aria-label={`Krycie: ${l.name}`} />
+                <output>{Math.round(l.opacity * 100)}%</output>
+              </label>
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <p class="empty">Brak. NMT pobierzesz w „Pobierz dane GUGiK” albo wczytasz z pliku (GeoTIFF, siatka ASCII).</p>
+      {/if}
+      <button class="add" onclick={importRaster}><Icon name="upload" size={15} /> Wczytaj NMT z pliku</button>
     </section>
 
     <section aria-labelledby="band-base">
@@ -391,6 +449,16 @@
     width: 3.2em;
     text-align: right;
     font-variant-numeric: tabular-nums;
+  }
+  .crs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .crs select {
+    width: auto;
+    padding: 1px 4px;
+    font-size: 0.76rem;
   }
   .empty {
     margin: 0;

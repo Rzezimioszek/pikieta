@@ -697,3 +697,82 @@ pub fn divide_parcel(
 pub fn distribute_area(total: f64, parts: &[f64], unit: f64) -> Result<Vec<f64>, JsError> {
     pikieta_calc::distribute_area(total, parts, unit).map_err(|e| JsError::new(&e))
 }
+
+// --- Rastry wysokościowe (NMT) ---
+
+/// Raster wysokościowy wczytany z GeoTIFF albo siatki ASCII; współrzędne wschód, północ.
+#[wasm_bindgen]
+pub struct Raster {
+    grid: pikieta_raster::Grid,
+}
+
+#[wasm_bindgen]
+impl Raster {
+    /// Czyta raster; `epsg` (0 = brak) to układ przyjęty, gdy plik go nie podaje.
+    #[wasm_bindgen(constructor)]
+    pub fn new(bytes: &[u8], epsg: u32) -> Result<Raster, JsError> {
+        let grid = pikieta_raster::read(bytes, (epsg != 0).then_some(epsg))
+            .map_err(|e| JsError::new(&e.0))?;
+        Ok(Raster { grid })
+    }
+
+    pub fn width(&self) -> usize {
+        self.grid.width
+    }
+
+    pub fn height(&self) -> usize {
+        self.grid.height
+    }
+
+    /// Układ z pliku albo przyjęty; 0, gdy nieznany.
+    pub fn epsg(&self) -> u32 {
+        self.grid.epsg.unwrap_or(0)
+    }
+
+    pub fn cell(&self) -> f64 {
+        self.grid.dx.min(self.grid.dy)
+    }
+
+    /// `[zachód, południe, wschód, północ]`.
+    pub fn extent(&self) -> Vec<f64> {
+        self.grid.extent().to_vec()
+    }
+
+    /// `[min, max]` albo pusta tablica, gdy raster nie ma danych.
+    pub fn range(&self) -> Vec<f64> {
+        self.grid
+            .min_max()
+            .map(|(a, b)| vec![a as f64, b as f64])
+            .unwrap_or_default()
+    }
+
+    /// Wysokości dla par (wschód, północ); `NaN` poza rastrem.
+    pub fn sample(&self, coords: &[f64]) -> Vec<f64> {
+        coords
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|&[e, n]| self.grid.sample(e, n))
+            .collect()
+    }
+
+    /// Profil: (odległość, wysokość) na przemian.
+    pub fn profile(&self, ea: f64, na: f64, eb: f64, nb: f64, step: f64) -> Vec<f64> {
+        self.grid
+            .profile([ea, na], [eb, nb], step)
+            .into_iter()
+            .flat_map(|(d, h)| [d, h])
+            .collect()
+    }
+
+    /// Wymiary obrazu cieniowania `[szerokość, wysokość]` dla najdłuższego boku `max_side`.
+    pub fn shade_size(&self, max_side: usize) -> Vec<usize> {
+        let (w, h, _) = self.grid.shade_size(max_side);
+        vec![w, h]
+    }
+
+    /// Cieniowanie rzeźby jako RGBA (wymiary z `shade_size`).
+    pub fn hillshade(&self, max_side: usize) -> Vec<u8> {
+        self.grid.hillshade(max_side)
+    }
+}

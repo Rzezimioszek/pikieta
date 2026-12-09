@@ -31,6 +31,7 @@
   import { identify, layerStatus, serviceOf, setFitTarget } from './lib/layers.svelte'
   import { CRS_LIST, createMap, type MapHandle, type OverlaySpec, type Sketch } from './lib/map'
   import { currentPortal, openExternal, pin, portalUrl, type PinPick } from './lib/portals.svelte'
+  import { heightAt, rasters, restoreRasters } from './lib/raster.svelte'
   import { bboxExtent, gugik, setSelectionSource, setViewSource, viewBbox } from './lib/gugik.svelte'
   import { eziudp, unitsAt } from './lib/eziudp.svelte'
   import {
@@ -64,6 +65,8 @@
   const crsLabel = $derived(CRS_LIST.find((c) => c.code === project.crs)?.label ?? project.crs)
   const epsg = $derived(epsgOf(project.crs))
   const cursorGeo = $derived(coreVersion && cursor ? toGeodetic(epsg, cursor) : null)
+  /** Wysokość pod kursorem z rastra wysokościowego (gdy jest wczytany). */
+  const cursorH = $derived(cursor && rasters.layers.length ? heightAt(cursor.y, cursor.x, project.crs) : null)
   /** Panel narzędzia: zawsze w podziale i pełnym ekranie, w trybie mapy z otwartym dokumentem albo
    *  z paskiem startowym, dopóki w projekcie nie ma żadnego obliczenia. */
   const toolVisible = $derived(ui.view !== 'map' || ui.active !== null || project.calcs.length === 0)
@@ -295,6 +298,11 @@
     handle?.orderGml(ids)
   })
   $effect(trackProject)
+  $effect(() =>
+    handle?.setRasters(
+      rasters.layers.map((l) => ({ id: l.id, canvas: l.canvas, extent: l.extent, crs: l.crs, visible: l.visible, opacity: l.opacity })),
+    ),
+  )
   $effect(saveUi)
 
   onMount(() => {
@@ -303,6 +311,7 @@
     coreReady.then((v) => {
       coreVersion = v
       restoreLayers()
+      restoreRasters()
     })
 
     const narrow = window.matchMedia('(max-width: 900px)')
@@ -455,6 +464,7 @@
             <div class="pill cursor" aria-hidden="true">
               <span>X {cursor.x.toFixed(2)}</span>
               <span>Y {cursor.y.toFixed(2)}</span>
+              {#if cursorH}<span title={`Wysokość z ${cursorH.layer.name}`}>H {cursorH.h.toFixed(2)}</span>{/if}
               {#if cursorGeo}
                 <span class="sep"></span>
                 <span>B {cursorGeo.lat.toFixed(6)}°</span>

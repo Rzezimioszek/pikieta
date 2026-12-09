@@ -4,6 +4,7 @@ import { history, record, redo, setHistoryFlush, undo } from './history.svelte'
 import { SvelteSet } from 'svelte/reactivity'
 import { CALCS, type CalcType } from './calcs'
 import type { Pt } from './core'
+import type { SavedRaster } from './raster.svelte'
 import type { BasemapId, Sketch } from './map'
 import { findService, type WmsService } from './services'
 
@@ -100,6 +101,8 @@ interface Ui {
   addByClick: boolean
   /** Karta dolnej tabeli: `points` albo identyfikator warstwy GML. */
   tableTab: string
+  /** Rastry z plików na dysku (desktop), wczytywane przy starcie. */
+  rasters: SavedRaster[]
 }
 
 const PROJECT_KEY = 'pikieta.project.v1'
@@ -292,6 +295,7 @@ const UI_DEFAULTS: Ui = {
   side: 'history',
   addByClick: false,
   tableTab: 'points',
+  rasters: [],
 }
 const savedUi = read<Ui & { overlays?: unknown }>(UI_KEY)
 // Starsza wersja zapisywała same identyfikatory włączonych nakładek.
@@ -316,6 +320,7 @@ export function toggleLayersSide() {
 export const ui = $state<Ui>({ ...UI_DEFAULTS, ...savedUi, addByClick: false })
 if (!Array.isArray(ui.services)) ui.services = []
 if (!Array.isArray(ui.layers)) ui.layers = []
+if (!Array.isArray(ui.rasters)) ui.rasters = []
 // Ustawienia zapisane przez starszą wersję mogą wskazywać kartę albo widok, których już nie ma.
 if (!['project', 'calc', 'map', 'net'].includes(ui.ribbonTab)) ui.ribbonTab = UI_DEFAULTS.ribbonTab
 if (!['map', 'split', 'calc'].includes(ui.view)) ui.view = UI_DEFAULTS.view

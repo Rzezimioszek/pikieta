@@ -123,6 +123,7 @@ Kolejność według wartości dla geodety i nakładu.
 ## Stan
 
 - Cofanie (9): zrobione 09.12.2026.
+- Rastry wysokościowe (1): zrobione 09.12.2026 (bez interfejsu profilu terenu).
 
 ## Proponowana kolejność
 

@@ -1,4 +1,5 @@
 mod gml;
+mod raster;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -21,6 +22,7 @@ pub fn run() {
             gml::gml_save,
             gml::gml_xml,
             gml::gml_close,
+            raster::raster_read,
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {
