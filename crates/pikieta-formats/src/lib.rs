@@ -5,8 +5,11 @@
 
 pub mod csv;
 pub mod geojson;
+#[cfg(feature = "gpkg")]
+pub mod gpkg;
 pub mod kml;
 pub mod model;
+pub mod wkb;
 
 pub use model::{Feature, Geom};
 
@@ -86,4 +89,38 @@ mod tests {
             "{v:?}"
         );
     }
+}
+
+/// Warstwa GeoPackage jako GML w układzie `epsg` projektu (najwyżej `limit` obiektów; `bbox` w
+/// układzie warstwy). Zwraca GML, podsumowanie i czy przycięto do limitu.
+#[cfg(feature = "gpkg")]
+pub fn convert_gpkg(
+    path: &str,
+    table: &str,
+    bbox: Option<[f64; 4]>,
+    epsg: u32,
+    limit: usize,
+) -> Result<(String, String, bool), String> {
+    let layer = gpkg::layers(path)?
+        .into_iter()
+        .find(|l| l.table == table)
+        .ok_or_else(|| format!("W pliku nie ma warstwy {table}."))?;
+    let (mut features, truncated) = gpkg::read(path, &layer, bbox, limit)?;
+    let from = if layer.epsg == 0 { epsg } else { layer.epsg };
+    model::reproject(&mut features, from, epsg)?;
+    let summary = format!(
+        "{}{}; {}",
+        model::summary(&features),
+        if truncated {
+            format!(" (pierwsze {limit}, zawęź obszar)")
+        } else {
+            String::new()
+        },
+        if from == epsg {
+            format!("układ EPSG:{epsg}")
+        } else {
+            format!("przeliczono z EPSG:{from} do EPSG:{epsg}")
+        }
+    );
+    Ok((model::to_gml(&features, epsg, "w"), summary, truncated))
 }

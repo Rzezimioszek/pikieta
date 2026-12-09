@@ -11,3 +11,8 @@ pikieta-crs.workspace = true
 pikieta-io.workspace = true
 pikieta-gml = { path = "../pikieta-gml" }
 serde_json = { version = "1", features = ["preserve_order"] }
+rusqlite = { version = "0.43", features = ["bundled"], optional = true }
+
+[features]
+# GeoPackage (SQLite z kodu C): aplikacja desktopowa i wiersz poleceń, nie WASM.
+gpkg = ["dep:rusqlite"]

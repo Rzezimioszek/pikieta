@@ -1,3 +1,4 @@
+mod formats;
 mod gml;
 mod raster;
 
@@ -24,6 +25,8 @@ pub fn run() {
             gml::gml_close,
             gml::gml_dxf,
             raster::raster_read,
+            formats::gpkg_layers,
+            formats::gpkg_convert,
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {

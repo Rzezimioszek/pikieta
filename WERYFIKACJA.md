@@ -176,6 +176,15 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
 - [ ] **[P]** Rozpoznawanie układu po współrzędnych, gdy plik go nie podaje (CSV, DXF, Shapefile bez PRJ):
   PL-2000 (strefa z pierwszej cyfry Y), PL-1992; inaczej układ projektu. Sprawdzić na DXF z ośrodka i CSV z QGIS.
 
+## GeoPackage (desktop)
+
+- [ ] **[D]** „Wczytaj warstwę z pliku” → plik .gpkg: okno z listą warstw (rodzaj, liczba obiektów, EPSG), wybór
+  warstw i obszaru („tylko widok mapy” przez indeks R-tree albo cała warstwa); każda warstwa jako osobna warstwa
+  Pikiety (GML w katalogu podręcznym aplikacji, wraca po ponownym uruchomieniu). Sprawdzić na paczce powiatu
+  z opendata (link w „Pobierz dane GUGiK” → jednostka → GeoPackage powiatu). Sprawdzone w rdzeniu na paczce 1209
+  (199 MB): 1831 działek z widoku 2 × 2 km w 0,08 s, 81 136 budynków w 0,76 s, bez błędów geometrii.
+- [ ] **[P]** W przeglądarce .gpkg daje komunikat, że działa tylko w aplikacji na komputer.
+
 ## Znane braki (nie do weryfikacji, tylko informacja)
 
 - Adresy, ulice i place KIN (`wss/ext/KrajowaIntegracjaNumeracjiAdresowej`): serwer ma wyłączone WFS

@@ -7,6 +7,7 @@
   import ImportPreview from './lib/ImportPreview.svelte'
   import LayerCatalog from './lib/LayerCatalog.svelte'
   import LayersPanel from './lib/LayersPanel.svelte'
+  import GpkgDialog from './lib/GpkgDialog.svelte'
   import GmlTable from './lib/GmlTable.svelte'
   import PointTable from './lib/PointTable.svelte'
   import Ribbon from './lib/Ribbon.svelte'
@@ -394,6 +395,7 @@
 <TaskPicker />
 <ImportPreview {crsLabel} />
 <LayerCatalog />
+<GpkgDialog />
 
 <div class="app">
   <Ribbon {crsLabel} onzoom={zoomTo} onchangecrs={changeCrs} />

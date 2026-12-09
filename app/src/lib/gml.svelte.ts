@@ -308,7 +308,7 @@ const newId = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toSt
 /** Wybrany plik: ścieżka w Tauri, plik w przeglądarce. */
 type Picked = { name: string; src: GmlSource }
 
-const LAYER_EXT = ['gml', 'xml', 'dxf', 'shp', 'zip', 'geojson', 'json', 'kml', 'kmz', 'gpx', 'csv']
+const LAYER_EXT = ['gml', 'xml', 'dxf', 'shp', 'zip', 'geojson', 'json', 'kml', 'kmz', 'gpx', 'csv', 'gpkg']
 /** Formaty zamieniane na GML przez rdzeń (`pikieta-formats`). */
 const CONVERTED = ['geojson', 'json', 'kml', 'gpx', 'csv']
 
@@ -319,7 +319,7 @@ async function pickSources(): Promise<Picked[]> {
     const paths = await open({
       multiple: true,
       filters: [
-        { name: 'Warstwy (GML, DXF, Shapefile, GeoJSON, KML, GPX, CSV z WKT, ZIP)', extensions: LAYER_EXT },
+        { name: 'Warstwy (GML, DXF, Shapefile, GeoPackage, GeoJSON, KML, GPX, CSV z WKT, ZIP)', extensions: LAYER_EXT },
         { name: GML.name, extensions: GML.extensions },
         { name: 'Rysunek DXF', extensions: ['dxf'] },
         { name: 'Shapefile', extensions: ['shp'] },
@@ -371,6 +371,7 @@ export async function importGml(): Promise<GmlLayer | null> {
     else if (e === 'shp') last = (await importShp(p.name, p.src, side)) ?? last
     else if (e === 'zip') last = (await importZip(p.name, p.src)) ?? last
     else if (e === 'kmz') last = (await importKmz(p.name, p.src)) ?? last
+    else if (e === 'gpkg') await openGpkg(p.name, p.src)
     else if (CONVERTED.includes(e)) last = (await importConvertedFile(p.name, p.src)) ?? last
     else if (e === 'gml' || e === 'xml') last = (await addLayer(p.name, p.src)) ?? last
     else if (!['dbf', 'prj', 'cpg', 'shx'].includes(e)) notify(`${p.name}: nieobsługiwany rodzaj pliku.`, 'error')
@@ -425,6 +426,51 @@ async function importShp(name: string, src: GmlSource, side: Map<string, GmlSour
   const text = (b: Uint8Array | null) => (b ? new TextDecoder().decode(b) : '')
   if (!dbf) notify(`${name}: brak pliku ${base}.dbf, warstwa bez atrybutów.`, 'error')
   return addConverted(`${base}.shp`, () => shp_to_gml(base, shp, dbf ?? new Uint8Array(), text(prj), text(cpg), epsgOf(project.crs)), 'Shapefile')
+}
+
+// --- GeoPackage (tylko desktop: SQLite w rdzeniu natywnym) ---
+
+export interface GpkgLayer {
+  table: string
+  geom_type: string
+  epsg: number
+  count: number
+  extent: [number, number, number, number] | null
+}
+
+/** Okno wyboru warstw GeoPackage (otwarte, gdy nie `null`). */
+export const gpkgDraft = $state<{ draft: { name: string; path: string; layers: GpkgLayer[] } | null }>({ draft: null })
+
+async function openGpkg(name: string, src: GmlSource) {
+  if (!engine.native || !('path' in src)) {
+    notify(`${name}: GeoPackage wczytuje tylko aplikacja na komputer (baza SQLite).`, 'error')
+    return
+  }
+  try {
+    const layers = await invoke<GpkgLayer[]>('gpkg_layers', { path: src.path })
+    if (!layers.length) return notify(`${name}: w pliku nie ma warstw z geometrią.`, 'error')
+    gpkgDraft.draft = { name, path: src.path, layers }
+  } catch (e) {
+    notify(`${name}: ${e instanceof Error ? e.message : String(e)}`, 'error')
+  }
+}
+
+/**
+ * Wybrane warstwy GeoPackage jako warstwy Pikiety: rdzeń zapisuje GML w katalogu podręcznym
+ * aplikacji. `bbox` (w układzie warstwy) zawęża odczyt do obszaru, np. widoku mapy.
+ */
+export async function importGpkgLayers(path: string, name: string, picked: { layer: GpkgLayer; bbox: number[] | null }[]) {
+  gpkgDraft.draft = null
+  for (const { layer, bbox } of picked) {
+    try {
+      notify(`${name}: wczytuję ${layer.table}…`)
+      const r = await invoke<{ path: string; summary: string }>('gpkg_convert', { path, table: layer.table, bbox, epsg: epsgOf(project.crs) })
+      const added = await addLayer(`${name.replace(/\.gpkg$/i, '')}: ${layer.table}`, { path: r.path })
+      if (added) notify(`${layer.table} (GeoPackage): ${r.summary}.`)
+    } catch (e) {
+      notify(`${layer.table}: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    }
+  }
 }
 
 /** GeoJSON, KML, GPX, CSV z WKT: rdzeń zamienia plik na GML w układzie projektu. */
