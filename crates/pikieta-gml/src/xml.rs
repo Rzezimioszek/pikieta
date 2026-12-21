@@ -106,6 +106,11 @@ impl Element {
             .map(|a| unescape(&a.raw))
     }
 
+    /// Po zmianie atrybutów poza [`Self::set_attr`]: znacznik otwierający zapisywany od nowa.
+    pub fn clear_raw(&mut self) {
+        self.open_raw = None;
+    }
+
     pub fn set_attr(&mut self, name: &str, value: &str) {
         let raw = escape(value);
         match self.attrs.iter_mut().find(|a| &*a.name == name) {

@@ -55,6 +55,16 @@ const ops: Record<string, (...args: never[]) => unknown> = {
   dxf: (id: string, epsg: number, textHeight: number, hidden: string[]) => doc(id).to_dxf(epsg, textHeight, hidden).buffer,
   exportAs: (id: string, format: string, epsg: number, hidden: string[], name: string) =>
     doc(id).export(format, epsg, hidden, name).buffer,
+  geometry: (id: string, feature: number, epsg: number) => doc(id).geometry_geojson(feature, epsg),
+  setGeometry: (id: string, feature: number, geojson: string, epsg: number) => doc(id).set_geometry(feature, geojson, epsg),
+  featureOp(id: string, feature: number, op: string) {
+    const d = doc(id)
+    if (op === 'delete') d.delete_feature(feature)
+    else if (op === 'restore') d.restore_feature(feature)
+    else return d.copy_feature(feature)
+    return feature
+  },
+  index: (id: string) => JSON.parse(doc(id).index_json()),
   quality: (id: string, epsg: number, hidden: string[], tolerance: number) =>
     JSON.parse(doc(id).quality_json(epsg, hidden, tolerance)),
   neighbours: (id: string, epsg: number, selected: number[], tolerance: number) =>

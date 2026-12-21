@@ -191,6 +191,60 @@ pub async fn gml_dxf(
         .await
 }
 
+/// Geometria obiektu jako GeoJSON w układzie `epsg` (0 = układ pliku).
+#[tauri::command]
+pub async fn gml_geometry(
+    id: String,
+    feature: usize,
+    epsg: u32,
+    state: State<'_, Docs>,
+) -> Result<String, String> {
+    state
+        .with(&id, move |d| {
+            d.geometry_geojson(feature, (epsg != 0).then_some(epsg))
+        })
+        .await
+}
+
+#[tauri::command]
+pub async fn gml_set_geometry(
+    id: String,
+    feature: usize,
+    geojson: String,
+    epsg: u32,
+    state: State<'_, Docs>,
+) -> Result<(), String> {
+    state
+        .with(&id, move |d| {
+            d.set_geometry_geojson(feature, &geojson, (epsg != 0).then_some(epsg))
+        })
+        .await
+}
+
+/// Usunięcie (`restore` = false), przywrócenie albo powielenie obiektu; zwraca numer obiektu.
+#[tauri::command]
+pub async fn gml_feature_op(
+    id: String,
+    feature: usize,
+    op: String,
+    state: State<'_, Docs>,
+) -> Result<usize, String> {
+    state
+        .with(&id, move |d| match op.as_str() {
+            "delete" => d.delete_feature(feature).map(|_| feature),
+            "restore" => d.restore_feature(feature).map(|_| feature),
+            "copy" => d.copy_feature(feature),
+            other => Err(format!("nieznana operacja {other}")),
+        })
+        .await
+}
+
+/// Indeks obiektów (po edycji).
+#[tauri::command]
+pub async fn gml_index(id: String, state: State<'_, Docs>) -> Result<String, String> {
+    state.with(&id, |d| Ok(d.index_json())).await
+}
+
 /// Warstwa w formacie wymiany (GeoJSON, KML, GPX, CSV, Shapefile w ZIP).
 #[tauri::command]
 pub async fn gml_export(

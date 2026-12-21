@@ -12,6 +12,7 @@
     exportLayerDxf,
     exportLayerAs,
     EXPORT_FORMATS,
+    deleteFeatures,
     featureKey,
     gmlSelection,
     persistLayer,
@@ -27,6 +28,7 @@
   import { project, ui } from './project.svelte'
   import { dxfTextHeight } from './files.svelte'
   import QualityCheck from './QualityCheck.svelte'
+  import { editing, startDrawing, startGeometryEdit, stopEditing } from './geomedit.svelte'
 
   interface Props {
     layer: GmlLayer
@@ -74,7 +76,7 @@
   </p>
   {#if layer.released}
     <p class="hint">
-      Warstwa jest zwolniona z pamięci. Ukryte klasy i zmiany atrybutów{layer.edits.length ? ` (${layer.edits.length})` : ''} są zapisane i
+      Warstwa jest zwolniona z pamięci. Ukryte klasy i zmiany (atrybuty, geometria, obiekty){layer.edits.length ? ` (${layer.edits.length})` : ''} są zapisane i
       wrócą po wczytaniu.
     </p>
     <div class="actions start">
@@ -93,7 +95,7 @@
     {#if layer.conflict}
       <div class="conflict" role="alert">
         <p>
-          Plik zmienił się od czasu zmian atrybutów ({layer.edits.length}). Nie nałożono ich, bo mogłyby trafić w inne obiekty.
+          Plik zmienił się od czasu zmian w warstwie ({layer.edits.length}). Nie nałożono ich, bo mogłyby trafić w inne obiekty.
         </p>
         <div class="actions start">
           <button onclick={() => discardEdits(layer)}>Odrzuć zmiany</button>
@@ -177,6 +179,29 @@
     {#if selected.length}
       <section>
         <h3>Zaznaczony obiekt{selected.length > 1 ? ` (1 z ${selected.length})` : ''}</h3>
+        <div class="actions start edit">
+          {#if editing.layer === layer.id && editing.start && editing.feature === selected[0]}
+            <button class="primary" onclick={stopEditing}><Icon name="pencil" /> Zakończ edycję</button>
+          {:else}
+            <button
+              disabled={selected.length !== 1 || !layer.index?.geom[selected[0]]}
+              title="Przesuwaj, dodawaj i usuwaj wierzchołki na mapie (z przyciąganiem); każda zmiana to krok cofania"
+              onclick={() => startGeometryEdit(layer, selected[0])}
+            >
+              <Icon name="pencil" /> Edytuj geometrię
+            </button>
+          {/if}
+          <button
+            class:on={editing.draw !== null && editing.layer === layer.id}
+            title="Narysuj nowy obiekt tej samej klasy; atrybuty zostaną skopiowane z zaznaczonego"
+            onclick={() => startDrawing(layer, selected[0])}
+          >
+            <Icon name="plus" /> Nowy jak ten
+          </button>
+          <button title="Usuń zaznaczone obiekty z warstwy (Ctrl+Z przywraca)" onclick={() => deleteFeatures(layer, selected)}>
+            <Icon name="trash" /> Usuń {selected.length > 1 ? `(${selected.length})` : ''}
+          </button>
+        </div>
         <dl class="card props">
           <dt>Klasa</dt><dd>{className(layer.classOf(selected[0]))}</dd>
           <dt>gml:id</dt><dd>{layer.index?.id[selected[0]]}</dd>
@@ -257,6 +282,12 @@
   }
   .conflict p {
     margin: 0 0 8px;
+  }
+  .edit {
+    margin-bottom: 8px;
+  }
+  .edit button.on {
+    border-color: var(--accent);
   }
   .fmt {
     width: auto;

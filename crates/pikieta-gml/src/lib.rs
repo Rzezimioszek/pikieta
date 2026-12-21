@@ -5,6 +5,7 @@
 //! Zapis bez zmian daje plik identyczny z wczytanym; edycja atrybutu zmienia
 //! tylko jego element.
 
+mod edit;
 pub mod geometry;
 mod view;
 pub mod xml;
@@ -86,6 +87,8 @@ pub struct GmlDocument {
     paths: Vec<Vec<usize>>,
     pub features: Vec<Feature>,
     pub issues: Vec<Issue>,
+    /// Usunięte obiekty: węzeł elementu (do przywrócenia) i obiekt sprzed usunięcia.
+    deleted: HashMap<usize, (Vec<usize>, xml::Node, Feature)>,
 }
 
 /// Kod EPSG z `srsName` w dowolnym typowym zapisie
@@ -157,6 +160,7 @@ impl GmlDocument {
             paths: Vec::new(),
             features: Vec::new(),
             issues: Vec::new(),
+            deleted: HashMap::new(),
         };
         g.extract();
         g.validate();
@@ -342,38 +346,7 @@ impl GmlDocument {
 
         for path in found {
             let el = root.element_at(&path).expect("ścieżka z przejścia drzewa");
-            let mut f = Feature {
-                class: el.local_name().to_string(),
-                id: gml_id(el).unwrap_or_default(),
-                label: String::new(),
-                variant: 0,
-                code: String::new(),
-                geometry: None,
-                geometry_error: None,
-                srs: None,
-            };
-            for c in el.elements() {
-                if names.is_gml(c) && c.local_name() == "boundedBy" {
-                    continue;
-                }
-                if let Some(g) = names.find_geometry(c) {
-                    if f.geometry.is_none() && f.geometry_error.is_none() {
-                        match geometry::read(g, 2) {
-                            Ok(geom) => f.geometry = Some(geom),
-                            Err(e) => f.geometry_error = Some(e),
-                        }
-                        f.srs = g
-                            .attr("srsName")
-                            .or_else(|| c.attr("srsName"))
-                            .or_else(|| default_srs.clone());
-                    }
-                }
-            }
-            let d = describe(&f.class, el);
-            (f.label, f.variant, f.code) = (d.label, d.variant, d.code);
-            if f.label.is_empty() {
-                f.label = f.id.clone();
-            }
+            let f = build_feature(names, el, default_srs.as_deref());
             self.features.push(f);
             self.paths.push(path);
         }
@@ -605,6 +578,51 @@ fn collect_features(
         }
         path.pop();
     }
+}
+
+/// `gml:id` elementu.
+fn gml_id_of(names: &GmlNames, e: &Element) -> Option<String> {
+    e.attrs
+        .iter()
+        .find(|a| xml::local(&a.name) == "id" && names.is_gml_attr(&a.name))
+        .map(|a| xml::unescape(&a.raw))
+}
+
+/// Obiekt z elementu: klasa, identyfikator, pierwsza geometria, etykieta i styl.
+fn build_feature(names: &GmlNames, el: &Element, default_srs: Option<&str>) -> Feature {
+    let mut f = Feature {
+        class: el.local_name().to_string(),
+        id: gml_id_of(names, el).unwrap_or_default(),
+        label: String::new(),
+        variant: 0,
+        code: String::new(),
+        geometry: None,
+        geometry_error: None,
+        srs: None,
+    };
+    for c in el.elements() {
+        if names.is_gml(c) && c.local_name() == "boundedBy" {
+            continue;
+        }
+        if let Some(g) = names.find_geometry(c) {
+            if f.geometry.is_none() && f.geometry_error.is_none() {
+                match geometry::read(g, 2) {
+                    Ok(geom) => f.geometry = Some(geom),
+                    Err(e) => f.geometry_error = Some(e),
+                }
+                f.srs = g
+                    .attr("srsName")
+                    .or_else(|| c.attr("srsName"))
+                    .or_else(|| default_srs.map(str::to_string));
+            }
+        }
+    }
+    let d = describe(&f.class, el);
+    (f.label, f.variant, f.code) = (d.label, d.variant, d.code);
+    if f.label.is_empty() {
+        f.label = f.id.clone();
+    }
+    f
 }
 
 /// Atrybuty z elementu: tekst, odwołanie `xlink:href` albo spłaszczone elementy zagnieżdżone.

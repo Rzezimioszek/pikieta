@@ -473,6 +473,23 @@ export class GmlMapLayers {
     return ext
   }
 
+  /** Geometrie widocznych obiektów w zasięgu (do przyciągania przy edycji), najwyżej `limit`. */
+  geometriesIn(extent: Extent, limit: number): Geometry[] {
+    const out: Geometry[] = []
+    for (const e of this.entries.values()) {
+      if (!e.visible) continue
+      const b = e.index.bbox
+      for (let i = 0; i < e.data.decoded.count && out.length < limit; i++) {
+        const o = 4 * i
+        if (!(b[o] <= b[o + 2]) || b[o] > extent[2] || b[o + 2] < extent[0] || b[o + 1] > extent[3] || b[o + 3] < extent[1]) continue
+        if (e.hidden.has(e.data.classes[e.data.cls[i]])) continue
+        const g = geometryOf(e.data.decoded, i)
+        if (g) out.push(g)
+      }
+    }
+    return out
+  }
+
   /** Klucze widocznych obiektów, których prostokąt przecina `extent` i które spełniają `test`. */
   keysIn(extent: Extent, test: (g: Geometry) => boolean): string[] {
     const out: string[] = []

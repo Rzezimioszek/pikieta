@@ -5,8 +5,12 @@ import { defaults as defaultControls, ScaleLine } from 'ol/control'
 import View from 'ol/View'
 import { boundingExtent, buffer } from 'ol/extent'
 import Draw, { createBox } from 'ol/interaction/Draw'
+import type Interaction from 'ol/interaction/Interaction'
+import Modify from 'ol/interaction/Modify'
+import Snap from 'ol/interaction/Snap'
 import PointerInteraction from 'ol/interaction/Pointer'
-import { LineString, Point, Polygon, type Geometry } from 'ol/geom'
+import { LineString, MultiPoint, Point, Polygon, type Geometry } from 'ol/geom'
+import type SimpleGeometry from 'ol/geom/SimpleGeometry'
 import { fromCircle } from 'ol/geom/Polygon'
 import type Circle_ from 'ol/geom/Circle'
 import GeoJSON from 'ol/format/GeoJSON'
@@ -156,6 +160,14 @@ export interface MapHandle {
     kind: ShapeKind | null,
     onDone: (hits: { overlays: Record<string, string[]>; gml: string[] }, additive: boolean) => void,
   ): void
+  /**
+   * Edycja geometrii (GeoJSON w układzie mapy): przeciąganie wierzchołków, przeciągnięcie krawędzi
+   * dodaje wierzchołek, Alt+klik usuwa; przyciąganie do punktów projektu i wierzchołków GML.
+   * `onChange` dostaje nową geometrię po każdej zmianie. `null` kończy edycję.
+   */
+  setGeometryEdit(geojson: string | null, onChange: (geojson: string) => void): void
+  /** Rysowanie nowej geometrii (z przyciąganiem); `onDone` dostaje GeoJSON w układzie mapy. `null` wyłącza. */
+  setDrawTool(kind: 'Point' | 'LineString' | 'Polygon' | null, onDone: (geojson: string) => void): void
   /** Rastry wysokościowe (obraz cieniowania) od spodu; leżą nad podkładem, pod nakładkami. */
   setRasters(list: RasterSpec[]): void
   /** Zasięg widoku `[minE, minN, maxE, maxN]` i układ mapy. */
@@ -382,7 +394,7 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
   map.on('pointermove', (e) => cb.onPointer(toGeo(e.coordinate)))
   map.on('singleclick', (e) => {
     // Rysowanie obszaru zaznaczenia: kliknięcia to wierzchołki, nie wybór obiektów.
-    if (shapeTool || measureTool) return
+    if (shapeTool || measureTool || editTools.length) return
     const hit = map.forEachFeatureAtPixel(e.pixel, (f) => f.get('pid') as string | undefined, {
       layerFilter: (l) => l === pointLayer,
       hitTolerance: 8,
@@ -467,6 +479,49 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
     }),
   )
   let shapeTool: Draw | null = null
+  // Edycja geometrii: obiekt na osobnej warstwie z wierzchołkami, przyciąganie do punktów i GML.
+  const editSource = new VectorSource()
+  const editLayer = new VectorLayer({
+    source: editSource,
+    zIndex: 43,
+    style: [
+      new Style({
+        stroke: new Stroke({ color: '#a855f7', width: 3 }),
+        fill: new Fill({ color: 'rgba(168, 85, 247, 0.12)' }),
+        image: new Circle({ radius: 6, fill: new Fill({ color: '#a855f7' }), stroke: new Stroke({ color: '#fff', width: 2 }) }),
+      }),
+      new Style({
+        image: new Circle({ radius: 4, fill: new Fill({ color: '#fff' }), stroke: new Stroke({ color: '#a855f7', width: 2 }) }),
+        geometry: (f) => {
+          const g = f.getGeometry() as SimpleGeometry | undefined
+          if (!g || typeof g.getFlatCoordinates !== 'function') return undefined
+          const flat = g.getFlatCoordinates()
+          const st = g.getStride()
+          const pts: number[][] = []
+          for (let i = 0; i + 1 < flat.length; i += st) pts.push([flat[i], flat[i + 1]])
+          return new MultiPoint(pts)
+        },
+      }),
+    ],
+  })
+  map.addLayer(editLayer)
+  const snapSource = new VectorSource()
+  let editTools: Interaction[] = []
+  const dropEditTools = () => {
+    for (const t of editTools) map.removeInteraction(t)
+    editTools = []
+    editSource.clear()
+    snapSource.clear()
+  }
+  /** Przyciąganie: punkty projektu i obiekty GML w widoku (z zapasem). */
+  const fillSnap = () => {
+    snapSource.clear()
+    const ext = buffer(map.getView().calculateExtent(map.getSize()), 50)
+    const fs: Feature[] = pointSource.getFeatures().map((f) => new Feature(f.getGeometry()?.clone()))
+    for (const g of gmlLayers.geometriesIn(ext, 5000)) fs.push(new Feature(g))
+    snapSource.addFeatures(fs)
+  }
+  const geojson = new GeoJSON()
   // Pomiary odległości i powierzchni (żółte z opisem).
   const measureSource = new VectorSource()
   const measureLayer = new VectorLayer({ source: measureSource, zIndex: 42 })
@@ -647,6 +702,35 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
       if (!c.every(Number.isFinite) || !(resolution > 0)) return
       v.setCenter(c)
       v.setResolution(resolution)
+    },
+    setGeometryEdit(text, onChange) {
+      dropEditTools()
+      if (!text) return
+      const f = new Feature(geojson.readGeometry(text) ?? undefined)
+      editSource.addFeature(f)
+      fillSnap()
+      const modify = new Modify({ source: editSource, pixelTolerance: 10 })
+      modify.on('modifyend', () => {
+        const g = f.getGeometry()
+        if (g) onChange(geojson.writeGeometry(g, { decimals: 4 }))
+      })
+      const snap = new Snap({ source: snapSource, pixelTolerance: 10 })
+      editTools = [modify, snap]
+      editTools.forEach((t) => map.addInteraction(t))
+    },
+    setDrawTool(kind, onDone) {
+      dropEditTools()
+      if (!kind) return
+      fillSnap()
+      const draw = new Draw({ source: editSource, type: kind })
+      draw.on('drawend', (e) => {
+        const g = e.feature.getGeometry()
+        if (g) onDone(geojson.writeGeometry(g, { decimals: 4 }))
+        setTimeout(() => editSource.clear())
+      })
+      const snap = new Snap({ source: snapSource, pixelTolerance: 10 })
+      editTools = [draw, snap]
+      editTools.forEach((t) => map.addInteraction(t))
     },
     setMeasureTool(kind, label) {
       if (measureTool) map.removeInteraction(measureTool)

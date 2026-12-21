@@ -14,6 +14,7 @@
   import OverlayTable from './lib/OverlayTable.svelte'
   import { quality, qualityMarks } from './lib/quality.svelte'
   import { measure, measureLabel } from './lib/measure.svelte'
+  import { drawn, editing, geometryChanged, stopEditing } from './lib/geomedit.svelte'
   import { printing, setPrintMap } from './lib/print.svelte'
   import { openViewLink, setViewTarget } from './lib/viewlink.svelte'
   import PointTable from './lib/PointTable.svelte'
@@ -212,6 +213,12 @@
     for (const l of tableOverlays) handle?.setOverlaySelection(l.id, [...overlaySelection(l.id)])
   })
   $effect(() => handle?.setMeasureTool(measure.kind, measureLabel))
+  // Edycja geometrii GML albo rysowanie nowego obiektu (jedno narzędzie naraz).
+  $effect(() => {
+    const [start, draw] = [editing.start, editing.draw]
+    if (draw) handle?.setDrawTool(draw, drawn)
+    else handle?.setGeometryEdit(start || null, geometryChanged)
+  })
   // Zgłoszenia kontroli działek na mapie.
   $effect(() => handle?.showMarks(qualityMarks(), quality.crs))
   // Zaznaczanie obszarem: obiekty nakładek i GML dotknięte obszarem.
@@ -386,6 +393,7 @@
         eziudp.picking = false
         gugik.drawing = false
         measure.kind = null
+        if (editing.layer) stopEditing()
       }
     }
     document.addEventListener('focusin', onFocus)
@@ -520,6 +528,14 @@
             </div>
           {:else if ui.addByClick}
             <div class="pill hintpill" role="status">Kliknij na mapie, żeby dodać punkt {nextId()} <kbd>Esc</kbd></div>
+          {:else if editing.draw}
+            <div class="pill hintpill" role="status">
+              Narysuj nowy obiekt {editing.draw === 'Point' ? '(kliknij)' : '(dwuklik kończy)'}; przyciąganie do punktów i wierzchołków <kbd>Esc</kbd>
+            </div>
+          {:else if editing.start}
+            <div class="pill hintpill" role="status">
+              Edycja geometrii: przeciągnij wierzchołek albo krawędź (nowy wierzchołek), Alt+klik usuwa; Ctrl+Z cofa <kbd>Esc</kbd>
+            </div>
           {:else if measure.kind}
             <div class="pill hintpill" role="status">
               Klikaj wierzchołki {measure.kind === 'area' ? 'wieloboku' : 'łamanej'}, dwuklik kończy, Shift dokłada pomiar <kbd>Esc</kbd>

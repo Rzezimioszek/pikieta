@@ -21,7 +21,21 @@ export const GML: FileType = { name: 'GML', extensions: ['gml', 'xml'], mime: 'a
 type Origin = { path: string } | { stored: true }
 
 /** Edycja atrybutu, odtwarzana po ponownym wczytaniu źródła. */
-type Edit = [feature: number, key: string, value: string]
+type AttrEdit = [feature: number, key: string, value: string]
+/** Nowa geometria obiektu (GeoJSON w układzie `epsg`, wschód, północ). */
+type GeomEdit = { g: number; geo: string; epsg: number }
+/** Usunięcie, przywrócenie albo powielenie obiektu. */
+type OpEdit = { op: 'delete' | 'restore' | 'copy'; f: number }
+/** Zmiana dokumentu, odtwarzana po kolei po ponownym wczytaniu źródła. */
+type Edit = AttrEdit | GeomEdit | OpEdit
+
+/** Nakłada zmianę na dokument w silniku; zwraca nową etykietę przy zmianie atrybutu. */
+async function replayEdit(doc: string, e: Edit): Promise<string | null> {
+  if (Array.isArray(e)) return engine.setProperty(doc, e[0], e[1], e[2])
+  if ('g' in e) await engine.setGeometry(doc, e.g, e.geo, e.epsg)
+  else await engine.featureOp(doc, e.f, e.op)
+  return null
+}
 
 /**
  * Odcisk źródła: rozmiar i data zmiany pliku z chwili, gdy powstały zmiany atrybutów.
@@ -86,6 +100,7 @@ export class GmlLayer {
     if (!idx) return []
     const n = new Array(idx.classes.length).fill(0)
     for (const c of idx.cls) n[c]++
+    for (const i of idx.deleted ?? []) n[idx.cls[i]]--
     return idx.classes
       .map((c, i): [string, number] => [c, n[i]])
       .sort((a, b) => classOrder(a[0]) - classOrder(b[0]) || a[0].localeCompare(b[0]))
@@ -134,7 +149,11 @@ export const featureKey = (layer: string, i: number) => `${layer}:${i}`
 export const gmlTableClass = $state<Record<string, string>>({})
 
 /** Powiadomienia dla mapy (ustawia App). */
-export const gmlHooks: { label?: (layer: string, i: number, label: string) => void } = {}
+export const gmlHooks: {
+  label?: (layer: string, i: number, label: string) => void
+  /** Geometria obiektu zmieniona cofnięciem albo ponowieniem (GeoJSON w układzie projektu). */
+  geometry?: (layer: string, i: number, geojson: string) => void
+} = {}
 
 export const findLayer = (id: string) => gml.layers.find((l) => l.id === id)
 
@@ -247,7 +266,14 @@ async function load(layer: GmlLayer, src: GmlSource, replaced = false) {
       (replaced ? !old || !mark || !sameSource(old, mark) : !!old && !!mark && !sameSource(old, mark))
     if (changed) layer.conflict = mark ?? { size: 0 }
     else {
-      for (const [i, k, v] of layer.edits) index.label[i] = await engine.setProperty(opened.id, i, k, v)
+      let structural = false
+      for (const e of layer.edits) {
+        const label = await replayEdit(opened.id, e)
+        if (Array.isArray(e)) index.label[e[0]] = label!
+        else structural = true
+      }
+      // Zmiany geometrii i obiektów: indeks od nowa (z zachowaniem etykiet po zmianach atrybutów).
+      if (structural) Object.assign(index, await engine.index(opened.id))
       // Odcisk zostaje ten, na którym powstały zmiany; bez zmian (albo bez odcisku) bierzemy nowy.
       if (mark && (!layer.edits.length || !old)) layer.source = mark
     }
@@ -256,7 +282,7 @@ async function load(layer: GmlLayer, src: GmlSource, replaced = false) {
     layer.status = 'ready'
     if (changed)
       notify(
-        `Plik ${layer.name} zmienił się od czasu zmian atrybutów (${layer.edits.length}). ` +
+        `Plik ${layer.name} zmienił się od czasu zmian w warstwie (${layer.edits.length}). ` +
           'Nie nałożono ich, bo mogłyby trafić w inne obiekty. Wybierz w widoku warstwy, co z nimi zrobić.',
         'error',
       )
@@ -694,7 +720,7 @@ export function discardEdits(layer: GmlLayer) {
   layer.source = layer.conflict.size ? layer.conflict : undefined
   layer.conflict = null
   persistLayer(layer)
-  notify(`Porzucono zmiany atrybutów warstwy ${layer.name}.`)
+  notify(`Porzucono zmiany warstwy ${layer.name}.`)
 }
 
 /** Nakłada zmiany atrybutów na zmieniony plik (na odpowiedzialność użytkownika). */
@@ -702,25 +728,27 @@ export async function applyEditsAnyway(layer: GmlLayer) {
   const idx = layer.index
   if (!layer.conflict || !idx) return
   let failed = 0
-  for (const [i, k, v] of layer.edits) {
+  let structural = false
+  for (const e of layer.edits) {
     try {
-      const label = await engine.setProperty(layer.doc, i, k, v)
-      if (idx.label[i] !== label) {
-        idx.label[i] = label
-        gmlHooks.label?.(layer.id, i, label)
-      }
+      const label = await replayEdit(layer.doc, e)
+      if (Array.isArray(e) && idx.label[e[0]] !== label) {
+        idx.label[e[0]] = label!
+        gmlHooks.label?.(layer.id, e[0], label!)
+      } else if (!Array.isArray(e)) structural = true
     } catch {
       failed++
     }
   }
-  layer.index = { ...idx }
+  layer.index = structural ? await engine.index(layer.doc) : { ...idx }
+  if (structural) await refreshGeometry(layer)
   layer.source = layer.conflict.size ? layer.conflict : layer.source
   layer.conflict = null
   persistLayer(layer)
   notify(
     failed
-      ? `Nałożono zmiany atrybutów; ${failed} nie pasowało do obiektów nowej wersji pliku.`
-      : `Nałożono zmiany atrybutów warstwy ${layer.name}.`,
+      ? `Nałożono zmiany; ${failed} nie pasowało do obiektów nowej wersji pliku.`
+      : `Nałożono zmiany warstwy ${layer.name}.`,
     failed ? 'error' : 'info',
   )
 }
@@ -961,4 +989,99 @@ export async function exportLayerAs(layer: GmlLayer, format: string) {
   } catch (e) {
     notify(`Nie udało się zapisać: ${e instanceof Error ? e.message : String(e)}`, 'error')
   }
+}
+
+// --- Edycja geometrii i obiektów ---
+
+/** Po zmianie geometrii albo obiektów: indeks i bufor mapy od nowa. */
+export async function refreshGeometry(layer: GmlLayer) {
+  layer.index = await engine.index(layer.doc)
+  layer.decoded = null
+  layer.rendering = null
+  layer.renderedEpsg = 0
+  await render(layer)
+}
+
+const live = (id: string, name: string) => {
+  const l = gml.layers.find((x) => x.id === id)
+  if (!l || l.released || l.status !== 'ready') throw new Error(`Warstwa ${name} nie jest wczytana; tej zmiany nie da się cofnąć.`)
+  return l
+}
+
+/** Zapisuje zmianę: dziennik zmian (odtwarzany po wczytaniu), znacznik zmian, kopia w programie. */
+function logEdit(layer: GmlLayer, e: Edit) {
+  layer.edits.push(e)
+  layer.dirty = true
+  persistLayer(layer)
+}
+
+/** Geometria obiektu jako GeoJSON w układzie projektu (wschód, północ). */
+export function featureGeometry(layer: GmlLayer, i: number): Promise<string> {
+  return engine.geometry(layer.doc, i, epsgOf(project.crs))
+}
+
+/** Nowa geometria obiektu (GeoJSON w układzie projektu); krok cofania. */
+export async function setFeatureGeometry(layer: GmlLayer, i: number, geojson: string, recordStep = true): Promise<boolean> {
+  const epsg = epsgOf(project.crs)
+  let old: string | null = null
+  try {
+    if (recordStep) old = await engine.geometry(layer.doc, i, epsg).catch(() => null)
+    await engine.setGeometry(layer.doc, i, geojson, epsg)
+  } catch (e) {
+    notify(`Nie udało się zmienić geometrii: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    return false
+  }
+  logEdit(layer, { g: i, geo: geojson, epsg })
+  await refreshGeometry(layer)
+  if (!recordStep) gmlHooks.geometry?.(layer.id, i, geojson)
+  if (recordStep && old !== null && old !== geojson) {
+    const id = layer.id
+    const was = old
+    const apply = async (g: string) => {
+      if (!(await setFeatureGeometry(live(id, layer.name), i, g, false))) throw new Error('Nie udało się zmienić geometrii.')
+    }
+    record({ label: `geometria ${layer.index?.label[i] ?? ''} (${layer.name})`, size: was.length + geojson.length + 64, undo: () => apply(was), redo: () => apply(geojson) })
+  }
+  return true
+}
+
+async function featureOp(layer: GmlLayer, i: number, op: OpEdit['op']): Promise<number | null> {
+  try {
+    const n = await engine.featureOp(layer.doc, i, op)
+    logEdit(layer, { op, f: i })
+    await refreshGeometry(layer)
+    return n
+  } catch (e) {
+    notify(`${op === 'copy' ? 'Powielenie' : op === 'delete' ? 'Usunięcie' : 'Przywrócenie'} obiektu nie powiodło się: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    return null
+  }
+}
+
+/** Usuwa obiekty warstwy (krok cofania przywraca je). */
+export async function deleteFeatures(layer: GmlLayer, list: number[]) {
+  const done: number[] = []
+  for (const i of list) if ((await featureOp(layer, i, 'delete')) !== null) done.push(i)
+  for (const i of done) gmlSelection.delete(featureKey(layer.id, i))
+  if (!done.length) return
+  const id = layer.id
+  const each = async (op: OpEdit['op']) => {
+    const l = live(id, layer.name)
+    for (const i of done) if ((await featureOp(l, i, op)) === null) throw new Error('Nie udało się cofnąć zmiany obiektów.')
+  }
+  record({ label: `usunięcie ${done.length} obiektów (${layer.name})`, size: 64 * done.length, undo: () => each('restore'), redo: () => each('delete') })
+  notify(`Usunięto ${done.length} obiektów z warstwy ${layer.name} (Ctrl+Z cofa).`)
+}
+
+/** Powiela obiekt; zwraca numer kopii (krok cofania usuwa kopię). */
+export async function copyFeature(layer: GmlLayer, i: number, recordStep = true): Promise<number | null> {
+  const n = await featureOp(layer, i, 'copy')
+  if (n === null || !recordStep) return n
+  const id = layer.id
+  record({
+    label: `nowy obiekt (${layer.name})`,
+    size: 128,
+    undo: async () => void (await featureOp(live(id, layer.name), n, 'delete')),
+    redo: async () => void (await featureOp(live(id, layer.name), n, 'restore')),
+  })
+  return n
 }

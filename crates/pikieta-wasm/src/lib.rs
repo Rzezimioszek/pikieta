@@ -321,6 +321,40 @@ impl GmlDoc {
         self.0.to_xml()
     }
 
+    /// Geometria obiektu jako GeoJSON (wschód, północ) w układzie `target_epsg` (0 = układ pliku).
+    pub fn geometry_geojson(&self, feature: usize, target_epsg: u32) -> Result<String, JsError> {
+        self.0
+            .geometry_geojson(feature, (target_epsg != 0).then_some(target_epsg))
+            .map_err(|e| JsError::new(&e))
+    }
+
+    /// Zastępuje geometrię obiektu geometrią GeoJSON w układzie `target_epsg`.
+    pub fn set_geometry(
+        &mut self,
+        feature: usize,
+        geojson: &str,
+        target_epsg: u32,
+    ) -> Result<(), JsError> {
+        self.0
+            .set_geometry_geojson(feature, geojson, (target_epsg != 0).then_some(target_epsg))
+            .map_err(|e| JsError::new(&e))
+    }
+
+    pub fn delete_feature(&mut self, feature: usize) -> Result<(), JsError> {
+        self.0.delete_feature(feature).map_err(|e| JsError::new(&e))
+    }
+
+    pub fn restore_feature(&mut self, feature: usize) -> Result<(), JsError> {
+        self.0
+            .restore_feature(feature)
+            .map_err(|e| JsError::new(&e))
+    }
+
+    /// Powiela obiekt; zwraca numer kopii.
+    pub fn copy_feature(&mut self, feature: usize) -> Result<usize, JsError> {
+        self.0.copy_feature(feature).map_err(|e| JsError::new(&e))
+    }
+
     /// Warstwa jako plik w formacie `format` (`pikieta_formats::EXPORT_FORMATS`); `epsg` to układ projektu.
     pub fn export(
         &self,

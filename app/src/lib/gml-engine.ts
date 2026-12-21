@@ -18,6 +18,8 @@ export interface GmlIndex {
   epsg: number | null
   /** Błędy geometrii: numer obiektu → opis. */
   errors: Record<string, string>
+  /** Usunięte obiekty (numery zostają, obiekty bez geometrii i atrybutów). */
+  deleted?: number[]
 }
 
 export interface GmlIssue {
@@ -102,6 +104,13 @@ export interface GmlEngine {
   quality(id: string, epsg: number, hidden: string[], tolerance: number): Promise<QualityReport>
   /** Numery obiektów stykających się z obiektami `selected`. */
   neighbours(id: string, epsg: number, selected: number[], tolerance: number): Promise<number[]>
+  /** Geometria obiektu jako GeoJSON (wschód, północ) w układzie `epsg`. */
+  geometry(id: string, feature: number, epsg: number): Promise<string>
+  setGeometry(id: string, feature: number, geojson: string, epsg: number): Promise<void>
+  /** Usunięcie, przywrócenie albo powielenie obiektu; zwraca numer obiektu (kopii przy powieleniu). */
+  featureOp(id: string, feature: number, op: 'delete' | 'restore' | 'copy'): Promise<number>
+  /** Indeks obiektów po zmianach. */
+  index(id: string): Promise<GmlIndex>
   /** Tylko natywnie: zapis do pliku. */
   save(id: string, path: string): Promise<void>
   close(id: string): void
@@ -136,6 +145,10 @@ function workerEngine(): GmlEngine {
     // Tablice ze stanu Svelte (proxy) nie przechodzą do wątku: kopie.
     dxf: (id, epsg, textHeight, hidden) => call('dxf', id, epsg, textHeight, [...hidden]),
     exportAs: (id, format, epsg, hidden, name) => call('exportAs', id, format, epsg, [...hidden], name),
+    geometry: (id, f, epsg) => call('geometry', id, f, epsg),
+    setGeometry: (id, f, geojson, epsg) => call('setGeometry', id, f, geojson, epsg),
+    featureOp: (id, f, op) => call('featureOp', id, f, op),
+    index: (id) => call('index', id),
     quality: (id, epsg, hidden, tolerance) => call('quality', id, epsg, [...hidden], tolerance),
     neighbours: (id, epsg, selected, tolerance) => call('neighbours', id, epsg, [...selected], tolerance),
     save: () => Promise.reject(new Error('zapis do ścieżki działa tylko w aplikacji desktopowej')),
@@ -169,6 +182,10 @@ function tauriEngine(): GmlEngine {
     xml: (id) => invoke<string>('gml_xml', { id }),
     dxf: (id, epsg, textHeight, hidden) => invoke<ArrayBuffer>('gml_dxf', { id, epsg, textHeight, hidden }),
     exportAs: (id, format, epsg, hidden, name) => invoke<ArrayBuffer>('gml_export', { id, format, epsg, hidden, name }),
+    geometry: (id, feature, epsg) => invoke<string>('gml_geometry', { id, feature, epsg }),
+    setGeometry: (id, feature, geojson, epsg) => invoke<void>('gml_set_geometry', { id, feature, geojson, epsg }),
+    featureOp: (id, feature, op) => invoke<number>('gml_feature_op', { id, feature, op }),
+    index: (id) => json(invoke<string>('gml_index', { id })),
     quality: (id, epsg, hidden, tolerance) => json(invoke<string>('gml_quality', { id, epsg, hidden, tolerance })),
     neighbours: (id, epsg, selected, tolerance) => invoke<number[]>('gml_neighbours', { id, epsg, selected, tolerance }),
     save: (id, path) => invoke<void>('gml_save', { id, path }),

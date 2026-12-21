@@ -273,6 +273,26 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
 - [ ] **[D]** „Zapisz jako…” → GeoPackage (tylko aplikacja desktopowa). Sprawdzone: GDAL czyta plik (356
   wieloboków, EPSG:2180, pola). Sprawdzić w QGIS i zapis w Tauri.
 
+## Edycja geometrii GML
+
+- [ ] **[P]** Panel warstwy GML → „Zaznaczony obiekt” → „Edytuj geometrię”: wierzchołki na mapie (fioletowe),
+  przeciągnięcie wierzchołka przesuwa, przeciągnięcie krawędzi dodaje wierzchołek, Alt+klik usuwa;
+  przyciąganie do punktów projektu i wierzchołków widocznych warstw GML; każda zmiana to krok Ctrl+Z
+  (podgląd na mapie wraca razem z cofnięciem); Esc albo „Zakończ edycję”. Sprawdzone w przeglądarce:
+  przesunięcie wierzchołka myszą, cofnięcie, ponowienie, przeliczenie PL-1992 ↔ PL-2000 bez zmiany
+  nieruszanych współrzędnych.
+- [ ] **[P]** „Nowy jak ten”: rysowanie obiektu tej samej klasy (punkt, linia albo wielobok jak zaznaczony),
+  atrybuty skopiowane (identyfikatory gml:id z przyrostkiem `_k<numer>`), nowy obiekt zaznaczony; jeden krok
+  cofania. Sprawdzone: wielobok narysowany myszą. Atrybuty kopii (np. idDzialki) trzeba poprawić w tabeli.
+- [ ] **[P]** „Usuń” zaznaczone obiekty (Ctrl+Z przywraca); liczby klas bez usuniętych, tabela bez nich.
+- [ ] **[P]** Zmiany zapisane w programie i odtwarzane po ponownym uruchomieniu (sprawdzone po przeładowaniu
+  strony), eksport GML z nowymi geometriami. Sprawdzić w aplikacji desktopowej (Tauri) i eksport do pliku
+  źródłowego, otwarcie wyniku w QGIS/EWMAPA/walidatorze GUGiK.
+- Ograniczenia: edytowana geometria jest zapisywana jako proste elementy GML 3.2 (Point, LineString,
+  Polygon z LinearRing, Multi…): łuki stają się łamanymi, wysokości (srsDimension 3) znikają. Obiekt bez
+  elementu geometrii nie da się edytować. Po każdej zmianie bufor mapy liczony jest od nowa (przy bardzo
+  dużych plikach zmiana może trwać ok. sekundy).
+
 ## Znane braki
 
 - ULDK nie ma zapytania o jednostkę ewidencyjną: dla kodu `120907_4` zwraca całą gminę (`120907_3`), więc

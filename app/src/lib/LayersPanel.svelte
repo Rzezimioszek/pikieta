@@ -68,7 +68,7 @@
   function gmlSub(l: GmlLayer) {
     if (l.released) return `zwolniona z pamięci${l.source ? ` · ${sizeText(l.source.size)}` : ''}`
     if (l.status === 'loading') return 'wczytywanie…'
-    if (l.conflict) return 'plik się zmienił · zmiany atrybutów nie nałożone'
+    if (l.conflict) return 'plik się zmienił · zmiany nie nałożone'
     if (l.status === 'error') return l.error || 'błąd wczytywania'
     const size = l.source ? ` · ${sizeText(l.source.size)}` : ''
     return `${l.count.toLocaleString('pl-PL')} obiektów${size}${l.issues.some((i) => i.severity === 'error') ? ' · błędy w pliku' : ''}`

@@ -22,13 +22,13 @@ fn geom_code(g: Option<&Geometry>) -> u8 {
 }
 
 /// Przeliczenie z układu pliku do układu mapy; `None`, gdy układy są te same lub nieznane.
-struct Reproject {
+pub(crate) struct Reproject {
     from: TransverseMercator,
     to: TransverseMercator,
 }
 
 impl Reproject {
-    fn new(from: Option<u32>, to: Option<u32>) -> Option<Self> {
+    pub(crate) fn new(from: Option<u32>, to: Option<u32>) -> Option<Self> {
         let (from, to) = (Crs::from_epsg(from?)?, Crs::from_epsg(to?)?);
         (from != to).then(|| Reproject {
             from: from.projection(),
@@ -36,7 +36,7 @@ impl Reproject {
         })
     }
 
-    fn apply(&self, p: P) -> P {
+    pub(crate) fn apply(&self, p: P) -> P {
         let q = self.to.forward(self.from.inverse(Point2::new(p[0], p[1])));
         [q.x, q.y]
     }
@@ -311,6 +311,7 @@ impl GmlDocument {
             "code": code,
             "epsg": self.epsg(),
             "errors": errors,
+            "deleted": self.deleted(),
         })
         .to_string()
     }
@@ -322,7 +323,7 @@ impl GmlDocument {
         let mut col: HashMap<String, usize> = HashMap::new();
         let mut rows: Vec<(usize, Vec<(usize, String)>)> = Vec::new();
         for (i, f) in self.features.iter().enumerate() {
-            if f.class != class {
+            if f.class != class || self.is_deleted(i) {
                 continue;
             }
             let mut cells = Vec::new();
