@@ -11,6 +11,7 @@ import VectorLayer from 'ol/layer/Vector'
 import { transform, transformExtent } from 'ol/proj'
 import { register } from 'ol/proj/proj4'
 import ImageSource from 'ol/source/Image'
+import WKT from 'ol/format/WKT'
 import ImageWMS from 'ol/source/ImageWMS'
 import VectorSource from 'ol/source/Vector'
 import { Circle, Fill, Stroke, Style, Text } from 'ol/style'
@@ -111,6 +112,8 @@ export interface MapHandle {
   setRectTool(onDone: ((extent: number[], crs: string) => void) | null): void
   /** Pokazuje obszar (zasięg w układzie `crs`, oś wschód, północ) albo go chowa. */
   showArea(extent: number[] | null, crs: string): void
+  /** Wynik wyszukiwania (WKT w EPSG:2180) wyróżniony na mapie; `null` czyści. */
+  showSearch(wkt: string | null): void
   /** Rastry wysokościowe (obraz cieniowania) od spodu; leżą nad podkładem, pod nakładkami. */
   setRasters(list: RasterSpec[]): void
   /** Zasięg widoku `[minE, minN, maxE, maxN]` i układ mapy. */
@@ -295,11 +298,25 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
     }),
   })
   let rectTool: PointerInteraction | null = null
+  // Wynik wyszukiwania: obrys działki albo punkt adresu (żółty z ciemną obwódką).
+  const searchSource = new VectorSource()
+  const searchLayer = new VectorLayer({
+    source: searchSource,
+    zIndex: 41,
+    style: [
+      new Style({ stroke: new Stroke({ color: '#111', width: 5 }) }),
+      new Style({
+        stroke: new Stroke({ color: '#facc15', width: 3 }),
+        fill: new Fill({ color: 'rgba(250, 204, 21, 0.15)' }),
+        image: new Circle({ radius: 7, fill: new Fill({ color: '#facc15' }), stroke: new Stroke({ color: '#111', width: 2 }) }),
+      }),
+    ],
+  })
   const rasterLayers = new globalThis.Map<string, { layer: ImageLayer<ImageSource>; canvas: HTMLCanvasElement; crs: string }>()
 
   const map = new Map({
     target,
-    layers: [sketchLayer, pointLayer, areaLayer, pinLayer],
+    layers: [sketchLayer, pointLayer, areaLayer, pinLayer, searchLayer],
     view: new View({
       projection: crs,
       center: transform([21.0122, 52.2297], 'EPSG:4326', crs),
@@ -559,6 +576,16 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
         },
       })
       map.addInteraction(rectTool)
+    },
+    showSearch(wkt) {
+      searchSource.clear()
+      if (!wkt) return
+      try {
+        const f = new WKT().readFeature(wkt.replace(/^SRID=\d+;/, ''), { dataProjection: 'EPSG:2180', featureProjection: crsNow() })
+        if (f) searchSource.addFeature(f)
+      } catch {
+        /* nieczytelny WKT: bez wyróżnienia */
+      }
     },
     showArea(extent, crs) {
       if (rectTool) return

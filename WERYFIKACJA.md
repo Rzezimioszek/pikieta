@@ -187,6 +187,13 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
   (199 MB): 1831 działek z widoku 2 × 2 km w 0,08 s, 81 136 budynków w 0,76 s, bez błędów geometrii.
 - [ ] **[P]** W przeglądarce .gpkg daje komunikat, że działa tylko w aplikacji na komputer.
 
+## Wyszukiwarka nad mapą
+
+- [ ] **[P]** Pole „Działka, adres, miejscowość, TERYT” obok przycisku Warstwy: identyfikator działki
+  (120907_4.0001.374/3), „obręb numer” (Sułkowice 374/3: działki z kilku obrębów o tej nazwie), adres
+  („Kraków, Rynek Główny 1”), miejscowość, kod TERYT. Wybór wyniku przybliża i wyróżnia obrys albo punkt;
+  przy adresie przycisk dodaje punkt projektu. Sprawdzone w przeglądarce (ULDK i UUG mają CORS).
+
 ## Znane braki
 
 - ULDK nie ma zapytania o jednostkę ewidencyjną: dla kodu `120907_4` zwraca całą gminę (`120907_3`), więc

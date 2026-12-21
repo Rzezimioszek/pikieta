@@ -8,6 +8,8 @@
   import LayerCatalog from './lib/LayerCatalog.svelte'
   import LayersPanel from './lib/LayersPanel.svelte'
   import GpkgDialog from './lib/GpkgDialog.svelte'
+  import SearchBox from './lib/SearchBox.svelte'
+  import { searchState } from './lib/search.svelte'
   import GmlTable from './lib/GmlTable.svelte'
   import PointTable from './lib/PointTable.svelte'
   import Ribbon from './lib/Ribbon.svelte'
@@ -299,6 +301,7 @@
     handle?.orderGml(ids)
   })
   $effect(trackProject)
+  $effect(() => handle?.showSearch(searchState.hit?.wkt ?? null))
   $effect(() =>
     handle?.setRasters(
       rasters.layers.map((l) => ({ id: l.id, canvas: l.canvas, extent: l.extent, crs: l.crs, visible: l.visible, opacity: l.opacity })),
@@ -444,13 +447,16 @@
             <div class="tr" class:below={!toolVisible}><IdentifyPanel onclose={closeIdentify} /></div>
           {/if}
 
-          {#if !(ui.sidebar && ui.side === 'layers')}
-            <div class="tl">
-              <button class="layersbtn" title="Warstwy mapy w panelu bocznym: kolejność, widoczność, usługi" onclick={toggleLayersSide}>
-                <Icon name="layers" size={18} /> Warstwy
-              </button>
+          <div class="tl">
+            <div class="tlrow">
+              {#if !(ui.sidebar && ui.side === 'layers')}
+                <button class="layersbtn" title="Warstwy mapy w panelu bocznym: kolejność, widoczność, usługi" onclick={toggleLayersSide}>
+                  <Icon name="layers" size={18} /> Warstwy
+                </button>
+              {/if}
+              <SearchBox />
             </div>
-          {/if}
+          </div>
 
           {#if picker.fill}
             <div class="pill hintpill" role="status">
@@ -650,6 +656,12 @@
   }
   .tl > :global(*) {
     pointer-events: auto;
+  }
+  .tlrow {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    width: 100%;
   }
   /* Prawy górny róg mapy: informacje o obiektach (pod przełącznikiem widoku, gdy jest). */
   .tr {
