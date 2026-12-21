@@ -10,6 +10,8 @@
     discardEdits,
     exportGml,
     exportLayerDxf,
+    exportLayerAs,
+    EXPORT_FORMATS,
     featureKey,
     gmlSelection,
     persistLayer,
@@ -24,6 +26,7 @@
   import { CRS_LIST } from './map'
   import { project, ui } from './project.svelte'
   import { dxfTextHeight } from './files.svelte'
+  import QualityCheck from './QualityCheck.svelte'
 
   interface Props {
     layer: GmlLayer
@@ -109,6 +112,20 @@
         >
           <Icon name="download" /> DXF
         </button>
+        <select
+          class="fmt"
+          aria-label="Zapisz jako"
+          title="Zapisz warstwę w innym formacie (bez ukrytych klas)"
+          value=""
+          onchange={(e) => {
+            const f = e.currentTarget.value
+            e.currentTarget.value = ''
+            if (f) exportLayerAs(layer, f)
+          }}
+        >
+          <option value="">Zapisz jako…</option>
+          {#each EXPORT_FORMATS as [k, label] (k)}<option value={k}>{label}</option>{/each}
+        </select>
         <button onclick={() => onzoom({ layer: layer.id })}><Icon name="fit" /> Pokaż</button>
         {#if hasBoundary}
           <button onclick={() => boundaryPointsToProject(layer)} title="Dodaj punkty graniczne do punktów projektu">
@@ -200,6 +217,8 @@
         wymagana geometria i idDzialki, położenie punktów granicznych w wierzchołkach działek.
       </p>
     </section>
+
+    <QualityCheck {layer} />
   {/if}
 </div>
 
@@ -238,6 +257,11 @@
   }
   .conflict p {
     margin: 0 0 8px;
+  }
+  .fmt {
+    width: auto;
+    padding: 6px 8px;
+    font-size: 0.85rem;
   }
   .group {
     display: flex;

@@ -227,6 +227,22 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
 - [ ] **[P]** CSV (średnik, UTF-8 z BOM, kolumna WKT w układzie mapy), GeoJSON (WGS 84) i „warstwa” (GML
   projektu): zaznaczone, a bez zaznaczenia wszystkie widoczne w tabeli.
 
+## Kontrola działek, sąsiedzi i eksport warstwy
+
+- [ ] **[P]** Panel warstwy GML → „Kontrola działek” → „Sprawdź”: liczby według reguł (nakładanie, luki,
+  duplikaty geometrii, powtórzone identyfikatory, wzorzec identyfikatora, poprawność geometrii), lista zgłoszeń
+  (kliknięcie zaznacza działki i przybliża), znaczniki na mapie (czerwone błędy, pomarańczowe luki z obrysem),
+  „Niepełne atrybuty”. W warstwie EGiB sprawdzane są tylko działki. Sprawdzone: 356 działek z WFS EGiB
+  (usługa zbiorcza) w 0,2 s: bez nakładania, 3 luki przy brzegu pobranego prostokąta (działki spoza niego).
+  Sprawdzić na danych z prawdziwymi błędami (nakładanie, duplikaty), dobór tolerancji.
+- [ ] **[P]** „Sąsiedzi zaznaczonych”: dodaje do zaznaczenia obiekty tej samej klasy stykające się z zaznaczonymi
+  (wspólny wierzchołek albo wierzchołek na krawędzi). Sprawdzone: działka 202/4 → 4 sąsiadów.
+- [ ] **[P]** Panel warstwy GML → „Zapisz jako…”: GeoJSON, KML, GPX (WGS 84), CSV z WKT, Shapefile w ZIP (układ
+  projektu), bez ukrytych klas. Sprawdzone w przeglądarce: wszystkie pięć formatów się tworzy; otworzyć pliki
+  w QGIS i Google Earth.
+- [ ] **[P]** DXF w przeglądarce: wcześniej mógł nie działać (lista ukrytych klas ze stanu Svelte nie
+  przechodziła do wątku roboczego); poprawione, sprawdzić zapis DXF w przeglądarce.
+
 ## Znane braki
 
 - ULDK nie ma zapytania o jednostkę ewidencyjną: dla kodu `120907_4` zwraca całą gminę (`120907_3`), więc

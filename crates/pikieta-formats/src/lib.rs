@@ -11,6 +11,7 @@ pub mod geojson;
 pub mod gpkg;
 pub mod kml;
 pub mod model;
+pub mod quality;
 pub mod wkb;
 
 pub use model::{Feature, Geom};
@@ -134,6 +135,43 @@ pub fn export_layer(
         "shp" => export::shapefile_zip(&features, epsg, &model::element_name(name)),
         other => return Err(format!("Nieznany format eksportu {other}.")),
     })
+}
+
+/// Kontrola jakości wieloboków warstwy (patrz [`quality::check`]) w układzie płaskim `epsg`, jako JSON
+/// z numerami obiektów dokumentu.
+pub fn quality_layer(
+    doc: &pikieta_gml::GmlDocument,
+    epsg: u32,
+    hidden: &[String],
+    tolerance: f64,
+) -> Result<String, String> {
+    let (features, _, index) = from_gml::features_indexed(doc, epsg, hidden)?;
+    let opt = quality::Options {
+        tolerance: if tolerance > 0.0 { tolerance } else { 0.01 },
+        ..Default::default()
+    };
+    Ok(quality::report_json(
+        &quality::check(&features, opt),
+        &index,
+    ))
+}
+
+/// Numery obiektów dokumentu stykających się z obiektami `selected` (numery dokumentu).
+pub fn neighbours_layer(
+    doc: &pikieta_gml::GmlDocument,
+    epsg: u32,
+    selected: &[usize],
+    tolerance: f64,
+) -> Result<Vec<usize>, String> {
+    let (features, _, index) = from_gml::features_indexed(doc, epsg, &[])?;
+    let sel: Vec<usize> = selected
+        .iter()
+        .filter_map(|s| index.iter().position(|i| i == s))
+        .collect();
+    Ok(quality::neighbours(&features, &sel, tolerance.max(1e-6))
+        .into_iter()
+        .map(|k| index[k])
+        .collect())
 }
 
 #[cfg(test)]

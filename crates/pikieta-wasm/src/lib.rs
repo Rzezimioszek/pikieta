@@ -320,6 +320,48 @@ impl GmlDoc {
     pub fn to_xml(&self) -> String {
         self.0.to_xml()
     }
+
+    /// Warstwa jako plik w formacie `format` (`pikieta_formats::EXPORT_FORMATS`); `epsg` to układ projektu.
+    pub fn export(
+        &self,
+        format: &str,
+        epsg: u32,
+        hidden: Vec<String>,
+        name: &str,
+    ) -> Result<Vec<u8>, JsError> {
+        pikieta_formats::export_layer(&self.0, format, epsg, &hidden, name)
+            .map_err(|e| JsError::new(&e))
+    }
+
+    /// Kontrola jakości wieloboków (działek) w układzie `epsg` (JSON).
+    pub fn quality_json(
+        &self,
+        epsg: u32,
+        hidden: Vec<String>,
+        tolerance: f64,
+    ) -> Result<String, JsError> {
+        pikieta_formats::quality_layer(&self.0, epsg, &hidden, tolerance)
+            .map_err(|e| JsError::new(&e))
+    }
+
+    /// Numery obiektów stykających się z obiektami `selected`.
+    pub fn neighbours(
+        &self,
+        epsg: u32,
+        selected: Vec<u32>,
+        tolerance: f64,
+    ) -> Result<Vec<u32>, JsError> {
+        let sel: Vec<usize> = selected.into_iter().map(|i| i as usize).collect();
+        pikieta_formats::neighbours_layer(&self.0, epsg, &sel, tolerance)
+            .map(|v| v.into_iter().map(|i| i as u32).collect())
+            .map_err(|e| JsError::new(&e))
+    }
+}
+
+/// Formaty eksportu warstwy jako JSON `[[kod, opis, rozszerzenie], …]`.
+#[wasm_bindgen]
+pub fn export_formats() -> String {
+    serde_json::to_string(pikieta_formats::EXPORT_FORMATS).unwrap_or_default()
 }
 
 /// Zapisuje punkty jako GML 3.2. `coords` to trójki `[x, y, h]`, brak wysokości to `NaN`.

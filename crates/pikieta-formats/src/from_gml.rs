@@ -48,10 +48,19 @@ pub fn features(
     to: u32,
     hidden: &[String],
 ) -> Result<(Vec<Feature>, Vec<String>), String> {
+    features_indexed(doc, to, hidden).map(|(f, l, _)| (f, l))
+}
+
+/// Obiekty, ich etykiety i numery w dokumencie.
+pub type Indexed = (Vec<Feature>, Vec<String>, Vec<usize>);
+
+/// Jak [`features`], z numerem każdego obiektu w dokumencie (do odnośników na mapie).
+pub fn features_indexed(doc: &GmlDocument, to: u32, hidden: &[String]) -> Result<Indexed, String> {
     let fallback = doc.epsg();
     // Grupy po układzie źródłowym, bo przeliczenie robi się dla całej grupy.
     let mut out: Vec<Feature> = Vec::with_capacity(doc.features.len());
     let mut labels: Vec<String> = Vec::with_capacity(doc.features.len());
+    let mut index: Vec<usize> = Vec::with_capacity(doc.features.len());
     let mut groups: Vec<(u32, Vec<usize>)> = Vec::new();
     for (i, f) in doc.features.iter().enumerate() {
         if f.class == "PrezentacjaGraficzna" || hidden.contains(&f.class) {
@@ -83,6 +92,7 @@ pub fn features(
             attrs,
         });
         labels.push(f.label.clone());
+        index.push(i);
     }
     for (src, idx) in groups {
         let mut part: Vec<Feature> = idx.iter().map(|&i| out[i].clone()).collect();
@@ -91,5 +101,5 @@ pub fn features(
             out[i] = part[k].clone();
         }
     }
-    Ok((out, labels))
+    Ok((out, labels, index))
 }

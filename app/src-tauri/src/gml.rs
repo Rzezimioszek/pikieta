@@ -191,6 +191,55 @@ pub async fn gml_dxf(
         .await
 }
 
+/// Warstwa w formacie wymiany (GeoJSON, KML, GPX, CSV, Shapefile w ZIP).
+#[tauri::command]
+pub async fn gml_export(
+    id: String,
+    format: String,
+    epsg: u32,
+    hidden: Vec<String>,
+    name: String,
+    state: State<'_, Docs>,
+) -> Result<Response, String> {
+    state
+        .with(&id, move |d| {
+            pikieta_formats::export_layer(d, &format, epsg, &hidden, &name).map(Response::new)
+        })
+        .await
+}
+
+/// Kontrola jakości wieloboków (działek), JSON.
+#[tauri::command]
+pub async fn gml_quality(
+    id: String,
+    epsg: u32,
+    hidden: Vec<String>,
+    tolerance: f64,
+    state: State<'_, Docs>,
+) -> Result<String, String> {
+    state
+        .with(&id, move |d| {
+            pikieta_formats::quality_layer(d, epsg, &hidden, tolerance)
+        })
+        .await
+}
+
+/// Obiekty stykające się z zaznaczonymi.
+#[tauri::command]
+pub async fn gml_neighbours(
+    id: String,
+    epsg: u32,
+    selected: Vec<usize>,
+    tolerance: f64,
+    state: State<'_, Docs>,
+) -> Result<Vec<usize>, String> {
+    state
+        .with(&id, move |d| {
+            pikieta_formats::neighbours_layer(d, epsg, &selected, tolerance)
+        })
+        .await
+}
+
 #[tauri::command]
 pub fn gml_close(id: String, state: State<'_, Docs>) {
     let doc = state.docs.lock().ok().and_then(|mut docs| docs.remove(&id));

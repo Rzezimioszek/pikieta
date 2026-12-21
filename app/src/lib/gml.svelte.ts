@@ -935,3 +935,27 @@ export async function exportLayerDxf(layer: GmlLayer, textHeight: number, scale:
     notify(`Nie udało się zapisać DXF: ${e instanceof Error ? e.message : String(e)}`, 'error')
   }
 }
+
+/** Formaty eksportu warstwy: kod, opis, rozszerzenie (jak `pikieta_formats::EXPORT_FORMATS`). */
+export const EXPORT_FORMATS: [string, string, string][] = [
+  ['geojson', 'GeoJSON (WGS 84)', 'geojson'],
+  ['kml', 'KML (Google Earth, WGS 84)', 'kml'],
+  ['gpx', 'GPX (odbiorniki GNSS, WGS 84)', 'gpx'],
+  ['csv', 'CSV z geometrią WKT (układ projektu)', 'csv'],
+  ['shp', 'Shapefile w ZIP (układ projektu)', 'zip'],
+]
+
+/** Zapis warstwy w formacie wymiany (bez ukrytych klas). */
+export async function exportLayerAs(layer: GmlLayer, format: string) {
+  if (layer.released || layer.status !== 'ready') return notify('Warstwa nie jest wczytana do pamięci.', 'error')
+  const f = EXPORT_FORMATS.find(([k]) => k === format)
+  if (!f) return
+  const base = layer.name.replace(/\.(gml|xml)$/i, '')
+  try {
+    const buf = await engine.exportAs(layer.doc, format, epsgOf(project.crs), layer.hidden, base)
+    const saved = await saveBytes(`${base}.${f[2]}`, new Uint8Array(buf), { name: f[1], extensions: [f[2]], mime: 'application/octet-stream' })
+    if (saved) notify(`Zapisano ${layer.name} jako ${f[1]}: ${saved.split(/[\\/]/).pop()}.`)
+  } catch (e) {
+    notify(`Nie udało się zapisać: ${e instanceof Error ? e.message : String(e)}`, 'error')
+  }
+}

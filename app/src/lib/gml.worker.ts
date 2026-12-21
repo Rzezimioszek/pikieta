@@ -53,6 +53,12 @@ const ops: Record<string, (...args: never[]) => unknown> = {
   setProperty: (id: string, feature: number, key: string, value: string) => doc(id).set_property(feature, key, value),
   xml: (id: string) => doc(id).to_xml(),
   dxf: (id: string, epsg: number, textHeight: number, hidden: string[]) => doc(id).to_dxf(epsg, textHeight, hidden).buffer,
+  exportAs: (id: string, format: string, epsg: number, hidden: string[], name: string) =>
+    doc(id).export(format, epsg, hidden, name).buffer,
+  quality: (id: string, epsg: number, hidden: string[], tolerance: number) =>
+    JSON.parse(doc(id).quality_json(epsg, hidden, tolerance)),
+  neighbours: (id: string, epsg: number, selected: number[], tolerance: number) =>
+    [...doc(id).neighbours(epsg, new Uint32Array(selected), tolerance)],
   close(id: string) {
     docs.get(id)?.free()
     docs.delete(id)

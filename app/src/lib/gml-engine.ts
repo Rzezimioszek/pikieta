@@ -62,6 +62,27 @@ export interface Opened {
   timing?: Record<string, number>
 }
 
+/** Zgłoszenie kontroli jakości; `at` i `ring` w układzie kontroli (wschód, północ). */
+export interface QualityIssue {
+  kind: 'id' | 'id-powtorzony' | 'geometria' | 'duplikat' | 'nakladanie' | 'luka'
+  severity: 'blad' | 'ostrzezenie'
+  feature: number | null
+  other: number | null
+  text: string
+  at: [number, number]
+  ring: [number, number][] | null
+}
+
+export interface QualityReport {
+  checked: number
+  idField: string | null
+  /** Pola i liczba obiektów z wartością. */
+  fields: [string, number][]
+  /** Liczba zgłoszeń według rodzaju (także ponad limit listy). */
+  counts: [QualityIssue['kind'], number][]
+  issues: QualityIssue[]
+}
+
 export interface GmlEngine {
   /** Natywny Rust (Tauri): czyta i zapisuje pliki po ścieżkach. */
   native: boolean
@@ -75,6 +96,12 @@ export interface GmlEngine {
   xml(id: string): Promise<string>
   /** Rysunek DXF warstwy (R12, Windows-1250) w układzie `epsg`, bez klas `hidden`. */
   dxf(id: string, epsg: number, textHeight: number, hidden: string[]): Promise<ArrayBuffer>
+  /** Warstwa w formacie wymiany (`geojson`, `kml`, `gpx`, `csv`, `shp`); `epsg` to układ projektu. */
+  exportAs(id: string, format: string, epsg: number, hidden: string[], name: string): Promise<ArrayBuffer>
+  /** Kontrola jakości wieloboków (działek) w układzie `epsg`. */
+  quality(id: string, epsg: number, hidden: string[], tolerance: number): Promise<QualityReport>
+  /** Numery obiektów stykających się z obiektami `selected`. */
+  neighbours(id: string, epsg: number, selected: number[], tolerance: number): Promise<number[]>
   /** Tylko natywnie: zapis do pliku. */
   save(id: string, path: string): Promise<void>
   close(id: string): void
@@ -106,7 +133,11 @@ function workerEngine(): GmlEngine {
     properties: (id, f) => call('properties', id, f),
     setProperty: (id, f, k, v) => call('setProperty', id, f, k, v),
     xml: (id) => call('xml', id),
-    dxf: (id, epsg, textHeight, hidden) => call('dxf', id, epsg, textHeight, hidden),
+    // Tablice ze stanu Svelte (proxy) nie przechodzą do wątku: kopie.
+    dxf: (id, epsg, textHeight, hidden) => call('dxf', id, epsg, textHeight, [...hidden]),
+    exportAs: (id, format, epsg, hidden, name) => call('exportAs', id, format, epsg, [...hidden], name),
+    quality: (id, epsg, hidden, tolerance) => call('quality', id, epsg, [...hidden], tolerance),
+    neighbours: (id, epsg, selected, tolerance) => call('neighbours', id, epsg, [...selected], tolerance),
     save: () => Promise.reject(new Error('zapis do ścieżki działa tylko w aplikacji desktopowej')),
     close: (id) => void call('close', id),
   }
@@ -137,6 +168,9 @@ function tauriEngine(): GmlEngine {
     setProperty: (id, feature, key, value) => invoke<string>('gml_set', { id, feature, key, value }),
     xml: (id) => invoke<string>('gml_xml', { id }),
     dxf: (id, epsg, textHeight, hidden) => invoke<ArrayBuffer>('gml_dxf', { id, epsg, textHeight, hidden }),
+    exportAs: (id, format, epsg, hidden, name) => invoke<ArrayBuffer>('gml_export', { id, format, epsg, hidden, name }),
+    quality: (id, epsg, hidden, tolerance) => json(invoke<string>('gml_quality', { id, epsg, hidden, tolerance })),
+    neighbours: (id, epsg, selected, tolerance) => invoke<number[]>('gml_neighbours', { id, epsg, selected, tolerance }),
     save: (id, path) => invoke<void>('gml_save', { id, path }),
     close: (id) => void invoke('gml_close', { id }),
   }

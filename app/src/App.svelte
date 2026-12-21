@@ -12,6 +12,7 @@
   import { searchState } from './lib/search.svelte'
   import GmlTable from './lib/GmlTable.svelte'
   import OverlayTable from './lib/OverlayTable.svelte'
+  import { quality, qualityMarks } from './lib/quality.svelte'
   import PointTable from './lib/PointTable.svelte'
   import Ribbon from './lib/Ribbon.svelte'
   import TaskPicker from './lib/TaskPicker.svelte'
@@ -207,6 +208,8 @@
   $effect(() => {
     for (const l of tableOverlays) handle?.setOverlaySelection(l.id, [...overlaySelection(l.id)])
   })
+  // Zgłoszenia kontroli działek na mapie.
+  $effect(() => handle?.showMarks(qualityMarks(), quality.crs))
   // Zaznaczanie obszarem: obiekty nakładek i GML dotknięte obszarem.
   $effect(() => {
     const kind = shapeTool.kind

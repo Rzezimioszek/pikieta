@@ -137,6 +137,8 @@ export interface MapHandle {
   showArea(extent: number[] | null, crs: string): void
   /** Wynik wyszukiwania (WKT w EPSG:2180) wyróżniony na mapie; `null` czyści. */
   showSearch(wkt: string | null): void
+  /** Znaczniki kontroli jakości (punkty i obrysy luk, wschód, północ w układzie `crs`); pusta lista czyści. */
+  showMarks(marks: { at: number[]; ring: number[][] | null; error: boolean }[], crs: string): void
   /** Obiekty nakładki wektorowej wczytane w widoku (`null`, gdy nakładka nie jest wektorowa). */
   overlayRows(id: string): OverlayRow[] | null
   /** Wyróżnia zaznaczone obiekty nakładki (identyfikatory z `overlayRows`). */
@@ -433,6 +435,23 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
     }
     overlaySelSource.addFeatures(out)
   }
+  // Zgłoszenia kontroli jakości: czerwone (błędy) i pomarańczowe (luki) znaczniki.
+  const markSource = new VectorSource()
+  const markStyles = (error: boolean) => [
+    new Style({
+      stroke: new Stroke({ color: error ? '#dc2626' : '#f59e0b', width: 2.5 }),
+      fill: new Fill({ color: error ? 'rgba(220, 38, 38, 0.25)' : 'rgba(245, 158, 11, 0.35)' }),
+      image: new Circle({ radius: 6, fill: new Fill({ color: error ? '#dc2626' : '#f59e0b' }), stroke: new Stroke({ color: '#fff', width: 2 }) }),
+    }),
+  ]
+  const markStyle = { true: markStyles(true), false: markStyles(false) }
+  map.addLayer(
+    new VectorLayer({
+      source: markSource,
+      zIndex: 24,
+      style: (f) => markStyle[f.get('error') ? 'true' : 'false'],
+    }),
+  )
   let shapeTool: Draw | null = null
   let identifyCtrl: AbortController | null = null
   const highlight = (features: Feature[]) => {
@@ -659,6 +678,17 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
         },
       })
       map.addInteraction(rectTool)
+    },
+    showMarks(marks, crs) {
+      markSource.clear(true)
+      const tr = (c: number[]) => (crs === crsNow() ? c : transform(c, crs, crsNow()))
+      markSource.addFeatures(
+        marks.flatMap((m) => {
+          const out: Feature[] = [new Feature({ geometry: new Point(tr(m.at)), error: m.error })]
+          if (m.ring) out.push(new Feature({ geometry: new Polygon([[...m.ring, m.ring[0]].map(tr)]), error: m.error }))
+          return out
+        }),
+      )
     },
     overlayRows(id) {
       const fs = overlayFeatures(id)
