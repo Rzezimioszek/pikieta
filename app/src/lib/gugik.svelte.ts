@@ -6,6 +6,7 @@
 // i na Androidzie (zapytania wysyła Rust, `net.svelte.ts`). Granice jednostek (TERYT) z ULDK mają CORS.
 import { transformExtent } from 'ol/proj'
 import { fitTo } from './layers.svelte'
+import { convert_layer } from './wasm/pikieta.js'
 import { nativeHttp, request, serviceException } from './net.svelte'
 
 export { nativeHttp }
@@ -15,6 +16,7 @@ const RCN = 'https://mapy.geoportal.gov.pl/wss/service/rcn'
 const PRG = 'https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WFS/AdministrativeBoundaries'
 const PRNG = 'https://mapy.geoportal.gov.pl/wss/service/PZGiK/PRNG/WFS/GeographicalNames'
 const PZGIK = 'https://mapy.geoportal.gov.pl/wss/service/PZGIK'
+const OGC = 'https://ogcapi.geoportal.gov.pl/res/ims/maps'
 
 export interface Dataset {
   id: string
@@ -43,6 +45,8 @@ export interface Dataset {
   sheets?: boolean
   /** Model wysokościowy z WCS (zamiast WFS): pokrycie, format pliku i wielkość komórki w metrach. */
   wcs?: { coverage: string; format: string; cell: number }
+  /** OGC API Features GUGiK (`url` to adres API, `layer` kolekcja): GeoJSON w CRS84, strony po 100. */
+  ogc?: boolean
 }
 
 export const DATASETS: Dataset[] = [
@@ -61,6 +65,28 @@ export const DATASETS: Dataset[] = [
   { id: 'prng-o1', label: 'Urzędowe nazwy obiektów fizjograficznych', group: 'Nazwy geograficzne (PRNG)', url: PRNG, layer: 'ms:O1_UrzedoweNazwyObiektowFizjograficznych', geom: 'msGeometry', sort: 'IDIIP' },
   { id: 'prng-o2', label: 'Zestandaryzowane nazwy obiektów fizjograficznych', group: 'Nazwy geograficzne (PRNG)', url: PRNG, layer: 'ms:O2_ZestandaryzowaneNazwyObiektowFizjograficznych', geom: 'msGeometry', sort: 'IDIIP' },
   { id: 'prng-o3', label: 'Pozostałe nazwy obiektów fizjograficznych', group: 'Nazwy geograficzne (PRNG)', url: PRNG, layer: 'ms:O3_PozostaleNazwyObiektowFizjograficznych', geom: 'msGeometry', sort: 'IDIIP' },
+  ...(
+    [
+      ['ogc-adresy', 'Punkty adresowe', 'prg_ad', 'PunktAdresowy'],
+      ['ogc-ulice', 'Ulice', 'prg_ad', 'Ulica'],
+      ['ogc-woj', 'Granice województw', 'PRG', 'GranicaWojewodztwa'],
+      ['ogc-pow', 'Granice powiatów', 'PRG', 'GranicaPowiatu'],
+      ['ogc-gmi', 'Granice gmin', 'PRG', 'GranicaGminy'],
+      ['ogc-je', 'Granice jednostek ewidencyjnych', 'PRG', 'GranicaJednostkiEwidencyjnej'],
+      ['ogc-obr', 'Granice obrębów ewidencyjnych', 'PRG', 'GranicaObrebuEwidencyjnego'],
+      ['ogc-prng', 'Nazwy geograficzne', 'PRNG', 'NazwaGeograficznaRP'],
+    ] as [string, string, string, string][]
+  ).map(([id, label, api, collection]) => ({
+    id,
+    label,
+    group: 'Adresy, granice i nazwy (OGC API GUGiK, także w przeglądarce)',
+    url: `${OGC}/${api}/apiFeatures`,
+    layer: collection,
+    geom: '',
+    sort: '',
+    cors: true,
+    ogc: true,
+  })),
   ...(
     [
       ['nmt-kron', 'NMT 1 m, Kronsztad 86 (GeoTIFF)', 'NMT/GRID1/WCS/DigitalTerrainModelFormatTIFF', 'DTM_PL-KRON86-NH_TIFF', 'image/tiff', 1],
@@ -347,13 +373,58 @@ const decodeAttr = (s: string) => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<')
  * Pobiera obiekty strona po stronie i składa jeden dokument GML (`wfs:FeatureCollection`).
  * Zwraca też liczbę obiektów; przy przekroczeniu `MAX_FEATURES` zatrzymuje się z ostrzeżeniem.
  */
+/** Obiektów na stronę w OGC API GUGiK (serwer i tak zwraca najwyżej 100). */
+const OGC_PAGE = 100
+
+/**
+ * OGC API Features GUGiK dla prostokąta: strony po 100 pobierane równolegle (serwer podaje
+ * `numberMatched`; odnośniki `next` wskazują na serwer testowy, więc stronicujemy przez `offset`).
+ * Wynik: GML w układzie `epsg` projektu (zamiana przez rdzeń).
+ */
+async function downloadOgc(ds: Dataset, area: Area, onProgress: (p: Progress) => void, signal: AbortSignal, epsg: number) {
+  if (area.kind === 'ids') throw new Error('Te dane pobiera się dla jednostki, widoku albo prostokąta.')
+  const b = area.kind === 'unit' ? area.unit.bbox : area.bbox
+  const [w, s, e, n] = transformExtent([b[1], b[0], b[3], b[2]], 'EPSG:2180', 'EPSG:4326')
+  const bbox = [w, s, e, n].map((v) => v.toFixed(6)).join(',')
+  const service = `OGC API: ${ds.label}`
+  const page = async (offset: number) => {
+    const url = withQuery(`${ds.url}/collections/${ds.layer}/items`, { f: 'json', limit: String(OGC_PAGE), offset: String(offset), bbox })
+    const res = await request(url, { kind: 'features', service, signal })
+    if (!res.ok) throw new Error(`Usługa odpowiedziała błędem HTTP ${res.status}. Szczegóły w debugerze usług.`)
+    return JSON.parse(res.text) as { numberMatched?: number; features?: { id?: string | number }[] }
+  }
+  const first = await page(0)
+  const matched = Math.min(first.numberMatched ?? first.features?.length ?? 0, MAX_FEATURES)
+  const features = [...(first.features ?? [])]
+  const offsets: number[] = []
+  for (let o = OGC_PAGE; o < matched; o += OGC_PAGE) offsets.push(o)
+  let pages = 1
+  onProgress({ features: features.length, pages, text: `Pobrano ${features.length} z ${matched} obiektów…` })
+  // Po 6 stron naraz.
+  for (let i = 0; i < offsets.length; i += 6) {
+    const got = await Promise.all(offsets.slice(i, i + 6).map(page))
+    for (const g of got) features.push(...(g.features ?? []))
+    pages += got.length
+    onProgress({ features: features.length, pages, text: `Pobrano ${features.length.toLocaleString('pl-PL')} z ${matched.toLocaleString('pl-PL')} obiektów (stron: ${pages})…` })
+  }
+  // Bez powtórzeń (stronicowanie bez sortowania).
+  const seen = new Set<string | number>()
+  const unique = features.filter((f) => f.id === undefined || (!seen.has(f.id) && (seen.add(f.id), true)))
+  const json = JSON.stringify({ type: 'FeatureCollection', features: unique })
+  const r = convert_layer(`${ds.layer}.geojson`, new TextEncoder().encode(json), epsg)
+  const gml = r.gml()
+  r.free()
+  return { gml, count: unique.length, truncated: (first.numberMatched ?? 0) > MAX_FEATURES }
+}
+
 export async function download(
   ds: Dataset,
   area: Area,
   onProgress: (p: Progress) => void,
   signal: AbortSignal,
-  opts: { year?: number | null; geomOnly?: boolean } = {},
+  opts: { year?: number | null; geomOnly?: boolean; epsg?: number } = {},
 ): Promise<{ gml: string; count: number; truncated: boolean }> {
+  if (ds.ogc) return downloadOgc(ds, area, onProgress, signal, opts.epsg ?? 2180)
   let header = ''
   const parts: string[] = []
   let count = 0

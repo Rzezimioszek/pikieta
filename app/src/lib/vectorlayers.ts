@@ -174,8 +174,15 @@ export function oapifQuery(s: WmsService, mapCrs: string): Query {
   const page = async (url: string, signal: AbortSignal): Promise<Page> => {
     const json = JSON.parse(await fetchText(url, signal, s.label))
     const features = format.readFeatures(json, { dataProjection: 'EPSG:4326', featureProjection: mapCrs }) as Feature[]
-    const next = (json.links ?? []).find((l: { rel: string; href: string }) => l.rel === 'next')?.href as
+    let next = (json.links ?? []).find((l: { rel: string; href: string }) => l.rel === 'next')?.href as
       string | undefined
+    // Serwer podaje odnośnik z innym hostem (np. GUGiK: `ogcapitest`): ta sama ścieżka na hoście zapytania.
+    if (next) {
+      const n = new URL(next, url)
+      const u = new URL(url)
+      if (n.host !== u.host && n.pathname === u.pathname) n.host = u.host
+      next = n.toString()
+    }
     return {
       features,
       matched: typeof json.numberMatched === 'number' ? json.numberMatched : undefined,

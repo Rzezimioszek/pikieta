@@ -194,6 +194,16 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
   („Kraków, Rynek Główny 1”), miejscowość, kod TERYT. Wybór wyniku przybliża i wyróżnia obrys albo punkt;
   przy adresie przycisk dodaje punkt projektu. Sprawdzone w przeglądarce (ULDK i UUG mają CORS).
 
+## OGC API GUGiK i katalog
+
+- [ ] **[P]** „Pobierz dane GUGiK” → grupa „Adresy, granice i nazwy (OGC API GUGiK)”: punkty adresowe, ulice,
+  granice województw, powiatów, gmin, jednostek i obrębów, nazwy geograficzne; jednostka, widok albo prostokąt;
+  działa w przeglądarce. Sprawdzone: obręb Sułkowice: 3096 punktów adresowych w 7,6 s (etykiety z numerów),
+  8 obrębów. Serwer GUGiK odpowiada na granice obrębów bardzo wolno (jedna strona 150 s): komunikat w panelu.
+- [ ] **[P]** Katalog: „Punkty adresowe” i „Ulice” (OGC API, obiekty z atrybutami), „Transakcje RCN” (WMS),
+  „K-GESUT: hydranty, turbiny, wieże, stacje ładowania”. Sprawdzone: 1002 punkty adresowe w widoku Krakowa,
+  RCN WMS.
+
 ## Znane braki
 
 - ULDK nie ma zapytania o jednostkę ewidencyjną: dla kodu `120907_4` zwraca całą gminę (`120907_3`), więc

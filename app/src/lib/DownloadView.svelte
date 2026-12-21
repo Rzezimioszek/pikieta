@@ -26,7 +26,8 @@
   } from './gugik.svelte'
   import { nativeHttp } from './net.svelte'
   import { openExternal } from './portals.svelte'
-  import { notify, showNetLog, ui } from './project.svelte'
+  import { notify, project, showNetLog, ui } from './project.svelte'
+  import { epsgOf } from './core'
 
   /** Największy wycinek modelu wysokościowego (komórek), ok. 4 × 4 km przy 1 m. */
   const MAX_CELLS = 16_000_000
@@ -197,6 +198,7 @@
         year = y
         if (tryYears.length > 1) gugik.progress = `Szukam arkuszy z roku ${y}…`
         result = await download(ds, area, (p) => (gugik.progress = p.text), ctrl.signal, {
+          epsg: epsgOf(project.crs),
           year,
           geomOnly: gugik.geomOnly && !ds.sheets,
         })
@@ -251,8 +253,8 @@
   {#if !nativeHttp}
     <p class="warn" role="status">
       Wersja przeglądarkowa: większość usług GUGiK nie zezwala na pobieranie danych ze stron internetowych (brak
-      nagłówka CORS). Tu działają tylko transakcje RCN i skorowidze LIDAR z widoku mapy albo prostokąta; pełne
-      pobieranie w aplikacji Pikieta na komputer.
+      nagłówka CORS). Tu działają transakcje RCN, skorowidze LIDAR oraz adresy, granice i nazwy z OGC API GUGiK;
+      pełne pobieranie w aplikacji Pikieta na komputer.
     </p>
   {/if}
 
@@ -274,6 +276,12 @@
         {#each years as y (y)}<option value={y}>{y}</option>{/each}
       </select>
     </label>
+  {/if}
+  {#if ds.ogc && ds.layer.startsWith('Granica')}
+    <p class="hint">
+      Granice z OGC API GUGiK działają też w przeglądarce, ale serwer odpowiada na nie wolno (obręby nawet kilka minut).
+      W aplikacji na komputer szybciej pobierzesz je z grupy PRG (WFS).
+    </p>
   {/if}
   {#if ds.sheets}
     <p class="hint">
