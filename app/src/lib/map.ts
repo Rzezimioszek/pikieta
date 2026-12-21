@@ -185,7 +185,7 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
   const overlays = new globalThis.Map<string, Slot>()
   const crsNow = () => map.getView().getProjection().getCode()
   /** Klucz źródła: zmiana układu albo definicji usługi wymaga zbudowania warstwy od nowa. */
-  const keyOf = (s: WmsService) => [crsNow(), s.kind ?? 'wms', s.url, s.layers, s.color ?? ''].join('|')
+  const keyOf = (s: WmsService) => [crsNow(), s.kind ?? 'wms', s.url, s.layers, s.color ?? '', s.axis ?? 'auto'].join('|')
   const status = (id: string) => (st: LayerStatus) => cb.onLayerStatus(id, st)
   const zOf = (i: number, n: number) => 1 + (9 * i) / Math.max(1, n)
 

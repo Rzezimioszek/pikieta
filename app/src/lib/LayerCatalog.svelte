@@ -14,6 +14,7 @@
     removeService,
     whyUnavailable,
   } from './layers.svelte'
+  import { offerStats, type OfferStats } from './ogc'
   import { AUTO_LABEL, probe, unionBbox, probeAuto, ProbeError, type AutoFound, type AutoKind, type Offer, type Probe } from './ogc'
   import { fetchAtom, probeCsw, type AtomFeed } from './sources'
   import AtomView from './AtomView.svelte'
@@ -139,6 +140,34 @@
   }
 
   /** Pokazuje jedno ze znalezionych źródeł. */
+  /** Liczba obiektów i pól warstw WFS i OGC API (doczytywana w tle, po 4 naraz, do 40 warstw). */
+  let stats = $state<Record<string, OfferStats | 'loading'>>({})
+  async function loadStats(r: Probe) {
+    stats = {}
+    if (r.kind !== 'wfs' && r.kind !== 'oapif') return
+    const list = r.offers.slice(0, 40)
+    for (let i = 0; i < list.length; i += 4) {
+      await Promise.all(
+        list.slice(i, i + 4).map(async (o) => {
+          stats[o.name] = 'loading'
+          try {
+            const s = await offerStats(r, o)
+            if (result === r) stats[o.name] = s
+          } catch {
+            if (result === r) stats[o.name] = {}
+          }
+        }),
+      )
+      if (result !== r) return
+    }
+  }
+  const statText = (s: OfferStats | 'loading' | undefined) =>
+    s === 'loading'
+      ? 'liczę…'
+      : s
+        ? [s.count !== undefined ? `${s.count.toLocaleString('pl-PL')} obiektów` : '', s.fields !== undefined ? `${s.fields} pól` : ''].filter(Boolean).join(' · ')
+        : ''
+
   function show(f: AutoFound) {
     shown = f.kind
     result = null
@@ -156,6 +185,7 @@
       name = r.kind === 'xyz' ? r.title : ''
       color = nextColor()
       if (r.offers.length === 1) picked = [r.offers[0].name]
+      loadStats(r)
       if (r.kind === 'xyz' && !r.cors) {
         error =
           'Serwer kafli nie zezwala na odczyt z przeglądarki (brak CORS). Kafle XYZ są w układzie Web Mercator i bez tego nie da się ich przeliczyć do układu mapy.'
@@ -415,7 +445,7 @@
                     <input type="checkbox" value={o.name} bind:group={picked} disabled={!fit.ok} />
                     <span>
                       <span class="t">{o.title}</span>
-                      <small>{o.name !== o.title ? `${o.name} · ` : ''}<span class:why={!fit.ok}>{fit.text}</span></small>
+                      <small>{o.name !== o.title ? `${o.name} · ` : ''}<span class:why={!fit.ok}>{fit.text}</span>{statText(stats[o.name]) ? ` · ${statText(stats[o.name])}` : ''}{o.crs.length ? ` · układy: ${o.crs.map((c) => c.replace('EPSG:', '')).join(', ')}` : ''}</small>
                     </span>
                   </label>
                 {/each}

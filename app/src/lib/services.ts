@@ -48,6 +48,11 @@ export interface WmsService {
   bbox?: number[]
   /** Kafle (XYZ, wektorowe): najwyższy poziom powiększenia serwera. */
   maxZoom?: number
+  /**
+   * WFS: kolejność osi w BBOX i współrzędnych: `auto` (rozpoznanie), `en` (wschód, północ, jak
+   * w GIS), `ne` (północ, wschód, jak w definicji EPSG). Serwery powiatowe często się mylą.
+   */
+  axis?: 'auto' | 'en' | 'ne'
 }
 
 /** Układy, w których umiemy przeliczać obraz i obiekty. */

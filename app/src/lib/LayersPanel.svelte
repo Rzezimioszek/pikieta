@@ -171,6 +171,20 @@
                     {#if s.color}<span class="swatch" style:background={s.color}></span>{/if}{s.label}
                   </span>
                   <span class="sub">{KIND_LABEL[s.kind ?? 'wms']}{s.user ? ' · dodana' : ''}</span>
+                  {#if s.user && s.kind === 'wfs'}
+                    <label class="sub crs" title="Kolejność osi w zapytaniu i odpowiedzi WFS; zmień, gdy obiekty lądują w złym miejscu albo ich nie ma">
+                      Osie
+                      <select
+                        value={s.axis ?? 'auto'}
+                        onchange={(e) => (s.axis = (e.currentTarget as HTMLSelectElement).value as 'auto' | 'en' | 'ne')}
+                        aria-label={`Kolejność osi: ${s.label}`}
+                      >
+                        <option value="auto">automatycznie</option>
+                        <option value="en">wschód, północ (X, Y w GIS)</option>
+                        <option value="ne">północ, wschód (EPSG)</option>
+                      </select>
+                    </label>
+                  {/if}
                   {#if st}<span class="sub" class:err={st.tone === 'error'} role={st.tone === 'error' ? 'status' : undefined}>{st.text}</span>{/if}
                   {#if st?.tone === 'error'}
                     <button

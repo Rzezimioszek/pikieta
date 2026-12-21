@@ -204,6 +204,14 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
   „K-GESUT: hydranty, turbiny, wieże, stacje ładowania”. Sprawdzone: 1002 punkty adresowe w widoku Krakowa,
   RCN WMS.
 
+## Osie WFS i lista warstw
+
+- [ ] **[P]** Panel Warstwy → nakładka WFS dodana z adresu → „Osie”: automatycznie, wschód-północ, północ-wschód;
+  zmiana przebudowuje nakładkę. Sprawdzić na powiatowym WFS, który myli osie.
+- [ ] **[P]** „Usługa z adresu” (WFS, OGC API): przy warstwach liczba obiektów, liczba pól i układy, liczone
+  w tle. Sprawdzone: RCN (lokale 4 950 030, jak w eksplorerwfs.pl), punkty adresowe OGC API (8,66 mln).
+  Liczba pól z DescribeFeatureType bywa o 1–2 większa niż w innych narzędziach.
+
 ## Znane braki
 
 - ULDK nie ma zapytania o jednostkę ewidencyjną: dla kodu `120907_4` zwraca całą gminę (`120907_3`), więc

@@ -98,7 +98,8 @@ export function wfsQuery(s: WmsService, crs: string, mapCrs: string): Query {
   const version = s.version ?? '2.0.0'
   const v2 = version.startsWith('2')
   const v100 = version === '1.0.0'
-  let swapBbox = false
+  const axis = s.axis ?? 'auto'
+  let swapBbox = axis === 'ne'
   /** GeoServer bez klucza głównego stronicuje tylko z SORTBY; ustawiane po pierwszej odmowie. */
   let sortBy: string | null = null
   let lastFirst: Feature[] = []
@@ -148,12 +149,14 @@ export function wfsQuery(s: WmsService, crs: string, mapCrs: string): Query {
     }
     if (start === 0) lastFirst = features
     // Część serwerów czyta BBOX w kolejności osi EPSG (północ, wschód): wtedy pusta odpowiedź.
-    if (start === 0 && !features.length && !v100 && NORTH_FIRST.includes(crs) && !swapBbox) {
+    if (axis === 'auto' && start === 0 && !features.length && !v100 && NORTH_FIRST.includes(crs) && !swapBbox) {
       swapBbox = true
       ;({ features, matched } = await get(ext, start, size, signal))
       if (!features.length) swapBbox = false
     }
-    fixAxes(features, asked)
+    // Osie ustawione ręcznie: bez zgadywania; „północ, wschód” to zamiana współrzędnych obiektów.
+    if (axis === 'auto') fixAxes(features, asked)
+    else if (axis === 'ne') for (const f of features) f.getGeometry()?.applyTransform(swapXY)
     if (crs !== mapCrs) for (const f of features) f.getGeometry()?.transform(crs, mapCrs)
     const more = features.length >= size && (matched === undefined || start + features.length < matched)
     return {

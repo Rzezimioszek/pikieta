@@ -522,3 +522,41 @@ export async function probeAuto(url: string): Promise<AutoResult> {
   })
   return { found, failed }
 }
+
+// --- Liczba obiektów i pól warstwy (przed wczytaniem) ---
+
+export interface OfferStats {
+  /** Liczba obiektów w całej warstwie (WFS `resultType=hits`, OGC API `numberMatched`). */
+  count?: number
+  /** Liczba atrybutów (bez geometrii). */
+  fields?: number
+}
+
+/** Liczba obiektów i pól warstwy WFS albo kolekcji OGC API; puste pola, gdy serwer ich nie podaje. */
+export async function offerStats(p: Probe, o: Offer): Promise<OfferStats> {
+  if (p.kind === 'oapif') {
+    const j = JSON.parse(await getText(withParams(`${p.url}/collections/${o.name}/items`, { f: 'json', limit: '1' })))
+    return {
+      count: typeof j.numberMatched === 'number' ? j.numberMatched : undefined,
+      fields: j.features?.[0]?.properties ? Object.keys(j.features[0].properties).length : undefined,
+    }
+  }
+  if (p.kind !== 'wfs') return {}
+  const v = p.version ?? '2.0.0'
+  const v2 = v.startsWith('2')
+  const [hits, schema] = await Promise.allSettled([
+    getText(withParams(p.url, { SERVICE: 'WFS', VERSION: v, REQUEST: 'GetFeature', [v2 ? 'TYPENAMES' : 'TYPENAME']: o.name, RESULTTYPE: 'hits' })),
+    getText(withParams(p.url, { SERVICE: 'WFS', VERSION: v, REQUEST: 'DescribeFeatureType', [v2 ? 'TYPENAMES' : 'TYPENAME']: o.name })),
+  ])
+  const out: OfferStats = {}
+  if (hits.status === 'fulfilled') {
+    const m = /(?:numberMatched|numberOfFeatures)="(\d+)"/.exec(hits.value)
+    if (m) out.count = Number(m[1])
+  }
+  if (schema.status === 'fulfilled') {
+    // Elementy typu obiektu poza geometrią (typy gml:…PropertyType).
+    const els = [...schema.value.matchAll(/<(?:\w+:)?element\b[^>]*>/g)].map((m) => m[0]).filter((e) => /\bname=/.test(e) && !/substitutionGroup/.test(e))
+    out.fields = els.filter((e) => !/gml:\w*PropertyType|GeometryPropertyType/.test(e)).length || undefined
+  }
+  return out
+}
