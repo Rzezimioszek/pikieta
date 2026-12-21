@@ -5,9 +5,25 @@
 
 use tauri::ipc::Response;
 
-const EXTENSIONS: [&str; 15] = [
-    "tif", "tiff", "asc", "dxf", "shp", "dbf", "prj", "cpg", "zip", "geojson", "json", "kml",
-    "kmz", "gpx", "csv",
+const EXTENSIONS: [&str; 18] = [
+    "tif",
+    "tiff",
+    "asc",
+    "dxf",
+    "shp",
+    "dbf",
+    "prj",
+    "cpg",
+    "zip",
+    "geojson",
+    "json",
+    "kml",
+    "kmz",
+    "gpx",
+    "csv",
+    "fgb",
+    "parquet",
+    "geoparquet",
 ];
 
 #[tauri::command]

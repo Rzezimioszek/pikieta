@@ -147,7 +147,7 @@ fn curve_points(g: Geom) -> Vec<Vec<P>> {
 }
 
 /// Łuki przez trójki punktów (początek, punkt na łuku, koniec) zamienione na odcinki.
-fn densify_arcs(pts: &[P]) -> Vec<P> {
+pub(crate) fn densify_arcs(pts: &[P]) -> Vec<P> {
     let mut out = vec![*pts.first().unwrap_or(&[0.0, 0.0, f64::NAN])];
     for w in pts.windows(3).step_by(2) {
         let [a, b, c] = [w[0], w[1], w[2]];

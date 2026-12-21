@@ -308,9 +308,9 @@ const newId = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toSt
 /** Wybrany plik: ścieżka w Tauri, plik w przeglądarce. */
 type Picked = { name: string; src: GmlSource }
 
-const LAYER_EXT = ['gml', 'xml', 'dxf', 'shp', 'zip', 'geojson', 'json', 'kml', 'kmz', 'gpx', 'csv', 'gpkg']
+const LAYER_EXT = ['gml', 'xml', 'dxf', 'shp', 'zip', 'geojson', 'json', 'kml', 'kmz', 'gpx', 'csv', 'gpkg', 'fgb', 'parquet']
 /** Formaty zamieniane na GML przez rdzeń (`pikieta-formats`). */
-const CONVERTED = ['geojson', 'json', 'kml', 'gpx', 'csv']
+const CONVERTED = ['geojson', 'json', 'kml', 'gpx', 'csv', 'fgb', 'parquet', 'geoparquet']
 
 /** Okno wyboru plików warstw (GML, DXF, Shapefile, ZIP); w przeglądarce także pliki towarzyszące SHP. */
 async function pickSources(): Promise<Picked[]> {
@@ -319,7 +319,7 @@ async function pickSources(): Promise<Picked[]> {
     const paths = await open({
       multiple: true,
       filters: [
-        { name: 'Warstwy (GML, DXF, Shapefile, GeoPackage, GeoJSON, KML, GPX, CSV z WKT, ZIP)', extensions: LAYER_EXT },
+        { name: 'Warstwy (GML, DXF, Shapefile, GeoPackage, GeoParquet, FlatGeobuf, GeoJSON, KML, GPX, CSV z WKT, ZIP)', extensions: LAYER_EXT },
         { name: GML.name, extensions: GML.extensions },
         { name: 'Rysunek DXF', extensions: ['dxf'] },
         { name: 'Shapefile', extensions: ['shp'] },
@@ -333,7 +333,7 @@ async function pickSources(): Promise<Picked[]> {
     const input = document.createElement('input')
     input.type = 'file'
     input.multiple = true
-    input.accept = '.gml,.xml,.dxf,.shp,.dbf,.prj,.cpg,.shx,.zip,.geojson,.json,.kml,.kmz,.gpx,.csv'
+    input.accept = '.gml,.xml,.dxf,.shp,.dbf,.prj,.cpg,.shx,.zip,.geojson,.json,.kml,.kmz,.gpx,.csv,.fgb,.parquet'
     input.onchange = () => resolve([...(input.files ?? [])].map((f) => ({ name: f.name, src: { file: f } })))
     input.oncancel = () => resolve([])
     input.click()
@@ -502,7 +502,7 @@ async function importKmz(name: string, src: GmlSource): Promise<GmlLayer | null>
 async function importZip(name: string, src: GmlSource): Promise<GmlLayer | null> {
   let files: Map<string, Uint8Array>
   try {
-    files = await unzipBytes(await bytesOf(src), (n) => /\.(shp|dbf|prj|cpg|gml|dxf|geojson|json|kml|gpx|csv)$/i.test(n))
+    files = await unzipBytes(await bytesOf(src), (n) => /\.(shp|dbf|prj|cpg|gml|dxf|geojson|json|kml|gpx|csv|fgb|parquet)$/i.test(n))
   } catch (e) {
     notify(`${name}: ${e instanceof Error ? e.message : String(e)}`, 'error')
     return null
@@ -528,7 +528,7 @@ async function importZip(name: string, src: GmlSource): Promise<GmlLayer | null>
       last = (await importConvertedFile(short, { file: new Blob([b as BlobPart]) }, b)) ?? last
     }
   }
-  if (!any) notify(`${name}: w archiwum nie ma plików warstw (.shp, .gml, .dxf, .geojson, .kml, .gpx, .csv).`, 'error')
+  if (!any) notify(`${name}: w archiwum nie ma plików warstw (.shp, .gml, .dxf, .geojson, .kml, .gpx, .csv, .fgb, .parquet).`, 'error')
   return last
 }
 
@@ -943,6 +943,9 @@ export const EXPORT_FORMATS: [string, string, string][] = [
   ['gpx', 'GPX (odbiorniki GNSS, WGS 84)', 'gpx'],
   ['csv', 'CSV z geometrią WKT (układ projektu)', 'csv'],
   ['shp', 'Shapefile w ZIP (układ projektu)', 'zip'],
+  ['fgb', 'FlatGeobuf (układ projektu)', 'fgb'],
+  ['parquet', 'GeoParquet (układ projektu)', 'parquet'],
+  ['gpkg', 'GeoPackage (układ projektu, aplikacja desktopowa)', 'gpkg'],
 ]
 
 /** Zapis warstwy w formacie wymiany (bez ukrytych klas). */

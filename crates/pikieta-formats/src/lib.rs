@@ -3,14 +3,18 @@
 //!
 //! Odczyt: GeoJSON, KML (KMZ rozpakowuje wywołujący), GPX, CSV z kolumną WKT.
 
+mod codec;
 pub mod csv;
 pub mod export;
+mod fb;
+pub mod fgb;
 pub mod from_gml;
 pub mod geojson;
 #[cfg(feature = "gpkg")]
 pub mod gpkg;
 pub mod kml;
 pub mod model;
+pub mod parquet;
 pub mod quality;
 pub mod wkb;
 
@@ -30,18 +34,45 @@ fn decode(bytes: &[u8]) -> String {
 /// Czy rozszerzenie pliku jest obsługiwane przez [`convert`].
 pub fn supported(name: &str) -> bool {
     let e = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
-    matches!(e.as_str(), "geojson" | "json" | "kml" | "gpx" | "csv")
+    matches!(
+        e.as_str(),
+        "geojson" | "json" | "kml" | "gpx" | "csv" | "fgb" | "parquet" | "geoparquet"
+    )
 }
 
 /// Zamienia plik (po rozszerzeniu nazwy) na GML w układzie `epsg` projektu. Zwraca GML i
 /// podsumowanie po polsku. Układ źródła: WGS 84 (GeoJSON, KML, GPX), pole `crs` GeoJSON albo
 /// układ projektu (CSV z WKT).
 pub fn convert(name: &str, bytes: &[u8], epsg: u32) -> Result<(String, String), String> {
-    let text = decode(bytes);
     let stem = name.rsplit(['/', '\\']).next().unwrap_or(name);
     let class = stem.rsplit_once('.').map_or(stem, |(s, _)| s);
     let ext = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+    // Formaty binarne: bez dekodowania tekstu.
+    let binary = match ext.as_str() {
+        "fgb" => Some(fgb::read(bytes, class)?),
+        "parquet" | "geoparquet" => Some(parquet::read(bytes, class)?),
+        _ => None,
+    };
+    let text = if binary.is_some() {
+        String::new()
+    } else {
+        decode(bytes)
+    };
     let (mut features, from) = match ext.as_str() {
+        _ if binary.is_some() => {
+            let (f, from) = binary.unwrap_or_default();
+            // Bez układu w pliku: rozpoznanie po współrzędnych, inaczej układ projektu.
+            let from = if from != 0 {
+                from
+            } else {
+                f.iter()
+                    .find_map(|x| x.geom.as_ref())
+                    .and_then(|g| g.vertices().first().copied())
+                    .and_then(|p| pikieta_crs::guess_epsg(p[0], p[1]))
+                    .unwrap_or(epsg)
+            };
+            (f, from)
+        }
         "geojson" | "json" => geojson::read(&text, class)?,
         "kml" => (kml::read_kml(&text, class)?, 4326),
         "gpx" => (kml::read_gpx(&text)?, 4326),
@@ -111,6 +142,10 @@ pub const EXPORT_FORMATS: &[(&str, &str, &str)] = &[
     ("gpx", "GPX (odbiorniki GNSS, WGS 84)", "gpx"),
     ("csv", "CSV z geometrią WKT", "csv"),
     ("shp", "Shapefile (ZIP)", "zip"),
+    ("fgb", "FlatGeobuf", "fgb"),
+    ("parquet", "GeoParquet", "parquet"),
+    // Tylko z SQLite (aplikacja desktopowa i wiersz poleceń).
+    ("gpkg", "GeoPackage", "gpkg"),
 ];
 
 /// Warstwa GML jako plik w formacie `format` (patrz [`EXPORT_FORMATS`]); `epsg` to układ projektu
@@ -133,6 +168,10 @@ pub fn export_layer(
         "gpx" => export::gpx(&features, &labels).into_bytes(),
         "csv" => export::csv(&features).into_bytes(),
         "shp" => export::shapefile_zip(&features, epsg, &model::element_name(name)),
+        "fgb" => fgb::write(&features, epsg, name),
+        "parquet" => parquet::write(&features, epsg, name),
+        #[cfg(feature = "gpkg")]
+        "gpkg" => gpkg::write(&features, epsg, &model::element_name(name))?,
         other => return Err(format!("Nieznany format eksportu {other}.")),
     })
 }

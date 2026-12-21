@@ -124,7 +124,7 @@
           }}
         >
           <option value="">Zapisz jako…</option>
-          {#each EXPORT_FORMATS as [k, label] (k)}<option value={k}>{label}</option>{/each}
+          {#each EXPORT_FORMATS.filter(([k]) => k !== 'gpkg' || engine.native) as [k, label] (k)}<option value={k}>{label}</option>{/each}
         </select>
         <button onclick={() => onzoom({ layer: layer.id })}><Icon name="fit" /> Pokaż</button>
         {#if hasBoundary}

@@ -259,6 +259,20 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
   mapą też (także w aplikacji desktopowej, gdzie odnośnik to sama część po „?”, chyba że zbudowano ją
   z `VITE_WEB_URL`). Sprawdzone: zapis i odczyt odnośnika z nakładką z katalogu.
 
+## GeoParquet, FlatGeobuf, GeoPackage (zapis)
+
+- [ ] **[P]** Wczytaj warstwę → plik `.fgb` (FlatGeobuf) albo `.parquet` (GeoParquet, geometria WKB), także
+  w ZIP. Sprawdzone: FlatGeobuf z GDAL 3.12 (z indeksem przestrzennym, wieloboki z łukami EGiB jako
+  CurvePolygon) i przykład GeoParquet z repozytorium OGC (zapisany przez Arrow 23, Snappy), w przeglądarce.
+  Sprawdzić pliki z QGIS, DuckDB, GeoPandas, Overture Maps (ZSTD), duże pliki (setki MB: cały plik w pamięci).
+  GeoParquet z geometrią GeoArrow (nie WKB) i kolumny zagnieżdżone nie są obsługiwane (komunikat).
+- [ ] **[P]** „Zapisz jako…” → FlatGeobuf, GeoParquet (układ projektu). Sprawdzone: GDAL czyta nasz FlatGeobuf
+  (356 działek, typy pól, numery z zerami wiodącymi jako tekst); GeoParquet czytany z powrotem przez Pikietę
+  (Snappy, 80 KB na 356 działek). Otworzyć nasz GeoParquet w QGIS (GDAL z Parquet), DuckDB albo GeoPandas:
+  tu nie było czym sprawdzić (GDAL bez sterownika Parquet).
+- [ ] **[D]** „Zapisz jako…” → GeoPackage (tylko aplikacja desktopowa). Sprawdzone: GDAL czyta plik (356
+  wieloboków, EPSG:2180, pola). Sprawdzić w QGIS i zapis w Tauri.
+
 ## Znane braki
 
 - ULDK nie ma zapytania o jednostkę ewidencyjną: dla kodu `120907_4` zwraca całą gminę (`120907_3`), więc
