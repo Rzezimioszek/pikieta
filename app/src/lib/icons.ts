@@ -63,6 +63,8 @@ export const ICONS = {
   pulse: 'M3 12h4l3-7 4 14 3-7h4',
   pin: `M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z${circle(12, 10, 2)}`,
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  ruler: 'M3 17 17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2',
+  link: 'M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1',
   /** Zaznaczanie obszarem: prostokąt, wielobok, okrąg (przerywane). */
   selBox: 'M4 6V4h2M10 4h4M18 4h2v2M20 10v4M20 18v2h-2M14 20h-4M6 20H4v-2M4 14v-4',
   selPolygon: 'M5 19 3 9M4 7l5-4M11 3l5 2M18 6l3 6M20 14l-3 6M15 20H7',

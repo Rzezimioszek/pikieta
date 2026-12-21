@@ -1,6 +1,7 @@
 import 'ol/ol.css'
 import Feature from 'ol/Feature'
 import Map from 'ol/Map'
+import { defaults as defaultControls, ScaleLine } from 'ol/control'
 import View from 'ol/View'
 import { boundingExtent, buffer } from 'ol/extent'
 import Draw, { createBox } from 'ol/interaction/Draw'
@@ -159,6 +160,18 @@ export interface MapHandle {
   setRasters(list: RasterSpec[]): void
   /** Zasięg widoku `[minE, minN, maxE, maxN]` i układ mapy. */
   viewExtent(): { extent: number[]; crs: string }
+  /** Dopasowuje mapę do nowego rozmiaru kontenera i czeka na narysowanie (najwyżej `timeout` ms). */
+  refreshSize(timeout?: number): Promise<void>
+  /** Środek widoku (wschód, północ), rozdzielczość (m na piksel) i układ mapy. */
+  viewState(): { center: number[]; resolution: number; crs: string }
+  /** Ustawia środek (w układzie `crs`) i rozdzielczość widoku. */
+  setViewState(center: number[], resolution: number, crs: string): void
+  /**
+   * Pomiar na mapie: łamana albo wielobok (dwuklik kończy, Esc przerywa). `label` dostaje wierzchołki
+   * (wschód, północ w układzie mapy) i zwraca opis do pokazania przy kursorze i po zakończeniu.
+   * `null` wyłącza narzędzie i czyści pomiary.
+   */
+  setMeasureTool(kind: 'line' | 'area' | null, label: (coords: number[][], crs: string) => string): void
   identify(p: GeoPoint, onItem: (item: IdentifyItem) => void): number
   clearIdentify(): void
   destroy(): void
@@ -363,12 +376,13 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
       center: transform([21.0122, 52.2297], 'EPSG:4326', crs),
       resolution: 2,
     }),
+    controls: defaultControls().extend([new ScaleLine({ units: 'metric', bar: true, steps: 4, text: false, minWidth: 110 })]),
   })
 
   map.on('pointermove', (e) => cb.onPointer(toGeo(e.coordinate)))
   map.on('singleclick', (e) => {
     // Rysowanie obszaru zaznaczenia: kliknięcia to wierzchołki, nie wybór obiektów.
-    if (shapeTool) return
+    if (shapeTool || measureTool) return
     const hit = map.forEachFeatureAtPixel(e.pixel, (f) => f.get('pid') as string | undefined, {
       layerFilter: (l) => l === pointLayer,
       hitTolerance: 8,
@@ -453,6 +467,11 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
     }),
   )
   let shapeTool: Draw | null = null
+  // Pomiary odległości i powierzchni (żółte z opisem).
+  const measureSource = new VectorSource()
+  const measureLayer = new VectorLayer({ source: measureSource, zIndex: 42 })
+  map.addLayer(measureLayer)
+  let measureTool: Draw | null = null
   let identifyCtrl: AbortController | null = null
   const highlight = (features: Feature[]) => {
     highlightSource.addFeatures(
@@ -606,6 +625,86 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
         have.layer.setVisible(r.visible)
         have.layer.setOpacity(r.opacity)
       })
+    },
+    refreshSize(timeout = 4000) {
+      return new Promise<void>((resolve) => {
+        const t = setTimeout(resolve, timeout)
+        map.once('rendercomplete', () => {
+          clearTimeout(t)
+          resolve()
+        })
+        map.updateSize()
+        map.render()
+      })
+    },
+    viewState() {
+      const v = map.getView()
+      return { center: v.getCenter() ?? [0, 0], resolution: v.getResolution() ?? 1, crs: crsNow() }
+    },
+    setViewState(center, resolution, crs) {
+      const v = map.getView()
+      const c = crs === crsNow() ? center : transform(center, crs, crsNow())
+      if (!c.every(Number.isFinite) || !(resolution > 0)) return
+      v.setCenter(c)
+      v.setResolution(resolution)
+    },
+    setMeasureTool(kind, label) {
+      if (measureTool) map.removeInteraction(measureTool)
+      measureTool = null
+      measureSource.clear()
+      if (!kind) return
+      const coordsOf = (g: Geometry): number[][] =>
+        g.getType() === 'Polygon' ? (g as Polygon).getCoordinates()[0].slice(0, -1) : (g as LineString).getCoordinates()
+      const text = (f: Feature) => {
+        const g = f.getGeometry()
+        if (!g) return ''
+        const c = coordsOf(g)
+        return c.length > 1 ? label(c, crsNow()) : ''
+      }
+      const styleOf = (f: Feature, sketch: boolean) => {
+        const g = f.getGeometry()
+        const t = text(f)
+        const at = g?.getType() === 'Polygon' ? (g as Polygon).getInteriorPoint() : g?.getType() === 'LineString' ? new Point((g as LineString).getLastCoordinate()) : null
+        return [
+          new Style({
+            stroke: new Stroke({ color: '#111', width: 5 }),
+          }),
+          new Style({
+            stroke: new Stroke({ color: '#facc15', width: 2.5, lineDash: sketch ? [6, 6] : undefined }),
+            fill: new Fill({ color: 'rgba(250, 204, 21, 0.15)' }),
+            image: new Circle({ radius: 4, fill: new Fill({ color: '#facc15' }) }),
+          }),
+          ...(at && t
+            ? [
+                new Style({
+                  geometry: at,
+                  text: new Text({
+                    text: t,
+                    font: 'bold 13px sans-serif',
+                    offsetY: -16,
+                    fill: new Fill({ color: '#111' }),
+                    backgroundFill: new Fill({ color: 'rgba(255, 255, 255, 0.92)' }),
+                    padding: [3, 5, 3, 5],
+                    overflow: true,
+                  }),
+                }),
+              ]
+            : []),
+        ]
+      }
+      measureLayer.setStyle((f) => styleOf(f as Feature, false))
+      const draw = new Draw({
+        source: measureSource,
+        type: kind === 'area' ? 'Polygon' : 'LineString',
+        style: (f) => (f.getGeometry()?.getType() === 'Point' ? new Style({ image: new Circle({ radius: 4, fill: new Fill({ color: '#facc15' }) }) }) : styleOf(f as Feature, true)),
+      })
+      // Nowy pomiar zastępuje poprzedni, z Shift dokłada.
+      draw.on('drawstart', (e) => {
+        const ev = (e as unknown as { originalEvent?: MouseEvent }).originalEvent
+        if (!ev?.shiftKey) measureSource.clear()
+      })
+      map.addInteraction(draw)
+      measureTool = draw
     },
     viewExtent() {
       return { extent: map.getView().calculateExtent(map.getSize()), crs: crsNow() }

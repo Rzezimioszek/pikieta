@@ -243,6 +243,22 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
 - [ ] **[P]** DXF w przeglądarce: wcześniej mógł nie działać (lista ukrytych klas ze stanu Svelte nie
   przechodziła do wątku roboczego); poprawione, sprawdzić zapis DXF w przeglądarce.
 
+## Pomiar, druk i odnośnik do widoku
+
+- [ ] **[P]** Wstążka Mapa → „Odległość” / „Powierzchnia”: klikanie wierzchołków, dwuklik kończy, Shift dokłada
+  kolejny pomiar, Esc wyłącza. Opis przy kursorze: długość w układzie i na elipsoidzie, ostatni odcinek;
+  powierzchnia w m² i ha (układ i elipsoida), obwód. Sprawdzone liczbowo w strefie 7 (600 m → 600,05 m na
+  elipsoidzie, 1 ha → 1,0002 ha) i rysowanie w przeglądarce.
+- [ ] **[P]** Podziałka w lewym dolnym rogu mapy (stale).
+- [ ] **[D]** „Drukuj”: mapa w rozmiarze A4 poziomo z nagłówkiem (tytuł z nazwy projektu, data, układ, skala,
+  warstwy), okno drukowania (PDF przez „Zapisz jako PDF”); po zamknięciu okna widok wraca. Sprawdzone
+  w przeglądarce bez okna drukowania (układ strony, skala); sprawdzić prawdziwy wydruk w Chrome, Firefox
+  i w aplikacji desktopowej (WebKitGTK).
+- [ ] **[P]** „Odnośnik”: kopiuje adres z położeniem, podkładem i widocznymi nakładkami (usługi dodane z adresu
+  razem z warunkami). Otwarcie adresu w przeglądarce odtwarza widok; wklejenie odnośnika w wyszukiwarkę nad
+  mapą też (także w aplikacji desktopowej, gdzie odnośnik to sama część po „?”, chyba że zbudowano ją
+  z `VITE_WEB_URL`). Sprawdzone: zapis i odczyt odnośnika z nakładką z katalogu.
+
 ## Znane braki
 
 - ULDK nie ma zapytania o jednostkę ewidencyjną: dla kodu `120907_4` zwraca całą gminę (`120907_3`), więc

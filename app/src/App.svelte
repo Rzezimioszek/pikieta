@@ -13,6 +13,9 @@
   import GmlTable from './lib/GmlTable.svelte'
   import OverlayTable from './lib/OverlayTable.svelte'
   import { quality, qualityMarks } from './lib/quality.svelte'
+  import { measure, measureLabel } from './lib/measure.svelte'
+  import { printing, setPrintMap } from './lib/print.svelte'
+  import { openViewLink, setViewTarget } from './lib/viewlink.svelte'
   import PointTable from './lib/PointTable.svelte'
   import Ribbon from './lib/Ribbon.svelte'
   import TaskPicker from './lib/TaskPicker.svelte'
@@ -208,6 +211,7 @@
   $effect(() => {
     for (const l of tableOverlays) handle?.setOverlaySelection(l.id, [...overlaySelection(l.id)])
   })
+  $effect(() => handle?.setMeasureTool(measure.kind, measureLabel))
   // Zgłoszenia kontroli działek na mapie.
   $effect(() => handle?.showMarks(qualityMarks(), quality.crs))
   // Zaznaczanie obszarem: obiekty nakładek i GML dotknięte obszarem.
@@ -381,6 +385,7 @@
         pin.active = false
         eziudp.picking = false
         gugik.drawing = false
+        measure.kind = null
       }
     }
     document.addEventListener('focusin', onFocus)
@@ -403,9 +408,24 @@
       h.fitExtent(ext, crs)
     })
     if (project.points.length) setTimeout(() => h.zoomTo(project.points))
+    setPrintMap(h)
+    setViewTarget(
+      (c, r, crs) => {
+        if (ui.view === 'calc') ui.view = 'split'
+        h.setViewState(c, r, crs)
+      },
+      () => h.viewState(),
+    )
+    // Odnośnik do widoku w adresie strony: po przybliżeniu do punktów, żeby go nie nadpisało.
+    if (new URLSearchParams(location.search).has('widok')) {
+      const q = location.search
+      setTimeout(() => openViewLink(q), 50)
+      history.replaceState(null, '', location.pathname + location.hash)
+    }
 
     return () => {
       setFitTarget(null)
+      setPrintMap(null)
       h.destroy()
       narrow.removeEventListener('change', sync)
       window.removeEventListener('pagehide', flushProjectSave)
@@ -461,12 +481,21 @@
         <div class="mapcard surface">
           <div
             class="map"
-            class:picking={picker.fill !== null || ui.addByClick || gugik.drawing}
+            class:picking={picker.fill !== null || ui.addByClick || gugik.drawing || !!measure.kind}
             role="application"
             aria-label="Mapa. Strzałki przesuwają widok, plus i minus zmieniają skalę. Punkty są też w tabeli punktów."
             tabindex="0"
             bind:this={mapEl}
           ></div>
+          {#if printing.active}
+            <header class="printhead">
+              <strong>{printing.title}</strong>
+              <span>{printing.date}</span>
+              <span>{printing.crs}</span>
+              <span>skala {printing.scale}</span>
+              <small>{printing.layers}</small>
+            </header>
+          {/if}
 
           {#if !toolVisible}<div class="corner"><ViewSwitch /></div>{/if}
 
@@ -491,6 +520,10 @@
             </div>
           {:else if ui.addByClick}
             <div class="pill hintpill" role="status">Kliknij na mapie, żeby dodać punkt {nextId()} <kbd>Esc</kbd></div>
+          {:else if measure.kind}
+            <div class="pill hintpill" role="status">
+              Klikaj wierzchołki {measure.kind === 'area' ? 'wieloboku' : 'łamanej'}, dwuklik kończy, Shift dokłada pomiar <kbd>Esc</kbd>
+            </div>
           {:else if gugik.drawing}
             <div class="pill hintpill" role="status">Przeciągnij po mapie, żeby zaznaczyć obszar pobierania <kbd>Esc</kbd></div>
           {/if}

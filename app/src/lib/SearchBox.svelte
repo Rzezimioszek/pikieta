@@ -5,6 +5,7 @@
   import { transform } from 'ol/proj'
   import { addPoints, nextId, notify, project } from './project.svelte'
   import { search, searchState, type SearchHit } from './search.svelte'
+  import { openViewLink } from './viewlink.svelte'
 
   let query = $state('')
   let hits = $state<SearchHit[]>([])
@@ -14,6 +15,14 @@
   let ctrl: AbortController | null = null
 
   async function run() {
+    // Wklejony odnośnik do widoku mapy.
+    if (/[?&]widok=/.test(query) || query.trim().startsWith('widok=')) {
+      if (openViewLink(query)) {
+        notify('Otwarto widok z odnośnika.')
+        query = ''
+        return
+      }
+    }
     ctrl?.abort()
     ctrl = new AbortController()
     busy = true

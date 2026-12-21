@@ -85,6 +85,14 @@ albo stronicować przez `offset`).
     FlatGeobuf. Pikieta wczytuje te formaty z okna; brakuje przeciągania i FlatGeobuf.
 23. **Widok 3D (MapLibre)** z terenem i bryłami budynków; **FSR/upscaling GPU**: efektowne, poza profilem.
 
+## Stan (21.12.2026)
+
+Zrobione: 1 (wyszukiwarka), 2 i 3 (OGC API GUGiK w „Pobierz dane”, wpisy katalogu), 4 (odnośnik do widoku),
+5 (osie WFS), 6 (liczba obiektów i pól na liście warstw), 7 (tabela atrybutów nakładki z warunkami na serwerze),
+8 (zaznaczanie prostokątem, wielobokiem i okręgiem, zapis zaznaczonych), 9 (pomiar), 10 (druk widoku),
+13 (kontrola działek bez pobierania z EZiUDP), 14 (sąsiedzi zaznaczonych w warstwie; pobranie otoczenia przez
+„Pobierz dane” z obszarem zaznaczenia).
+
 ## Proponowana kolejność
 
 1. Wyszukiwarka działek i adresów (1) i adresy z OGC API w „Pobierz dane” (2) z wpisami katalogu (3).

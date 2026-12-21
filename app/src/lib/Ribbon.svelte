@@ -16,6 +16,9 @@
   import { exportLayerDxf, exportPointsGml, gml, importGml, replaceLayers } from './gml.svelte'
   import type { IconName } from './icons'
   import { catalog } from './layers.svelte'
+  import { measure } from './measure.svelte'
+  import { printView } from './print.svelte'
+  import { copyViewLink } from './viewlink.svelte'
   import { nativeHttp, netLog } from './net.svelte'
   import { choosePortal, pin, PORTALS } from './portals.svelte'
   import { CRS_LIST } from './map'
@@ -347,6 +350,30 @@
             })}
           </div>
           <span class="cap">Punkty</span>
+        </div>
+        <div class="group">
+          <div class="btns">
+            {@render big('ruler', 'Odległość', () => (measure.kind = measure.kind === 'line' ? null : 'line'), {
+              on: measure.kind === 'line',
+              title: 'Zmierz długość łamanej na mapie (w układzie i na elipsoidzie), bez zakładania punktów',
+            })}
+            {@render big('area', 'Powierzchnia', () => (measure.kind = measure.kind === 'area' ? null : 'area'), {
+              on: measure.kind === 'area',
+              title: 'Zmierz powierzchnię i obwód wieloboku na mapie',
+            })}
+          </div>
+          <span class="cap">Pomiar</span>
+        </div>
+        <div class="group">
+          <div class="btns">
+            {@render big('printer', 'Drukuj', () => printView(), {
+              title: 'Drukuj widok mapy (A4 poziomo, z nagłówkiem i podziałką); w oknie drukowania można zapisać PDF',
+            })}
+            {@render big('link', 'Odnośnik', () => copyViewLink(), {
+              title: 'Kopiuj odnośnik do tego widoku: położenie, podkład i nakładki (bez danych projektu)',
+            })}
+          </div>
+          <span class="cap">Widok</span>
         </div>
       {:else if ui.ribbonTab === 'net'}
         <div class="group">
