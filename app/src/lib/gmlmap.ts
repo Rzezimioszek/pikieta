@@ -473,6 +473,23 @@ export class GmlMapLayers {
     return ext
   }
 
+  /** Klucze widocznych obiektów, których prostokąt przecina `extent` i które spełniają `test`. */
+  keysIn(extent: Extent, test: (g: Geometry) => boolean): string[] {
+    const out: string[] = []
+    for (const [id, e] of this.entries) {
+      if (!e.visible) continue
+      const b = e.index.bbox
+      for (let i = 0; i < e.data.decoded.count; i++) {
+        const o = 4 * i
+        if (!(b[o] <= b[o + 2]) || b[o] > extent[2] || b[o + 2] < extent[0] || b[o + 1] > extent[3] || b[o + 3] < extent[1]) continue
+        if (e.hidden.has(e.data.classes[e.data.cls[i]])) continue
+        const g = geometryOf(e.data.decoded, i)
+        if (g && test(g)) out.push(`${id}:${i}`)
+      }
+    }
+    return out
+  }
+
   /** Obiekt pod kursorem: punkty przed liniami i powierzchniami, wyższe warstwy przed niższymi, mniejsze przed większymi. */
   pick(coordinate: number[], tolerance: number, resolution: number): string | null {
     const [x, y] = coordinate

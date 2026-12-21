@@ -3,8 +3,13 @@ import Feature from 'ol/Feature'
 import Map from 'ol/Map'
 import View from 'ol/View'
 import { boundingExtent, buffer } from 'ol/extent'
+import Draw, { createBox } from 'ol/interaction/Draw'
 import PointerInteraction from 'ol/interaction/Pointer'
-import { LineString, Point, Polygon } from 'ol/geom'
+import { LineString, Point, Polygon, type Geometry } from 'ol/geom'
+import { fromCircle } from 'ol/geom/Polygon'
+import type Circle_ from 'ol/geom/Circle'
+import GeoJSON from 'ol/format/GeoJSON'
+import { getUid } from 'ol/util'
 import type BaseLayer from 'ol/layer/Base'
 import ImageLayer from 'ol/layer/Image'
 import VectorLayer from 'ol/layer/Vector'
@@ -17,6 +22,7 @@ import VectorSource from 'ol/source/Vector'
 import { Circle, Fill, Stroke, Style, Text } from 'ol/style'
 import proj4 from 'proj4'
 import { GmlMapLayers, type GmlLayerData } from './gmlmap'
+import { touches } from './shapehit'
 import type { IdentifyItem } from './identify'
 import { buildLayer, VECTOR_MAX_RES, type LayerStatus } from './maplayers'
 import type { WmsService } from './services'
@@ -71,6 +77,23 @@ export interface OverlaySpec {
   opacity: number
 }
 
+/** Obiekt nakładki wektorowej wczytany w widoku: identyfikator na mapie i atrybuty jako tekst. */
+export interface OverlayRow {
+  id: string
+  props: Record<string, string>
+  /** Rodzaj geometrii (Point, LineString, Polygon…). */
+  geom: string
+}
+
+/** Kształt zaznaczenia obszarem. */
+export type ShapeKind = 'box' | 'polygon' | 'circle'
+
+/** Wybrane obiekty nakładki do zapisu: GeoJSON w WGS 84 albo wiersze z WKT w układzie mapy. */
+export interface OverlayExport {
+  geojson: string
+  rows: { props: Record<string, string>; wkt: string }[]
+}
+
 export interface MapHandle {
   setCrs(code: string): void
   /** Odrzuca obietnicę, gdy podkładu nie da się wczytać; poprzedni podkład zostaje. `null`: bez podkładu. */
@@ -114,6 +137,22 @@ export interface MapHandle {
   showArea(extent: number[] | null, crs: string): void
   /** Wynik wyszukiwania (WKT w EPSG:2180) wyróżniony na mapie; `null` czyści. */
   showSearch(wkt: string | null): void
+  /** Obiekty nakładki wektorowej wczytane w widoku (`null`, gdy nakładka nie jest wektorowa). */
+  overlayRows(id: string): OverlayRow[] | null
+  /** Wyróżnia zaznaczone obiekty nakładki (identyfikatory z `overlayRows`). */
+  setOverlaySelection(id: string, ids: Iterable<string>): void
+  zoomToOverlay(id: string, ids: string[]): void
+  /** Obiekty nakładki (albo wszystkie wczytane, gdy `ids` jest `null`) do zapisu. */
+  overlayExport(id: string, ids: string[] | null): OverlayExport
+  /**
+   * Zaznaczanie obszarem: prostokąt, wielobok (dwuklik kończy) albo okrąg. `onDone` dostaje
+   * identyfikatory obiektów każdej widocznej nakładki wektorowej, które obszar dotyka, i klucze GML.
+   * `null` wyłącza narzędzie.
+   */
+  setShapeTool(
+    kind: ShapeKind | null,
+    onDone: (hits: { overlays: Record<string, string[]>; gml: string[] }, additive: boolean) => void,
+  ): void
   /** Rastry wysokościowe (obraz cieniowania) od spodu; leżą nad podkładem, pod nakładkami. */
   setRasters(list: RasterSpec[]): void
   /** Zasięg widoku `[minE, minN, maxE, maxN]` i układ mapy. */
@@ -185,7 +224,7 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
   const overlays = new globalThis.Map<string, Slot>()
   const crsNow = () => map.getView().getProjection().getCode()
   /** Klucz źródła: zmiana układu albo definicji usługi wymaga zbudowania warstwy od nowa. */
-  const keyOf = (s: WmsService) => [crsNow(), s.kind ?? 'wms', s.url, s.layers, s.color ?? '', s.axis ?? 'auto'].join('|')
+  const keyOf = (s: WmsService) => [crsNow(), s.kind ?? 'wms', s.url, s.layers, s.color ?? '', s.axis ?? 'auto', JSON.stringify(s.where ?? [])].join('|')
   const status = (id: string) => (st: LayerStatus) => cb.onLayerStatus(id, st)
   const zOf = (i: number, n: number) => 1 + (9 * i) / Math.max(1, n)
 
@@ -326,6 +365,8 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
 
   map.on('pointermove', (e) => cb.onPointer(toGeo(e.coordinate)))
   map.on('singleclick', (e) => {
+    // Rysowanie obszaru zaznaczenia: kliknięcia to wierzchołki, nie wybór obiektów.
+    if (shapeTool) return
     const hit = map.forEachFeatureAtPixel(e.pixel, (f) => f.get('pid') as string | undefined, {
       layerFilter: (l) => l === pointLayer,
       hitTolerance: 8,
@@ -351,6 +392,48 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
       }),
     }),
   )
+  // Obiekty nakładek zaznaczone w tabeli albo obszarem (pomarańczowe).
+  const overlaySelSource = new VectorSource()
+  map.addLayer(
+    new VectorLayer({
+      source: overlaySelSource,
+      zIndex: 23,
+      style: new Style({
+        stroke: new Stroke({ color: '#f97316', width: 3 }),
+        fill: new Fill({ color: 'rgba(249, 115, 22, 0.22)' }),
+        image: new Circle({ radius: 7, fill: new Fill({ color: '#f97316' }), stroke: new Stroke({ color: '#111', width: 2 }) }),
+      }),
+    }),
+  )
+  const overlaySel = new globalThis.Map<string, Set<string>>()
+  /** Obiekty nakładki wektorowej wczytane w widoku. */
+  const overlayFeatures = (id: string): Feature[] | null => {
+    const layer = overlays.get(id)?.layer
+    if (!layer?.get('vector')) return null
+    return ((layer as unknown as { getSource(): VectorSource | null }).getSource()?.getFeatures() ?? []) as Feature[]
+  }
+  const propsOf = (f: Feature): Record<string, string> => {
+    const out: Record<string, string> = {}
+    const gn = f.getGeometryName()
+    for (const [k, v] of Object.entries(f.getProperties())) {
+      if (k === gn || (v && typeof v === 'object' && 'getType' in (v as object))) continue
+      out[k] = v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v)
+    }
+    return out
+  }
+  const redrawOverlaySel = () => {
+    overlaySelSource.clear(true)
+    const out: Feature[] = []
+    for (const [id, ids] of overlaySel) {
+      if (!ids.size) continue
+      for (const f of overlayFeatures(id) ?? []) {
+        const g = f.getGeometry()
+        if (g && ids.has(getUid(f))) out.push(new Feature(g.clone()))
+      }
+    }
+    overlaySelSource.addFeatures(out)
+  }
+  let shapeTool: Draw | null = null
   let identifyCtrl: AbortController | null = null
   const highlight = (features: Feature[]) => {
     highlightSource.addFeatures(
@@ -576,6 +659,89 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
         },
       })
       map.addInteraction(rectTool)
+    },
+    overlayRows(id) {
+      const fs = overlayFeatures(id)
+      if (!fs) return null
+      return fs.map((f) => ({ id: getUid(f), props: propsOf(f), geom: f.getGeometry()?.getType() ?? '' }))
+    },
+    setOverlaySelection(id, ids) {
+      overlaySel.set(id, new Set(ids))
+      redrawOverlaySel()
+    },
+    zoomToOverlay(id, ids) {
+      const want = new Set(ids)
+      let ext: number[] | null = null
+      for (const f of overlayFeatures(id) ?? []) {
+        const e = want.has(getUid(f)) ? f.getGeometry()?.getExtent() : undefined
+        if (!e) continue
+        ext = ext ? [Math.min(ext[0], e[0]), Math.min(ext[1], e[1]), Math.max(ext[2], e[2]), Math.max(ext[3], e[3])] : [...e]
+      }
+      if (!ext) return
+      const pad = Math.max(ext[2] - ext[0], ext[3] - ext[1], 20) * 0.15
+      map.getView().fit(buffer(ext, pad), { duration: 250, maxZoom: 22 })
+    },
+    overlayExport(id, ids) {
+      const want = ids ? new Set(ids) : null
+      const fs = (overlayFeatures(id) ?? []).filter((f) => !want || want.has(getUid(f)))
+      const out = fs.map((f) => {
+        const c = new Feature(f.getGeometry()?.clone())
+        c.setProperties(propsOf(f))
+        return c
+      })
+      const geojson = new GeoJSON().writeFeatures(out, { dataProjection: 'EPSG:4326', featureProjection: crsNow(), decimals: 8 })
+      const wkt = new WKT()
+      const rows = fs.map((f) => {
+        const g = f.getGeometry()
+        return { props: propsOf(f), wkt: g ? wkt.writeGeometry(g, { decimals: 3 }) : '' }
+      })
+      return { geojson, rows }
+    },
+    setShapeTool(kind, onDone) {
+      if (shapeTool) map.removeInteraction(shapeTool)
+      shapeTool = null
+      if (!kind) return
+      const draw = new Draw({
+        source: areaSource,
+        type: kind === 'polygon' ? 'Polygon' : 'Circle',
+        geometryFunction: kind === 'box' ? createBox() : undefined,
+        style: new Style({
+          stroke: new Stroke({ color: '#f97316', width: 2, lineDash: [8, 6] }),
+          fill: new Fill({ color: 'rgba(249, 115, 22, 0.08)' }),
+          image: new Circle({ radius: 5, fill: new Fill({ color: '#f97316' }) }),
+        }),
+      })
+      let additive = false
+      draw.on('drawstart', (e) => {
+        areaSource.clear()
+        const ev = (e as unknown as { originalEvent?: MouseEvent }).originalEvent
+        additive = !!ev && (ev.shiftKey || ev.ctrlKey || ev.metaKey)
+      })
+      draw.on('drawend', (e) => {
+        const g = e.feature.getGeometry() as Geometry
+        const shape = g.getType() === 'Circle' ? fromCircle(g as Circle_, 96) : (g as Polygon)
+        e.feature.setGeometry(shape)
+        // Obszar zostaje na mapie do następnego zaznaczenia.
+        setTimeout(() => {
+          areaSource.clear()
+          areaSource.addFeature(new Feature(shape))
+        })
+        const test = (x: Geometry) => touches(shape, x)
+        const hits: Record<string, string[]> = {}
+        for (const spec of overlaySpecs) {
+          if (!spec.visible) continue
+          const fs = overlayFeatures(spec.service.id)
+          if (!fs) continue
+          hits[spec.service.id] = fs.filter((f) => {
+            const fg = f.getGeometry()
+            return !!fg && test(fg)
+          }).map((f) => getUid(f))
+        }
+        const gml = gmlLayers.keysIn(shape.getExtent(), test)
+        onDone({ overlays: hits, gml }, additive)
+      })
+      map.addInteraction(draw)
+      shapeTool = draw
     },
     showSearch(wkt) {
       searchSource.clear()

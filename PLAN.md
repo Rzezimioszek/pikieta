@@ -348,6 +348,7 @@ Słownik pojęć interfejsu (te słowa i tylko w tym znaczeniu):
 - osie WFS i statystyki warstw (21.12.2026, p. 3 i 6): `WmsService.axis` (`auto`, `en`, `ne`) dla dodanych usług WFS: ręczne ustawienie wyłącza zgadywanie (zamiana BBOX i współrzędnych), wybór w panelu warstw, klucz przebudowy nakładki obejmuje osie. `offerStats` (WFS: `RESULTTYPE=hits` i DescribeFeatureType; OGC API: `numberMatched` i atrybuty pierwszego obiektu) w oknie „Usługa z adresu” przy warstwach, w tle po 4, do 40 warstw, razem z układami.
 
 Następne według briefu: „Zapisz wynik”, wklejanie obserwacji w tachimetrii. Następne z usług sieciowych (`koncepcja_uslugi_sieciowe.md`): OGC API Tiles i Maps, kafle wektorowe, WCS (pobranie pliku); sprawdzenie modułów 1–5 w oknie desktopowym.
+- tabela atrybutów nakładek i zaznaczanie obszarem (21.12.2026, `koncepcja_eksplorerwfs.md` p. 7–8): `OverlayTable.svelte` jako karta `ov:<id>` w dolnym panelu; `MapHandle.overlayRows/setOverlaySelection/zoomToOverlay/overlayExport` (identyfikator obiektu to `getUid` OpenLayers), `setShapeTool` (OL Draw: prostokąt, wielobok, okrąg → wielobok 96 boków) z testem dotykania w `shapehit.ts` (wierzchołki, zawieranie, przecięcia krawędzi) dla nakładek i GML (`GmlMapLayers.keysIn`). `OverlayEntry.where` (warunki) trafia do `WmsService.where`: WFS `FILTER` (FES 2.0 / Filter 1.1, BBOX w filtrze), OGC API parametry pól z powrotem bez nich po 400; zawsze także filtr po pobraniu (`matches`). Stronicowanie liczy obiekty przed filtrem.
 
 ## Eksport wyników (wątek na później)
 

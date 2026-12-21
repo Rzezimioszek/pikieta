@@ -15,7 +15,7 @@ import { transformExtent } from 'ol/proj'
 import VectorSource from 'ol/source/Vector'
 import { Circle, Fill, Stroke, Style } from 'ol/style'
 import { withParams } from './ogc'
-import type { WmsService } from './services'
+import { matches, type Condition, type WmsService } from './services'
 import type { LayerStatus, StatusFn } from './maplayers'
 import { countText, NORTH_FIRST, VECTOR_MAX_RES } from './vectorshared'
 import { request } from './net.svelte'
@@ -93,6 +93,49 @@ function sortKey(features: Feature[]): string | null {
   return keys.find((k) => /^(id|gid|fid|objectid|ogc_fid|inspire_?id)$/i.test(k)) ?? keys[0] ?? null
 }
 
+const xmlText = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+/**
+ * Filtr WFS: BBOX i warunki na atrybuty połączone przez `And` (FES 2.0 dla WFS 2.0, Filter 1.1 dla
+ * starszych). BBOX bez nazwy pola geometrii: serwer bierze domyślną geometrię typu.
+ */
+export function wfsFilter(where: Condition[], bbox: number[], crs: string, v2: boolean): string {
+  const ns = v2 ? 'fes' : 'ogc'
+  const prop = v2 ? 'ValueReference' : 'PropertyName'
+  const gml = v2 ? 'http://www.opengis.net/gml/3.2' : 'http://www.opengis.net/gml'
+  const xmlns = v2 ? 'http://www.opengis.net/fes/2.0' : 'http://www.opengis.net/ogc'
+  const ops: Record<Condition['op'], string> = {
+    '=': 'PropertyIsEqualTo',
+    '!=': 'PropertyIsNotEqualTo',
+    '<': 'PropertyIsLessThan',
+    '>': 'PropertyIsGreaterThan',
+    '~': 'PropertyIsLike',
+  }
+  const cond = (c: Condition) => {
+    const el = ops[c.op]
+    const pr = `<${ns}:${prop}>${xmlText(c.field)}</${ns}:${prop}>`
+    if (c.op === '~') {
+      const pat = c.value.includes('*') ? c.value : `*${c.value}*`
+      const esc = v2 ? 'escapeChar' : 'escape'
+      return `<${ns}:${el} wildCard="*" singleChar="?" ${esc}="!" matchCase="false">${pr}<${ns}:Literal>${xmlText(pat)}</${ns}:Literal></${ns}:${el}>`
+    }
+    return `<${ns}:${el}${c.op === '=' || c.op === '!=' ? ' matchCase="true"' : ''}>${pr}<${ns}:Literal>${xmlText(c.value)}</${ns}:Literal></${ns}:${el}>`
+  }
+  const box =
+    `<${ns}:BBOX><gml:Envelope srsName="${crs}"><gml:lowerCorner>${bbox[0]} ${bbox[1]}</gml:lowerCorner>` +
+    `<gml:upperCorner>${bbox[2]} ${bbox[3]}</gml:upperCorner></gml:Envelope></${ns}:BBOX>`
+  return `<${ns}:Filter xmlns:${ns}="${xmlns}" xmlns:gml="${gml}"><${ns}:And>${box}${where.map(cond).join('')}</${ns}:And></${ns}:Filter>`
+}
+
+/** Obiekty spełniające wszystkie warunki (na wypadek serwera, który filtr pominął). */
+function keep(features: Feature[], where: Condition[] | undefined): Feature[] {
+  if (!where?.length) return features
+  return features.filter((f) => {
+    const p = f.getProperties()
+    return where.every((c) => matches(p, c))
+  })
+}
+
 /** Zapytanie WFS GetFeature: BBOX w układzie usługi, stronicowanie przez STARTINDEX (WFS 2.0 i GeoServer 1.1). */
 export function wfsQuery(s: WmsService, crs: string, mapCrs: string): Query {
   const version = s.version ?? '2.0.0'
@@ -111,9 +154,11 @@ export function wfsQuery(s: WmsService, crs: string, mapCrs: string): Query {
       REQUEST: 'GetFeature',
       [v2 ? 'TYPENAMES' : 'TYPENAME']: s.layers,
       SRSNAME: crs,
-      BBOX: v100 ? b.join(',') : `${b.join(',')},${crs}`,
       [v2 ? 'COUNT' : 'MAXFEATURES']: String(size),
     }
+    // Z warunkami: BBOX w filtrze (parametry BBOX i FILTER wykluczają się).
+    if (s.where?.length) params.FILTER = wfsFilter(s.where, b, crs, v2)
+    else params.BBOX = v100 ? b.join(',') : `${b.join(',')},${crs}`
     if (start > 0) params.STARTINDEX = String(start)
     if (sortBy) params.SORTBY = sortBy
     if (s.outputFormat) params.OUTPUTFORMAT = s.outputFormat
@@ -133,13 +178,14 @@ export function wfsQuery(s: WmsService, crs: string, mapCrs: string): Query {
       features = new WFS({ version }).readFeatures(text, opts) as Feature[]
       matched = Number(/numberMatched="(\d+)"/.exec(text.slice(0, 2000))?.[1]) || undefined
     }
-    return { features, matched }
+    return { features: keep(features, s.where), matched, raw: features.length }
   }
   const page = async (ext: Extent, asked: Extent, start: number, size: number, signal: AbortSignal): Promise<Page> => {
     let features: Feature[]
     let matched: number | undefined
+    let raw: number
     try {
-      ;({ features, matched } = await get(ext, start, size, signal))
+      ;({ features, matched, raw } = await get(ext, start, size, signal))
     } catch (e) {
       const key =
         start > 0 && !sortBy && /natural order|primary key|sort/i.test((e as Error).message) && sortKey(lastFirst)
@@ -149,20 +195,20 @@ export function wfsQuery(s: WmsService, crs: string, mapCrs: string): Query {
     }
     if (start === 0) lastFirst = features
     // Część serwerów czyta BBOX w kolejności osi EPSG (północ, wschód): wtedy pusta odpowiedź.
-    if (axis === 'auto' && start === 0 && !features.length && !v100 && NORTH_FIRST.includes(crs) && !swapBbox) {
+    if (axis === 'auto' && start === 0 && !raw && !v100 && NORTH_FIRST.includes(crs) && !swapBbox) {
       swapBbox = true
-      ;({ features, matched } = await get(ext, start, size, signal))
-      if (!features.length) swapBbox = false
+      ;({ features, matched, raw } = await get(ext, start, size, signal))
+      if (!raw) swapBbox = false
     }
     // Osie ustawione ręcznie: bez zgadywania; „północ, wschód” to zamiana współrzędnych obiektów.
     if (axis === 'auto') fixAxes(features, asked)
     else if (axis === 'ne') for (const f of features) f.getGeometry()?.applyTransform(swapXY)
     if (crs !== mapCrs) for (const f of features) f.getGeometry()?.transform(crs, mapCrs)
-    const more = features.length >= size && (matched === undefined || start + features.length < matched)
+    const more = raw >= size && (matched === undefined || start + raw < matched)
     return {
       features,
       matched,
-      next: more ? () => page(ext, asked, start + features.length, size, signal) : undefined,
+      next: more ? () => page(ext, asked, start + raw, size, signal) : undefined,
     }
   }
   return (extent, size, signal) => {
@@ -176,7 +222,8 @@ export function oapifQuery(s: WmsService, mapCrs: string): Query {
   const format = new GeoJSON()
   const page = async (url: string, signal: AbortSignal): Promise<Page> => {
     const json = JSON.parse(await fetchText(url, signal, s.label))
-    const features = format.readFeatures(json, { dataProjection: 'EPSG:4326', featureProjection: mapCrs }) as Feature[]
+    const read = format.readFeatures(json, { dataProjection: 'EPSG:4326', featureProjection: mapCrs }) as Feature[]
+    const features = keep(read, s.where)
     let next = (json.links ?? []).find((l: { rel: string; href: string }) => l.rel === 'next')?.href as
       string | undefined
     // Serwer podaje odnośnik z innym hostem (np. GUGiK: `ogcapitest`): ta sama ścieżka na hoście zapytania.
@@ -189,18 +236,29 @@ export function oapifQuery(s: WmsService, mapCrs: string): Query {
     return {
       features,
       matched: typeof json.numberMatched === 'number' ? json.numberMatched : undefined,
-      next: next && features.length ? () => page(next, signal) : undefined,
+      next: next && read.length ? () => page(next, signal) : undefined,
     }
   }
-  return (extent, size, signal) => {
+  // Równość przez parametry kolekcji (OGC API Features, część 1); pozostałe warunki po pobraniu.
+  // Serwer, który parametrów nie zna (błąd 400), dostaje zapytanie bez nich: filtr po pobraniu.
+  let eq = Object.fromEntries((s.where ?? []).filter((c) => c.op === '=').map((c) => [c.field, c.value]))
+  const run = async (extent: Extent, size: number, signal: AbortSignal): Promise<Page> => {
     const bb = transformExtent(extent, mapCrs, 'EPSG:4326')
     const url = withParams(`${s.url}/collections/${encodeURIComponent(s.layers)}/items`, {
       f: 'json',
       limit: String(size),
       bbox: bb.map((v) => v.toFixed(7)).join(','),
+      ...eq,
     })
-    return page(url, signal)
+    try {
+      return await page(url, signal)
+    } catch (e) {
+      if (!Object.keys(eq).length || !/HTTP 400/.test((e as Error).message)) throw e
+      eq = {}
+      return run(extent, size, signal)
+    }
   }
+  return run
 }
 
 const rgb = (hex: string): [number, number, number] => {
@@ -295,7 +353,7 @@ class ViewLoader {
           this.source.addFeatures(all)
         } else this.source.addFeatures(all.slice(all.length - fresh))
         // Serwer, który nie obsługuje stronicowania, zwraca w kółko tę samą stronę.
-        if (!page.next || !fresh || all.length >= this.max) break
+        if (!page.next || (page.features.length && !fresh) || all.length >= this.max) break
         this.report({ state: 'loading', count: all.length, matched: page.matched })
         page = await page.next()
       }

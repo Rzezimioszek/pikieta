@@ -11,6 +11,7 @@
   import SearchBox from './lib/SearchBox.svelte'
   import { searchState } from './lib/search.svelte'
   import GmlTable from './lib/GmlTable.svelte'
+  import OverlayTable from './lib/OverlayTable.svelte'
   import PointTable from './lib/PointTable.svelte'
   import Ribbon from './lib/Ribbon.svelte'
   import TaskPicker from './lib/TaskPicker.svelte'
@@ -31,7 +32,7 @@
     restoreLayers,
     type GmlLayer,
   } from './lib/gml.svelte'
-  import { identify, layerStatus, serviceOf, setFitTarget } from './lib/layers.svelte'
+  import { hasTable, identify, layerStatus, overlaySelection, serviceOf, setFitTarget, shapeTool } from './lib/layers.svelte'
   import { CRS_LIST, createMap, type MapHandle, type OverlaySpec, type Sketch } from './lib/map'
   import { currentPortal, openExternal, pin, portalUrl, type PinPick } from './lib/portals.svelte'
   import { heightAt, rasters, restoreRasters } from './lib/raster.svelte'
@@ -199,6 +200,28 @@
   }
 
   const tableLayer = $derived(ui.tableTab === 'points' ? undefined : findLayer(ui.tableTab))
+  /** Nakładki z tabelą atrybutów (karty `ov:<id>`). */
+  const tableOverlays = $derived(ui.layers.filter((l) => hasTable(serviceOf(l.id))))
+  const tableOverlay = $derived(ui.tableTab.startsWith('ov:') ? tableOverlays.find((l) => `ov:${l.id}` === ui.tableTab) : undefined)
+  // Zaznaczenie obiektów nakładek wyróżnione na mapie.
+  $effect(() => {
+    for (const l of tableOverlays) handle?.setOverlaySelection(l.id, [...overlaySelection(l.id)])
+  })
+  // Zaznaczanie obszarem: obiekty nakładek i GML dotknięte obszarem.
+  $effect(() => {
+    const kind = shapeTool.kind
+    handle?.setShapeTool(kind, (hits, additive) => {
+      for (const [id, ids] of Object.entries(hits.overlays)) {
+        const sel = overlaySelection(id)
+        if (!additive) sel.clear()
+        for (const k of ids) sel.add(k)
+      }
+      if (!additive) gmlSelection.clear()
+      for (const k of hits.gml) gmlSelection.add(k)
+      const n = Object.values(hits.overlays).reduce((a, v) => a + v.length, 0)
+      notify(`Zaznaczono obszarem: ${n} obiektów nakładek${hits.gml.length ? `, ${hits.gml.length} obiektów GML` : ''}.`)
+    })
+  })
 
   // Geometria GML w układzie projektu: po zmianie układu silnik przelicza bufor.
   $effect(() => {
@@ -290,7 +313,8 @@
   $effect(() => {
     const list: OverlaySpec[] = ui.layers.flatMap((l) => {
       const service = serviceOf(l.id)
-      return service ? [{ service: $state.snapshot(service), visible: l.visible, opacity: l.opacity }] : []
+      const where = $state.snapshot(l.where)
+      return service ? [{ service: { ...$state.snapshot(service), ...(where?.length ? { where } : {}) }, visible: l.visible, opacity: l.opacity }] : []
     })
     handle?.setOverlays(list)
   })
@@ -512,9 +536,9 @@
           onkeydown={resizeTableByKey}
         ></div>
         <div class="tabledock surface">
-          {#if gml.layers.length}
+          {#if gml.layers.length || tableOverlays.length}
             <div class="docktabs" role="tablist" aria-label="Tabele" use:rovingKeys>
-              <button role="tab" aria-selected={!tableLayer} tabindex={tableLayer ? -1 : 0} class:on={!tableLayer} onclick={() => (ui.tableTab = 'points')}>
+              <button role="tab" aria-selected={!tableLayer && !tableOverlay} tabindex={tableLayer || tableOverlay ? -1 : 0} class:on={!tableLayer && !tableOverlay} onclick={() => (ui.tableTab = 'points')}>
                 <Icon name="table" size={15} /> Punkty
               </button>
               {#each gml.layers.filter((l) => !l.released) as l (l.id)}
@@ -522,9 +546,18 @@
                   <Icon name="layers" size={15} /> {l.name}
                 </button>
               {/each}
+              {#each tableOverlays as l (l.id)}
+                <button role="tab" aria-selected={tableOverlay === l} tabindex={tableOverlay === l ? 0 : -1} class:on={tableOverlay === l} onclick={() => (ui.tableTab = `ov:${l.id}`)}>
+                  <Icon name="globe" size={15} /> {serviceOf(l.id)?.label ?? l.id}
+                </button>
+              {/each}
             </div>
           {/if}
-          {#if tableLayer}
+          {#if tableOverlay}
+            {#key tableOverlay.id}
+              <OverlayTable entry={tableOverlay} map={handle} onclose={() => (ui.table = false)} />
+            {/key}
+          {:else if tableLayer}
             {#key tableLayer.id}
               <GmlTable bind:this={gmlTable} layer={tableLayer} onzoom={zoomToGml} onclose={() => (ui.table = false)} />
             {/key}

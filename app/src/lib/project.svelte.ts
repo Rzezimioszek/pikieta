@@ -6,7 +6,7 @@ import { CALCS, type CalcType } from './calcs'
 import type { Pt } from './core'
 import type { SavedRaster } from './raster.svelte'
 import type { BasemapId, Sketch } from './map'
-import { findService, type WmsService } from './services'
+import { findService, type Condition, type WmsService } from './services'
 
 /** Pozycja raportu; układ odpowiada `pikieta_report::Entry`. */
 export interface ReportEntry {
@@ -66,6 +66,8 @@ export interface OverlayEntry {
   visible: boolean
   /** Krycie 0–1. */
   opacity: number
+  /** WFS i OGC API Features: warunki na atrybuty stosowane na serwerze. */
+  where?: Condition[]
 }
 
 export type ViewMode = 'map' | 'split' | 'calc'

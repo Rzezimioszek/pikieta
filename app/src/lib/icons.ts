@@ -63,6 +63,10 @@ export const ICONS = {
   pulse: 'M3 12h4l3-7 4 14 3-7h4',
   pin: `M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z${circle(12, 10, 2)}`,
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  /** Zaznaczanie obszarem: prostokąt, wielobok, okrąg (przerywane). */
+  selBox: 'M4 6V4h2M10 4h4M18 4h2v2M20 10v4M20 18v2h-2M14 20h-4M6 20H4v-2M4 14v-4',
+  selPolygon: 'M5 19 3 9M4 7l5-4M11 3l5 2M18 6l3 6M20 14l-3 6M15 20H7',
+  selCircle: 'M12 3a9 9 0 0 1 4 1M19 6a9 9 0 0 1 2 5M21 14a9 9 0 0 1-3 5M15 20.5a9 9 0 0 1-5 0M7 19a9 9 0 0 1-3-4M3 11a9 9 0 0 1 2-5M8 4a9 9 0 0 1 2-.8',
 } satisfies Record<string, string>
 
 export type IconName = keyof typeof ICONS

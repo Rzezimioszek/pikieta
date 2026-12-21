@@ -1,13 +1,29 @@
 // Warstwy mapy w stałych pasmach (od wierzchu): punkty i szkic, warstwy GML, nakładki, podkład.
 // Kolejność można zmieniać wewnątrz pasma. Usługi dodane po adresie są zapisywane na tym urządzeniu.
 import { gml, persistLayer } from './gml.svelte'
+import { SvelteSet } from 'svelte/reactivity'
 import type { XY } from './core'
+import type { ShapeKind } from './map'
 import type { IdentifyItem } from './identify'
 import type { LayerStatus } from './maplayers'
 import { project, ui } from './project.svelte'
 import { countText } from './vectorshared'
 import { probe, unionBbox } from './ogc'
 import { BASEMAPS, OVERLAYS, isRaster, unavailable, type WmsService, type ServiceKind } from './services'
+
+/** Zaznaczone obiekty nakładek wektorowych (identyfikatory obiektów na mapie, nie zapisywane). */
+const overlaySets = new globalThis.Map<string, SvelteSet<string>>()
+export function overlaySelection(id: string): SvelteSet<string> {
+  let s = overlaySets.get(id)
+  if (!s) overlaySets.set(id, (s = new SvelteSet()))
+  return s
+}
+
+/** Narzędzie zaznaczania obszarem (prostokąt, wielobok, okrąg) albo `null`. */
+export const shapeTool = $state<{ kind: ShapeKind | null }>({ kind: null })
+
+/** Nakładki z obiektami (WFS, OGC API Features, kafle wektorowe): mają tabelę atrybutów. */
+export const hasTable = (s: WmsService | undefined) => !!s && ['wfs', 'oapif', 'mvt'].includes(s.kind ?? 'wms')
 
 /** Stan wczytywania warstw usług (nie zapisywany). */
 export const layerStatus = $state<Record<string, LayerStatus>>({})

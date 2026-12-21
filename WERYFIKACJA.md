@@ -212,6 +212,21 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
   w tle. Sprawdzone: RCN (lokale 4 950 030, jak w eksplorerwfs.pl), punkty adresowe OGC API (8,66 mln).
   Liczba pól z DescribeFeatureType bywa o 1–2 większa niż w innych narzędziach.
 
+## Tabela atrybutów nakładek i zaznaczanie obszarem
+
+- [ ] **[P]** Nakładka WFS, OGC API Features albo kafle wektorowe w panelu Warstwy → w dolnym panelu karta
+  z nazwą nakładki: obiekty wczytane w widoku, wyszukiwanie, sortowanie, kompletność pól w nagłówku (procent
+  obiektów z wartością), dwuklik przybliża. Sprawdzone: punkty adresowe OGC API.
+- [ ] **[P]** Przyciski prostokąt / wielobok / okrąg: obszar na mapie zaznacza obiekty wszystkich widocznych
+  nakładek wektorowych i warstw GML, które dotyka; Shift dokłada do zaznaczenia; Esc kończy. Zaznaczone
+  pomarańczowe na mapie. Prostokąt i okrąg: dwa kliknięcia (początek, koniec), wielobok: dwuklik kończy.
+- [ ] **[P]** „Warunki na serwerze” (WFS, OGC API): pole, warunek (=, ≠, <, >, zawiera z `*`), wartość; warunki
+  zapisane przy nakładce, warstwa pobierana od nowa. WFS: filtr FES 2.0 (WFS 2.0) albo Filter 1.1 z BBOX
+  (sprawdzone curl na PRG WFS MapServer). OGC API GUGiK nie przyjmuje parametrów pól (400): filtr po
+  pobraniu (sprawdzone: 33 adresy z numerem 1 z 2289). Sprawdzić na GeoServerze powiatu i z WFS 1.1.
+- [ ] **[P]** CSV (średnik, UTF-8 z BOM, kolumna WKT w układzie mapy), GeoJSON (WGS 84) i „warstwa” (GML
+  projektu): zaznaczone, a bez zaznaczenia wszystkie widoczne w tabeli.
+
 ## Znane braki
 
 - ULDK nie ma zapytania o jednostkę ewidencyjną: dla kodu `120907_4` zwraca całą gminę (`120907_3`), więc

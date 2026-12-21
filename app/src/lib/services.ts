@@ -53,6 +53,39 @@ export interface WmsService {
    * w GIS), `ne` (północ, wschód, jak w definicji EPSG). Serwery powiatowe często się mylą.
    */
   axis?: 'auto' | 'en' | 'ne'
+  /** WFS i OGC API Features: warunki na atrybuty (wszystkie naraz), stosowane na serwerze. */
+  where?: Condition[]
+}
+
+/** Warunek na atrybut: `~` to „zawiera / pasuje do wzorca” (`*` dowolny ciąg znaków). */
+export interface Condition {
+  field: string
+  op: '=' | '!=' | '<' | '>' | '~'
+  value: string
+}
+
+/** Czy obiekt o atrybutach `props` spełnia warunek (liczby porównywane jako liczby). */
+export function matches(props: Record<string, unknown>, c: Condition): boolean {
+  const raw = props[c.field]
+  const v = raw === null || raw === undefined ? '' : String(raw)
+  const a = Number(v.replace(',', '.'))
+  const b = Number(c.value.replace(',', '.'))
+  const numeric = v.trim() !== '' && c.value.trim() !== '' && Number.isFinite(a) && Number.isFinite(b)
+  switch (c.op) {
+    case '=':
+      return numeric ? a === b : v === c.value
+    case '!=':
+      return numeric ? a !== b : v !== c.value
+    case '<':
+      return numeric ? a < b : v.localeCompare(c.value, 'pl') < 0
+    case '>':
+      return numeric ? a > b : v.localeCompare(c.value, 'pl') > 0
+    case '~': {
+      const pat = c.value.includes('*') ? c.value : `*${c.value}*`
+      const re = new RegExp(`^${pat.split('*').map((x) => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`, 'i')
+      return re.test(v)
+    }
+  }
 }
 
 /** Układy, w których umiemy przeliczać obraz i obiekty. */
