@@ -3,9 +3,10 @@
 // kopia całej listy na urządzeniu do pracy bez sieci.
 import { transform } from 'ol/proj'
 import { unitsAtPoint } from './gugik.svelte'
-import { nativeHttp, request } from './net.svelte'
+import { request } from './net.svelte'
 
-export const EZIUDP = 'https://integracja.gugik.gov.pl/eziudp/index.php'
+/** Lista w JSON, z nagłówkiem CORS (strona `index.php` go nie ma). Bez parametrów zwraca wszystkie zbiory. */
+export const EZIUDP = 'https://integracja.gugik.gov.pl/eziudp/api.php'
 
 export interface ServiceLink {
   url: string
@@ -60,44 +61,62 @@ export const TEMATY: [string, string][] = [
   ['3.12', 'Strefy zagrożenia naturalnego'],
 ]
 
-function linkKind(url: string): ServiceLink['kind'] {
-  const s = /[?&]service=(\w+)/i.exec(url)?.[1]?.toLowerCase()
-  if (s === 'wms' || s === 'wmts' || s === 'wfs' || s === 'csw') return s
-  if (/wmts/i.test(url)) return 'wmts'
-  if (/atom|\.xml$/i.test(url)) return 'atom'
-  if (/wfs/i.test(url)) return 'wfs'
-  if (/wms/i.test(url)) return 'wms'
-  return 'other'
+/** Zbiór w odpowiedzi API (tylko używane pola). */
+interface ApiItem {
+  idiip: string
+  teryt: string
+  zbior: string
+  organ: string
+  obszar: string
+  kody: string[]
+  uslugi: Partial<Record<'przegladania' | 'pobierania' | 'wyszukiwania', string[]>>
 }
 
-const links = (cell: Element | undefined): ServiceLink[] =>
-  [...(cell?.querySelectorAll('a[href]') ?? [])]
-    .map((a) => a.getAttribute('href')!.trim())
-    .filter((u) => /^https?:\/\//i.test(u))
-    .map((url) => ({ url, kind: linkKind(url) }))
+const KINDS = ['wms', 'wmts', 'wfs', 'atom', 'csw'] as const
 
-/** Wiersze tabeli EZiUDP (kolumny oznaczone `data-col`). */
-export function parseTable(html: string): Dataset[] {
-  const doc = new DOMParser().parseFromString(html, 'text/html')
-  const out: Dataset[] = []
-  for (const tr of doc.querySelectorAll('tr')) {
-    const cells = new Map<string, Element>()
-    for (const td of tr.querySelectorAll('td[data-col]')) cells.set(td.getAttribute('data-col')!, td)
-    if (!cells.size) continue
-    const t = (k: string) => cells.get(k)?.textContent?.replace(/\s+/g, ' ').trim() ?? ''
-    out.push({
-      idiip: t('idiip'),
-      organ: t('organ'),
-      zbior: t('zbior'),
-      teryt: t('teryt'),
-      obszar: t('obszar'),
-      temat: t('temat'),
-      przegladania: links(cells.get('przegladania')),
-      pobierania: links(cells.get('pobierania')),
-      wyszukiwania: links(cells.get('wyszukiwania')),
-    })
+/**
+ * Adres usługi z wpisu API: `WMS=https://…` albo sam adres, wtedy o rodzaju decyduje kategoria.
+ * Brakujące SERVICE i REQUEST są dopisywane, tak jak w odnośnikach na stronie EZiUDP.
+ */
+function serviceLink(entry: string, fallback: 'WMS' | 'WFS' | 'CSW'): ServiceLink | null {
+  const m = /^(?:(\w+)=)?(https?:\/\/.+)$/i.exec(entry.trim())
+  if (!m) return null
+  let url = m[2]
+  const service = (m[1] ?? (/atom|\.xml$/i.test(url) ? 'ATOM' : fallback)).toUpperCase()
+  const kind = KINDS.find((k) => k === service.toLowerCase()) ?? 'other'
+  if (kind === 'atom') return { url, kind }
+  const add = (name: string, value: string) => {
+    if (new RegExp(`[?&]${name}=`, 'i').test(url)) return
+    url += `${/[?&]$/.test(url) ? '' : url.includes('?') ? '&' : '?'}${name}=${value}`
   }
-  return out
+  add('service', service)
+  add('request', 'GetCapabilities')
+  return { url, kind }
+}
+
+const links = (list: string[] | undefined, fallback: 'WMS' | 'WFS' | 'CSW') =>
+  (list ?? []).map((x) => serviceLink(x, fallback)).filter((x) => x !== null)
+
+/** Zbiory z odpowiedzi API; wyjątek, gdy odpowiedź nie jest listą EZiUDP. */
+export function parseList(text: string): Dataset[] {
+  let data: ApiItem[] | undefined
+  try {
+    data = (JSON.parse(text) as { data?: ApiItem[] }).data
+  } catch {
+    /* nie JSON: komunikat niżej */
+  }
+  if (!Array.isArray(data)) throw new Error('EZiUDP odpowiedział w nieznanym formacie.')
+  return data.map((d) => ({
+    idiip: d.idiip ?? '',
+    organ: d.organ ?? '',
+    zbior: d.zbior ?? '',
+    teryt: d.teryt ?? '',
+    obszar: d.obszar ?? '',
+    temat: (d.kody ?? []).join(','),
+    przegladania: links(d.uslugi?.przegladania, 'WMS'),
+    pobierania: links(d.uslugi?.pobierania, 'WFS'),
+    wyszukiwania: links(d.uslugi?.wyszukiwania, 'CSW'),
+  }))
 }
 
 function searchUrl(q: Query): string {
@@ -186,12 +205,12 @@ export async function offlineDate(): Promise<number | null> {
   return (await offline())?.saved ?? null
 }
 
-/** Pobiera całą listę EZiUDP (ok. 26 MB HTML, 12 tys. zbiorów) i zapisuje ją na urządzeniu. */
+/** Pobiera całą listę EZiUDP (ok. 9 MB JSON, 12 tys. zbiorów) i zapisuje ją na urządzeniu. */
 export async function saveOffline(): Promise<number> {
-  const res = await request(`${EZIUDP}?showall`, { kind: 'other', service: 'EZiUDP: cała lista' })
+  const res = await request(EZIUDP, { kind: 'other', service: 'EZiUDP: cała lista' })
   if (!res.ok) throw new Error(`EZiUDP odpowiedział błędem HTTP ${res.status}.`)
-  const list = parseTable(res.text)
-  if (list.length === 0) throw new Error('Nie udało się odczytać listy EZiUDP (zmieniony układ strony?).')
+  const list = parseList(res.text)
+  if (list.length === 0) throw new Error('EZiUDP zwrócił pustą listę.')
   offlineCache = { saved: Date.now(), list }
   await idbPut('all', offlineCache)
   return list.length
@@ -210,7 +229,7 @@ export async function search(q: Query, signal?: AbortSignal): Promise<SearchResu
   let reason: string
   try {
     const res = await request(searchUrl(q), { kind: 'other', service: 'EZiUDP: wyszukiwanie', signal })
-    if (res.ok) return { items: parseTable(res.text), offline: null }
+    if (res.ok) return { items: parseList(res.text), offline: null }
     reason = `EZiUDP odpowiedział błędem HTTP ${res.status}.`
   } catch (e) {
     if (signal?.aborted) throw e
@@ -218,11 +237,7 @@ export async function search(q: Query, signal?: AbortSignal): Promise<SearchResu
   }
   const copy = await offline()
   if (!copy) {
-    throw new Error(
-      nativeHttp
-        ? `${reason} Zapisz listę na urządzeniu, żeby szukać bez sieci.`
-        : `${reason} W przeglądarce EZiUDP może być niedostępny (brak CORS); użyj aplikacji na komputer.`,
-    )
+    throw new Error(`${reason} Zapisz listę na urządzeniu, żeby szukać bez sieci.`)
   }
   return { items: filterOffline(copy.list, q), offline: copy.saved, reason }
 }

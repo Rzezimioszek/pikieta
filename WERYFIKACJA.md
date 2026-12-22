@@ -46,9 +46,10 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
 
 ## EZiUDP (moduł 4)
 
-- [ ] **[D]** Wyszukiwanie po TERYT (np. `1209`), „Z mapy” (gmina w klikniętym punkcie), filtry.
-- [ ] **[D]** „Zapisz listę na urządzeniu”, potem wyszukiwanie bez sieci.
-- [ ] **[D]** „+ WMS/WFS” otwiera „Usługę z adresu” i od razu ją sprawdza; „Geoportal”, „Walidator”, „Karta EZiUDP”
+- [ ] **[P]** Wyszukiwanie po TERYT (np. `1209`), „Z mapy” (gmina w klikniętym punkcie), filtry.
+- [ ] **[P]** „Zapisz listę na urządzeniu”, potem wyszukiwanie bez sieci. Od 22.12.2026 dane z `api.php` (JSON,
+  CORS) zamiast strony HTML; sprawdzić też w aplikacji na komputer.
+- [ ] **[P]** „+ WMS/WFS” otwiera „Usługę z adresu” i od razu ją sprawdza; „Geoportal”, „Walidator”, „Karta EZiUDP”
   otwierają przeglądarkę systemową.
 - [ ] **[P]** „Przybliż” przy polu TERYT i „Na mapie” przy zbiorze przybliżają do jednostki (zasięg z ULDK, działa
   też w przeglądarce). „Z mapy” (gmina w punkcie) też przez ULDK. Sprawdzone w przeglądarce: województwo, powiat,

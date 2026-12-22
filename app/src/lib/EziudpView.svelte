@@ -16,7 +16,6 @@
   } from './eziudp.svelte'
   import { addServiceFromUrl } from './layers.svelte'
   import { zoomToTeryt } from './gugik.svelte'
-  import { nativeHttp } from './net.svelte'
   import { openExternal } from './portals.svelte'
   import { notify, showNetLog, ui } from './project.svelte'
 
@@ -114,13 +113,6 @@
 </script>
 
 <div class="calc ez">
-  {#if !nativeHttp}
-    <p class="hint">
-      Wersja przeglądarkowa: EZiUDP może nie odpowiadać stronom internetowym (brak CORS). Pełne działanie w
-      aplikacji na komputer.
-    </p>
-  {/if}
-
   <form
     class="form"
     onsubmit={(e) => {
@@ -189,7 +181,7 @@
     </div>
     <div class="actions start">
       <button class="primary" type="submit" disabled={eziudp.busy}><Icon name="search" /> Szukaj</button>
-      <button type="button" onclick={storeOffline} disabled={saving} title="Cała lista EZiUDP (ok. 26 MB) do szukania bez sieci">
+      <button type="button" onclick={storeOffline} disabled={saving} title="Cała lista EZiUDP (ok. 9 MB) do szukania bez sieci">
         <Icon name="download" />
         {saving ? 'Zapisywanie listy…' : saved ? `Odśwież kopię (z ${dateText(saved)})` : 'Zapisz listę na urządzeniu'}
       </button>
