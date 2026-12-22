@@ -1,0 +1,132 @@
+{
+ "title": "Tachimetria ze st. S (PL-2000 strefa 7 (21°E))",
+ "params": [
+  [
+   "Stanowisko S",
+   "X 5788437.35  Y 7500852.18  H 101.90"
+  ],
+  [
+   "Wysokość instrumentu",
+   "1.550 m"
+  ],
+  [
+   "Stała orientacji",
+   "388.0000 g"
+  ],
+  [
+   "Nawiązanie A",
+   "kierunek 272.4503 g, azymut 260.4503 g, odchyłka -0.3 cc, celowa 64.170 m"
+  ],
+  [
+   "Nawiązanie C",
+   "kierunek 53.5045 g, azymut 41.5045 g, odchyłka 0.2 cc, celowa 78.815 m"
+  ],
+  [
+   "Krzywizna Ziemi i refrakcja",
+   "nie"
+  ],
+  [
+   "Redukcje odległości",
+   "nie"
+  ]
+ ],
+ "table": {
+  "head": [
+   "Nr",
+   "Kod",
+   "Kierunek [g]",
+   "Zenit [g]",
+   "Odl. [m]",
+   "Cel [m]",
+   "X",
+   "Y",
+   "H"
+  ],
+  "rows": [
+   [
+    "N",
+    "dr",
+    "370.0237",
+    "98.5000",
+    "30.272",
+    "1.7",
+    "5788461.27",
+    "7500833.64",
+    "102.46"
+   ]
+  ],
+  "right": [
+   false,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "drawing": {
+  "paths": [
+   [
+    [
+     5788437.35,
+     7500852.18
+    ],
+    [
+     5788400,
+     7500800
+    ]
+   ],
+   [
+    [
+     5788437.35,
+     7500852.18
+    ],
+    [
+     5788500,
+     7500900
+    ]
+   ],
+   [
+    [
+     5788437.35,
+     7500852.18
+    ],
+    [
+     5788461.27,
+     7500833.64
+    ]
+   ]
+  ],
+  "closed": false,
+  "points": [
+   {
+    "x": 5788461.27,
+    "y": 7500833.64,
+    "label": "N",
+    "result": true
+   },
+   {
+    "x": 5788437.35,
+    "y": 7500852.18,
+    "label": "S",
+    "result": false
+   },
+   {
+    "x": 5788400,
+    "y": 7500800,
+    "label": "A",
+    "result": false
+   },
+   {
+    "x": 5788500,
+    "y": 7500900,
+    "label": "C",
+    "result": false
+   }
+  ],
+  "crs": "PL-2000 strefa 7 (21°E)"
+ }
+}

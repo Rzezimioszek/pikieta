@@ -1,0 +1,112 @@
+// Układ telefonu z prawdziwym dotykiem (zdarzenia dotyku wysyła przeglądarka, nie skrypt strony).
+import type { CDPSession, Page } from '@playwright/test'
+import { App, expect, test } from './app'
+
+const C: [number, number] = [7500850, 5788450]
+const POINTS = [
+  { id: '1', x: 5788450, y: 7500850, h: null, code: '' },
+  { id: '2', x: 5788500, y: 7500900, h: null, code: '' },
+]
+const nav = (page: Page) => page.getByRole('navigation', { name: 'Główna nawigacja' })
+
+/** Miejsce punktu na ekranie: środek widoku leży pośrodku części mapy niezasłoniętej wyszukiwarką i paskiem. */
+async function at(page: Page, p: [number, number]): Promise<[number, number]> {
+  const map = (await page.locator('.map').boundingBox())!
+  const bar = (await nav(page).boundingBox())!
+  const [top, bottom] = [map.y + 56, bar.y]
+  return [map.x + map.width / 2 + (p[0] - C[0]), (top + bottom) / 2 - (p[1] - C[1])]
+}
+async function swipe(cdp: CDPSession, page: Page, from: [number, number], to: [number, number], steps = 10) {
+  const pt = (k: number) => [{ x: from[0] + ((to[0] - from[0]) * k) / steps, y: from[1] + ((to[1] - from[1]) * k) / steps }]
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(0) })
+  for (let k = 1; k <= steps; k++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(k) })
+    await page.waitForTimeout(16)
+  }
+  await page.waitForTimeout(200)
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await page.waitForTimeout(500)
+}
+const scaleBottom = async (page: Page) => (await page.locator('.ol-scale-bar').boundingBox())!
+
+test('układ telefonu wybiera się sam, a karty otwierają panel', async ({ app, page }) => {
+  await app.open({ points: POINTS })
+  await expect(page.getByRole('tablist', { name: 'Wstążka' })).toHaveCount(0)
+  for (const [tab, title] of [['Tabele', 'Tabele'], ['Oblicz', 'Obliczenia'], ['Warstwy', 'Warstwy mapy'], ['Więcej', 'Wszystkie polecenia']]) {
+    await nav(page).getByRole('button', { name: tab }).tap()
+    await expect(page.locator(`.sheet[aria-label="${title}"]`)).toBeVisible()
+  }
+  await nav(page).getByRole('button', { name: 'Mapa' }).tap()
+  await expect(page.locator('.sheet')).toHaveCount(0)
+})
+
+test('pierwsze przesunięcie palcem po dotknięciu przycisku przesuwa mapę i niczego nie otwiera', async ({ app, page, context }) => {
+  await app.open({ points: POINTS }, App.view(...C))
+  const cdp = await context.newCDPSession(page)
+  const tools = page.getByRole('group', { name: 'Działanie kliknięcia na mapie' })
+  await tools.getByRole('button', { name: 'Atrybuty' }).tap()
+  const start = await at(page, C)
+  await swipe(cdp, page, [start[0], start[1] + 60], [start[0] - 80, start[1] + 140])
+  await expect(page.locator('.sheet')).toHaveCount(0)
+  // Punkt 1 jest teraz przesunięty: dotknięcie w nowym miejscu go zaznacza.
+  await tools.getByRole('button', { name: 'Zaznacz' }).tap()
+  await page.touchscreen.tap(start[0] - 72, start[1] + 72)
+  await expect(tools.getByRole('button', { name: 'Wyczyść zaznaczenie (1)' })).toBeVisible()
+})
+
+test('dotknięcia dokładają i odejmują obiekty, puste miejsce nic nie zmienia', async ({ app, page }) => {
+  await app.open({ points: POINTS }, App.view(...C))
+  await page.waitForTimeout(400)
+  const tools = page.getByRole('group', { name: 'Działanie kliknięcia na mapie' })
+  await tools.getByRole('button', { name: 'Zaznacz' }).tap()
+  const count = (n: number) => expect(tools.getByRole('button', { name: `Wyczyść zaznaczenie (${n})` })).toBeVisible()
+  const [a, b, empty] = [await at(page, C), await at(page, [7500900, 5788500]), await at(page, [7500780, 5788330])]
+  for (const [p, n] of [[a, 1], [b, 2], [empty, 2], [a, 1]] as const) {
+    await page.touchscreen.tap(...p)
+    await page.waitForTimeout(400)
+    await count(n)
+  }
+  await tools.getByRole('button', { name: /Wyczyść/ }).tap()
+  await expect(tools.getByRole('button', { name: /Wyczyść/ })).toHaveCount(0)
+})
+
+test('wskazywanie punktu: panel się chowa, punkt trafia do pola', async ({ app, page }) => {
+  await app.open({ points: POINTS, calcs: [{ type: 'lineInt', data: { a: '', b: '', c: '', d: '', id: '' } }] }, App.view(...C))
+  await nav(page).getByRole('button', { name: 'Oblicz' }).tap()
+  await page.locator('.calc [data-pick]').first().tap()
+  await page.getByRole('button', { name: 'Wskaż na mapie' }).tap()
+  await page.waitForTimeout(500)
+  await page.touchscreen.tap(...(await at(page, C)))
+  await page.waitForTimeout(400)
+  expect((await app.project()).calcs[0].data.a).toBe('1')
+  await page.locator('.modebar').getByRole('button', { name: 'Gotowe' }).tap()
+  await expect(page.locator('.sheet')).toBeVisible()
+})
+
+test('dół zasłonięty paskiem przeglądarki: pasek aplikacji i skala idą w górę', async ({ app, page }) => {
+  await app.open()
+  const h = page.viewportSize()!.height
+  const button = nav(page).getByRole('button', { name: 'Mapa' })
+  const before = await scaleBottom(page)
+  await page.evaluate(() => {
+    const v = window.visualViewport!
+    Object.defineProperty(v, 'height', { configurable: true, get: () => window.innerHeight - 80 })
+    v.dispatchEvent(new Event('resize'))
+  })
+  await expect.poll(async () => { const b = (await button.boundingBox())!; return Math.round(b.y + b.height) }).toBeLessThanOrEqual(h - 80)
+  await expect.poll(async () => Math.round(before.y - (await scaleBottom(page)).y)).toBe(80)
+})
+
+test('poziomo: pasek z lewej; nic nie wystaje poza ekran przy 320 px', async ({ app, page }) => {
+  await app.open({ points: POINTS, calcs: [{ type: 'traverse', data: { kind: 'connected', angles: 'left', back: '', forward: '', reduce: 'no', mAngle: '', relLimit: '', rows: [{ id: '', angle: '', dist: '' }] } }] })
+  await page.setViewportSize({ width: 740, height: 360 })
+  const bar = (await nav(page).boundingBox())!
+  expect(bar.x).toBe(0)
+  expect(bar.height).toBe(360)
+  await page.setViewportSize({ width: 320, height: 640 })
+  for (const tab of ['Tabele', 'Oblicz', 'Warstwy', 'Więcej']) {
+    await nav(page).getByRole('button', { name: tab }).tap()
+    await page.waitForTimeout(250)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), tab).toBeLessThanOrEqual(320)
+  }
+})

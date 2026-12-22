@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+<Document id="root_doc">
+<Schema name="EGB_DzialkaEwidencyjna" id="EGB_DzialkaEwidencyjna">
+	<SimpleField name="Name" type="string"></SimpleField>
+	<SimpleField name="numerKW" type="string"></SimpleField>
+	<SimpleField name="poleEwidencyjne" type="float"></SimpleField>
+	<SimpleField name="uwagi" type="string"></SimpleField>
+</Schema>
+<Folder><name>EGB_DzialkaEwidencyjna</name>
+  <Placemark id="EGB_DzialkaEwidencyjna.1">
+	<name>999999_9.0101.12/1</name>
+	<Style><LineStyle><color>ff0000ff</color></LineStyle><PolyStyle><fill>0</fill></PolyStyle></Style>
+	<ExtendedData><SchemaData schemaUrl="#EGB_DzialkaEwidencyjna">
+		<SimpleData name="numerKW">TE1S/00012345/6</SimpleData>
+		<SimpleData name="poleEwidencyjne">1</SimpleData>
+		<SimpleData name="uwagi">Opis z &lt;nawiasami&gt; &amp; znakami</SimpleData>
+	</SchemaData></ExtendedData>
+      <Polygon><outerBoundaryIs><LinearRing><coordinates>21.0117093504168,52.2291923654811 21.0117095868716,52.2300911356757 21.013173285191,52.2300909814042 21.0131730191793,52.2291922112146 21.0117093504168,52.2291923654811</coordinates></LinearRing></outerBoundaryIs></Polygon>
+  </Placemark>
+  <Placemark id="EGB_DzialkaEwidencyjna.2">
+	<name>999999_9.0101.12/2</name>
+	<Style><LineStyle><color>ff0000ff</color></LineStyle><PolyStyle><fill>0</fill></PolyStyle></Style>
+	<ExtendedData><SchemaData schemaUrl="#EGB_DzialkaEwidencyjna">
+		<SimpleData name="poleEwidencyjne">1</SimpleData>
+	</SchemaData></ExtendedData>
+      <Polygon><outerBoundaryIs><LinearRing><coordinates>21.0131730191793,52.2291922112146 21.013173285191,52.2300909814042 21.0146369834964,52.2300908089832 21.0146366879278,52.2291920387991 21.0131730191793,52.2291922112146</coordinates></LinearRing></outerBoundaryIs></Polygon>
+  </Placemark>
+</Folder>
+</Document></kml>

@@ -1,0 +1,105 @@
+{
+ "metadata": {
+  "count": 3,
+  "limit": null,
+  "index": null
+ },
+ "data": [
+  {
+   "numer": "379",
+   "idiip": "PL.PZGiK.379",
+   "teryt": "1209",
+   "zbior": "Ewidencja Gruntów i Budynków (EGiB)",
+   "organ": "Starosta Powiatu Myślenickiego",
+   "jednostka": "Starostwo Powiatowe w Myślenicach",
+   "regon": "351554933",
+   "obszar": "powiat myślenicki",
+   "przepis": "Ustawa z dnia 17 maja 1989 r. - Prawo geodezyjne i kartograficzne (Dz.U. 2024 poz. 1151), art. 7d pkt 1 lit. a tiret pierwsze",
+   "kody": [
+    "1.6",
+    "3.2"
+   ],
+   "tematy": [
+    "Działki ewidencji gruntów",
+    "Budynki"
+   ],
+   "data_zgloszenia": "2012-08-28",
+   "data_dodania": "2012-08-28",
+   "uslugi": {
+    "wyszukiwania": [],
+    "przegladania": [
+     "WMS=https://wms.myslenicki.pl/iip/ows"
+    ],
+    "pobierania": [
+     "WFS=https://wms.myslenicki.pl/iip/ows"
+    ],
+    "przeksztalcania": [],
+    "uruchamiania": []
+   }
+  },
+  {
+   "numer": "549",
+   "idiip": "PL.ZIPIN.549",
+   "teryt": "120905_2",
+   "zbior": "Ewidencja Miejscowości, Ulic i Adresów (EMUiA)",
+   "organ": "Wójt Gminy Raciechowice",
+   "jednostka": "Gmina Raciechowice",
+   "regon": "351555393",
+   "obszar": "gmina wiejska Raciechowice",
+   "przepis": "Ustawa z dnia 17 maja 1989 r. - Prawo geodezyjne i kartograficzne (Dz.U. 2010 nr 193 poz. 1287), art. 47a",
+   "kody": [
+    "1.5"
+   ],
+   "tematy": [
+    "Adresy"
+   ],
+   "data_zgloszenia": "2012-08-24",
+   "data_dodania": "2012-11-12",
+   "uslugi": {
+    "wyszukiwania": [
+     "CSW=http://mapy.geoportal.gov.pl/wss/service/CSW/guest/CSWStartup"
+    ],
+    "przegladania": [
+     "WMS=https://mapy.geoportal.gov.pl/wss/ext/NumeracjaAdresowaGmin/120905"
+    ],
+    "pobierania": [
+     "WFS=https://mapy.geoportal.gov.pl/wss/ext/NumeracjaAdresowaGmin/120905"
+    ],
+    "przeksztalcania": [],
+    "uruchamiania": []
+   }
+  },
+  {
+   "numer": "550",
+   "idiip": "PL.ZIPIN.550",
+   "teryt": "120907_3",
+   "zbior": "Ewidencja Miejscowości, Ulic i Adresów (EMUiA)",
+   "organ": "Burmistrz Gminy Sułkowice",
+   "jednostka": "Gmina Sułkowice",
+   "regon": "351556300",
+   "obszar": "gmina miejsko-wiejska Sułkowice",
+   "przepis": "Ustawa z dnia 17 maja 1989 r. - Prawo geodezyjne i kartograficzne (Dz.U. 2021 poz. 1990), art. 47a",
+   "kody": [
+    "1.5"
+   ],
+   "tematy": [
+    "Adresy"
+   ],
+   "data_zgloszenia": "2012-08-24",
+   "data_dodania": "2012-11-12",
+   "uslugi": {
+    "wyszukiwania": [
+     "CSW=https://metadane.gison.pl/geonetwork/srv/pol/csw"
+    ],
+    "przegladania": [
+     "WMS=https://app.gison.pl/gison_gema_polska/120907"
+    ],
+    "pobierania": [
+     "WFS=https://app.gison.pl/gison_gema_polska/120907"
+    ],
+    "przeksztalcania": [],
+    "uruchamiania": []
+   }
+  }
+ ]
+}

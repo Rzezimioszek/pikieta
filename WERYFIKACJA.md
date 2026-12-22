@@ -6,6 +6,34 @@ wpis można skreślić albo opisać, co nie działa.
 
 Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** da się też w przeglądarce.
 
+`[x]` z dopiskiem **(automat)** sprawdzają testy w `app/tests` przy każdej zmianie: nie trzeba ich klikać. Zakres
+jest w nawiasie; reszta punktu zostaje do sprawdzenia, jeśli jest osobno wypisana.
+
+## Zacznij tutaj: 12 rzeczy dla człowieka
+
+Tylko to, czego automat nie sprawdzi. Przy każdej wystarczy „działa” albo opis, co jest źle.
+
+Telefon:
+
+1. [ ] Dolny pasek aplikacji jest nad paskiem Chrome, nic nie jest ucięte.
+2. [ ] Przesuwanie i szczypanie mapy: płynnie, bez otwierania informacji o obiekcie.
+3. [ ] Wpisywanie w pole obliczenia: klawiatura nie zasłania pola.
+
+Komputer (`cd app && npm run tauri dev`):
+
+4. [ ] Wczytanie GML i GeoPackage przez systemowe okno wyboru pliku; warstwy wracają po ponownym uruchomieniu.
+5. [ ] „Zapisz jako…” GeoPackage i Shapefile, potem otwarcie w QGIS.
+6. [ ] „Pobierz dane GUGiK”: działki obrębu `120907_4.0001` i NMT 1 m dla tego obrębu.
+7. [ ] Nakładka bez CORS (np. „Uzbrojenie terenu”) w PL-2000 i informacja o klikniętym obiekcie.
+8. [ ] Druk mapy i raportu do PDF.
+9. [ ] „Pokaż w portalu” otwiera przeglądarkę systemową we właściwym miejscu.
+
+Wiedza i inne programy:
+
+10. [ ] DXF warstwy z ośrodka w AutoCAD albo C-Geo: teksty na miejscu, polskie litery.
+11. [ ] Wygląd mapy zasadniczej (EGiB, GESUT) zgodny z przyzwyczajeniem: grubości, kolory, opisy.
+12. [ ] Jedno obliczenie z Twojej praktyki (ciąg albo tachimetria) zgodne z C-Geo lub WinKalk.
+
 ## Warstwa sieciowa i debuger (moduł 1)
 
 - [ ] **[D]** Nakładka bez CORS, np. „Uzbrojenie terenu” z katalogu, w układzie innym niż jej własny: obraz
@@ -86,14 +114,14 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
 
 ## Raport
 
-- [ ] **[P]** Rysunek w raporcie: przy gęstych punktach opisy nie zachodzą na siebie ani na znaki (sprawdzone
+- [x] **(automat: rysunek w każdej pozycji raportu)** **[P]** Rysunek w raporcie: przy gęstych punktach opisy nie zachodzą na siebie ani na znaki (sprawdzone
   skryptem dla trzech punktów w odległości poniżej 1 m); przełącznik „rysunek” przy pozycji raportu usuwa rysunek
   z podglądu, wydruku i HTML i przywraca go po ponownym zaznaczeniu.
 - [ ] **[D]** Druk do PDF z rysunkiem w oknie desktopowym.
 
 ## Cofanie (Ctrl+Z, Ctrl+Y)
 
-- [ ] **[P]** Przyciski ze strzałkami obok nazwy programu i skróty Ctrl+Z, Ctrl+Y (Ctrl+Shift+Z): podpowiedź mówi,
+- [x] **(automat: punkty, atrybuty, geometria, skróty)** **[P]** Przyciski ze strzałkami obok nazwy programu i skróty Ctrl+Z, Ctrl+Y (Ctrl+Shift+Z): podpowiedź mówi,
   co zostanie cofnięte. Sprawdzić na: dodaniu i usunięciu punktów, edycji w tabeli punktów, zmianie układu
   z przeliczeniem, wpisywaniu danych w oknie obliczenia, dodaniu i usunięciu pozycji raportu, wczytaniu
   wykazu i otwarciu projektu z pliku. Krok powstaje po przerwie w pracy (0,4 s, najwyżej co 2 s), więc szybkie
@@ -101,7 +129,7 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
 - [ ] **[P]** W polu tekstowym (wyszukiwanie, komórka tabeli w edycji, pole obliczenia) Ctrl+Z cofa tylko wpisany
   tekst, nie projekt.
 - [ ] **[P]** Okno obliczenia po cofnięciu pokazuje przywrócone dane (nie stare wartości z pamięci komponentu).
-- [ ] **[D]** Zmiana atrybutu w tabeli GML, cofnięcie i ponowienie: wartość w tabeli, widoku obiektu i opis na
+- [x] **(automat: w przeglądarce)** **[D]** Zmiana atrybutu w tabeli GML, cofnięcie i ponowienie: wartość w tabeli, widoku obiektu i opis na
   mapie. Po usunięciu albo zwolnieniu warstwy cofnięcie kończy się komunikatem. Sprawdzone skryptem
   w przeglądarce (punkty, obliczenia, atrybut działki, opis na mapie, komunikat po usunięciu warstwy).
 
@@ -111,15 +139,15 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
   raster jest od razu na mapie (cieniowanie z kolorem wysokości), w panelu Warstwy w paśmie „Rastry wysokościowe”.
 - [ ] **[D]** Po ponownym uruchomieniu aplikacji raster z pliku wraca (ścieżka w ustawieniach, odczyt poleceniem
   `raster_read`); po usunięciu pliku komunikat i wpis znika z listy.
-- [ ] **[P]** Panel Warstwy → „Wczytaj NMT z pliku” (GeoTIFF float, siatka ASCII); obraz RGB z GUGiK odrzucony
+- [x] **(automat: GeoTIFF i siatka ASCII)** **[P]** Panel Warstwy → „Wczytaj NMT z pliku” (GeoTIFF float, siatka ASCII); obraz RGB z GUGiK odrzucony
   z wyjaśnieniem; dla siatki ASCII wybór układu (PL-1992 domyślnie, PL-2000 strefy) przesuwa raster.
 - [ ] **[P]** Wysokość pod kursorem (H w pasku współrzędnych), zgodna z QGIS w tym samym miejscu.
-- [ ] **[P]** Tabela punktów → przycisk z górą: H z NMT dla zaznaczonych (bez zaznaczenia dla wszystkich), punkty
+- [x] **(automat: wysokości policzone niezależnie)** **[P]** Tabela punktów → przycisk z górą: H z NMT dla zaznaczonych (bez zaznaczenia dla wszystkich), punkty
   poza rastrem bez zmian, Ctrl+Z cofa. Sprawdzone w przeglądarce: Kraków 1500 × 1000 komórek wczytany w 0,4 s,
   H = 203,96 m jak w GDAL, cieniowanie widoczne (wały Wisły, Wawel).
 - [ ] **[P]** Krycie, kolejność, „Przybliż do rastra”, usuwanie; raster w PL-1992 na mapie w PL-2000 (lekko obrócony).
 - [ ] **[D]** WCS z adresu: zapisany GeoTIFF albo ASC też wczytuje się na mapę.
-- [ ] **[P]** Obliczenie „Profil terenu” (grupa Wysokości, Ctrl+K „profil”): wierzchołki z punktów, krok, tabela
+- [x] **(automat: wysokości wierzchołków i raport)** **[P]** Obliczenie „Profil terenu” (grupa Wysokości, Ctrl+K „profil”): wierzchołki z punktów, krok, tabela
   z H i spadkami, wykres z wierzchołkami, wyniki (najniżej, najwyżej, spadki), szkic na mapie, zapis w raporcie
   z próbkami (co któraś przy długim profilu). Sprawdzone w przeglądarce na profilu przez Wawel (793 m, 399 próbek,
   H wierzchołków zgodne z GDAL do interpolacji).
@@ -138,7 +166,7 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
 
 ## Import DXF
 
-- [ ] **[P]** Panel Warstwy → „Wczytaj GML albo DXF” albo karta Projekt → „Wczytaj warstwę” z plikiem `.dxf`:
+- [x] **(automat: działki z GDAL)** **[P]** Panel Warstwy → „Wczytaj GML albo DXF” albo karta Projekt → „Wczytaj warstwę” z plikiem `.dxf`:
   rysunek jako warstwa (klasa = warstwa DXF), tabela atrybutów (warstwa, typ, tekst, z, kąt), opisy z tekstów,
   układ projektu. Sprawdzić na prawdziwych rysunkach: mapa zasadnicza z ośrodka (bloki jako punkty z nazwą
   bloku), rysunek z AutoCAD 2018+ (UTF-8), z C-Geo albo Geo-Info (Windows-1250), łuki w polilinii, kreskowania.
@@ -148,7 +176,7 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
 
 ## Arkusze kalkulacyjne
 
-- [ ] **[P]** Karta Projekt → „Wczytaj” wykaz z pliku .xlsx (Excel) i .ods (LibreOffice): pierwszy niepusty arkusz,
+- [x] **(automat: TXT, XLSX i ODS)** **[P]** Karta Projekt → „Wczytaj” wykaz z pliku .xlsx (Excel) i .ods (LibreOffice): pierwszy niepusty arkusz,
   podgląd jak dla TXT (rozpoznanie kolumn, zamiana X/Y), komunikat z nazwą arkusza. Sprawdzić na arkuszu z Excela
   (z formułami: brana jest ostatnia obliczona wartość), z kilkoma arkuszami i z przecinkiem dziesiętnym jako
   tekstem. Stary .xls odrzucany z prośbą o zapis jako .xlsx. Sprawdzone: pliki z LibreOffice (xlsx i ods)
@@ -156,7 +184,7 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
 
 ## Shapefile
 
-- [ ] **[P]** „Wczytaj GML, DXF, SHP”: w przeglądarce wybrać razem .shp, .dbf, .prj, .cpg (albo jeden .zip);
+- [x] **(automat: SHP w ZIP z GDAL)** **[P]** „Wczytaj GML, DXF, SHP”: w przeglądarce wybrać razem .shp, .dbf, .prj, .cpg (albo jeden .zip);
   warstwa z atrybutami, układ z PRJ (komunikat podaje EPSG), polskie litery (UTF-8 albo Windows-1250 z CPG,
   bez CPG zgadywane), etykiety z pól `NUMER…`/`NAZWA…`. Sprawdzone: 1000 działek z GDAL w UTF-8 (PL-1992) i
   w Windows-1250 (PL-2000 strefa 7, z ZIP), bez błędów geometrii.
@@ -173,7 +201,7 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
 
 ## Wczytywanie: GeoJSON, KML/KMZ, GPX, CSV z WKT
 
-- [ ] **[P]** „Wczytaj warstwę z pliku”: GeoJSON (WGS 84 i dawne pole `crs` z EPSG), KML i KMZ (foldery jako klasy,
+- [x] **(automat: GeoJSON, KML, GPX, CSV)** **[P]** „Wczytaj warstwę z pliku”: GeoJSON (WGS 84 i dawne pole `crs` z EPSG), KML i KMZ (foldery jako klasy,
   ExtendedData jako atrybuty), GPX (punkty, trasy, ślady), CSV z kolumną WKT (także CURVEPOLYGON/MULTISURFACE
   z GDAL). Współrzędne przeliczane do układu projektu; komunikat podaje układ źródła. Sprawdzone: pliki z GDAL
   (1000 działek) w każdym formacie, wierzchołki zgodne ze źródłem.
@@ -187,11 +215,11 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
   Pikiety (GML w katalogu podręcznym aplikacji, wraca po ponownym uruchomieniu). Sprawdzić na paczce powiatu
   z opendata (link w „Pobierz dane GUGiK” → jednostka → GeoPackage powiatu). Sprawdzone w rdzeniu na paczce 1209
   (199 MB): 1831 działek z widoku 2 × 2 km w 0,08 s, 81 136 budynków w 0,76 s, bez błędów geometrii.
-- [ ] **[P]** W przeglądarce .gpkg daje komunikat, że działa tylko w aplikacji na komputer.
+- [x] **(automat: komunikat)** **[P]** W przeglądarce .gpkg daje komunikat, że działa tylko w aplikacji na komputer.
 
 ## Wyszukiwarka nad mapą
 
-- [ ] **[P]** Pole „Działka, adres, miejscowość, TERYT” obok przycisku Warstwy: identyfikator działki
+- [x] **(automat: identyfikator działki, zapisana odpowiedź)** **[P]** Pole „Działka, adres, miejscowość, TERYT” obok przycisku Warstwy: identyfikator działki
   (120907_4.0001.374/3), „obręb numer” (Sułkowice 374/3: działki z kilku obrębów o tej nazwie), adres
   („Kraków, Rynek Główny 1”), miejscowość, kod TERYT. Wybór wyniku przybliża i wyróżnia obrys albo punkt;
   przy adresie przycisk dodaje punkt projektu. Sprawdzone w przeglądarce (ULDK i UUG mają CORS).
@@ -239,10 +267,10 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
   Sprawdzić na danych z prawdziwymi błędami (nakładanie, duplikaty), dobór tolerancji.
 - [ ] **[P]** „Sąsiedzi zaznaczonych”: dodaje do zaznaczenia obiekty tej samej klasy stykające się z zaznaczonymi
   (wspólny wierzchołek albo wierzchołek na krawędzi). Sprawdzone: działka 202/4 → 4 sąsiadów.
-- [ ] **[P]** Panel warstwy GML → „Zapisz jako…”: GeoJSON, KML, GPX (WGS 84), CSV z WKT, Shapefile w ZIP (układ
+- [x] **(automat: zapis i ponowne wczytanie każdego formatu)** **[P]** Panel warstwy GML → „Zapisz jako…”: GeoJSON, KML, GPX (WGS 84), CSV z WKT, Shapefile w ZIP (układ
   projektu), bez ukrytych klas. Sprawdzone w przeglądarce: wszystkie pięć formatów się tworzy; otworzyć pliki
   w QGIS i Google Earth.
-- [ ] **[P]** DXF w przeglądarce: wcześniej mógł nie działać (lista ukrytych klas ze stanu Svelte nie
+- [x] **(automat: zapis z warstwami klas)** **[P]** DXF w przeglądarce: wcześniej mógł nie działać (lista ukrytych klas ze stanu Svelte nie
   przechodziła do wątku roboczego); poprawione, sprawdzić zapis DXF w przeglądarce.
 
 ## Pomiar, druk i odnośnik do widoku
@@ -256,19 +284,19 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
   warstwy), okno drukowania (PDF przez „Zapisz jako PDF”); po zamknięciu okna widok wraca. Sprawdzone
   w przeglądarce bez okna drukowania (układ strony, skala); sprawdzić prawdziwy wydruk w Chrome, Firefox
   i w aplikacji desktopowej (WebKitGTK).
-- [ ] **[P]** „Odnośnik”: kopiuje adres z położeniem, podkładem i widocznymi nakładkami (usługi dodane z adresu
+- [x] **(automat: otwarcie odnośnika)** **[P]** „Odnośnik”: kopiuje adres z położeniem, podkładem i widocznymi nakładkami (usługi dodane z adresu
   razem z warunkami). Otwarcie adresu w przeglądarce odtwarza widok; wklejenie odnośnika w wyszukiwarkę nad
   mapą też (także w aplikacji desktopowej, gdzie odnośnik to sama część po „?”, chyba że zbudowano ją
   z `VITE_WEB_URL`). Sprawdzone: zapis i odczyt odnośnika z nakładką z katalogu.
 
 ## GeoParquet, FlatGeobuf, GeoPackage (zapis)
 
-- [ ] **[P]** Wczytaj warstwę → plik `.fgb` (FlatGeobuf) albo `.parquet` (GeoParquet, geometria WKB), także
+- [x] **(automat: FlatGeobuf z GDAL)** **[P]** Wczytaj warstwę → plik `.fgb` (FlatGeobuf) albo `.parquet` (GeoParquet, geometria WKB), także
   w ZIP. Sprawdzone: FlatGeobuf z GDAL 3.12 (z indeksem przestrzennym, wieloboki z łukami EGiB jako
   CurvePolygon) i przykład GeoParquet z repozytorium OGC (zapisany przez Arrow 23, Snappy), w przeglądarce.
   Sprawdzić pliki z QGIS, DuckDB, GeoPandas, Overture Maps (ZSTD), duże pliki (setki MB: cały plik w pamięci).
   GeoParquet z geometrią GeoArrow (nie WKB) i kolumny zagnieżdżone nie są obsługiwane (komunikat).
-- [ ] **[P]** „Zapisz jako…” → FlatGeobuf, GeoParquet (układ projektu). Sprawdzone: GDAL czyta nasz FlatGeobuf
+- [x] **(automat: ponowne wczytanie)** **[P]** „Zapisz jako…” → FlatGeobuf, GeoParquet (układ projektu). Sprawdzone: GDAL czyta nasz FlatGeobuf
   (356 działek, typy pól, numery z zerami wiodącymi jako tekst); GeoParquet czytany z powrotem przez Pikietę
   (Snappy, 80 KB na 356 działek). Otworzyć nasz GeoParquet w QGIS (GDAL z Parquet), DuckDB albo GeoPandas:
   tu nie było czym sprawdzić (GDAL bez sterownika Parquet).
@@ -277,7 +305,7 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
 
 ## Edycja geometrii GML
 
-- [ ] **[P]** Panel warstwy GML → „Zaznaczony obiekt” → „Edytuj geometrię”: wierzchołki na mapie (fioletowe),
+- [x] **(automat: przeciągnięcie wierzchołka i cofnięcie)** **[P]** Panel warstwy GML → „Zaznaczony obiekt” → „Edytuj geometrię”: wierzchołki na mapie (fioletowe),
   przeciągnięcie wierzchołka przesuwa, przeciągnięcie krawędzi dodaje wierzchołek, Alt+klik usuwa;
   przyciąganie do punktów projektu i wierzchołków widocznych warstw GML; każda zmiana to krok Ctrl+Z
   (podgląd na mapie wraca razem z cofnięciem); Esc albo „Zakończ edycję”. Sprawdzone w przeglądarce:
@@ -306,13 +334,13 @@ Sprawdzone tylko w emulacji telefonu w przeglądarce (375×812, 320×640, 740×3
 - [ ] **[P]** Obrót telefonu: pasek i panel z lewej; po obrocie z powrotem mapa zostaje w tym samym miejscu.
 - [ ] **[P]** Klawiatura ekranowa: na Androidzie pasek znika, a panel zajmuje resztę ekranu; na iPhonie pole
   nie może chować się pod klawiaturą, a strona powiększać po wejściu w pole.
-- [ ] **[P]** Pole punktu w obliczeniu → „Wskaż na mapie”: panel się chowa, kolejne dotknięte punkty trafiają do
+- [x] **(automat: telefon z dotykiem)** **[P]** Pole punktu w obliczeniu → „Wskaż na mapie”: panel się chowa, kolejne dotknięte punkty trafiają do
   kolejnych pól, „Gotowe” wraca do obliczenia.
 - [ ] **[P]** Pomiar, zaznaczanie obszarem, nowy obiekt GML: „Cofnij punkt” i „Zakończ” zamiast dwukliku i Esc.
   Edycja geometrii: przeciąganie wierzchołka palcem, „Usuwaj wierzchołki” zamiast Alt+klik.
 - [ ] **[P]** Dotknięcie działki GML albo obiektu nakładki: panel z atrybutami, mapa odsłania dotknięte miejsce.
 - [ ] **[P]** Tabele: dotknięcie wiersza dokłada go do zaznaczenia (bez Ctrl), dwa dotknięcia przybliżają.
-- [ ] **[P]** Komputer: wskazywanie punktu na mapie dla aktywnego pola obliczenia. Nie działało (kliknięcie mapy
+- [x] **(automat: mysz)** **[P]** Komputer: wskazywanie punktu na mapie dla aktywnego pola obliczenia. Nie działało (kliknięcie mapy
   kasowało czekające pole), poprawione przy okazji; po poprawce sprawdzone tylko w układzie telefonu.
 
 ## Narzędzia mapy: Przesuń, Zaznacz, Atrybuty
@@ -321,13 +349,19 @@ Sprawdzone w emulacji telefonu sztucznymi zdarzeniami dotyku, nie palcem na praw
 
 - [ ] **[P]** Ekran dotykowy: przeciągnięcie palcem zawsze przesuwa mapę, także pierwsze po dotknięciu przycisku
   albo panelu, i nigdy nie otwiera informacji o obiekcie (GFI). Szybkie i powolne ruchy, szczypanie dwoma palcami.
-- [ ] **[P]** „Przesuń”: dotknięcie mapy nic nie robi.
-- [ ] **[P]** „Zaznacz”: punkt, obiekt GML, obiekt nakładki wektorowej (WFS, OGC API); palcem kolejne dotknięcia
+- [x] **(automat: mysz)** **[P]** „Przesuń”: dotknięcie mapy nic nie robi.
+- [x] **(automat: punkty, mysz i dotyk)** **[P]** „Zaznacz”: punkt, obiekt GML, obiekt nakładki wektorowej (WFS, OGC API); palcem kolejne dotknięcia
   dokładają i odejmują, panel się nie otwiera, czerwony przycisk z liczbą czyści całe zaznaczenie. Myszą klik
   zastępuje zaznaczenie, Ctrl dokłada, klik w puste miejsce czyści.
 - [ ] **[P]** „Atrybuty” (domyślne): jak dotąd, dane obiektu GML albo nakładek. Wybór narzędzia jest pamiętany.
 - [ ] **[P]** Pomiar, rysowanie i wskazywanie punktu działają przy każdym narzędziu (przyciski wtedy znikają).
-- [ ] **[P]** Komputer: kółko myszy i przeciąganie działają bez wcześniejszego kliknięcia mapy.
+- [x] **(automat)** **[P]** Komputer: kółko myszy i przeciąganie działają bez wcześniejszego kliknięcia mapy.
+
+## Błędy znalezione przez testy
+
+- 22.12.2026, naprawiony: „Zapisz jako…” Shapefile tworzyło uszkodzone archiwum ZIP (2 bajty za dużo w każdym
+  wpisie katalogu), którego nie otwierał żaden program. Pliki SHP zapisane wcześniej trzeba zapisać jeszcze raz.
+- Drobiazg do etapu 2: nazwa zapisywanego pliku ma podwójne rozszerzenie (`dzialki.geojson.zip`).
 
 ## Znane braki
 

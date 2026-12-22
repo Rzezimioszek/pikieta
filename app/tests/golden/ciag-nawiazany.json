@@ -1,0 +1,223 @@
+{
+ "title": "Ciąg C–E (PL-2000 strefa 7 (21°E))",
+ "params": [
+  [
+   "Rodzaj",
+   "dwustronnie nawiązany"
+  ],
+  [
+   "Kąty",
+   "lewe"
+  ],
+  [
+   "Nawiązanie początkowe A",
+   "X 5788400.00  Y 7500800.00"
+  ],
+  [
+   "Punkt początkowy C",
+   "X 5788500.00  Y 7500900.00"
+  ],
+  [
+   "Punkt końcowy E",
+   "X 5788655.40  Y 7501068.90"
+  ],
+  [
+   "Nawiązanie końcowe F",
+   "X 5788741.15  Y 7501120.37"
+  ],
+  [
+   "Redukcja odwzorowawcza długości",
+   "nie"
+  ]
+ ],
+ "table": {
+  "head": [
+   "Punkt",
+   "Kąt [g]",
+   "v [cc]",
+   "Azymut [g]",
+   "Bok [m]",
+   "Δx [m]",
+   "Δy [m]",
+   "vΔx [m]",
+   "vΔy [m]",
+   "X",
+   "Y"
+  ],
+  "rows": [
+   [
+    "C",
+    "219.2495",
+    "0.0",
+    "69.2495",
+    "64.849",
+    "30.120",
+    "57.430",
+    "0.000",
+    "0.000",
+    "5788500.00",
+    "7500900.00"
+   ],
+   [
+    "T1",
+    "191.8670",
+    "0.0",
+    "61.1165",
+    "89.868",
+    "51.540",
+    "73.620",
+    "0.000",
+    "0.000",
+    "5788530.12",
+    "7500957.43"
+   ],
+   [
+    "T2",
+    "169.0735",
+    "0.0",
+    "30.1900",
+    "82.887",
+    "73.740",
+    "37.850",
+    "0.000",
+    "0.000",
+    "5788581.66",
+    "7501031.05"
+   ],
+   [
+    "E",
+    "204.2251",
+    "0.0",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "5788655.40",
+    "7501068.90"
+   ]
+  ],
+  "right": [
+   false,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "results": [
+  [
+   "Odchyłka kątowa fα",
+   "0.1 cc, dopuszczalna 40 cc (w granicy)"
+  ],
+  [
+   "Odchyłki fx, fy",
+   "0.000 m, 0.000 m"
+  ],
+  [
+   "Odchyłka liniowa fL",
+   "0.000 m"
+  ],
+  [
+   "Odchyłka względna",
+   "1 : 1386041, dopuszczalna 1 : 2000 (w granicy)"
+  ],
+  [
+   "Długość ciągu",
+   "237.604 m"
+  ]
+ ],
+ "notes": [
+  "Wyrównanie przybliżone: poprawki kątów po równo, przyrostów proporcjonalnie do długości boków.",
+  "Odchyłka kątowa dopuszczalna 2·mα·√n, mα = 10 cc, n = 4."
+ ],
+ "drawing": {
+  "paths": [
+   [
+    [
+     5788400,
+     7500800
+    ],
+    [
+     5788500,
+     7500900
+    ]
+   ],
+   [
+    [
+     5788500,
+     7500900
+    ],
+    [
+     5788530.12,
+     7500957.43
+    ],
+    [
+     5788581.66,
+     7501031.05
+    ],
+    [
+     5788655.4,
+     7501068.9
+    ]
+   ],
+   [
+    [
+     5788655.4,
+     7501068.9
+    ],
+    [
+     5788741.15,
+     7501120.37
+    ]
+   ]
+  ],
+  "closed": false,
+  "points": [
+   {
+    "x": 5788530.12,
+    "y": 7500957.43,
+    "label": "T1",
+    "result": true
+   },
+   {
+    "x": 5788581.66,
+    "y": 7501031.05,
+    "label": "T2",
+    "result": true
+   },
+   {
+    "x": 5788400,
+    "y": 7500800,
+    "label": "A",
+    "result": false
+   },
+   {
+    "x": 5788500,
+    "y": 7500900,
+    "label": "C",
+    "result": false
+   },
+   {
+    "x": 5788655.4,
+    "y": 7501068.9,
+    "label": "E",
+    "result": false
+   },
+   {
+    "x": 5788741.15,
+    "y": 7501120.37,
+    "label": "F",
+    "result": false
+   }
+  ],
+  "crs": "PL-2000 strefa 7 (21°E)"
+ }
+}

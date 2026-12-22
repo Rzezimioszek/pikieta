@@ -1,0 +1,10 @@
+{
+"type": "FeatureCollection",
+"name": "EGB_DzialkaEwidencyjna",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:OGC:1.3:CRS84" } },
+"xy_coordinate_resolution": 1e-09,
+"features": [
+{ "type": "Feature", "properties": { "idDzialki": "999999_9.0101.12/1", "numerKW": "TE1S/00012345/6", "poleEwidencyjne": 1.0, "uwagi": "Opis z <nawiasami> & znakami" }, "geometry": { "type": "Polygon", "coordinates": [ [ [ 21.01170935, 52.229192365 ], [ 21.011709587, 52.230091136 ], [ 21.013173285, 52.230090981 ], [ 21.013173019, 52.229192211 ], [ 21.01170935, 52.229192365 ] ] ] } },
+{ "type": "Feature", "properties": { "idDzialki": "999999_9.0101.12/2", "poleEwidencyjne": 1.0 }, "geometry": { "type": "Polygon", "coordinates": [ [ [ 21.013173019, 52.229192211 ], [ 21.013173285, 52.230090981 ], [ 21.014636983, 52.230090809 ], [ 21.014636688, 52.229192039 ], [ 21.013173019, 52.229192211 ] ] ] } }
+]
+}

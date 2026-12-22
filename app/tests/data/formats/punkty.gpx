@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<gpx version="1.1" creator="GDAL 3.12.2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:ogr="http://osgeo.org/gdal" xmlns="http://www.topografix.com/GPX/1/1" xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">
+<metadata>
+<bounds minlat="52.229192038799098" minlon="21.011709350416773" maxlat="52.230091135675700" maxlon="21.014636983496356"/>                                       
+</metadata>
+<wpt lat="52.229192365481119" lon="21.011709350416773">
+  <extensions>
+    <ogr:idPunktu>999999_9.0101.101</ogr:idPunktu>
+  </extensions>
+</wpt>
+<wpt lat="52.2300911356757" lon="21.011709586871628">
+  <extensions>
+    <ogr:idPunktu>999999_9.0101.102</ogr:idPunktu>
+  </extensions>
+</wpt>
+<wpt lat="52.230090981404224" lon="21.01317328519098">
+  <extensions>
+    <ogr:idPunktu>999999_9.0101.103</ogr:idPunktu>
+  </extensions>
+</wpt>
+<wpt lat="52.22919221121461" lon="21.01317301917927">
+  <extensions>
+    <ogr:idPunktu>999999_9.0101.104</ogr:idPunktu>
+  </extensions>
+</wpt>
+<wpt lat="52.230090808983164" lon="21.014636983496356">
+  <extensions>
+    <ogr:idPunktu>999999_9.0101.105</ogr:idPunktu>
+  </extensions>
+</wpt>
+<wpt lat="52.229192038799098" lon="21.014636687927791">
+  <extensions>
+    <ogr:idPunktu>999999_9.0101.106</ogr:idPunktu>
+  </extensions>
+</wpt>
+</gpx>

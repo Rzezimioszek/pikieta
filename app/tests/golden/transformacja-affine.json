@@ -1,0 +1,128 @@
+{
+ "title": "Afiniczna na 4 punktach (PL-2000 strefa 7 (21°E))",
+ "params": [
+  [
+   "Metoda",
+   "Afiniczna"
+  ],
+  [
+   "Korekta Hausbrandta",
+   "nie"
+  ],
+  [
+   "Punkty dostosowania",
+   "4"
+  ]
+ ],
+ "table": {
+  "head": [
+   "Nr",
+   "x pierwotny",
+   "y pierwotny",
+   "X wtórny",
+   "Y wtórny",
+   "vX [mm]",
+   "vY [mm]",
+   "v [mm]",
+   "Bez punktu / dop. [mm]",
+   "Uwagi"
+  ],
+  "rows": [
+   [
+    "A",
+    "1000.00",
+    "2000.00",
+    "5788400.00",
+    "7500800.00",
+    "0.0",
+    "0.0",
+    "0.0",
+    "—",
+    "brak kontroli"
+   ],
+   [
+    "B",
+    "1089.10",
+    "1954.60",
+    "5788500.00",
+    "7500800.00",
+    "0.0",
+    "0.0",
+    "0.0",
+    "—",
+    "brak kontroli"
+   ],
+   [
+    "C",
+    "1134.50",
+    "2043.70",
+    "5788500.00",
+    "7500900.00",
+    "0.0",
+    "0.0",
+    "0.0",
+    "—",
+    "brak kontroli"
+   ],
+   [
+    "D",
+    "1045.40",
+    "2089.10",
+    "5788400.00",
+    "7500900.00",
+    "0.0",
+    "0.0",
+    "0.0",
+    "—",
+    "brak kontroli"
+   ]
+  ],
+  "right": [
+   false,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "results": [
+  [
+   "Błąd średni transformacji m₀",
+   "0.000 m"
+  ],
+  [
+   "Skale osi x, y",
+   "0.99999980, 1.00000002"
+  ],
+  [
+   "Kąty obrotu osi x, y",
+   "30.0000 g, 30.0000 g"
+  ],
+  [
+   "Punkt S",
+   "X 5788437.35  Y 7500852.18"
+  ]
+ ],
+ "notes": [
+  "Punktów nie da się sprawdzić: potrzeba co najmniej 5 punktów dostosowania (afiniczna).",
+  "Kontrola punktu: transformacja z pozostałych punktów przenosi go do układu wtórnego; odległość od jego współrzędnych wtórnych jest porównana z odchyłką dopuszczalną (test F na poziomie 1%, z błędu średniego bez tego punktu i jego położenia względem pozostałych)."
+ ],
+ "drawing": {
+  "paths": [],
+  "closed": false,
+  "points": [
+   {
+    "x": 5788437.35,
+    "y": 7500852.18,
+    "label": "S",
+    "result": true
+   }
+  ],
+  "crs": "PL-2000 strefa 7 (21°E)"
+ }
+}

@@ -1,6 +1,6 @@
 # Pikieta 2: plan przebudowy na uniwersalny GIS
 
-Stan na 22.12.2026. Dokument zawiera przegląd dzisiejszej aplikacji, wyniki prób z biblioteką terrio i plan prac. Po akceptacji zastąpi w [PLAN.md](PLAN.md) sekcje „Decyzje”, „Architektura” i „Etapy”. Historia zmian zostaje w PLAN.md.
+Stan na 22.12.2026, **zaakceptowany**. Dokument zawiera przegląd dzisiejszej aplikacji, wyniki prób z biblioteką terrio i plan prac. Zastępuje w [PLAN.md](PLAN.md) sekcje „Decyzje”, „Architektura” i „Etapy”. Historia zmian zostaje w PLAN.md.
 
 ## 1. W skrócie
 
@@ -365,24 +365,31 @@ Etapy 4, 5, 6 i 8 są po trzecim niezależne, więc ich kolejność można zmien
 | Limit pamięci w przeglądarce (4 GB na moduł WASM) | duże pliki nie wejdą | odczyt porcjami, jasny komunikat, wersja na komputer |
 | Ogólność kosztem Polski | tracimy to, co wyróżnia | `pikieta-pl` rozwijane w każdym etapie |
 
-## 11. Decyzje do podjęcia
+## 11. Decyzje (22.12.2026)
 
-| # | Pytanie | Rekomendacja |
+| # | Temat | Decyzja |
 |---|---|---|
-| 1 | Kierunek A czy B? | B: przebudowa Pikiety |
-| 2 | Kto przechodzi 96 punktów weryfikacji? | Wspólnie w etapie 0, bez pomijania |
-| 3 | Czy angielski jest potrzebny? | Tak, słowniki od etapu 3, bo później będzie drożej |
-| 4 | Czy przeglądarka ma mieć wszystko? | Nie: pełny zakres na komputerze, w przeglądarce bez GDAL, baz i największych plików |
-| 5 | Co po etapie 3 najpierw? | Style (4), bo bez nich nie ma wrażenia GIS-u |
+| 1 | Kierunek | Przebudowa Pikiety (wariant B) |
+| 2 | Lista weryfikacji | Przechodzimy ją wspólnie w etapie 0 |
+| 3 | Języki | Polski i angielski, słowniki od etapu 3 |
+| 4 | Zakres wersji | **Komputer to pełna wersja.** Przeglądarka to podgląd: ma to, co da się zrobić w Ruście (WASM), bez GDAL i baz danych |
+| 5 | Kolejność po etapie 3 | Style (etap 4), o ile nic się nie zmieni |
 
-## 12. Pierwsze zadania
+## 12. Stan prac
 
-Do wykonania po akceptacji, każde jako osobna zmiana:
+### Etap 0 (od 22.12.2026)
 
-1. Playwright w CI i pierwszy test: start, wczytanie wykazu, obliczenie, raport.
-2. Testy wczytania i eksportu każdego formatu na małych plikach.
-3. Wyniki wzorcowe 18 obliczeń.
-4. Testy projektu: zapis, odczyt, cofanie, przeładowanie strony.
-5. Podział WERYFIKACJA.md na „sprawdza automat” i „sprawdza człowiek”.
-6. Pomiar wyjściowy zapisany w repozytorium.
-7. `pikieta-geo` obok obecnego kodu, z testem zgodności na siatce punktów w całej Polsce.
+| Zadanie | Stan |
+|---|---|
+| Testy w przeglądarce w CI (`app/tests`, Playwright, bez sieci) | zrobione: 72 testy, ok. 30 s |
+| 18 rodzajów obliczeń: wynik zgodny ze współrzędnymi policzonymi niezależnie i wzorzec raportu | zrobione |
+| Wczytanie i zapis formatów, pliki uszkodzone | zrobione na małych plikach |
+| Projekt: zapis, odczyt, cofanie, przeładowanie, plik w wersji 1 | zrobione |
+| Mapa, edycja geometrii, telefon z prawdziwym dotykiem | zrobione |
+| Usługi GUGiK na zapisanych odpowiedziach | EZiUDP, EGiB, ULDK; pozostałe do dopisania |
+| Pomiar wyjściowy | [POMIARY.md](POMIARY.md) |
+| Podział listy weryfikacji | zrobione: 23 punkty sprawdza automat, dla człowieka lista 12 rzeczy na początku WERYFIKACJA.md |
+| Pliki spoza Polski | do etapu 3, dziś program ich nie obsługuje |
+| Przejście 12 punktów przez autora | czeka |
+
+Testy znalazły pierwszy błąd od razu: eksport do Shapefile tworzył uszkodzone archiwum. Naprawione.

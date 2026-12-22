@@ -1,0 +1,109 @@
+{
+ "title": "Profil 1–2 (PL-2000 strefa 7 (21°E))",
+ "params": [
+  [
+   "Raster",
+   "nmt.asc"
+  ],
+  [
+   "Krok próbkowania",
+   "10.000 m"
+  ],
+  [
+   "Długość profilu",
+   "70.711 m"
+  ]
+ ],
+ "table": {
+  "head": [
+   "Wierzchołek",
+   "X",
+   "Y",
+   "Bieżąca [m]",
+   "H z NMT [m]",
+   "Spadek do nast."
+  ],
+  "rows": [
+   [
+    "1",
+    "5788450.00",
+    "7500850.00",
+    "0.000",
+    "103.05",
+    "-0.53 %"
+   ],
+   [
+    "2",
+    "5788400.00",
+    "7500800.00",
+    "70.711",
+    "102.68",
+    ""
+   ]
+  ],
+  "right": [
+   false,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "results": [
+  [
+   "Najniżej",
+   "102.68 m (bieżąca 70.711 m)"
+  ],
+  [
+   "Najwyżej",
+   "103.05 m (bieżąca 0.000 m)"
+  ],
+  [
+   "Różnica początek–koniec",
+   "-0.37 m"
+  ],
+  [
+   "Spadek średni",
+   "-0.53 %"
+  ],
+  [
+   "Największy spadek między próbkami",
+   "0.5 %"
+  ]
+ ],
+ "notes": [
+  "Próbki co 10.000 m: 0.000: 103.05; 8.839: 103.00; 17.678: 102.95; 26.517: 102.91; 35.355: 102.86; 44.194: 102.82; 53.033: 102.77; 61.872: 102.72; 70.711: 102.68.",
+  "Wysokości z rastra (interpolacja dwuliniowa), nie z pomiaru."
+ ],
+ "drawing": {
+  "paths": [
+   [
+    [
+     5788450,
+     7500850
+    ],
+    [
+     5788400,
+     7500800
+    ]
+   ]
+  ],
+  "closed": false,
+  "points": [
+   {
+    "x": 5788450,
+    "y": 7500850,
+    "label": "1",
+    "result": false
+   },
+   {
+    "x": 5788400,
+    "y": 7500800,
+    "label": "2",
+    "result": false
+   }
+  ],
+  "crs": "PL-2000 strefa 7 (21°E)"
+ }
+}

@@ -1,0 +1,92 @@
+{
+ "title": "Prostopadła A–B (PL-2000 strefa 7 (21°E))",
+ "params": [
+  [
+   "Konstrukcja",
+   "Spodek prostopadłej"
+  ],
+  [
+   "Punkt A A",
+   "X 5788400.00  Y 7500800.00"
+  ],
+  [
+   "Punkt B B",
+   "X 5788500.00  Y 7500800.00"
+  ],
+  [
+   "Punkt rzutowany S",
+   "X 5788437.35  Y 7500852.18"
+  ]
+ ],
+ "table": {
+  "head": [
+   "Nr",
+   "X",
+   "Y"
+  ],
+  "rows": [
+   [
+    "K1",
+    "5788437.35",
+    "7500800.00"
+   ]
+  ],
+  "right": [
+   false,
+   true,
+   true
+  ]
+ },
+ "drawing": {
+  "paths": [
+   [
+    [
+     5788400,
+     7500800
+    ],
+    [
+     5788500,
+     7500800
+    ]
+   ],
+   [
+    [
+     5788437.35,
+     7500852.18
+    ],
+    [
+     5788437.35,
+     7500800
+    ]
+   ]
+  ],
+  "closed": false,
+  "points": [
+   {
+    "x": 5788437.35,
+    "y": 7500800,
+    "label": "K1",
+    "result": true
+   },
+   {
+    "x": 5788400,
+    "y": 7500800,
+    "label": "A",
+    "result": false
+   },
+   {
+    "x": 5788500,
+    "y": 7500800,
+    "label": "B",
+    "result": false
+   },
+   {
+    "x": 5788437.35,
+    "y": 7500852.18,
+    "label": "S",
+    "result": false
+   }
+  ],
+  "crs": "PL-2000 strefa 7 (21°E)"
+ }
+}

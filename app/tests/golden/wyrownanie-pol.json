@@ -1,0 +1,60 @@
+{
+ "title": "Wyrównanie pól do 1000 m² (PL-2000 strefa 7 (21°E))",
+ "params": [
+  [
+   "Pole działki",
+   "1000.00 m² (0.1000 ha)"
+  ],
+  [
+   "Zaokrąglenie",
+   "1 m²"
+  ],
+  [
+   "Odchyłka dopuszczalna",
+   "10.00 m²"
+  ]
+ ],
+ "table": {
+  "head": [
+   "Oznaczenie",
+   "Pole obliczone [m²]",
+   "Poprawka [m²]",
+   "Pole wyrównane [m²]",
+   "Pole [ha]"
+  ],
+  "rows": [
+   [
+    "R",
+    "601.00",
+    "-2.00",
+    "599",
+    "0.0599"
+   ],
+   [
+    "B",
+    "402.00",
+    "-1.00",
+    "401",
+    "0.0401"
+   ]
+  ],
+  "right": [
+   false,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "results": [
+  [
+   "Suma pól obliczonych",
+   "1003.00 m²"
+  ],
+  [
+   "Odchyłka",
+   "-3.00 m² (-0.30 %)"
+  ]
+ ],
+ "notes": []
+}

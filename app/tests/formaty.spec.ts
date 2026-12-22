@@ -1,0 +1,122 @@
+// Wczytanie i zapis każdego formatu. Pliki zrobił GDAL z działek przykładowego EGiB (tests/data/formats).
+import { App, expect, file, test } from './app'
+import { readFileSync } from 'node:fs'
+
+/** Dwie działki 100 × 100 m w PL-2000/7: skrajne współrzędne. */
+const EXTENT = [5788400, 7500800, 5788500, 7501000]
+
+/** Wszystkie współrzędne X Y z wyeksportowanego GML. */
+function coords(gml: string): number[][] {
+  const out: number[][] = []
+  for (const m of gml.matchAll(/<gml:pos(?:List)?[^>]*>([^<]+)</g)) {
+    const n = m[1].trim().split(/\s+/).map(Number)
+    for (let i = 0; i + 1 < n.length; i += 2) out.push([n[i], n[i + 1]])
+  }
+  return out
+}
+const box = (c: number[][]) => [Math.min(...c.map((p) => p[0])), Math.min(...c.map((p) => p[1])), Math.max(...c.map((p) => p[0])), Math.max(...c.map((p) => p[1]))]
+
+const exportGml = (app: App) => app.save(() => app.page.getByRole('button', { name: 'Eksportuj GML' }).click())
+
+for (const [name, attr] of [
+  ['dzialki.geojson', '999999_9.0101.12/1'],
+  ['dzialki.kml', '999999_9.0101.12/1'],
+  ['dzialki.fgb', '999999_9.0101.12/1'],
+  ['dzialki.csv', '999999_9.0101.12/1'],
+  ['dzialki-shp.zip', '999999_9.0101.12/1'],
+  ['dzialki.dxf', ''],
+]) {
+  test(`wczytanie ${name}: obiekty, atrybuty i współrzędne`, async ({ app }) => {
+    await app.open()
+    await app.loadLayer(name)
+    const n = Object.values(await app.classes()).reduce((a, b) => a + b, 0)
+    expect(n).toBe(2)
+    const gml = (await exportGml(app)).bytes.toString('utf8')
+    if (attr) {
+      expect(gml).toContain(attr)
+      expect(gml, 'znaki specjalne w atrybucie').toMatch(/&lt;nawiasami(&gt;|>) &amp; znakami/)
+    }
+    box(coords(gml)).forEach((v, i) => expect(Math.abs(v - EXTENT[i]), `zasięg ${i}`).toBeLessThan(0.002))
+  })
+}
+
+test('wczytanie GPX: punkty', async ({ app }) => {
+  await app.open()
+  await app.loadLayer('punkty.gpx')
+  expect(Object.values(await app.classes()).reduce((a, b) => a + b, 0)).toBe(6)
+})
+
+test('GeoPackage w przeglądarce: wyjaśnienie zamiast wczytania', async ({ app }) => {
+  await app.open()
+  await app.loadLayer('dzialki.gpkg')
+  await app.toast(/komputer/)
+})
+
+for (const name of ['uszkodzony.gml', 'uszkodzony.fgb', 'uszkodzony.geojson']) {
+  test(`${name}: komunikat, a program działa dalej`, async ({ app, page }) => {
+    await app.open()
+    await app.loadLayer(name)
+    await expect(page.locator('.toast.error, .calc p.error').first()).toBeVisible()
+    await app.loadLayer('dzialki.geojson')
+    expect(Object.values(await app.classes())).toEqual([2])
+  })
+}
+
+test('eksport warstwy do każdego formatu i ponowne wczytanie', async ({ app, page }) => {
+  await app.open()
+  await app.loadLayer('dzialki.geojson')
+  await app.classes()
+  const saveAs = page.getByLabel('Zapisz jako')
+  const formats = await saveAs.locator('option').evaluateAll((o) => o.map((x) => (x as HTMLOptionElement).value).filter(Boolean))
+  expect(formats).toEqual(['geojson', 'kml', 'gpx', 'csv', 'shp', 'fgb', 'parquet'])
+  for (const f of formats) {
+    const { name, bytes } = await app.save(() => saveAs.selectOption(f))
+    expect(bytes.length, f).toBeGreaterThan(100)
+    const layers = page.locator('.classes li')
+    await app.tab('Projekt')
+    const chooser = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: 'Wczytaj warstwę', exact: true }).click()
+    await (await chooser).setFiles({ name: `ponownie-${name}`, mimeType: 'application/octet-stream', buffer: bytes })
+    // Shapefile z ZIP dostaje nazwę pliku .shp z archiwum, więc czekamy tylko na inną warstwę.
+    await expect(page.locator('strong.title'), f).not.toHaveText('dzialki.geojson', { timeout: 15_000 })
+    await expect(layers.first()).toBeVisible()
+    const n = Object.values(await app.classes()).reduce((a, b) => a + b, 0)
+    expect(n, `obiekty po ponownym wczytaniu ${f}`).toBe(2)
+    if (f !== 'gpx') {
+      const gml = (await exportGml(app)).bytes.toString('utf8')
+      expect(gml, f).toContain('999999_9.0101.12/2')
+      box(coords(gml)).forEach((v, i) => expect(Math.abs(v - EXTENT[i]), `${f}: zasięg ${i}`).toBeLessThan(0.002))
+    }
+    await page.getByRole('button', { name: 'Usuń', exact: true }).click()
+    await app.openLayer('dzialki.geojson')
+  }
+})
+
+for (const name of ['wykaz.txt', 'wykaz.xlsx', 'wykaz.ods']) {
+  test(`wykaz współrzędnych ${name}`, async ({ app, page }) => {
+    await app.open()
+    await app.tab('Projekt')
+    await app.pick(() => page.getByRole('button', { name: 'Wczytaj', exact: true }).click(), name)
+    const dlg = page.getByRole('dialog')
+    await expect(dlg.getByText('wszystkie punkty leżą')).toBeVisible()
+    await dlg.locator('button.primary').click()
+    const { points } = await app.project()
+    expect(points).toEqual([
+      { id: '101', x: 5788400, y: 7500800, h: 101.5, code: 'gr' },
+      { id: '102', x: 5788500, y: 7500800, h: 102.1, code: 'gr' },
+      { id: '103', x: 5788500, y: 7500900, h: 103.25, code: 'dąb' },
+      { id: '104', x: 5788400, y: 7500900, h: null, code: '' },
+    ])
+    const txt = await app.save(() => page.getByRole('button', { name: 'Zapisz', exact: true }).nth(1).click())
+    expect(txt.bytes.toString('utf8')).toContain('dąb')
+    const dxf = await app.save(() => page.getByRole('button', { name: 'Punkty', exact: true }).click())
+    expect(dxf.bytes.toString('latin1')).toContain('NUMERY')
+  })
+}
+
+test('EGiB: eksport bez zmian jest identyczny bajt w bajt', async ({ app }) => {
+  await app.open()
+  await app.loadLayer('egib.gml')
+  expect(await app.classes()).toMatchObject({ 'Działki': 2 })
+  expect((await exportGml(app)).bytes.equals(readFileSync(file('egib.gml')))).toBe(true)
+})

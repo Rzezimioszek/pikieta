@@ -1,0 +1,93 @@
+{
+ "title": "Domiary od A–B (PL-2000 strefa 7 (21°E))",
+ "params": [
+  [
+   "Początek linii A",
+   "X 5788400.00  Y 7500800.00"
+  ],
+  [
+   "Koniec linii B",
+   "X 5788500.00  Y 7500800.00"
+  ]
+ ],
+ "table": {
+  "head": [
+   "Nr",
+   "Bieżąca [m]",
+   "Domiar [m]",
+   "X",
+   "Y"
+  ],
+  "rows": [
+   [
+    "N",
+    "61.270",
+    "33.640",
+    "5788461.27",
+    "7500833.64"
+   ]
+  ],
+  "right": [
+   false,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "notes": [
+  "Domiar dodatni po prawej stronie linii."
+ ],
+ "drawing": {
+  "paths": [
+   [
+    [
+     5788400,
+     7500800
+    ],
+    [
+     5788500,
+     7500800
+    ]
+   ],
+   [
+    [
+     5788461.27,
+     7500800
+    ],
+    [
+     5788461.27,
+     7500833.64
+    ]
+   ]
+  ],
+  "closed": false,
+  "points": [
+   {
+    "x": 5788461.27,
+    "y": 7500833.64,
+    "label": "N",
+    "result": true
+   },
+   {
+    "x": 5788400,
+    "y": 7500800,
+    "label": "A",
+    "result": false
+   },
+   {
+    "x": 5788500,
+    "y": 7500800,
+    "label": "B",
+    "result": false
+   },
+   {
+    "x": 5788461.27,
+    "y": 7500800,
+    "label": "",
+    "result": false
+   }
+  ],
+  "crs": "PL-2000 strefa 7 (21°E)"
+ }
+}

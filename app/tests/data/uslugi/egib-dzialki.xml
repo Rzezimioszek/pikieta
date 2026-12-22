@@ -1,0 +1,45 @@
+<?xml version='1.0' encoding="UTF-8" ?>
+<wfs:FeatureCollection
+   xmlns:ms="http://mapserver.gis.umn.edu/mapserver"
+   xmlns:gml="http://www.opengis.net/gml/3.2"
+   xmlns:wfs="http://www.opengis.net/wfs/2.0"
+   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+   xsi:schemaLocation="http://mapserver.gis.umn.edu/mapserver https://mapy.geoportal.gov.pl/wss/service/PZGIK/EGIB/WFS/UslugaZbiorcza?SERVICE=WFS&amp;VERSION=2.0.0&amp;REQUEST=DescribeFeatureType&amp;TYPENAME=ms:dzialki&amp;OUTPUTFORMAT=application%2Fgml%2Bxml%3B%20version%3D3.2 http://www.opengis.net/wfs/2.0 http://schemas.opengis.net/wfs/2.0/wfs.xsd http://www.opengis.net/gml/3.2 http://schemas.opengis.net/gml/3.2.1/gml.xsd"
+   timeStamp="2026-12-22T15:24:10" numberMatched="1" numberReturned="1">
+      <wfs:boundedBy>
+      	<gml:Envelope srsName="urn:ogc:def:crs:EPSG::2180">
+      		<gml:lowerCorner>222110.175367 555812.890036</gml:lowerCorner>
+      		<gml:upperCorner>222534.131250 556210.025299</gml:upperCorner>
+      	</gml:Envelope>
+      </wfs:boundedBy>
+    <wfs:member>
+      <ms:dzialki gml:id="dzialki.120907_4.0001.1">
+        <gml:boundedBy>
+        	<gml:Envelope srsName="urn:ogc:def:crs:EPSG::2180">
+        		<gml:lowerCorner>222110.175367 555812.890036</gml:lowerCorner>
+        		<gml:upperCorner>222534.131250 556210.025299</gml:upperCorner>
+        	</gml:Envelope>
+        </gml:boundedBy>
+        <ms:geom>
+          <gml:Polygon gml:id="dzialki.120907_4.0001.1.1" srsName="urn:ogc:def:crs:EPSG::2180">
+            <gml:exterior>
+              <gml:LinearRing>
+                <gml:posList srsDimension="2">222487.921614 556003.146047 222482.797695 555983.839115 222484.974149 555971.375022 222478.991098 555965.196791 222477.507549 555955.309603 222486.506818 555947.901680 222488.244123 555912.246815 222472.367762 555898.335278 222471.959795 555889.419056 222475.304656 555854.441051 222491.817195 555842.004122 222493.552077 555819.365121 222486.331503 555812.890036 222475.426321 555814.810628 222460.694268 555820.172299 222420.089482 555823.245614 222419.570554 555823.279461 222367.634181 555822.036763 222353.250281 555822.090849 222319.180470 555830.297981 222267.266999 555843.020133 222252.609872 555846.320460 222231.282964 555848.799156 222216.314945 555846.819491 222195.403761 555840.529922 222171.038168 555825.045571 222164.345413 555821.865317 222110.175367 555859.779544 222161.467310 555955.968788 222185.622914 555992.421978 222272.751141 556059.693644 222317.770196 556051.963976 222353.005121 556054.072396 222382.617584 556065.008102 222428.586071 556127.670344 222442.010038 556145.955973 222455.017262 556155.745470 222496.432700 556184.160347 222511.576495 556188.604511 222514.284435 556191.181367 222517.084415 556193.835740 222534.131250 556210.025299 222527.452937 556190.909800 222512.837729 556184.172260 222512.924427 556165.326022 222509.128111 556152.311596 222514.294017 556140.237539 222520.498702 556127.755875 222516.825419 556113.358612 222516.730863 556104.573971 222528.139681 556089.314232 222520.020333 556079.504219 222521.362353 556054.506452 222510.702792 556010.955172 222487.921614 556003.146047 </gml:posList>
+              </gml:LinearRing>
+            </gml:exterior>
+          </gml:Polygon>
+        </ms:geom>
+        <ms:ID_DZIALKI>120907_4.0001.1</ms:ID_DZIALKI>
+        <ms:NUMER_DZIALKI>1</ms:NUMER_DZIALKI>
+        <ms:NUMER_OBREBU>0001</ms:NUMER_OBREBU>
+        <ms:NUMER_JEDNOSTKI>07_4</ms:NUMER_JEDNOSTKI>
+        <ms:NAZWA_OBREBU>Sułkowice</ms:NAZWA_OBREBU>
+        <ms:NAZWA_GMINY>Sułkowice - M</ms:NAZWA_GMINY>
+        <ms:POLE_EWIDENYJNE></ms:POLE_EWIDENYJNE>
+        <ms:KLASOUZYTKI_EGIB></ms:KLASOUZYTKI_EGIB>
+        <ms:GRUPA_REJESTROWA>1</ms:GRUPA_REJESTROWA>
+        <ms:DATA>2026-12-21</ms:DATA>
+      </ms:dzialki>
+    </wfs:member>
+</wfs:FeatureCollection>
+
