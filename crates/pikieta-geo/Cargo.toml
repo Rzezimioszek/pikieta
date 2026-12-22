@@ -8,6 +8,8 @@ description = "Układy współrzędnych i wysokości Pikiety (jedyne miejsce, kt
 [dependencies]
 # Wersja przypięta dokładnie: biblioteka często zmienia API (PLAN_PRZEBUDOWY.md, p. 3.2).
 terrio-crs = { version = "=0.5.0", default-features = false }
+# Ta sama biblioteka linii geodezyjnych, której używa terrio-crs.
+geographiclib-rs = { version = "0.2.7", default-features = false }
 
 [dev-dependencies]
 pikieta-core.workspace = true

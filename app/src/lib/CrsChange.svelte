@@ -2,9 +2,9 @@
   // Zmiana układu projektu z punktami: dwie różne operacje, które łatwo pomylić. Przeliczenie
   // zmienia liczby, a punkty zostają w tym samym miejscu w terenie; zmiana bez przeliczania
   // zostawia liczby, a punkty „przeskakują” (to naprawia punkty wczytane w złym układzie).
-  import { epsgOf, toGeodetic } from './core'
+  import { toGeodetic } from './core'
+  import { crsLabel as label, epsgOf, geoNow, isPolish } from './crs'
   import { inPoland } from './importCheck'
-  import { CRS_LIST } from './map'
   import { project } from './project.svelte'
 
   interface Props {
@@ -16,7 +16,6 @@
   let { target, onchoose, oncancel }: Props = $props()
 
   let dialog = $state<HTMLDialogElement>()
-  const label = (code: string) => CRS_LIST.find((c) => c.code === code)?.label ?? code
 
   $effect(() => {
     if (!dialog) return
@@ -26,7 +25,8 @@
 
   /** Ile punktów leży w Polsce w obecnym układzie i po samej zmianie oznaczenia układu. */
   const fit = $derived.by(() => {
-    if (!target) return null
+    // „Czy punkty leżą w Polsce” ma sens tylko między polskimi układami.
+    if (!target || !isPolish(target) || !isPolish(project.crs)) return null
     const step = Math.max(1, Math.floor(project.points.length / 300))
     const sample = project.points.filter((_, i) => i % step === 0)
     const [from, to] = [epsgOf(project.crs), epsgOf(target)]
@@ -37,6 +37,19 @@
   /** Zalecenie: bez przeliczania tylko wtedy, gdy punkty dziś leżą poza Polską, a po zmianie oznaczenia w Polsce. */
   const relabelLikely = $derived(!!fit && fit.now < fit.n / 2 && fit.relabel > fit.n / 2)
   const n = $derived(project.points.length)
+  /** Dokładność przeliczenia według bazy EPSG w miejscu pierwszego punktu. */
+  const quality = $derived.by(() => {
+    const p = project.points[0]
+    if (!target || fit || !p) return ''
+    try {
+      const q = JSON.parse(geoNow()!.crs_quality(epsgOf(project.crs), epsgOf(target), p.y, p.x)) as { accuracy: number | null; approximate: boolean }
+      if (q.approximate) return 'Baza EPSG nie zna przeliczenia między układami odniesienia tych układów. Przyjęto, że się pokrywają: błąd może sięgać metrów.'
+      if (q.accuracy) return `Dokładność przeliczenia według bazy EPSG: ok. ${q.accuracy.toLocaleString('pl-PL')} m.`
+      return ''
+    } catch {
+      return 'Pierwszego punktu projektu nie da się przeliczyć do tego układu.'
+    }
+  })
   /** „jest 1 punkt”, „są 3 punkty”, „jest 5 punktów”, „są 22 punkty”. */
   function count(k: number) {
     if (k === 1) return 'jest 1 punkt'
@@ -46,20 +59,22 @@
 </script>
 
 <dialog bind:this={dialog} class="crs surface" aria-labelledby="crs-title" onclose={() => target && oncancel()}>
-  {#if target && fit}
+  {#if target}
     <h2 id="crs-title">Zmiana układu współrzędnych</h2>
     <p>
       Z <strong>{label(project.crs)}</strong> na <strong>{label(target)}</strong>. W projekcie {count(n)}.
       Co zrobić z ich współrzędnymi?
     </p>
 
-    {#if relabelLikely}
+    {#if quality}
+      <p class="warn" role="status">{quality}</p>
+    {:else if fit && relabelLikely}
       <p class="warn" role="status">
         W obecnym układzie punkty leżą poza Polską ({fit.now} z {fit.n}), a w układzie {label(target)} w Polsce
         ({fit.relabel} z {fit.n}). Wygląda na to, że zostały wczytane w złym układzie: wybierz „Zmień układ bez
         przeliczania”.
       </p>
-    {:else if fit.now === fit.n}
+    {:else if fit && fit.now === fit.n}
       <p class="ok">Punkty leżą w Polsce w obecnym układzie, więc zwykle trzeba je przeliczyć.</p>
     {/if}
 

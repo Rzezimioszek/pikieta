@@ -51,7 +51,7 @@
   const rasterSub = (l: RasterLayer) =>
     `${l.size[0]} × ${l.size[1]} · komórka ${String(l.cell).replace('.', ',')} m${l.range.length ? ` · H ${l.range[0].toFixed(1)}–${l.range[1].toFixed(1)} m` : ''}`
   /** Siatka ASCII nie zapisuje układu: można go poprawić (GeoTIFF ma własny). */
-  const PLANAR = KNOWN_CRS.filter((c) => c !== 'EPSG:4326' && c !== 'EPSG:3857')
+  const PLANAR = $derived((void project.crs, KNOWN_CRS.filter((c) => c !== 'EPSG:4326' && c !== 'EPSG:3857')))
 
   /** Usługa, dla której właśnie ustalamy zasięg (opis usługi). */
   let zooming = $state('')

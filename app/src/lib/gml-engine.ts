@@ -87,6 +87,8 @@ export interface OpenOptions {
   only?: string[]
   /** Układ przyjęty dla pliku bez opisu układu. */
   epsg?: number
+  /** GML w silniku z pełną bazą układów (przeglądarka: moduł danych). */
+  full?: boolean
 }
 
 export interface Opened {

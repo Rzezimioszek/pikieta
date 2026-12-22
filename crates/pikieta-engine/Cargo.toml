@@ -6,6 +6,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+pikieta-crs.workspace = true
 pikieta-gml = { path = "../pikieta-gml" }
 pikieta-formats.workspace = true
 pikieta-data = { workspace = true, optional = true }

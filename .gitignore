@@ -4,6 +4,7 @@ dist/
 # Wygenerowane wiązania WASM (npm run wasm)
 /app/src/lib/wasm/
 /app/src/lib/wasm-data/
+/app/src/lib/wasm-geo/
 # Instrukcje programów komercyjnych (tylko lokalnie, bez publikacji)
 /inspiracje/
 __pycache__/

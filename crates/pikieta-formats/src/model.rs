@@ -65,6 +65,20 @@ pub fn reproject(features: &mut [Feature], from: u32, to: u32) -> Result<(), Str
     if from == to {
         return Ok(());
     }
+    let known = |c: u32| c == 4326 || Crs::from_epsg(c).is_some();
+    if !(known(from) && known(to)) {
+        let f = pikieta_crs::between(from, to)
+            .ok_or_else(|| format!("nieobsługiwane przeliczenie EPSG:{from} → EPSG:{to}"))?;
+        let f = |p: P| {
+            let q = f([p[1], p[0]]);
+            [q[1], q[0], p[2]]
+        };
+        features
+            .iter_mut()
+            .filter_map(|x| x.geom.as_mut())
+            .for_each(|g| g.map(&f));
+        return Ok(());
+    }
     // Do WGS 84 (długość, szerokość): z układu płaskiego przez współrzędne geodezyjne.
     if to == 4326 {
         let source =
@@ -151,8 +165,12 @@ pub fn to_gml(features: &[Feature], epsg: u32, ns: &str) -> String {
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<gml:FeatureCollection xmlns:gml=\"http://www.opengis.net/gml/3.2\" \
          xmlns:{ns}=\"urn:pikieta:{ns}\" gml:id=\"{ns}\">\n"
     );
-    // Układy EPSG 2176–2180: kolejność osi północ, wschód.
-    let pos = |p: &P| format!("{} {}", num(p[1]), num(p[0]));
+    // Kolejność osi z definicji układu: polskie układy płaskie północ, wschód; UTM odwrotnie.
+    let north = pikieta_crs::north_first(epsg);
+    let pos = |p: &P| {
+        let (a, b) = if north { (p[1], p[0]) } else { (p[0], p[1]) };
+        format!("{} {}", num(a), num(b))
+    };
     let list = |v: &[P]| v.iter().map(pos).collect::<Vec<_>>().join(" ");
     let ring = |r: &Vec<P>| {
         let mut s = list(r);

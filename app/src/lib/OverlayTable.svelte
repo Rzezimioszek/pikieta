@@ -7,7 +7,7 @@
   import { gmlTableClass, addLayer } from './gml.svelte'
   import { layerStatus, overlaySelection, serviceOf, shapeTool, statusText } from './layers.svelte'
   import type { MapHandle, OverlayRow, ShapeKind } from './map'
-  import { epsgOf } from './core'
+  import { epsgOf, isPolish } from './crs'
   import { notify, project, type OverlayEntry } from './project.svelte'
   import { saveText } from './files.svelte'
   import type { Column } from './table'
@@ -136,6 +136,11 @@
     const ids = targetIds()
     const { geojson } = map.overlayExport(entry.id, ids)
     try {
+      // Poza polskimi układami rdzeń startowy nie przelicza: warstwa zostaje GeoJSON-em i czyta ją moduł danych.
+      if (!isPolish(project.crs)) {
+        await addLayer(`${service?.label ?? base} (${ids.length})`, { files: [{ name: `${base}.geojson`, file: new Blob([geojson]) }] })
+        return
+      }
       const r = geojson_to_gml(`${base}.geojson`, geojson, epsgOf(project.crs))
       const text = r.gml()
       r.free()

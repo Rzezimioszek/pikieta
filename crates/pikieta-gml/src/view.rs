@@ -5,8 +5,6 @@
 
 use crate::geometry::{Geometry, P};
 use crate::{epsg_from_srs, GmlDocument, Severity};
-use pikieta_core::Point2;
-use pikieta_crs::{Crs, TransverseMercator};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
@@ -22,23 +20,15 @@ pub fn geom_code(g: Option<&Geometry>) -> u8 {
 }
 
 /// Przeliczenie z układu pliku do układu mapy; `None`, gdy układy są te same lub nieznane.
-pub(crate) struct Reproject {
-    from: TransverseMercator,
-    to: TransverseMercator,
-}
+pub(crate) struct Reproject(pikieta_crs::Between);
 
 impl Reproject {
     pub(crate) fn new(from: Option<u32>, to: Option<u32>) -> Option<Self> {
-        let (from, to) = (Crs::from_epsg(from?)?, Crs::from_epsg(to?)?);
-        (from != to).then(|| Reproject {
-            from: from.projection(),
-            to: to.projection(),
-        })
+        pikieta_crs::between(from?, to?).map(Reproject)
     }
 
     pub(crate) fn apply(&self, p: P) -> P {
-        let q = self.to.forward(self.from.inverse(Point2::new(p[0], p[1])));
-        [q.x, q.y]
+        (self.0)(p)
     }
 }
 

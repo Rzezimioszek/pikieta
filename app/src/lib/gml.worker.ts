@@ -56,11 +56,11 @@ const ops: Record<string, (report: Report, ...args: never[]) => unknown> = {
       return ms
     }
     if ('text' in src || (src.files.length === 1 && isGml(src.files[0].name))) {
+      const engine = options.full ? await dataEngine(report) : await main
       // GML trafia do rdzenia jako napis. Przekazanie bajtów było w pomiarach wolniejsze (88 MB: 3,2–6 s
       // zamiast 2,2 s), bo zmienia układ pamięci alokatora WASM.
       const text = 'text' in src ? src.text : decodeText(await src.files[0].file.arrayBuffer())
       const decode = lap()
-      const engine = await main
       const id = add(engine, engine.open_text(text))
       const wasmMB = Math.round((wasm?.memory.buffer.byteLength ?? 0) / 2 ** 20)
       return { id, timing: { decode, parse: lap(), wasmMB } }

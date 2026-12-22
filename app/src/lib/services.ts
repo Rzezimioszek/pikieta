@@ -91,6 +91,12 @@ export function matches(props: Record<string, unknown>, c: Condition): boolean {
 /** Układy, w których umiemy przeliczać obraz i obiekty. */
 export const KNOWN_CRS = ['EPSG:2176', 'EPSG:2177', 'EPSG:2178', 'EPSG:2179', 'EPSG:2180', 'EPSG:4326', 'EPSG:3857']
 
+/** Dopisuje układ, który mapa umie już przeliczać (układ projektu spoza polskich). */
+export function addKnownCrs(code: string, name: string) {
+  if (!KNOWN_CRS.includes(code)) KNOWN_CRS.push(code)
+  CRS_NAMES[code] = name
+}
+
 const ALIAS: Record<string, string> = { '900913': '3857', '102100': '3857', '3785': '3857' }
 
 /** Kod EPSG z zapisu układu w GetCapabilities: `EPSG:2180`, `urn:ogc:def:crs:EPSG::2180`,

@@ -4,6 +4,7 @@
 //! Kolejność współrzędnych jest wszędzie taka sama: wschód (długość), północ (szerokość), bez względu na
 //! kolejność osi w definicji układu. Geodezyjne X (północ), Y (wschód) należą do interfejsu.
 
+use geographiclib_rs::{Geodesic, InverseGeodesic, PolygonArea, Winding};
 use std::fmt;
 use terrio_crs as t;
 
@@ -120,6 +121,11 @@ impl Crs {
         self.0.is_geographic()
     }
 
+    /// Układ płaski w metrach: tylko w takim mają sens obliczenia geodezyjne na płaszczyźnie.
+    pub fn is_planar(&self) -> bool {
+        !self.is_geographic() && !self.has_height() && (self.metres_per_unit() - 1.0).abs() < 1e-12
+    }
+
     pub fn has_height(&self) -> bool {
         self.0.has_height()
     }
@@ -140,6 +146,49 @@ impl Crs {
 pub struct CrsInfo {
     pub code: String,
     pub name: String,
+    /// Nazwa obszaru stosowania i jego prostokąt: zachód, południe, wschód, północ [°].
+    pub area: String,
+    pub bounds: Option<[f64; 4]>,
+}
+
+impl From<t::CrsEntry> for CrsInfo {
+    fn from(e: t::CrsEntry) -> Self {
+        CrsInfo {
+            code: e.authority_code(),
+            name: e.name,
+            area: e.area_name.unwrap_or_default(),
+            bounds: e.bounds,
+        }
+    }
+}
+
+/// Opis układu z bazy EPSG.
+pub fn describe(code: u32) -> Option<CrsInfo> {
+    let query = t::CrsQuery {
+        authorities: vec!["EPSG".into()],
+        text: Some(code.to_string()),
+        ..Default::default()
+    };
+    t::list_crs(&query)
+        .into_iter()
+        .find(|e| e.code == code)
+        .map(CrsInfo::from)
+}
+
+/// Układy, w których można prowadzić projekt: płaskie, w metrach. Pasują wszystkie słowa.
+pub fn search_planar(text: &str, limit: usize) -> Vec<CrsInfo> {
+    let query = t::CrsQuery {
+        authorities: vec!["EPSG".into()],
+        kinds: vec![t::CrsKind::Projected],
+        text: Some(text.to_string()),
+        ..Default::default()
+    };
+    t::list_crs(&query)
+        .into_iter()
+        .filter(|e| Crs::epsg(e.code).is_ok_and(|c| c.is_planar()))
+        .take(limit)
+        .map(CrsInfo::from)
+        .collect()
 }
 
 /// Układy pasujące do wszystkich słów (nazwa albo początek kodu), bez wycofanych.
@@ -152,10 +201,7 @@ pub fn search(text: &str, limit: usize) -> Vec<CrsInfo> {
     t::list_crs(&query)
         .into_iter()
         .take(limit)
-        .map(|e| CrsInfo {
-            code: e.authority_code(),
-            name: e.name.to_string(),
-        })
+        .map(CrsInfo::from)
         .collect()
 }
 
@@ -244,6 +290,88 @@ impl Transform {
                 operation: o.name,
             },
         })
+    }
+}
+
+/// Redukcje odwzorowawcze w dowolnym układzie płaskim w metrach: porównanie z linią geodezyjną na
+/// elipsoidzie układu, więc działa dla każdego odwzorowania.
+pub struct Reductions {
+    to_geographic: Transform,
+    ellipsoid: Geodesic,
+}
+
+/// Półoś wielka i odwrotność spłaszczenia z definicji układu.
+fn ellipsoid(wkt: &str) -> Option<(f64, f64)> {
+    let at = wkt
+        .find("SPHEROID[")
+        .map(|i| i + 9)
+        .or_else(|| wkt.find("ELLIPSOID[").map(|i| i + 10))?;
+    // Nazwa w cudzysłowie może mieć przecinek.
+    let rest = wkt[at..].strip_prefix('"')?;
+    let rest = &rest[rest.find('"')? + 1..];
+    let mut n = rest
+        .split([',', ']', '['])
+        .filter_map(|v| v.trim().parse::<f64>().ok());
+    let (a, rf) = (n.next()?, n.next()?);
+    (a > 6.0e6 && a < 7.0e6).then_some((a, rf))
+}
+
+impl Reductions {
+    pub fn new(crs: &Crs) -> Result<Self, Error> {
+        let fail = || Error::Transform("układ nie nadaje się do redukcji".into());
+        if !crs.is_planar() {
+            return Err(fail());
+        }
+        let (a, rf) = crs
+            .0
+            .to_wkt()
+            .as_deref()
+            .and_then(ellipsoid)
+            .ok_or_else(fail)?;
+        let base = crs
+            .0
+            .geographic_wkt()
+            .and_then(|w| Crs::parse(&w).ok())
+            .ok_or_else(fail)?;
+        Ok(Reductions {
+            to_geographic: Transform::new(crs, &base)?,
+            ellipsoid: Geodesic::new(a, if rf == 0.0 { 0.0 } else { 1.0 / rf }),
+        })
+    }
+
+    /// Szerokość i długość [°] punktu (wschód, północ).
+    fn geographic(&self, p: (f64, f64)) -> Result<(f64, f64), Error> {
+        self.to_geographic
+            .point(p.0, p.1)
+            .map(|(lon, lat)| (lat, lon))
+    }
+
+    /// Długość na elipsoidzie odcinka między punktami (wschód, północ).
+    pub fn distance(&self, a: (f64, f64), b: (f64, f64)) -> Result<f64, Error> {
+        let (p, q) = (self.geographic(a)?, self.geographic(b)?);
+        Ok(self.ellipsoid.inverse(p.0, p.1, q.0, q.1))
+    }
+
+    /// Zbieżność południków w punkcie [rad]: kąt od północy geograficznej do północy siatki,
+    /// dodatni zgodnie z ruchem wskazówek zegara.
+    pub fn convergence(&self, p: (f64, f64)) -> Result<f64, Error> {
+        let (a, b) = (
+            self.geographic((p.0, p.1 - 50.0))?,
+            self.geographic((p.0, p.1 + 50.0))?,
+        );
+        // Azymut w środku odcinka: średnia z azymutów na końcach.
+        let (start, end, _): (f64, f64, f64) = self.ellipsoid.inverse(a.0, a.1, b.0, b.1);
+        Ok(((start + end) / 2.0).to_radians())
+    }
+
+    /// Pole wieloboku na elipsoidzie [m²].
+    pub fn area(&self, points: &[(f64, f64)]) -> Result<f64, Error> {
+        let mut poly = PolygonArea::new(&self.ellipsoid, Winding::CounterClockwise);
+        for p in points {
+            let (lat, lon) = self.geographic(*p)?;
+            poly.add_point(lat, lon);
+        }
+        Ok(poly.compute(true).1.abs())
     }
 }
 

@@ -24,14 +24,16 @@ export interface AxisCheck {
 }
 
 /** `points` w kolejności Nr X Y (tak, jak przeczytane bez zamiany). Sprawdza do 300 punktów. */
-export function checkAxes(points: Pt[], epsg: number): AxisCheck {
+export function checkAxes(points: Pt[], epsg: number, area: number[] | null = null): AxisCheck {
+  // Układ spoza polskich: punkty mają leżeć w obszarze, dla którego układ zdefiniowano.
+  const inside = area ? (g: { lat: number; lon: number } | null) => !!g && g.lon >= area[0] && g.lat >= area[1] && g.lon <= area[2] && g.lat <= area[3] : inPoland
   const step = Math.max(1, Math.floor(points.length / 300))
   const sample = points.filter((_, i) => i % step === 0)
   let xy = 0
   let yx = 0
   for (const p of sample) {
-    if (inPoland(toGeodetic(epsg, p))) xy++
-    if (inPoland(toGeodetic(epsg, swap(p)))) yx++
+    if (inside(toGeodetic(epsg, p))) xy++
+    if (inside(toGeodetic(epsg, swap(p)))) yx++
   }
   const guess = xy === yx ? null : yx > xy
   return {

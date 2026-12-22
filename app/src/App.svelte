@@ -27,6 +27,7 @@
   import TaskPicker from './lib/TaskPicker.svelte'
   import ToolPanel from './lib/ToolPanel.svelte'
   import ViewSwitch from './lib/ViewSwitch.svelte'
+  import { crsLabel as labelOf } from './lib/crs'
   import { coreReady, epsgOf, toGeodetic, transformXY, type XY } from './lib/core'
   import { openProjectFile, saveProjectFile } from './lib/files.svelte'
   import { perfEnabled, timed, untilFrame } from './lib/perf'
@@ -47,7 +48,7 @@
   import { engine } from './lib/gml-engine'
   import type { GmlLayerData } from './lib/gmlmap'
   import { hasTable, identify, layerStatus, overlaySelection, serviceOf, setFitTarget, shapeTool } from './lib/layers.svelte'
-  import { CRS_LIST, createMap, type MapHandle, type OverlaySpec, type Sketch } from './lib/map'
+  import { createMap, type MapHandle, type OverlaySpec, type Sketch } from './lib/map'
   import { currentPortal, openExternal, pin, portalUrl, type PinPick } from './lib/portals.svelte'
   import { heightAt, rasters, restoreRasters } from './lib/raster.svelte'
   import { bboxExtent, gugik, setSelectionSource, setViewSource, viewBbox } from './lib/gugik.svelte'
@@ -83,7 +84,7 @@
   let cursor = $state<XY | null>(null)
   let sketch = $state.raw<Sketch>({ paths: [] })
 
-  const crsLabel = $derived(CRS_LIST.find((c) => c.code === project.crs)?.label ?? project.crs)
+  const crsLabel = $derived(labelOf(project.crs))
   const epsg = $derived(epsgOf(project.crs))
   const cursorGeo = $derived(coreVersion && cursor ? toGeodetic(epsg, cursor) : null)
   /** Wysokość pod kursorem z rastra wysokościowego (gdy jest wczytany). */
@@ -97,7 +98,15 @@
   function changeCrs(code: string, reproject: boolean) {
     const [from, to] = [epsg, epsgOf(code)]
     const n = project.points.length
-    if (reproject && coreVersion) project.points = project.points.map((p) => ({ ...p, ...(transformXY(from, to, p) ?? p) }))
+    if (reproject && n) {
+      if (!coreVersion) return notify('Rdzeń jeszcze się wczytuje. Spróbuj za chwilę.', 'error')
+      // Wszystkie albo żaden: punkt pozostawiony bez przeliczenia trafiłby po cichu w inne miejsce.
+      const moved = project.points.map((p) => transformXY(from, to, p))
+      const bad = project.points.filter((_, i) => !moved[i])
+      if (bad.length)
+        return notify(`Nie zmieniono układu: ${bad.length} pkt nie da się przeliczyć (np. ${bad[0].id}), bo leżą poza jego zasięgiem.`, 'error')
+      project.points = project.points.map((p, i) => ({ ...p, ...moved[i]! }))
+    }
     project.crs = code
     if (n) notify(reproject ? `Przeliczono ${n} pkt do układu ${crsLabel}.` : `Zmieniono układ na ${crsLabel} bez przeliczania ${n} pkt.`)
   }

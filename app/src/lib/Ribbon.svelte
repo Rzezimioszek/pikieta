@@ -21,8 +21,9 @@
   import { copyViewLink } from './viewlink.svelte'
   import { nativeHttp, netLog } from './net.svelte'
   import { choosePortal, pin, PORTALS } from './portals.svelte'
-  import { CRS_LIST } from './map'
   import CrsChange from './CrsChange.svelte'
+  import CrsPicker from './CrsPicker.svelte'
+  import { CRS_LIST, ensureCrs, recentCrs } from './crs'
   import { history } from './history.svelte'
   import {
     env,
@@ -63,12 +64,28 @@
   let pendingCrs = $state<string | null>(null)
   const showLayers = () => toggleLayersSide()
 
+  let crsPicker = $state(false)
+  /** Polskie układy i ostatnio używane inne. */
+  const crsOptions = $derived((void project.crs, [...CRS_LIST, ...recentCrs()]))
+
   function pickCrs(e: Event & { currentTarget: HTMLSelectElement }) {
     const code = e.currentTarget.value
-    if (!project.points.length) return onchangecrs(code, true)
-    // Lista wraca do obecnego układu, dopóki użytkownik nie wybierze, co zrobić z punktami.
+    // Lista wraca do obecnego układu, dopóki zmiana się nie dokona.
     e.currentTarget.value = project.crs
-    pendingCrs = code
+    if (code === 'other') crsPicker = true
+    else chooseCrs(code)
+  }
+
+  async function chooseCrs(code: string) {
+    crsPicker = false
+    if (code === project.crs) return
+    try {
+      await ensureCrs(code)
+    } catch (e) {
+      return notify(`Nie zmieniono układu: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    }
+    if (project.points.length) pendingCrs = code
+    else onchangecrs(code, true)
   }
 
   const TABS: [RibbonTab, string][] = [
@@ -319,7 +336,8 @@
             <label class="stack wide">
               <span>Układ współrzędnych</span>
               <select value={project.crs} onchange={pickCrs}>
-                {#each CRS_LIST as c (c.code)}<option value={c.code}>{c.label}</option>{/each}
+                {#each crsOptions as c (c.code)}<option value={c.code}>{c.label}</option>{/each}
+                <option value="other">Inny układ…</option>
               </select>
             </label>
           </div>
@@ -439,6 +457,7 @@
   {/if}
 </header>
 
+<CrsPicker open={crsPicker} onpick={chooseCrs} onclose={() => (crsPicker = false)} />
 <CrsChange
   target={pendingCrs}
   onchoose={(reproject) => {

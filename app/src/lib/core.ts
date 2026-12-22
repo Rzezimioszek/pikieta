@@ -1,6 +1,7 @@
 // Typowana nakładka na rdzeń Pikiety (Rust → WebAssembly).
 // Funkcji wolno używać dopiero po rozstrzygnięciu `coreReady`.
 import { env } from './project.svelte'
+import { geoNow } from './crs'
 import init, * as w from './wasm/pikieta.js'
 
 /** Punkt w konwencji geodezyjnej: x na północ, y na wschód. */
@@ -31,7 +32,7 @@ export function renderReport(report: object, format: 'txt' | 'html'): string {
   return w.render_report(JSON.stringify(report), format)
 }
 
-export const epsgOf = (code: string) => Number(code.replace('EPSG:', ''))
+export { epsgOf } from './crs'
 
 const xy = (a: Float64Array | undefined, i = 0): XY | null => (a ? { x: a[i], y: a[i + 1] } : null)
 const flat = (pts: XY[]) => pts.flatMap((p) => [p.x, p.y])
@@ -45,17 +46,32 @@ export function azimuthDistance(a: XY, b: XY): { azimuth: number; distance: numb
 }
 
 export function lineReduction(epsg: number, a: XY, b: XY) {
-  const r = w.line_reduction(epsg, a.x, a.y, b.x, b.y)
+  const r = w.line_reduction(epsg, a.x, a.y, b.x, b.y) ?? geoNow()?.crs_line(epsg, a.y, a.x, b.y, b.x)
   return r ? { scale: r[0], ellipsoidal: r[1], convergence: r[2] } : null
 }
 
+/** Przeliczenie (wschód, północ) modułem układów; `null`, gdy się nie da albo modułu jeszcze nie ma. */
+function between(from: number, to: number, e: number, n: number): [number, number] | null {
+  try {
+    const q = geoNow()?.crs_transform(from, to, new Float64Array([e, n]))
+    return q && Number.isFinite(q[0]) && Number.isFinite(q[1]) ? [q[0], q[1]] : null
+  } catch {
+    return null
+  }
+}
+
 export function transformXY(from: number, to: number, p: XY): XY | null {
-  return xy(w.transform(from, to, p.x, p.y))
+  const own = xy(w.transform(from, to, p.x, p.y))
+  if (own) return own
+  const q = between(from, to, p.y, p.x)
+  return q && { x: q[1], y: q[0] }
 }
 
 export function toGeodetic(epsg: number, p: XY): { lat: number; lon: number } | null {
   const g = w.to_geodetic(epsg, p.x, p.y)
-  return g ? { lat: g[0], lon: g[1] } : null
+  if (g) return { lat: g[0], lon: g[1] }
+  const q = between(epsg, 4326, p.y, p.x)
+  return q && { lat: q[1], lon: q[0] }
 }
 
 export function polar(station: XY, azimuthGrad: number, distance: number): XY {
@@ -131,7 +147,11 @@ export function distanceIntersection(a: XY, ra: number, b: XY, rb: number): { le
 
 export function polygonArea(epsg: number, pts: XY[]): { grid: number; ellipsoidal: number } | null {
   const r = w.polygon_area(epsg, flat(pts))
-  return r ? { grid: r[0], ellipsoidal: r[1] } : null
+  if (r) return { grid: r[0], ellipsoidal: r[1] }
+  const ell = geoNow()?.crs_area(epsg, new Float64Array(pts.flatMap((p) => [p.y, p.x])))
+  if (ell === undefined) return null
+  const grid = Math.abs(pts.reduce((s, p, i) => s + (p.y - pts[0].y) * (pts[(i + 1) % pts.length].x - pts.at(i - 1)!.x), 0) / 2)
+  return { grid, ellipsoidal: ell }
 }
 
 export interface TraverseOut {

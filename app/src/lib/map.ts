@@ -3,7 +3,7 @@ import Feature from 'ol/Feature'
 import Map from 'ol/Map'
 import { defaults as defaultControls, ScaleLine } from 'ol/control'
 import View from 'ol/View'
-import { boundingExtent, buffer } from 'ol/extent'
+import { boundingExtent, buffer, containsCoordinate } from 'ol/extent'
 import { defaults as defaultInteractions } from 'ol/interaction/defaults'
 import Draw, { createBox } from 'ol/interaction/Draw'
 import type Interaction from 'ol/interaction/Interaction'
@@ -20,14 +20,13 @@ import { getUid } from 'ol/util'
 import type BaseLayer from 'ol/layer/Base'
 import ImageLayer from 'ol/layer/Image'
 import VectorLayer from 'ol/layer/Vector'
-import { transform, transformExtent } from 'ol/proj'
-import { register } from 'ol/proj/proj4'
+import { get as getProjection, transform, transformExtent } from 'ol/proj'
+import { isPolish } from './crs'
 import ImageSource from 'ol/source/Image'
 import WKT from 'ol/format/WKT'
 import ImageWMS from 'ol/source/ImageWMS'
 import VectorSource from 'ol/source/Vector'
 import { Circle, Fill, Stroke, Style, Text } from 'ol/style'
-import proj4 from 'proj4'
 import { GmlMapLayers, type GmlLayerData } from './gmlmap'
 import { touches } from './shapehit'
 import type { IdentifyItem } from './identify'
@@ -40,26 +39,6 @@ export interface GeoPoint {
   x: number
   y: number
 }
-
-export const CRS_LIST = [
-  { code: 'EPSG:2176', label: 'PL-2000 strefa 5 (15°E)' },
-  { code: 'EPSG:2177', label: 'PL-2000 strefa 6 (18°E)' },
-  { code: 'EPSG:2178', label: 'PL-2000 strefa 7 (21°E)' },
-  { code: 'EPSG:2179', label: 'PL-2000 strefa 8 (24°E)' },
-  { code: 'EPSG:2180', label: 'PL-1992' },
-] as const
-
-const GRS80 = '+ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs'
-for (const [zone, lon] of [
-  [5, 15],
-  [6, 18],
-  [7, 21],
-  [8, 24],
-]) {
-  proj4.defs(`EPSG:${2171 + zone}`, `+proj=tmerc +lat_0=0 +lon_0=${lon} +k=0.999923 +x_0=${zone}500000 +y_0=0 ${GRS80}`)
-}
-proj4.defs('EPSG:2180', `+proj=tmerc +lat_0=0 +lon_0=19 +k=0.9993 +x_0=500000 +y_0=-5300000 ${GRS80}`)
-register(proj4)
 
 export { BASEMAPS, OVERLAYS } from './services'
 export type BasemapId = string
@@ -587,14 +566,18 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
       const old = map.getView()
       const from = old.getProjection()
       if (from.getCode() === code) return
+      const area = getProjection(code)?.getExtent()
+      const center = transform(old.getCenter()!, from, code)
       map.setView(
         new View({
           projection: code,
-          center: transform(old.getCenter()!, from, code),
+          center: center.every(Number.isFinite) ? center : [0, 0],
           resolution: old.getResolution(),
           padding: viewPadding,
         }),
       )
+      // Widok spoza obszaru układu (np. z Polski na układ brytyjski): pokazujemy obszar, dla którego układ jest.
+      if (area && !isPolish(code) && !containsCoordinate(area, center)) map.getView().fit(area)
       applyBasemap().catch((e: Error) => {
         if (wantedBase) cb.onLayerStatus(wantedBase.id, { state: 'error', text: e.message })
       })

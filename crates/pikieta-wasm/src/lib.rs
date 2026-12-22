@@ -270,6 +270,7 @@ pub fn points_to_gml(
     codes: Vec<String>,
     epsg: u32,
     decimals: usize,
+    north: bool,
 ) -> String {
     let points: Vec<pikieta_gml::PointOut> = ids
         .iter()
@@ -283,7 +284,7 @@ pub fn points_to_gml(
             code,
         })
         .collect();
-    pikieta_gml::points_to_gml(&points, epsg, decimals)
+    pikieta_gml::points_to_gml(&points, epsg, decimals, north)
 }
 
 /// Ciąg poligonowy z wyrównaniem przybliżonym.

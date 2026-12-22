@@ -53,6 +53,7 @@
     width: min(520px, calc(100vw - 32px));
     border: 1px solid var(--field-edge);
     border-radius: 18px;
+    margin: auto;
     padding: 16px 18px;
     background: var(--menu-bg);
     color: var(--ink);

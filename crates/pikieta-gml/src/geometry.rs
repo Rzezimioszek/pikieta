@@ -1,7 +1,7 @@
 //! Odczyt geometrii GML 3.2 (oraz `gml:coordinates` z GML 2).
 //!
-//! Współrzędne są zachowywane w kolejności z pliku. Dla układów EPSG:2176–2180
-//! kolejność osi to północ, wschód, czyli geodezyjne X, Y.
+//! [`read`] zachowuje kolejność osi z pliku. W obiektach dokumentu kolejność jest już zawsze ta sama:
+//! północ, wschód (geodezyjne X, Y); pliki w układach wschód–północ, np. UTM, są zamieniane po odczycie.
 
 use crate::xml::{local, Element};
 use std::collections::HashSet;
@@ -36,6 +36,16 @@ impl Geometry {
             Geometry::Polygon(rings) => rings.iter().collect(),
             Geometry::Multi(parts) => parts.iter().flat_map(Geometry::rings).collect(),
             _ => Vec::new(),
+        }
+    }
+
+    /// Zamienia kolejność osi każdego wierzchołka.
+    pub fn swap_axes(&mut self) {
+        match self {
+            Geometry::Point(p) => p.swap(0, 1),
+            Geometry::Line(l) => l.iter_mut().for_each(|p| p.swap(0, 1)),
+            Geometry::Polygon(r) => r.iter_mut().flatten().for_each(|p| p.swap(0, 1)),
+            Geometry::Multi(parts) => parts.iter_mut().for_each(Geometry::swap_axes),
         }
     }
 

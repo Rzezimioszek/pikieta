@@ -224,6 +224,15 @@ Wiedza i inne programy:
 - [ ] **[P]** Otwarcie na telefonie pliku innego niż GML: pierwszy raz pobiera się ok. 4 MB, widać etap.
 - [ ] Wysokości: przesunięcie wierzchołka linii 3D w GeoPackage daje komunikat, że dostał wysokość sąsiada.
 
+## Układ projektu poza Polską (etap 3)
+
+- [x] **(automat)** Projekt w EPSG:25832 z GeoPackage i GML, przeładowanie; przeliczenie punktów do UTM 34 zgodne z PROJ
+  i z powrotem; punkt spoza zasięgu blokuje zmianę zamiast zostać bez przeliczenia.
+- [ ] **[P]** Karta Mapa → „Układ współrzędnych” → „Inny układ…”: wyszukiwanie, np. `UTM 32`, `27700`, `Czech`.
+- [ ] **[P]** Podkład OSM i zagraniczny WMS w układzie projektu poza Polską: obraz na swoim miejscu (sprawdzone tylko warstwy
+  z plików, nie obraz usług).
+- [ ] **[D]** To samo w aplikacji na komputer.
+
 ## GeoPackage (desktop)
 
 - [ ] **[D]** „Wczytaj warstwę z pliku” → plik .gpkg: okno z listą warstw (rodzaj, liczba obiektów, EPSG), wybór

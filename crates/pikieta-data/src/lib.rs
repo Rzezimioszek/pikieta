@@ -14,6 +14,21 @@ pub use model::Ctl;
 pub use read::Input;
 pub use table::{Table, Window};
 
+/// Podłącza bazę układów do crate'ów, które same znają tylko układy polskie (GML, zapis formatów).
+pub fn connect_crs() {
+    use pikieta_geo::{Crs, Transform};
+    pikieta_crs::set_external(pikieta_crs::External {
+        between: |from, to| {
+            let t = Transform::new(&Crs::epsg(from).ok()?, &Crs::epsg(to).ok()?).ok()?;
+            // Punkt spoza zakresu układu nie ma położenia: NaN zamiast przypadkowej liczby.
+            Some(Box::new(move |p| {
+                t.point(p[1], p[0]).map_or([f64::NAN; 2], |(x, y)| [y, x])
+            }))
+        },
+        north_first: |c| Crs::epsg(c).ok().map(|c| c.north_first()),
+    });
+}
+
 /// Warstwa w pliku, do wyboru przed otwarciem.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Listed {

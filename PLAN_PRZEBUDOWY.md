@@ -438,3 +438,20 @@ Przerwanie działa w wersji na komputer. W przeglądarce trwającego polecenia W
 
 **Znalezione przy okazji:** nasze pliki FlatGeobuf miały źle wyrównane liczby i ściślejsze czytniki je odrzucały; silnik
 na komputerze przyjmował tylko ścieżkę do GML, więc według kodu nie wczytywał SHP, DXF, GeoJSON ani ZIP. Naprawione.
+
+### Etap 3 (w toku od 22.12.2026)
+
+| Zadanie | Stan |
+|---|---|
+| Dowolny układ projektu | zrobione: każdy układ płaski EPSG w metrach, wyszukiwarka po nazwie, kodzie i obszarze |
+| Przeliczanie w locie | zrobione dla punktów, warstw z plików (także GML), mapy i nakładek |
+| Redukcje, zbieżność i pole na elipsoidzie poza Polską | zrobione z linii geodezyjnej; dla układów polskich zgodne z dotychczasowymi wzorami |
+| Kolejność osi w GML | według definicji układu: polskie północ–wschód, np. UTM wschód–północ |
+| Drzewo warstw z grupami, jeden panel i jedna tabela | do zrobienia |
+| Punkty i usługi jako warstwy | do zrobienia |
+| Plik projektu w wersji 2 | do zrobienia |
+| Słowniki polski i angielski, podział `App.svelte` i `map.ts` | do zrobienia |
+| `pikieta-pl` wydzielone | do zrobienia |
+
+Moduł układów (1,9 MB) pobiera się dopiero przy pierwszym układzie spoza polskich. Polskie układy na mapie rysuje nadal
+proj4, a liczy `pikieta-crs`. Układy w stopach i stopniach nie mogą być układem projektu, bo obliczenia zakładają metry.

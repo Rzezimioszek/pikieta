@@ -2836,6 +2836,7 @@ name = "pikieta-engine"
 version = "0.1.0"
 dependencies = [
  "js-sys",
+ "pikieta-crs",
  "pikieta-data",
  "pikieta-formats",
  "pikieta-gml",
@@ -2860,9 +2861,19 @@ dependencies = [
 name = "pikieta-geo"
 version = "0.1.0"
 dependencies = [
+ "geographiclib-rs",
  "pikieta-core",
  "pikieta-crs",
  "terrio-crs",
+]
+
+[[package]]
+name = "pikieta-geo-wasm"
+version = "0.1.0"
+dependencies = [
+ "pikieta-geo",
+ "serde_json",
+ "wasm-bindgen",
 ]
 
 [[package]]

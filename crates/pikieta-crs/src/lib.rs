@@ -163,6 +163,47 @@ pub fn guess_epsg(e: f64, n: f64) -> Option<u32> {
     None
 }
 
+/// Przeliczenie punktu `[północ, wschód]` między układami; dla układów geograficznych `[szerokość, długość]`.
+pub type Between = Box<dyn Fn([f64; 2]) -> [f64; 2] + Send + Sync>;
+
+/// Układy spoza tego crate'u: przeliczenie i to, czy definicja podaje najpierw północ.
+pub struct External {
+    pub between: fn(u32, u32) -> Option<Between>,
+    pub north_first: fn(u32) -> Option<bool>,
+}
+
+static EXTERNAL: std::sync::OnceLock<External> = std::sync::OnceLock::new();
+
+/// Podłącza pełną bazę układów (`pikieta-geo`). Moduł startowy przeglądarki jest bez niej, bo waży 1,9 MB.
+pub fn set_external(e: External) {
+    let _ = EXTERNAL.set(e);
+}
+
+/// Przeliczenie między układami o podanych kodach EPSG: własne wzory dla układów polskich, dla pozostałych
+/// podłączona baza. `None`, gdy któregoś układu nie znamy albo układy są te same.
+pub fn between(from: u32, to: u32) -> Option<Between> {
+    if from == to {
+        return None;
+    }
+    if let (Some(a), Some(b)) = (Crs::from_epsg(from), Crs::from_epsg(to)) {
+        let (a, b) = (a.projection(), b.projection());
+        return Some(Box::new(move |p| {
+            let q = b.forward(a.inverse(Point2::new(p[0], p[1])));
+            [q.x, q.y]
+        }));
+    }
+    (EXTERNAL.get()?.between)(from, to)
+}
+
+/// Czy definicja układu podaje najpierw północ. Bez podłączonej bazy: najczęstsze układy wschód–północ to
+/// UTM i Web Mercator.
+pub fn north_first(epsg: u32) -> bool {
+    if let Some(n) = EXTERNAL.get().and_then(|e| (e.north_first)(epsg)) {
+        return n;
+    }
+    !matches!(epsg, 3857 | 25828..=25838 | 32601..=32660 | 32701..=32760)
+}
+
 pub fn transform(p: Point2, from: Crs, to: Crs) -> Point2 {
     if from == to {
         return p;

@@ -1,9 +1,9 @@
 // Druk widoku mapy (także do PDF przez okno drukowania): mapa w stałym rozmiarze arkusza A4 poziomo
 // z nagłówkiem (tytuł, data, układ, skala, warstwy) i podziałką.
+import { crsLabel } from './crs'
 import { projectFile } from './files.svelte'
 import { serviceOf } from './layers.svelte'
 import type { MapHandle } from './map'
-import { CRS_LIST } from './map'
 import { project, ui } from './project.svelte'
 import { gml } from './gml.svelte'
 
@@ -18,7 +18,7 @@ export const setPrintMap = (h: MapHandle | null) => (mapRef = h)
 export async function printView() {
   const handle = mapRef
   if (!handle) return
-  const crs = CRS_LIST.find((c) => c.code === project.crs)?.label ?? project.crs
+  const crs = crsLabel(project.crs)
   const names = [
     serviceOf(ui.basemap)?.label,
     ...ui.layers.filter((l) => l.visible).map((l) => serviceOf(l.id)?.label),

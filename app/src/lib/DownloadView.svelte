@@ -27,7 +27,7 @@
   import { nativeHttp } from './net.svelte'
   import { openExternal } from './portals.svelte'
   import { notify, project, showNetLog, ui } from './project.svelte'
-  import { epsgOf } from './core'
+  import { epsgOf, isPolish } from './crs'
 
   /** Największy wycinek modelu wysokościowego (komórek), ok. 4 × 4 km przy 1 m. */
   const MAX_CELLS = 16_000_000
@@ -198,7 +198,7 @@
         year = y
         if (tryYears.length > 1) gugik.progress = `Szukam arkuszy z roku ${y}…`
         result = await download(ds, area, (p) => (gugik.progress = p.text), ctrl.signal, {
-          epsg: epsgOf(project.crs),
+          epsg: isPolish(project.crs) ? epsgOf(project.crs) : 2180,
           year,
           geomOnly: gugik.geomOnly && !ds.sheets,
         })

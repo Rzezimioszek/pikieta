@@ -201,7 +201,7 @@ fn points_writer_round_trip() {
             code: "",
         },
     ];
-    let xml = points_to_gml(&pts, 2178, 2);
+    let xml = points_to_gml(&pts, 2178, 2, true);
     let d = GmlDocument::parse(&xml).unwrap();
     assert_eq!(d.issues, vec![]);
     assert_eq!(d.features.len(), 3);

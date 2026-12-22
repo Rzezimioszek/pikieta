@@ -42,6 +42,13 @@ impl Gml {
         }
     }
 
+    /// Czy geometrię da się przeliczyć do układu `to` (plik bez układu rysuje się bez przeliczenia).
+    fn can_reach(&self, to: u32) -> bool {
+        self.doc
+            .epsg()
+            .is_none_or(|from| from == to || pikieta_crs::between(from, to).is_some())
+    }
+
     fn changed(&mut self) {
         self.table = None;
         self.ids = None;
@@ -139,6 +146,10 @@ impl Gml {
         let epsg = a.epsg();
         let to = (epsg != 0).then_some(epsg);
         match op {
+            // Układ mapy, którego ten moduł nie zna, dałby obiekty w złym miejscu.
+            _ if to.is_some_and(|t| !self.can_reach(t)) => Err(format!(
+                "Warstwy GML nie da się przeliczyć do układu EPSG:{epsg}."
+            )),
             "index" => Ok(Reply::Json(self.doc.index_json())),
             "issues" => Ok(Reply::Json(self.doc.issues_json())),
             "render" => Ok(Reply::Bytes(self.doc.render_buffer(to))),
@@ -218,7 +229,10 @@ impl Gml {
                     "gml" => self.doc.to_xml().into_bytes(),
                     "dxf" => self.doc.to_dxf(to, a.real("textHeight")?, &hidden),
                     #[cfg(feature = "tables")]
-                    "gpkg" => {
+                    // Shapefile i FlatGeobuf w układzie spoza polskich: definicję układu zna tylko terrio.
+                    "gpkg" | "shp" | "fgb"
+                        if format == "gpkg" || !(2176..=2180).contains(&epsg) =>
+                    {
                         let (list, _) =
                             pikieta_formats::from_gml::features(&self.doc, epsg, &hidden)?;
                         let t = pikieta_data::Table::from_features(list, epsg)?;

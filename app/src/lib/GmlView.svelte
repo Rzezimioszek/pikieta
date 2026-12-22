@@ -1,6 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte'
-  import { epsgOf } from './core'
+  import { crsLabel, epsgOf } from './crs'
   import { engine } from './gml-engine'
   import {
     applyEditsAnyway,
@@ -27,7 +27,6 @@
     sourceText,
     type GmlLayer,
   } from './gml.svelte'
-  import { CRS_LIST } from './map'
   import { project, ui } from './project.svelte'
   import { dxfTextHeight } from './files.svelte'
   import QualityCheck from './QualityCheck.svelte'
@@ -44,7 +43,7 @@
   const MAX_ISSUES = 300
   const SEVERITY = { error: 'Błąd', warning: 'Ostrzeżenie', info: 'Informacja' } as const
 
-  const crsName = (code: number) => CRS_LIST.find((c) => c.code === `EPSG:${code}`)?.label ?? `EPSG:${code}`
+  const crsName = (code: number) => (crsLabel(`EPSG:${code}`) === `EPSG:${code}` ? (layer.index?.crs ?? `EPSG:${code}`) : crsLabel(`EPSG:${code}`))
   const counts = $derived({
     error: layer.issues.filter((i) => i.severity === 'error').length,
     warning: layer.issues.filter((i) => i.severity === 'warning').length,

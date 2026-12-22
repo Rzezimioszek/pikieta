@@ -106,6 +106,12 @@ pub fn epsg_from_srs(srs: &str) -> Option<u32> {
     digits.chars().rev().collect::<String>().parse().ok()
 }
 
+/// Czy współrzędne w układzie `srs` są w pliku w kolejności wschód, północ.
+fn east_first(srs: Option<&str>) -> bool {
+    srs.and_then(epsg_from_srs)
+        .is_some_and(|c| !pikieta_crs::north_first(c))
+}
+
 /// Identyfikatory EGiB, z których powstaje etykieta obiektu.
 const LABEL_KEYS: &[&str] = &[
     "idDzialki",
@@ -222,9 +228,12 @@ impl GmlDocument {
                 else {
                     continue;
                 };
-                let Ok(Geometry::Point(at)) = geometry::read(g, 2) else {
+                let Ok(Geometry::Point(mut at)) = geometry::read(g, 2) else {
                     continue;
                 };
+                if east_first(g.attr("srsName").as_deref().or(f.srs.as_deref())) {
+                    at.swap(0, 1);
+                }
                 let mut text = child_text(e, "tekst");
                 if text.is_empty() {
                     let attr = child_text(e, "nazwaAtrybutu");
@@ -614,6 +623,9 @@ fn build_feature(names: &GmlNames, el: &Element, default_srs: Option<&str>) -> F
                     .attr("srsName")
                     .or_else(|| c.attr("srsName"))
                     .or_else(|| default_srs.map(str::to_string));
+                if let (true, Some(g)) = (east_first(f.srs.as_deref()), &mut f.geometry) {
+                    g.swap_axes();
+                }
             }
         }
     }
@@ -1033,7 +1045,7 @@ fn ncname(s: &str) -> String {
 }
 
 /// Zapisuje punkty jako prostą kolekcję GML 3.2 (schemat `urn:pikieta:punkty:1.0`).
-pub fn points_to_gml(points: &[PointOut], epsg: u32, decimals: usize) -> String {
+pub fn points_to_gml(points: &[PointOut], epsg: u32, decimals: usize, north: bool) -> String {
     let f = |v: f64| round_half_even(v, decimals);
     let srs = format!("urn:ogc:def:crs:EPSG::{epsg}");
     let mut used = HashSet::new();
@@ -1066,8 +1078,8 @@ pub fn points_to_gml(points: &[PointOut], epsg: u32, decimals: usize) -> String 
         out.push_str(&format!(
             "      <pkt:geometria><gml:Point gml:id=\"{id}.g\" srsName=\"{srs}\" srsDimension=\"2\">\
              <gml:pos>{} {}</gml:pos></gml:Point></pkt:geometria>\n    </pkt:Punkt>\n  </gml:featureMember>\n",
-            f(p.x),
-            f(p.y)
+            f(if north { p.x } else { p.y }),
+            f(if north { p.y } else { p.x })
         ));
     }
     out.push_str("</gml:FeatureCollection>\n");

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { epsgOf, fmt, type Pt } from './core'
+  import { crsArea, isPolish } from './crs'
   import { finishImport, importDraft } from './files.svelte'
   import { checkAxes, swap } from './importCheck'
   import { findPoint, project, ui } from './project.svelte'
@@ -11,7 +12,7 @@
   let replace = $state(true)
 
   const draft = $derived(importDraft.draft)
-  const check = $derived(draft ? checkAxes(draft.points, epsgOf(project.crs)) : null)
+  const check = $derived(draft ? checkAxes(draft.points, epsgOf(project.crs), crsArea(project.crs)) : null)
   /** Kolejność wykryta przy otwarciu; użytkownik może ją zmienić. */
   let detected = $state<boolean | null>(null)
 
@@ -50,6 +51,7 @@
     finishImport(points, replace)
   }
   const fc = (v: number) => fmt(v, project.precision.coord)
+  const where = $derived(isPolish(project.crs) ? 'w Polsce' : 'w obszarze układu')
 </script>
 
 <dialog bind:this={dialog} class="preview surface" aria-labelledby="import-title" onclose={() => draft && finishImport(null, false)}>
@@ -68,7 +70,7 @@
       {#if check.checked}
         {#if share >= 0.9}
           <p class="ok">
-            W układzie projektu ({crsLabel}) {inside === check.checked ? 'wszystkie punkty leżą' : `${inside} z ${check.checked} sprawdzonych punktów leży`} w Polsce.
+            W układzie projektu ({crsLabel}) {inside === check.checked ? 'wszystkie punkty leżą' : `${inside} z ${check.checked} sprawdzonych punktów leży`} {where}.
             {#if detected !== null && detected !== ui.yx && yx === detected}
               Kolejność kolumn wykryta automatycznie: {yx ? 'Nr Y X' : 'Nr X Y'}.
             {/if}
@@ -77,10 +79,10 @@
           <div class="warn" role="status">
             <p>
               Przy tej kolejności {inside ? `tylko ${inside} z ${check.checked}` : 'żaden z'} sprawdzonych punktów
-              {inside === 1 ? 'leży' : 'leżą'} w Polsce w układzie projektu ({crsLabel}).
+              {inside === 1 ? 'leży' : 'leżą'} {where} w układzie projektu ({crsLabel}).
             </p>
             {#if (yx ? check.inside.xy : check.inside.yx) > inside}
-              <p>Przy drugiej kolejności kolumn w Polsce leży {yx ? check.inside.xy : check.inside.yx} punktów: kolumny są pewnie zamienione.</p>
+              <p>Przy drugiej kolejności kolumn {where} leży {yx ? check.inside.xy : check.inside.yx} punktów: kolumny są pewnie zamienione.</p>
             {/if}
             {#if yx ? check.otherZone.yx : check.otherZone.xy}
               <p>Współrzędne Y wyglądają na strefę {yx ? check.otherZone.yx : check.otherZone.xy} układu 2000. Zmień układ projektu na karcie Mapa przed importem albo przelicz punkty później.</p>

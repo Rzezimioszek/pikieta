@@ -280,10 +280,20 @@ fn table(t: &mut pikieta_data::Table, op: &str, a: &Args, job: &Job) -> Result<R
 type Shared = Arc<Mutex<Document>>;
 
 /// Otwarte dokumenty. Każdy ma własną blokadę, więc długa praca na jednej warstwie nie wstrzymuje innych.
-#[derive(Default)]
 pub struct Engine {
     next: AtomicU64,
     docs: Mutex<HashMap<String, Shared>>,
+}
+
+impl Default for Engine {
+    fn default() -> Self {
+        #[cfg(feature = "tables")]
+        pikieta_data::connect_crs();
+        Engine {
+            next: AtomicU64::new(0),
+            docs: Mutex::default(),
+        }
+    }
 }
 
 impl Engine {

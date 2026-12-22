@@ -368,9 +368,15 @@ impl GmlDocument {
         let prefix = old.prefix().to_string();
         let d = decimals(old);
         let re = Reproject::new(target, self.file_epsg(feature));
+        // Do pliku w kolejności osi jego układu.
+        let swapped = crate::east_first(self.features[feature].srs.as_deref());
         let map = |q: [f64; 2]| {
             let p = [q[1], q[0]];
-            re.as_ref().map_or(p, |r| r.apply(p))
+            let mut p = re.as_ref().map_or(p, |r| r.apply(p));
+            if swapped {
+                p.swap(0, 1);
+            }
+            p
         };
         let mut w = Writer {
             p: &prefix,
@@ -385,7 +391,10 @@ impl GmlDocument {
         if let Some(s) = srs {
             new.set_attr("srsName", &s);
         }
-        let geom = geometry::read(&new, 2)?;
+        let mut geom = geometry::read(&new, 2)?;
+        if swapped {
+            geom.swap_axes();
+        }
         let (last, parent) = sub.split_last().ok_or("pusta ścieżka geometrii")?;
         let full: Vec<usize> = path.iter().chain(parent).copied().collect();
         let parent = self

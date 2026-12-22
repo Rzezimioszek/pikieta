@@ -148,3 +148,59 @@ fn reports_accuracy_of_1965() {
     let q = t.quality_at(4637000.0, 5467000.0, 0.0).unwrap();
     assert!(q.accuracy.is_none_or(|a| a >= 0.5), "{q:?}");
 }
+
+/// Redukcje liczone linią geodezyjną zgadzają się ze wzorami dla układów polskich.
+#[test]
+fn reductions_same_as_pikieta_crs() {
+    use pikieta_core::Point2;
+    for (code, e, n) in [
+        (2178u32, 7_500_833.5, 5_788_456.5),
+        (2178, 7_590_000.0, 5_500_000.0),
+        (2180, 637_382.2, 486_757.2),
+        (2180, 200_000.0, 700_000.0),
+    ] {
+        let r = pikieta_geo::Reductions::new(&Crs::epsg(code).unwrap()).unwrap();
+        let own = pikieta_crs::Crs::from_epsg(code).unwrap();
+        let (a, b) = (Point2::new(n, e), Point2::new(n + 800.0, e - 1200.0));
+        let d = r.distance((e, n), (e - 1200.0, n + 800.0)).unwrap();
+        assert!(
+            (d - own.ellipsoidal_distance(a, b)).abs() < 5e-4,
+            "{code}: {d}"
+        );
+        let c = r.convergence((e, n)).unwrap();
+        assert!(
+            (c - own.convergence(a)).abs() < 1e-7,
+            "{code}: {c} {}",
+            own.convergence(a)
+        );
+        let ring = [
+            (e, n),
+            (e + 300.0, n),
+            (e + 300.0, n + 400.0),
+            (e, n + 400.0),
+        ];
+        let pts: Vec<Point2> = ring.iter().map(|p| Point2::new(p.1, p.0)).collect();
+        let area = r.area(&ring).unwrap();
+        assert!(
+            (area - own.ellipsoidal_area(&pts).abs()).abs() < 0.01,
+            "{code}: {area}"
+        );
+    }
+    // Układ geograficzny i układ w stopach się nie nadają.
+    assert!(pikieta_geo::Reductions::new(&Crs::epsg(4326).unwrap()).is_err());
+    assert!(!Crs::epsg(2263).unwrap().is_planar());
+}
+
+#[test]
+fn planar_search_and_area() {
+    let list = pikieta_geo::search_planar("etrs89 utm 32", 50);
+    let utm = list.iter().find(|c| c.code == "EPSG:25832").unwrap();
+    assert!(
+        utm.bounds.unwrap()[0] >= 5.9 && !utm.area.is_empty(),
+        "{utm:?}"
+    );
+    assert!(pikieta_geo::search_planar("4326", 50)
+        .iter()
+        .all(|c| c.code != "EPSG:4326"));
+    assert_eq!(pikieta_geo::describe(2180).unwrap().code, "EPSG:2180");
+}

@@ -4,6 +4,7 @@ import { decodeText } from './textdecode'
 import { isTauri } from '@tauri-apps/api/core'
 import { parsePoints, pointsDxf, renderReport, writePoints, type Pt } from './core'
 import { isSheet, sheetToText } from './sheets'
+import { ensureCrs } from './crs'
 import { layersForProject, replaceLayers } from './gml.svelte'
 import {
   addPoints,
@@ -279,7 +280,14 @@ export async function openProjectFile(): Promise<Pt[] | null> {
   const busy = project.points.length + project.calcs.length + project.report.length > 0
   if (busy && !confirm(`Otworzyć ${file.name}? Bieżący projekt zostanie zastąpiony.`)) return null
 
-  project.crs = typeof doc.crs === 'string' ? doc.crs : project.crs
+  const crs = typeof doc.crs === 'string' ? doc.crs : project.crs
+  try {
+    await ensureCrs(crs)
+  } catch (e) {
+    notify(`Nie otwarto projektu ${file.name}. Układ ${crs}: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    return null
+  }
+  project.crs = crs
   project.points = doc.points
   project.calcs = Array.isArray(doc.calcs) ? doc.calcs : []
   project.report = Array.isArray(doc.report) ? doc.report : []

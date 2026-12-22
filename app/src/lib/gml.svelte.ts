@@ -5,6 +5,8 @@ import { epsgOf, type Pt, type XY } from './core'
 import { engine, type CartoText, type FileLayer, type GmlIndex, type GmlIssue, type GmlSource, type Job, type NamedFile } from './gml-engine'
 import { decode, parts, vertices, type Decoded } from './gmlbuf'
 import { decodeText } from './textdecode'
+import { isPolish } from './crs'
+import { NORTH_FIRST } from './vectorshared'
 import { saveBytes, type FileType, saveText } from './files.svelte'
 import { note, perfLog } from './perf'
 import { forget, record } from './history.svelte'
@@ -84,6 +86,8 @@ export class GmlLayer {
   stage = $state('')
   /** Przerywa wczytywanie (tylko aplikacja na komputer). */
   abort: AbortController | null = null
+  /** Dokument jest w silniku, który zna wszystkie układy (GML w module startowym zna tylko polskie). */
+  full = false
   /** Opis ostatniego wycinka mapy dużej warstwy. */
   shown = $state.raw<{ matched: number; simplified: number } | null>(null)
   visible = $state(true)
@@ -339,7 +343,8 @@ async function load(layer: GmlLayer, src: GmlSource, replaced = false) {
   try {
     const t0 = performance.now()
     const { table, epsg } = layer.origin
-    const opened = await engine.open(src, { only: table ? [table] : undefined, epsg: epsg ?? epsgOf(project.crs) }, jobOf(layer))
+    layer.full = !isPolish(project.crs)
+    const opened = await engine.open(src, { full: layer.full, only: table ? [table] : undefined, epsg: epsg ?? epsgOf(project.crs) }, jobOf(layer))
     note('wczytanie i parsowanie warstwy (silnik)', t0)
     if (opened.timing) perfLog(`etapy wczytania warstwy w wątku [ms, MB]: ${JSON.stringify(opened.timing)}`)
     layer.doc = opened.id
@@ -398,6 +403,13 @@ const NO_SOURCE = 'Brak zapisanego źródła warstwy. Wskaż plik albo usuń war
 export async function render(layer: GmlLayer) {
   if (layer.status !== 'ready' || layer.released || !layer.doc) return
   if (layer.index?.windowed) return renderWindow(layer)
+  if (layer.isGml && !engine.native && !layer.full && !isPolish(project.crs)) {
+    const src = await sourceOf(layer)
+    if (!src) return notify(`${layer.name}: brak kopii pliku, warstwa nie przeliczy się do nowego układu.`, 'error')
+    engine.close(layer.doc)
+    layer.decoded = null
+    return load(layer, src)
+  }
   const epsg = epsgOf(project.crs)
   if (layer.decoded && layer.renderedEpsg === epsg) return
   const doc = layer.doc
@@ -1052,6 +1064,7 @@ export async function exportPointsGml() {
     project.points.map((p) => p.code),
     epsgOf(project.crs),
     project.precision.coord,
+    NORTH_FIRST.includes(project.crs),
   )
   const name = await saveText('punkty.gml', text, GML)
   if (name) notify(`Zapisano ${project.points.length} pkt do ${name}.`)

@@ -180,3 +180,49 @@ fn cancelled_open_reports_it() {
     let r = e.open_path(&data("obiekty.gpkg"), &json!({ "only": ["obiekty"] }), &job);
     assert_eq!(r.unwrap_err(), "Przerwano.");
 }
+
+/// GML w UTM (oś wschód–północ) i mapa poza Polską: to samo miejsce, a po zmianie kolejność osi pliku zostaje.
+#[test]
+fn foreign_gml_keeps_axis_order() {
+    let text = r#"<gml:FeatureCollection xmlns:gml="http://www.opengis.net/gml/3.2"><gml:featureMember><Haus gml:id="a"><g><gml:Point gml:id="p" srsName="urn:ogc:def:crs:EPSG::25832"><gml:pos>500100.5 5600200.25</gml:pos></gml:Point></g></Haus></gml:featureMember></gml:FeatureCollection>"#;
+    let e = Engine::default();
+    let d = e.open_text(text).unwrap();
+    let at = |epsg: u32| {
+        let r = e.call(
+            &d,
+            "geometry",
+            &json!({ "feature": 0, "epsg": epsg }),
+            &Job::NONE,
+        );
+        let g = json_of(r.unwrap());
+        [
+            g["coordinates"][0].as_f64().unwrap(),
+            g["coordinates"][1].as_f64().unwrap(),
+        ]
+    };
+    assert_eq!(at(25832), [500100.5, 5600200.25]);
+    let m = at(3857);
+    // Wynik programu cs2cs (PROJ).
+    assert!(
+        (m[0] - 1_002_033.34).abs() < 0.02 && (m[1] - 6_542_730.73).abs() < 0.02,
+        "{m:?}"
+    );
+    let g = json!({ "type": "Point", "coordinates": [500200.0, 5600300.0] }).to_string();
+    e.call(
+        &d,
+        "setGeometry",
+        &json!({ "feature": 0, "epsg": 25832, "geojson": g }),
+        &Job::NONE,
+    )
+    .unwrap();
+    let a = json!({ "format": "gml", "epsg": 0, "hidden": [], "name": "w" });
+    let (xml, _) = file_of(e.call(&d, "export", &a, &Job::NONE).unwrap());
+    let xml = String::from_utf8(xml).unwrap();
+    assert!(
+        xml.contains(">500200.00 5600300.00<") || xml.contains(">500200 5600300<"),
+        "{xml}"
+    );
+    assert_eq!(at(25832), [500200.0, 5600300.0]);
+    let r = e.call(&d, "render", &json!({ "epsg": 999_999 }), &Job::NONE);
+    assert!(r.unwrap_err().contains("999999"));
+}
