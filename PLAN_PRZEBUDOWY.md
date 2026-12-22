@@ -447,11 +447,17 @@ na komputerze przyjmował tylko ścieżkę do GML, więc według kodu nie wczyty
 | Przeliczanie w locie | zrobione dla punktów, warstw z plików (także GML), mapy i nakładek |
 | Redukcje, zbieżność i pole na elipsoidzie poza Polską | zrobione z linii geodezyjnej; dla układów polskich zgodne z dotychczasowymi wzorami |
 | Kolejność osi w GML | według definicji układu: polskie północ–wschód, np. UTM wschód–północ |
-| Drzewo warstw z grupami, jeden panel i jedna tabela | do zrobienia |
-| Punkty i usługi jako warstwy | do zrobienia |
-| Plik projektu w wersji 2 | do zrobienia |
+| Drzewo warstw z grupami, jeden panel | zrobione: punkty, pliki, usługi i rastry w jednej kolejności; przeciąganie myszą i palcem, strzałki, krycie |
+| Jedna tabela | częściowo: wspólne miejsce z kartami dla punktów, plików i usług, ale trzy osobne komponenty |
+| Punkty i usługi jako warstwy | zrobione w drzewie i na mapie; stan nadal w osobnych listach (`ui.layers`, `gml.layers`, `rasters.layers`) |
+| Plik projektu w wersji 2 | zrobione: drzewo, usługi z warunkami, podkład, ścieżki rastrów, widok; wersja 1 otwiera się jak dotąd |
 | Słowniki polski i angielski, podział `App.svelte` i `map.ts` | do zrobienia |
 | `pikieta-pl` wydzielone | do zrobienia |
+
+Drzewo (`tree.svelte.ts`) trzyma tylko odnośniki do warstw; listy warstw są sortowane według niego. Warstwy z plików rysuje
+jedno płótno WebGL, więc gdy między nimi leży usługa albo raster, niższe ciągi dostają kopię obrazu. Etykiety
+i zaznaczenia są zawsze na wierzchu. Podkład zostaje osobno, pod wszystkim. Plik projektu z przeglądarki nie zawiera rastrów
+(tylko ich ścieżki na komputerze) ani usług, których adres nie zaczyna się od `http`.
 
 Moduł układów (1,9 MB) pobiera się dopiero przy pierwszym układzie spoza polskich. Polskie układy na mapie rysuje nadal
 proj4, a liczy `pikieta-crs`. Układy w stopach i stopniach nie mogą być układem projektu, bo obliczenia zakładają metry.

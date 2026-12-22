@@ -5,6 +5,7 @@ import { SvelteSet } from 'svelte/reactivity'
 import { CALCS, type CalcType } from './calcs'
 import type { Pt } from './core'
 import type { SavedRaster } from './raster.svelte'
+import type { TreeNode } from './tree.svelte'
 import type { BasemapId, Sketch } from './map'
 import { findService, type Condition, type WmsService } from './services'
 
@@ -101,6 +102,8 @@ interface Ui {
   /** Usługi dodane po adresie (na tym urządzeniu). */
   services: WmsService[]
   pointsVisible: boolean
+  /** Kolejność i grupy wszystkich warstw, od wierzchu (`tree.svelte.ts`). */
+  tree: TreeNode[]
   /** Karta panelu bocznego: historia obliczeń albo warstwy mapy. */
   side: 'history' | 'layers'
   addByClick: boolean
@@ -301,6 +304,7 @@ const UI_DEFAULTS: Ui = {
   layers: [],
   services: [],
   pointsVisible: true,
+  tree: [],
   side: 'history',
   addByClick: false,
   mapTool: 'info',

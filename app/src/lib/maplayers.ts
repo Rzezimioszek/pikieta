@@ -212,8 +212,13 @@ function xyzLayer(s: WmsService, status: StatusFn) {
   return new TileLayer({ source })
 }
 
+const escapeHtml = (t: unknown) =>
+  String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+
 /** Buduje warstwę usługi dla układu mapy; rzuca błąd z wyjaśnieniem, gdy się nie da. */
-export async function buildLayer(s: WmsService, mapCrs: string, base: boolean, status: StatusFn): Promise<BaseLayer> {
+export async function buildLayer(service: WmsService, mapCrs: string, base: boolean, status: StatusFn): Promise<BaseLayer> {
+  // OpenLayers wstawia opis źródła jako HTML, a opis bywa z cudzego serwera, odnośnika albo pliku projektu.
+  const s = { ...service, attribution: escapeHtml(service.attribution) }
   const crs = requestCrs(s, mapCrs)
   if (!crs) throw new Error(unavailable(s, mapCrs))
   switch (s.kind ?? 'wms') {

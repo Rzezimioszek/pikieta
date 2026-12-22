@@ -1,0 +1,182 @@
+// Plik projektu `.pikieta` (JSON), wersja 2: punkty, obliczenia i raport jak w wersji 1, a do tego cała mapa:
+// drzewo warstw z grupami, usługi z warunkami, podkład, rastry z dysku i położenie widoku.
+// Pliki w wersji 1 przechodzą przez `upgrade` i otwierają się bez strat; zapis jest zawsze w wersji 2.
+import { tick } from 'svelte'
+import { isTauri } from '@tauri-apps/api/core'
+import { ensureCrs } from './crs'
+import { openText, PROJECT, projectFile, saveText } from './files.svelte'
+import { gml, layersForProject, replaceLayers, type ProjectLayer } from './gml.svelte'
+import { basemapChoices, serviceOf } from './layers.svelte'
+import type { Pt } from './core'
+import {
+  DEFAULT_PRECISION,
+  notify,
+  project,
+  selection,
+  ui,
+  type OverlayEntry,
+  type Saved,
+} from './project.svelte'
+import { loadRasters, rasters, removeRaster, savedRasters, type SavedRaster } from './raster.svelte'
+import { OVERLAYS, type WmsService } from './services'
+import { cleanTree, type TreeNode } from './tree.svelte'
+import { currentView, showView } from './viewlink.svelte'
+
+const FORMAT = 'pikieta-projekt'
+const VERSION = 2
+
+/** Część mapowa pliku (od wersji 2). */
+interface MapPart {
+  basemap: string
+  pointsVisible: boolean
+  /** Nakładki od spodu; `id` z katalogu albo z `services`. */
+  layers: OverlayEntry[]
+  /** Definicje usług dodanych po adresie, których używa projekt. */
+  services: WmsService[]
+  rasters: SavedRaster[]
+  tree: TreeNode[]
+  view?: { center: number[]; resolution: number; crs: string }
+}
+type Doc = Partial<Saved> & { format?: string; version?: number; gml?: ProjectLayer[]; map?: Partial<MapPart> }
+
+export async function saveProjectFile() {
+  const used = new Set([ui.basemap, ...ui.layers.map((l) => l.id)])
+  const lost = rasters.layers.filter((l) => !l.path)
+  if (lost.length) {
+    notify(`Rastry wczytane w przeglądarce nie trafią do pliku projektu (${lost.map((l) => l.name).join(', ')}); po otwarciu wczytaj je osobno.`, 'error')
+  }
+  const map: MapPart = {
+    basemap: ui.basemap,
+    pointsVisible: ui.pointsVisible,
+    layers: ui.layers,
+    services: ui.services.filter((s) => used.has(s.id)),
+    rasters: savedRasters(),
+    tree: ui.tree,
+    view: currentView() ?? undefined,
+  }
+  const doc = {
+    format: FORMAT,
+    version: VERSION,
+    saved: new Date().toISOString(),
+    ...project,
+    gml: await layersForProject(),
+    map,
+  }
+  const name = await saveText(projectFile.name || 'projekt.pikieta', JSON.stringify(doc, null, 1), PROJECT)
+  if (!name) return
+  projectFile.name = name
+  notify(`Zapisano projekt ${name}.`)
+}
+
+/** Wersja 1 nie miała części mapowej: podkład i usługi na mapie zostają takie, jakie są. */
+function upgrade(doc: Doc): Doc {
+  return (doc.version ?? 1) < 2 ? { ...doc, map: undefined, version: VERSION } : doc
+}
+
+const isHttp = (s: unknown): s is WmsService =>
+  !!s && typeof (s as WmsService).url === 'string' && typeof (s as WmsService).layers === 'string' && typeof (s as WmsService).id === 'string' && /^https?:/i.test((s as WmsService).url)
+
+/** Usługi z pliku: ta sama usługa już dodana na tym urządzeniu jest używana ponownie. Zwraca nowe identyfikatory. */
+function mergeServices(list: unknown): Map<string, string> {
+  const ids = new Map<string, string>()
+  for (const s of Array.isArray(list) ? list.filter(isHttp) : []) {
+    const same = ui.services.find((x) => x.url === s.url && x.layers === s.layers && (x.kind ?? 'wms') === (s.kind ?? 'wms'))
+    if (same) {
+      ids.set(s.id, same.id)
+      continue
+    }
+    const id = serviceOf(s.id) ? `${s.id}-${Math.random().toString(36).slice(2, 6)}` : s.id
+    ui.services.push({ ...s, id, user: true })
+    ids.set(s.id, id)
+  }
+  return ids
+}
+
+/** Odtwarza mapę z pliku; `files` to nowe identyfikatory warstw z plików. */
+async function applyMap(map: Partial<MapPart>, files: Map<string, string>) {
+  const user = mergeServices(map.services)
+  const known = (id: unknown) =>
+    typeof id !== 'string' ? undefined : (user.get(id) ?? (OVERLAYS.some((s) => s.id === id) ? id : undefined))
+  const missing: string[] = []
+  const layers: OverlayEntry[] = []
+  for (const l of Array.isArray(map.layers) ? map.layers : []) {
+    const id = known(l?.id)
+    if (!id) missing.push(String(l?.id))
+    else if (!layers.some((x) => x.id === id)) {
+      layers.push({ id, visible: l.visible !== false, opacity: Number.isFinite(l.opacity) ? l.opacity : 1, ...(Array.isArray(l.where) ? { where: l.where } : {}) })
+    }
+  }
+  if (missing.length) notify(`Projekt używa usług, których ta wersja nie zna: ${missing.join(', ')}.`, 'error')
+  ui.layers = layers
+  ui.pointsVisible = map.pointsVisible !== false
+  const base = typeof map.basemap === 'string' ? (user.get(map.basemap) ?? map.basemap) : ''
+  if (base === 'none' || basemapChoices().some((s) => s.id === base)) ui.basemap = base
+
+  for (const r of [...rasters.layers]) removeRaster(r)
+  const grids = (Array.isArray(map.rasters) ? map.rasters : []).filter((r) => typeof r?.path === 'string')
+  if (grids.length && !isTauri()) {
+    notify(`Rastry z dysku otworzy tylko wersja na komputer: ${grids.map((r) => r.name).join(', ')}.`, 'error')
+  } else await loadRasters(grids)
+
+  ui.tree = cleanTree(map.tree, (ref) => {
+    const id = ref.slice(2)
+    const to = ref.startsWith('g:') ? files.get(id) : ref.startsWith('s:') ? known(id) : ref === 'p' ? '' : id
+    return to === undefined ? undefined : ref === 'p' ? ref : ref.slice(0, 2) + to
+  })
+}
+
+/**
+ * Wczytuje projekt z pliku i zastępuje bieżący. Zwraca punkty, do których ma się przybliżyć mapa (pusta
+ * lista, gdy plik ma zapisany widok), albo `null`, gdy nic nie otwarto.
+ */
+export async function openProjectFile(): Promise<Pt[] | null> {
+  const file = await openText(PROJECT)
+  if (!file) return null
+  let doc: Doc
+  try {
+    doc = JSON.parse(file.text)
+  } catch {
+    notify(`${file.name} nie jest plikiem projektu (błędny JSON).`, 'error')
+    return null
+  }
+  if (doc?.format !== FORMAT || !Array.isArray(doc.points)) {
+    notify(`${file.name} nie jest plikiem projektu Pikiety.`, 'error')
+    return null
+  }
+  if ((doc.version ?? 0) > VERSION) {
+    notify(`${file.name} pochodzi z nowszej wersji Pikiety; część danych może się nie wczytać.`, 'error')
+  }
+  doc = upgrade(doc)
+  const busy = project.points.length + project.calcs.length + project.report.length + gml.layers.length + (doc.map ? rasters.layers.length : 0) > 0
+  if (busy && !confirm(`Otworzyć ${file.name}? Bieżący projekt zostanie zastąpiony.`)) return null
+
+  const crs = typeof doc.crs === 'string' ? doc.crs : project.crs
+  try {
+    await ensureCrs(crs)
+  } catch (e) {
+    notify(`Nie otwarto projektu ${file.name}. Układ ${crs}: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    return null
+  }
+  project.crs = crs
+  project.points = doc.points!
+  project.calcs = Array.isArray(doc.calcs) ? doc.calcs : []
+  project.report = Array.isArray(doc.report) ? doc.report : []
+  project.precision = { ...DEFAULT_PRECISION, ...doc.precision }
+  const files = replaceLayers(Array.isArray(doc.gml) ? doc.gml : [])
+  selection.clear()
+  ui.active = null
+  projectFile.name = file.name
+  if (doc.map) await applyMap(doc.map, files)
+  notify(
+    `Otwarto projekt ${file.name}: ${project.points.length} pkt, ${project.calcs.length} obliczeń` +
+      (doc.gml?.length ? `, ${doc.gml.length} warstw.` : '.'),
+  )
+  const v = doc.map?.view
+  if (v && Array.isArray(v.center) && v.center.length === 2 && [...v.center, v.resolution].every(Number.isFinite) && v.resolution > 0 && typeof v.crs === 'string') {
+    // Mapa najpierw przechodzi na układ projektu.
+    await tick()
+    showView(v)
+    return []
+  }
+  return project.points
+}

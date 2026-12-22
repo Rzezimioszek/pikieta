@@ -4,18 +4,13 @@ import { decodeText } from './textdecode'
 import { isTauri } from '@tauri-apps/api/core'
 import { parsePoints, pointsDxf, renderReport, writePoints, type Pt } from './core'
 import { isSheet, sheetToText } from './sheets'
-import { ensureCrs } from './crs'
-import { layersForProject, replaceLayers } from './gml.svelte'
 import {
   addPoints,
-  DEFAULT_PRECISION,
   downloadText,
   notify,
   project,
   reportData,
-  selection,
   ui,
-  type Saved,
 } from './project.svelte'
 
 export interface FileType {
@@ -124,7 +119,6 @@ function pickInBrowser(type: FileType): Promise<File | null> {
   })
 }
 
-/** Wczytuje plik tekstowy wybrany przez użytkownika; `null` po anulowaniu. */
 /** Tekst pliku; arkusz kalkulacyjny jako tekst z tabulatorami (pierwszy niepusty arkusz). */
 async function asText(name: string, data: ArrayBuffer | Uint8Array): Promise<string> {
   if (!isSheet(name)) return decodeText(data)
@@ -133,6 +127,7 @@ async function asText(name: string, data: ArrayBuffer | Uint8Array): Promise<str
   return text
 }
 
+/** Wczytuje plik tekstowy wybrany przez użytkownika; `null` po anulowaniu. */
 export async function openText(type: FileType): Promise<{ name: string; text: string } | null> {
   try {
     if (isTauri()) {
@@ -238,67 +233,6 @@ export function printReport(crsLabel: string) {
   document.body.append(frame)
 }
 
-// --- Projekt ---
-
-const FORMAT = 'pikieta-projekt'
-const VERSION = 1
+// --- Projekt (zapis i odczyt w `projectfile.svelte.ts`) ---
 
 export const projectFile = $state({ name: '' })
-
-export async function saveProjectFile() {
-  const doc = {
-    format: FORMAT,
-    version: VERSION,
-    saved: new Date().toISOString(),
-    ...project,
-    gml: await layersForProject(),
-  }
-  const name = await saveText(projectFile.name || 'projekt.pikieta', JSON.stringify(doc, null, 1), PROJECT)
-  if (!name) return
-  projectFile.name = name
-  notify(`Zapisano projekt ${name}.`)
-}
-
-/** Wczytuje projekt z pliku i zastępuje bieżący. Zwraca wczytane punkty albo `null`. */
-export async function openProjectFile(): Promise<Pt[] | null> {
-  const file = await openText(PROJECT)
-  if (!file) return null
-  let doc: Partial<Saved> & { format?: string; version?: number; gml?: Parameters<typeof replaceLayers>[0] }
-  try {
-    doc = JSON.parse(file.text)
-  } catch {
-    notify(`${file.name} nie jest plikiem projektu (błędny JSON).`, 'error')
-    return null
-  }
-  if (doc.format !== FORMAT || !Array.isArray(doc.points)) {
-    notify(`${file.name} nie jest plikiem projektu Pikiety.`, 'error')
-    return null
-  }
-  if ((doc.version ?? 0) > VERSION) {
-    notify(`${file.name} pochodzi z nowszej wersji Pikiety; część danych może się nie wczytać.`, 'error')
-  }
-  const busy = project.points.length + project.calcs.length + project.report.length > 0
-  if (busy && !confirm(`Otworzyć ${file.name}? Bieżący projekt zostanie zastąpiony.`)) return null
-
-  const crs = typeof doc.crs === 'string' ? doc.crs : project.crs
-  try {
-    await ensureCrs(crs)
-  } catch (e) {
-    notify(`Nie otwarto projektu ${file.name}. Układ ${crs}: ${e instanceof Error ? e.message : String(e)}`, 'error')
-    return null
-  }
-  project.crs = crs
-  project.points = doc.points
-  project.calcs = Array.isArray(doc.calcs) ? doc.calcs : []
-  project.report = Array.isArray(doc.report) ? doc.report : []
-  project.precision = { ...DEFAULT_PRECISION, ...doc.precision }
-  replaceLayers(Array.isArray(doc.gml) ? doc.gml : [])
-  selection.clear()
-  ui.active = null
-  projectFile.name = file.name
-  notify(
-    `Otwarto projekt ${file.name}: ${doc.points.length} pkt, ${project.calcs.length} obliczeń` +
-      (doc.gml?.length ? `, ${doc.gml.length} warstw.` : '.'),
-  )
-  return project.points
-}

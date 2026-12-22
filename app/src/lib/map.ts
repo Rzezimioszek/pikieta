@@ -27,7 +27,7 @@ import WKT from 'ol/format/WKT'
 import ImageWMS from 'ol/source/ImageWMS'
 import VectorSource from 'ol/source/Vector'
 import { Circle, Fill, Stroke, Style, Text } from 'ol/style'
-import { GmlMapLayers, type GmlLayerData } from './gmlmap'
+import { GmlMapLayers, type GmlRun, type GmlLayerData } from './gmlmap'
 import { touches } from './shapehit'
 import type { IdentifyItem } from './identify'
 import { buildLayer, VECTOR_MAX_RES, type LayerStatus } from './maplayers'
@@ -57,6 +57,12 @@ export interface Sketch {
 }
 
 /** Nakładka do narysowania: usługa, widoczność i krycie. */
+/** Warstwa w stosie rysowania; `on` i `opacity` dotyczą warstw z plików (reszta ma własne metody). */
+export interface StackItem {
+  ref: string
+  on: boolean
+  opacity: number
+}
 export interface OverlaySpec {
   service: WmsService
   visible: boolean
@@ -88,7 +94,8 @@ export interface MapHandle {
   setOverlays(list: OverlaySpec[]): void
   setPointsVisible(visible: boolean): void
   /** Kolejność warstw GML (od spodniej). */
-  orderGml(ids: string[]): void
+  /** Kolejność wszystkich warstw, od spodu. */
+  setStack(items: StackItem[]): void
   setPoints(points: MapPoint[]): void
   /** Zaznaczone punkty: zmienia tylko punkty, które weszły do zaznaczenia albo z niego wyszły. */
   setSelection(ids: ReadonlySet<string>): void
@@ -231,8 +238,9 @@ function labelled(radius: number, color: string, font: string): Style {
 }
 
 export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapHandle {
-  // Pasma rysowania: podkład 0, nakładki od 1 do 10 (bez względu na ich liczbę), GML 10–21,
-  // szkic i punkty 30–31.
+  // Kolejność rysowania: podkład 0, warstwy z drzewa od 1 do 10 (bez względu na ich liczbę), etykiety
+  // i zaznaczenia 20–24, szkic 30, punkty 31 (niżej, gdy w drzewie coś leży nad nimi).
+  let stack: StackItem[] = []
   let basemap: { layer: BaseLayer; service: WmsService } | null = null
   let wantedBase: WmsService | null = null
   let overlaySpecs: OverlaySpec[] = []
@@ -251,7 +259,8 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
   /** Klucz źródła: zmiana układu albo definicji usługi wymaga zbudowania warstwy od nowa. */
   const keyOf = (s: WmsService) => [crsNow(), s.kind ?? 'wms', s.url, s.layers, s.color ?? '', s.axis ?? 'auto', JSON.stringify(s.where ?? [])].join('|')
   const status = (id: string) => (st: LayerStatus) => cb.onLayerStatus(id, st)
-  const zOf = (i: number, n: number) => 1 + (9 * i) / Math.max(1, n)
+  const zAt = (i: number) => 1 + (9 * i) / Math.max(1, stack.length)
+  const zOf = (ref: string) => zAt(Math.max(0, stack.findIndex((s) => s.ref === ref)))
 
   async function applyBasemap() {
     const s = wantedBase
@@ -276,8 +285,7 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
         overlays.delete(id)
       }
     }
-    const n = overlaySpecs.length
-    overlaySpecs.forEach((o, i) => {
+    overlaySpecs.forEach((o) => {
       const id = o.service.id
       const key = keyOf(o.service)
       let slot = overlays.get(id)
@@ -293,7 +301,7 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
             // Stan mógł się zmienić w czasie pobierania opisu usługi.
             const at = overlaySpecs.findIndex((x) => x.service.id === id)
             const spec = overlaySpecs[at] ?? o
-            layer.setZIndex(zOf(at, overlaySpecs.length))
+            layer.setZIndex(zOf(`s:${id}`))
             layer.setVisible(spec.visible)
             layer.setOpacity(spec.opacity)
             map.addLayer(layer)
@@ -303,7 +311,7 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
           (e: Error) => cb.onLayerStatus(id, { state: 'error', text: e.message }),
         )
       }
-      slot.layer?.setZIndex(zOf(i, n))
+      slot.layer?.setZIndex(zOf(`s:${id}`))
       slot.layer?.setVisible(o.visible)
       slot.layer?.setOpacity(o.opacity)
     })
@@ -595,7 +603,27 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
       pointLayer.setVisible(visible)
       sketchLayer.setVisible(visible)
     },
-    orderGml: (ids) => gmlLayers.order(ids),
+    setStack(items) {
+      stack = items
+      for (const [id, slot] of overlays) slot.layer?.setZIndex(zOf(`s:${id}`))
+      for (const [id, r] of rasterLayers) r.layer.setZIndex(zOf(`r:${id}`))
+      const top = stack.length === 0 || stack[stack.length - 1].ref === 'p'
+      pointLayer.setZIndex(top ? 31 : zOf('p'))
+      // Warstwy z plików rysuje jeden moduł GPU: sąsiednie razem, rozdzielone inną warstwą osobno.
+      const runs: GmlRun[] = []
+      let open: GmlRun | null = null
+      stack.forEach((s, i) => {
+        if (!s.ref.startsWith('g:')) {
+          open = null
+          return
+        }
+        if (!s.on) return
+        const id = s.ref.slice(2)
+        if (open && open.opacity === 1 && s.opacity === 1) open.ids.push(id)
+        else runs.push((open = { ids: [id], z: zAt(i), opacity: s.opacity }))
+      })
+      gmlLayers.arrange(runs)
+    },
     setPoints(points) {
       // Zmiana jednego punktu nie odbudowuje 20 tys. obiektów mapy: istniejące zostają,
       // przesuwane są tylko te o nowych współrzędnych, a usuwane i dodawane te, których ubyło lub przybyło.
@@ -684,7 +712,7 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
           rasterLayers.delete(id)
         }
       }
-      list.forEach((r, i) => {
+      list.forEach((r) => {
         let have = rasterLayers.get(r.id)
         if (have && (have.canvas !== r.canvas || have.crs !== r.crs)) {
           map.removeLayer(have.layer)
@@ -700,7 +728,7 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
           rasterLayers.set(r.id, have)
           map.addLayer(have.layer)
         }
-        have.layer.setZIndex(0.2 + (0.6 * i) / Math.max(1, list.length))
+        have.layer.setZIndex(zOf(`r:${r.id}`))
         have.layer.setVisible(r.visible)
         have.layer.setOpacity(r.opacity)
       })

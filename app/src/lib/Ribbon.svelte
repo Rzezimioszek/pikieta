@@ -8,11 +8,10 @@
     exportPointsDxf,
     exportReport,
     importPoints,
-    openProjectFile,
     printReport,
     projectFile,
-    saveProjectFile,
   } from './files.svelte'
+  import { openProjectFile, saveProjectFile } from './projectfile.svelte'
   import { exportLayerDxf, exportPointsGml, gml, importGml, replaceLayers } from './gml.svelte'
   import type { IconName } from './icons'
   import { catalog } from './layers.svelte'

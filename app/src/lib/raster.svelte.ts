@@ -7,12 +7,13 @@ import { epsgOf } from './core'
 import { Raster } from './wasm/pikieta.js'
 import { notify, ui } from './project.svelte'
 import { KNOWN_CRS } from './services'
+import { groupOn } from './tree.svelte'
 
 /** Najdłuższy bok obrazu cieniowania (px): rozsądny kompromis między ostrością a pamięcią. */
 const SHADE_SIDE = 2048
 
 export class RasterLayer {
-  readonly id = `r-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
+  readonly id: string
   name = $state('')
   /** Układ rastra (`EPSG:…`); siatka ASCII go nie zapisuje, więc można go zmienić w panelu. */
   crs = $state('EPSG:2180')
@@ -28,7 +29,8 @@ export class RasterLayer {
   core: Raster
   canvas: HTMLCanvasElement
 
-  constructor(name: string, core: Raster, crs: string, path?: string) {
+  constructor(name: string, core: Raster, crs: string, path?: string, id?: string) {
+    this.id = id ?? `r-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
     this.name = name
     this.core = core
     this.crs = crs
@@ -45,6 +47,11 @@ export class RasterLayer {
     this.canvas.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer as ArrayBuffer, rgba.byteOffset, rgba.length), w, h), 0, 0)
   }
 
+  /** Widoczny na mapie: włączony razem ze wszystkimi grupami nad nim. */
+  get on() {
+    return this.visible && groupOn(`r:${this.id}`)
+  }
+
   /** Wysokość w punkcie układu `crs` (wschód, północ); `NaN` poza rastrem. */
   heightAt(e: number, n: number, crs: string): number {
     const [re, rn] = crs === this.crs ? [e, n] : transform([e, n], crs, this.crs)
@@ -57,6 +64,8 @@ export const rasters = $state<{ layers: RasterLayer[] }>({ layers: [] })
 
 /** Wpis zapamiętany w ustawieniach (desktop). */
 export interface SavedRaster {
+  /** Stały identyfikator: miejsce w drzewie warstw. */
+  id?: string
   path: string
   name: string
   crs: string
@@ -64,17 +73,21 @@ export interface SavedRaster {
   opacity: number
 }
 
-function remember() {
-  ui.rasters = rasters.layers
+/** Rastry z plików na dysku: do ustawień i do pliku projektu. */
+export const savedRasters = (): SavedRaster[] =>
+  rasters.layers
     .filter((l) => l.path)
-    .map((l) => ({ path: l.path!, name: l.name, crs: l.crs, visible: l.visible, opacity: l.opacity }))
+    .map((l) => ({ id: l.id, path: l.path!, name: l.name, crs: l.crs, visible: l.visible, opacity: l.opacity }))
+
+function remember() {
+  ui.rasters = savedRasters()
 }
 
 /**
  * Dodaje raster z bajtów pliku. `crs` przyjmowany, gdy plik go nie podaje (siatka ASCII);
  * domyślnie PL-1992, układ modeli wysokościowych GUGiK.
  */
-export function addRaster(name: string, bytes: Uint8Array, crs = 'EPSG:2180', path?: string, quiet = false): RasterLayer | null {
+export function addRaster(name: string, bytes: Uint8Array, crs = 'EPSG:2180', path?: string, quiet = false, id?: string): RasterLayer | null {
   let core: Raster
   try {
     core = new Raster(bytes, epsgOf(crs) || 0)
@@ -88,7 +101,7 @@ export function addRaster(name: string, bytes: Uint8Array, crs = 'EPSG:2180', pa
     notify(`${name}: układ ${own} nie jest obsługiwany (PL-2000, PL-1992, WGS 84, Web Mercator).`, 'error')
     return null
   }
-  const layer = new RasterLayer(name, core, own, path)
+  const layer = new RasterLayer(name, core, own, path, id)
   rasters.layers.push(layer)
   remember()
   if (!quiet) {
@@ -107,22 +120,11 @@ export function removeRaster(layer: RasterLayer) {
 /** Zapis zmian widoczności, krycia i układu (ustawienia desktopu). */
 export const persistRaster = () => remember()
 
-/** Przesuwa raster: `+1` wyżej, `-1` niżej. */
-export function moveRaster(layer: RasterLayer, dir: 1 | -1) {
-  const i = rasters.layers.indexOf(layer)
-  const j = i + dir
-  if (i < 0 || j < 0 || j >= rasters.layers.length) return
-  const list = [...rasters.layers]
-  ;[list[i], list[j]] = [list[j], list[i]]
-  rasters.layers = list
-  remember()
-}
-
 /** Wysokość z najwyższego widocznego rastra, który ma dane w punkcie. */
 export function heightAt(e: number, n: number, crs: string): { h: number; layer: RasterLayer } | null {
   for (let i = rasters.layers.length - 1; i >= 0; i--) {
     const l = rasters.layers[i]
-    if (!l.visible) continue
+    if (!l.on) continue
     const h = l.heightAt(e, n, crs)
     if (Number.isFinite(h)) return { h, layer: l }
   }
@@ -161,18 +163,21 @@ export async function importRaster() {
 
 /** Przywraca rastry z plików zapamiętanych w ustawieniach (tylko desktop). */
 export async function restoreRasters() {
-  const saved = (ui.rasters ?? []) as SavedRaster[]
-  if (!saved.length || !isTauri()) return
+  if (ui.rasters?.length && isTauri()) await loadRasters($state.snapshot(ui.rasters) as SavedRaster[])
+}
+
+/** Wczytuje rastry z dysku z zapamiętanymi ustawieniami (tylko desktop). */
+export async function loadRasters(saved: SavedRaster[]) {
   for (const s of saved) {
     try {
-      const l = addRaster(s.name, await readBytes(s.path), s.crs, s.path, true)
+      const l = addRaster(s.name, await readBytes(s.path), s.crs, s.path, true, s.id)
       if (l) {
         l.crs = s.crs
         l.visible = s.visible
         l.opacity = s.opacity
       }
     } catch {
-      notify(`Nie znaleziono pliku rastra ${s.path}; usunięto go z listy.`, 'error')
+      notify(`Nie znaleziono pliku rastra ${s.path}, więc nie ma go na liście.`, 'error')
     }
   }
   remember()

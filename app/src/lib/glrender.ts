@@ -173,7 +173,6 @@ export class GmlGpu {
   private point: ReturnType<typeof compile>
   private fill: ReturnType<typeof compile>
   private layers = new Map<string, GpuLayer>()
-  private order: string[] = []
   /** Informacja o karcie graficznej (do diagnostyki). */
   readonly renderer: string
 
@@ -311,7 +310,6 @@ export class GmlGpu {
       visible,
       hidden: new Set(hidden),
     })
-    this.order.push(id)
   }
 
   setVisibility(id: string, visible: boolean, hidden: string[]) {
@@ -328,21 +326,13 @@ export class GmlGpu {
     for (const b of [l.lineBuf, l.fillBuf, l.fillIdx, l.pointBuf]) gl.deleteBuffer(b)
     for (const v of [l.lineVao, l.fillVao, l.pointVao]) gl.deleteVertexArray(v)
     this.layers.delete(id)
-    this.order = this.order.filter((o) => o !== id)
   }
 
-  ids() {
-    return [...this.order]
-  }
-
-  /** Kolejność rysowania (od spodniej); nieznane identyfikatory są pomijane, brakujące zostają na wierzchu. */
-  setOrder(ids: string[]) {
-    const known = ids.filter((id) => this.layers.has(id))
-    this.order = [...known, ...this.order.filter((id) => !known.includes(id))]
-  }
-
-  /** Rysuje klatkę; wywoływane przez warstwę OpenLayers przy każdej zmianie widoku. */
-  render(frame: FrameState): HTMLCanvasElement {
+  /**
+   * Rysuje warstwy `ids` (od spodu); wywoływane przez warstwę OpenLayers przy każdej zmianie widoku.
+   * `copy` dostaje kopię obrazu z kryciem `opacity`; bez niego wynikiem jest samo płótno WebGL.
+   */
+  render(frame: FrameState, ids: string[], copy: HTMLCanvasElement | null, opacity: number): HTMLCanvasElement {
     const gl = this.gl
     const pr = frame.pixelRatio
     const [w, h] = [Math.round(frame.size[0] * pr), Math.round(frame.size[1] * pr)]
@@ -359,9 +349,9 @@ export class GmlGpu {
     const res = frame.viewState.resolution
     // [a, b, c, d, e, f]: x' = a·x + c·y + e, y' = b·x + d·y + f (piksele CSS).
     const t = frame.coordinateToPixelTransform
-    for (const id of this.order) {
-      const l = this.layers.get(id)!
-      if (!l.visible) continue
+    for (const id of ids) {
+      const l = this.layers.get(id)
+      if (!l?.visible) continue
       const [ox, oy] = l.origin
       const m = new Float32Array([
         t[0] * pr,
@@ -381,7 +371,19 @@ export class GmlGpu {
       this.drawPoints(l, shown, m, w, h, pr)
     }
     gl.bindVertexArray(null)
-    return this.canvas
+    if (!copy) return this.canvas
+    // Zmiana rozmiaru czyści płótno; przy tym samym rozmiarze trzeba to zrobić ręcznie.
+    const ctx = copy.getContext('2d')!
+    if (copy.width !== w || copy.height !== h) {
+      copy.width = w
+      copy.height = h
+    } else {
+      ctx.globalAlpha = 1
+      ctx.clearRect(0, 0, w, h)
+    }
+    ctx.globalAlpha = opacity
+    ctx.drawImage(this.canvas, 0, 0)
+    return copy
   }
 
   private drawFills(l: GpuLayer, groups: Group[], m: Float32Array, w: number, h: number) {

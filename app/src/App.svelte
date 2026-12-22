@@ -29,7 +29,7 @@
   import ViewSwitch from './lib/ViewSwitch.svelte'
   import { crsLabel as labelOf } from './lib/crs'
   import { coreReady, epsgOf, toGeodetic, transformXY, type XY } from './lib/core'
-  import { openProjectFile, saveProjectFile } from './lib/files.svelte'
+  import { openProjectFile, saveProjectFile } from './lib/projectfile.svelte'
   import { perfEnabled, timed, untilFrame } from './lib/perf'
   import {
     addLayer,
@@ -47,9 +47,10 @@
   } from './lib/gml.svelte'
   import { engine } from './lib/gml-engine'
   import type { GmlLayerData } from './lib/gmlmap'
-  import { hasTable, identify, layerStatus, overlaySelection, serviceOf, setFitTarget, shapeTool } from './lib/layers.svelte'
+  import { arrangeLayers, hasTable, identify, layerStatus, mapStack, overlayOn, overlaySelection, restored, serviceOf, setFitTarget, shapeTool } from './lib/layers.svelte'
   import { createMap, type MapHandle, type OverlaySpec, type Sketch } from './lib/map'
   import { currentPortal, openExternal, pin, portalUrl, type PinPick } from './lib/portals.svelte'
+  import { groupOn, isAbove, POINTS } from './lib/tree.svelte'
   import { heightAt, rasters, restoreRasters } from './lib/raster.svelte'
   import { bboxExtent, gugik, setSelectionSource, setViewSource, viewBbox } from './lib/gugik.svelte'
   import { eziudp, unitsAt } from './lib/eziudp.svelte'
@@ -225,7 +226,12 @@
    */
   function selectAt(p: XY, pointId: string | null, additive: boolean, gmlKey: string | null, touch: boolean) {
     const add = additive || touch
-    const over = pointId === null && !gmlKey ? handle?.pickOverlay(p, touch) : null
+    let over = pointId === null ? handle?.pickOverlay(p, touch) : null
+    // Pod kursorem obiekt z pliku i z usługi: wybiera się ten, który leży wyżej w drzewie.
+    if (over && gmlKey) {
+      if (isAbove(`s:${over.layer}`, `g:${gmlKey.split(':')[0]}`)) gmlKey = null
+      else over = null
+    }
     if (!add) clearSelection()
     const toggle = (set: { has(k: string): boolean; add(k: string): unknown; delete(k: string): boolean }, k: string) => {
       if (!set.delete(k)) set.add(k)
@@ -384,7 +390,7 @@
         handle!.setGmlLayer(
           l.id,
           layerData(l),
-          l.visible,
+          l.on,
           l.hidden,
         )
         if (l.zoomOnLoad) {
@@ -395,7 +401,7 @@
     }
   })
   $effect(() => {
-    for (const l of gml.layers) handle?.setGmlVisibility(l.id, l.visible, [...l.hidden])
+    for (const l of gml.layers) handle?.setGmlVisibility(l.id, l.on, [...l.hidden])
   })
   $effect(() => handle?.setGmlSelection([...gmlSelection]))
   gmlHooks.label = (layer, i, label) => handle?.setGmlLabel(layer, i, label)
@@ -459,21 +465,24 @@
     const list: OverlaySpec[] = ui.layers.flatMap((l) => {
       const service = serviceOf(l.id)
       const where = $state.snapshot(l.where)
-      return service ? [{ service: { ...$state.snapshot(service), ...(where?.length ? { where } : {}) }, visible: l.visible, opacity: l.opacity }] : []
+      return service ? [{ service: { ...$state.snapshot(service), ...(where?.length ? { where } : {}) }, visible: overlayOn(l), opacity: l.opacity }] : []
     })
     handle?.setOverlays(list)
   })
-  $effect(() => handle?.setPointsVisible(ui.pointsVisible))
-  // Kolejność GML; po dodaniu warstwy (nowy bufor) też, bo moduł GPU dopisuje ją na wierzch.
+  $effect(() => handle?.setPointsVisible(ui.pointsVisible && groupOn(POINTS)))
+  // Jedno drzewo warstw: kolejność na mapie i na listach.
+  $effect(arrangeLayers)
+  $effect(() => handle?.setStack(mapStack()))
+  // Duża warstwa włączona po ukryciu może mieć wycinek mapy z innego miejsca.
   $effect(() => {
-    const ids = gml.layers.map((l) => (void l.geomRev, l.id))
-    handle?.orderGml(ids)
+    for (const l of gml.layers) void l.on
+    untrack(viewChanged)
   })
   $effect(trackProject)
   $effect(() => handle?.showSearch(searchState.hit?.wkt ?? null))
   $effect(() =>
     handle?.setRasters(
-      rasters.layers.map((l) => ({ id: l.id, canvas: l.canvas, extent: l.extent, crs: l.crs, visible: l.visible, opacity: l.opacity })),
+      rasters.layers.map((l) => ({ id: l.id, canvas: l.canvas, extent: l.extent, crs: l.crs, visible: l.on, opacity: l.opacity })),
     ),
   )
   $effect(saveUi)
@@ -483,8 +492,7 @@
     if (perfEnabled) Object.assign(window, { pikieta: { project, selection, addPoints, pointsChanged, gml, addLayer } })
     coreReady.then((v) => {
       coreVersion = v
-      restoreLayers()
-      restoreRasters()
+      Promise.all([restoreLayers(), restoreRasters()]).finally(() => (restored.done = true))
     })
 
     if (env.narrow && !env.phone) ui.sidebar = false

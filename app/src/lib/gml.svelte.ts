@@ -1,5 +1,6 @@
 // Warstwy wektorowe z plików: GML i pozostałe formaty. Dokument żyje w silniku (Web Worker z WASM albo
 // natywny Rust w Tauri), tu jest lekki indeks, uwagi, dziennik zmian i bufor geometrii dla mapy.
+import { groupOn } from './tree.svelte'
 import { SvelteSet } from 'svelte/reactivity'
 import { epsgOf, type Pt, type XY } from './core'
 import { engine, type CartoText, type FileLayer, type GmlIndex, type GmlIssue, type GmlSource, type Job, type NamedFile } from './gml-engine'
@@ -91,6 +92,8 @@ export class GmlLayer {
   /** Opis ostatniego wycinka mapy dużej warstwy. */
   shown = $state.raw<{ matched: number; simplified: number } | null>(null)
   visible = $state(true)
+  /** Krycie 0–1 (rysunek; etykiety zostają pełne). */
+  opacity = $state(1)
   hidden = $state<string[]>([])
   /** Zmiany atrybutów niewyeksportowane do pliku GML (same zmiany są zapisane w programie). */
   dirty = $state(false)
@@ -131,6 +134,11 @@ export class GmlLayer {
     this.id = id
     this.name = name
     this.origin = origin
+  }
+
+  /** Widoczna na mapie: włączona razem ze wszystkimi grupami nad nią. */
+  get on() {
+    return this.visible && groupOn(`g:${this.id}`)
   }
 
   /** Warstwa GML: ma identyfikatory `gml:id`, walidację i zapis oryginału bajt w bajt. */
@@ -249,6 +257,7 @@ interface Meta {
   id: string
   name: string
   visible: boolean
+  opacity?: number
   hidden: string[]
   dirty: boolean
   order: number
@@ -291,6 +300,7 @@ export function persistLayer(l: GmlLayer) {
     id: l.id,
     name: l.name,
     visible: l.visible,
+    opacity: l.opacity,
     hidden: [...l.hidden],
     dirty: l.dirty,
     order: gml.layers.indexOf(l),
@@ -494,7 +504,7 @@ async function renderWindow(layer: GmlLayer) {
 
 /** Po przesunięciu mapy: nowe wycinki dużych warstw. */
 export function viewChanged() {
-  for (const l of gml.layers) if (l.index?.windowed && l.visible && l.status === 'ready' && !l.released && !l.zoomOnLoad) renderWindow(l)
+  for (const l of gml.layers) if (l.index?.windowed && l.on && l.status === 'ready' && !l.released && !l.zoomOnLoad) renderWindow(l)
 }
 
 const newId = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
@@ -664,6 +674,7 @@ export async function restoreLayers() {
     if (findLayer(m.id)) continue
     const layer = new GmlLayer(m.id, m.name, m.origin)
     layer.visible = m.visible
+    layer.opacity = m.opacity ?? 1
     layer.hidden = m.hidden
     layer.dirty = m.dirty
     layer.edits = m.edits ?? []
@@ -928,10 +939,13 @@ export async function setGmlProperty(layer: GmlLayer, feature: number, key: stri
 // --- Plik projektu ---
 
 export interface ProjectLayer {
+  /** Identyfikator z chwili zapisu: miejsce warstwy w drzewie (od wersji 2). */
+  id?: string
   name: string
   text?: string
   path?: string
   visible?: boolean
+  opacity?: number
   hidden?: string[]
   dirty?: boolean
   edits?: Edit[]
@@ -961,7 +975,7 @@ export async function layersForProject(): Promise<ProjectLayer[]> {
   const tooBig = (l: GmlLayer) =>
     notify(`${l.name} jest za duży, żeby zapisać go w pliku projektu; wczytaj go osobno.`, 'error')
   for (const l of gml.layers) {
-    const base = { name: l.name, visible: l.visible, hidden: [...l.hidden], dirty: l.dirty, table: l.origin.table, epsg: l.isGml ? undefined : l.origin.epsg }
+    const base = { id: l.id, name: l.name, visible: l.visible, opacity: l.opacity, hidden: [...l.hidden], dirty: l.dirty, table: l.origin.table, epsg: l.isGml ? undefined : l.origin.epsg }
     if ('path' in l.origin)
       out.push({ ...base, path: l.origin.path, edits: l.edits, released: l.released || undefined, source: l.source })
     else if (!l.isGml) {
@@ -998,8 +1012,9 @@ export async function layersForProject(): Promise<ProjectLayer[]> {
   return out
 }
 
-/** Zastępuje warstwy warstwami z pliku projektu. */
-export function replaceLayers(list: ProjectLayer[]) {
+/** Zastępuje warstwy warstwami z pliku projektu; zwraca nowe identyfikatory według tych z pliku. */
+export function replaceLayers(list: ProjectLayer[]): Map<string, string> {
+  const ids = new Map<string, string>()
   for (const l of [...gml.layers]) removeLayer(l, false)
   for (const rec of list) {
     const { table, epsg } = rec
@@ -1008,7 +1023,9 @@ export function replaceLayers(list: ProjectLayer[]) {
     if (!src) continue
     const origin: Origin = rec.path ? { path: rec.path, table, epsg } : { stored: true, file: files?.[0].name, table, epsg }
     const layer = new GmlLayer(newId(), rec.name, origin)
+    if (rec.id) ids.set(rec.id, layer.id)
     layer.visible = rec.visible ?? true
+    layer.opacity = rec.opacity ?? 1
     layer.hidden = rec.hidden ?? []
     layer.dirty = rec.dirty ?? false
     layer.edits = rec.edits ?? []
@@ -1025,6 +1042,7 @@ export function replaceLayers(list: ProjectLayer[]) {
         () => !layer.copyOk && notify(`${layer.name}: nie udało się zapisać kopii pliku w programie.`, 'error'),
       )
   }
+  return ids
 }
 
 // --- Punkty ---

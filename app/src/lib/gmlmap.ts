@@ -227,9 +227,18 @@ interface Entry {
 const numOf = (e: Entry, k: number) => e.data.decoded.nums?.[k] ?? k
 const placeOf = (e: Entry, i: number) => (e.at ? e.at.get(i) : i)
 
+/** Sąsiednie w drzewie warstwy z plików, rysowane na jednym płótnie. */
+export interface GmlRun {
+  ids: string[]
+  z: number
+  opacity: number
+}
+
 export class GmlMapLayers {
   private gpu: GmlGpu
-  private gpuLayer: Layer
+  /** Warstwy OpenLayers dla kolejnych ciągów warstw z plików (od spodu). */
+  private gpuLayers: Layer[] = []
+  private runs: GmlRun[] = []
   private entries = new globalThis.Map<string, Entry>()
   private labelSource = new VectorSource()
   private labelLayer: VectorLayer
@@ -239,11 +248,6 @@ export class GmlMapLayers {
 
   constructor(private map: Map) {
     this.gpu = new GmlGpu()
-    this.gpuLayer = new Layer({
-      render: (frame) => this.gpu.render(frame),
-      zIndex: 10,
-    })
-    map.addLayer(this.gpuLayer)
     this.labelLayer = new VectorLayer({
       source: this.labelSource,
       declutter: true,
@@ -351,7 +355,7 @@ export class GmlMapLayers {
     }
     this.entries.set(id, entry)
     if (d.nums) this.setSelection(this.selected)
-    this.gpuLayer.changed()
+    this.changed()
     this.buildLabels(id, entry)
   }
 
@@ -429,7 +433,7 @@ export class GmlMapLayers {
     e.hidden = new Set(hidden)
     this.gpu.setVisibility(id, visible, hidden)
     this.refreshLabels()
-    this.gpuLayer.changed()
+    this.changed()
   }
 
   setLabel(id: string, i: number, label: string) {
@@ -444,13 +448,36 @@ export class GmlMapLayers {
     this.gpu.remove(id)
     this.entries.delete(id)
     this.refreshLabels()
-    this.gpuLayer.changed()
+    this.changed()
   }
 
-  /** Kolejność rysowania warstw (od spodniej). */
-  order(ids: string[]) {
-    this.gpu.setOrder(ids)
-    this.map.render()
+  /**
+   * Ciągi warstw rysowanych razem, od spodu. Płótno WebGL jest jedno: najwyższy ciąg pokazuje je
+   * wprost, a niższe dostają kopię, bo między nimi leżą warstwy usług albo rastrów.
+   */
+  arrange(runs: GmlRun[]) {
+    this.runs = runs
+    while (this.gpuLayers.length > runs.length) this.map.removeLayer(this.gpuLayers.pop()!)
+    while (this.gpuLayers.length < runs.length) {
+      const k = this.gpuLayers.length
+      const copy = document.createElement('canvas')
+      copy.style.cssText = this.gpu.canvas.style.cssText
+      const layer = new Layer({
+        render: (frame) => {
+          const run = this.runs[k]
+          const direct = k === this.runs.length - 1 && run.opacity === 1
+          return this.gpu.render(frame, run.ids, direct ? null : copy, run.opacity)
+        },
+      })
+      this.gpuLayers.push(layer)
+      this.map.addLayer(layer)
+    }
+    runs.forEach((r, k) => this.gpuLayers[k].setZIndex(r.z))
+    this.changed()
+  }
+
+  private changed() {
+    for (const l of this.gpuLayers) l.changed()
   }
 
   keep(ids: string[]) {

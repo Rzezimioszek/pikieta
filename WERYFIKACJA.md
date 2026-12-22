@@ -233,6 +233,16 @@ Wiedza i inne programy:
   z plików, nie obraz usług).
 - [ ] **[D]** To samo w aplikacji na komputer.
 
+## Drzewo warstw i projekt w wersji 2 (etap 3)
+
+- [x] (automat) Usługa nad warstwą z pliku i między dwiema warstwami, grupy (przeciąganie myszą i palcem, wyłączanie, rozwiązanie),
+  kolejność po przeładowaniu, projekt z grupą i usługą otwarty na czystym urządzeniu, projekt w wersji 1.
+- [ ] **[P]** Panel „Warstwy” jest czytelny przy 10 i więcej warstwach; przyciski Wyżej, Niżej, Usuń i krycie są teraz pod ikoną suwaków.
+- [ ] **[D]** Projekt z rastrem NMT i warstwą z dysku: zapisz, zacznij nowy, otwórz. Raster wraca na swoje miejsce w drzewie.
+- [ ] **[P]** Duży GML z usługą wsuniętą między dwie warstwy: przesuwanie mapy nadal płynne (obraz jest kopiowany w każdej klatce).
+- [ ] **[P]** Druk mapy, gdy usługa leży nad warstwą z pliku.
+- Adres usługi zapisuje się w projekcie i w odnośniku do widoku w całości. Jeśli zawiera klucz dostępu, trafi do odbiorcy pliku.
+
 ## GeoPackage (desktop)
 
 - [ ] **[D]** „Wczytaj warstwę z pliku” → plik .gpkg: okno z listą warstw (rodzaj, liczba obiektów, EPSG), wybór
@@ -383,6 +393,9 @@ Sprawdzone w emulacji telefonu sztucznymi zdarzeniami dotyku, nie palcem na praw
 - [x] **(automat)** **[P]** Komputer: kółko myszy i przeciąganie działają bez wcześniejszego kliknięcia mapy.
 
 ## Błędy znalezione przez testy
+
+- 22.12.2026: opis źródła usługi trafiał na mapę jako HTML, więc spreparowany odnośnik do widoku mógł uruchomić skrypt. Naprawione.
+- 22.12.2026: otwarcie projektu nie pytało o zgodę, gdy otwarte były tylko warstwy (bez punktów i obliczeń). Naprawione.
 
 - 22.12.2026, naprawiony: „Zapisz jako…” Shapefile tworzyło uszkodzone archiwum ZIP (2 bajty za dużo w każdym
   wpisie katalogu), którego nie otwierał żaden program. Pliki SHP zapisane wcześniej trzeba zapisać jeszcze raz.

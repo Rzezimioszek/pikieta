@@ -105,7 +105,7 @@ export class App {
   }
   /** Otwiera panel warstw na komputerze. */
   async layers() {
-    const panel = this.page.locator('.bands')
+    const panel = this.page.locator('section.layers')
     if (!(await panel.isVisible())) {
       await this.tab('Mapa')
       await this.page.locator('#ribbon-panel').getByRole('button', { name: 'Warstwy', exact: true }).click()

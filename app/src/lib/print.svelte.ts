@@ -2,7 +2,7 @@
 // z nagłówkiem (tytuł, data, układ, skala, warstwy) i podziałką.
 import { crsLabel } from './crs'
 import { projectFile } from './files.svelte'
-import { serviceOf } from './layers.svelte'
+import { overlayOn, serviceOf } from './layers.svelte'
 import type { MapHandle } from './map'
 import { project, ui } from './project.svelte'
 import { gml } from './gml.svelte'
@@ -21,8 +21,8 @@ export async function printView() {
   const crs = crsLabel(project.crs)
   const names = [
     serviceOf(ui.basemap)?.label,
-    ...ui.layers.filter((l) => l.visible).map((l) => serviceOf(l.id)?.label),
-    ...gml.layers.filter((l) => l.visible && !l.released).map((l) => l.name),
+    ...ui.layers.filter(overlayOn).map((l) => serviceOf(l.id)?.label),
+    ...gml.layers.filter((l) => l.on && !l.released).map((l) => l.name),
   ].filter(Boolean)
   Object.assign(printing, {
     active: true,

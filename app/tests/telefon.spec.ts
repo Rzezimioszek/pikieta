@@ -110,3 +110,15 @@ test('poziomo: pasek z lewej; nic nie wystaje poza ekran przy 320 px', async ({ 
     expect(await page.evaluate(() => document.documentElement.scrollWidth), tab).toBeLessThanOrEqual(320)
   }
 })
+
+test('drzewo warstw: przeciąganie palcem do grupy', async ({ app, page }) => {
+  await app.open({ ui: { layers: [{ id: 'kieg', visible: true, opacity: 1 }] } })
+  await nav(page).getByRole('button', { name: 'Warstwy' }).click()
+  await page.getByRole('button', { name: 'Nowa grupa', exact: true }).click()
+  await page.getByLabel('Nazwa grupy').press('Enter')
+  const grip = (await page.locator('.grip').last().boundingBox())!
+  const group = (await page.locator('.node').first().boundingBox())!
+  const cdp = await page.context().newCDPSession(page)
+  await swipe(cdp, page, [grip.x + grip.width / 2, grip.y + grip.height / 2], [group.x + 80, group.y + group.height * 0.7])
+  await expect(page.locator('.tree ul .name')).toHaveText(['Działki, numery, budynki (KIEG)'])
+})

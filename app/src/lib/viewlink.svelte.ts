@@ -1,6 +1,6 @@
 // Odnośnik do widoku mapy: położenie, podkład i nakładki (także usługi dodane z adresu, z warunkami).
 // Projekt (punkty, warstwy GML) zostaje lokalny; odnośnik odtwarza tylko mapę.
-import { addOverlay, addService, basemapChoices, serviceOf } from './layers.svelte'
+import { addOverlay, addService, basemapChoices, overlayOn, serviceOf } from './layers.svelte'
 import { notify, ui } from './project.svelte'
 import { OVERLAYS, type Condition, type WmsService } from './services'
 
@@ -35,7 +35,7 @@ export function buildViewLink(view: { center: number[]; resolution: number; crs:
   const catalog: string[] = []
   const user: ViewLink['services'] = []
   for (const l of ui.layers) {
-    if (!l.visible) continue
+    if (!overlayOn(l)) continue
     const s = serviceOf(l.id)
     if (!s) continue
     if (s.user) {
@@ -91,6 +91,10 @@ export function setViewTarget(set: typeof setView, get: typeof getView) {
   setView = set
   getView = get
 }
+
+/** Bieżące położenie mapy (do pliku projektu). */
+export const currentView = () => getView?.() ?? null
+export const showView = (v: { center: number[]; resolution: number; crs: string }) => setView?.(v.center, v.resolution, v.crs)
 
 /** Kopiuje odnośnik do bieżącego widoku do schowka. */
 export async function copyViewLink() {

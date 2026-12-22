@@ -1,12 +1,13 @@
-// Warstwy mapy w stałych pasmach (od wierzchu): punkty i szkic, warstwy GML, nakładki, podkład.
-// Kolejność można zmieniać wewnątrz pasma. Usługi dodane po adresie są zapisywane na tym urządzeniu.
-import { gml, persistLayer } from './gml.svelte'
+// Warstwy mapy: kolejność i grupy trzyma drzewo (`tree.svelte.ts`), podkład leży pod wszystkim. Usługi dodane po adresie są zapisywane na tym urządzeniu.
+import { gml } from './gml.svelte'
 import { SvelteSet } from 'svelte/reactivity'
 import type { XY } from './core'
-import type { ShapeKind } from './map'
+import type { ShapeKind, StackItem } from './map'
 import type { IdentifyItem } from './identify'
 import type { LayerStatus } from './maplayers'
-import { project, ui } from './project.svelte'
+import { project, ui, type OverlayEntry } from './project.svelte'
+import { persistRaster, rasters } from './raster.svelte'
+import { byTree, groupOn, POINTS, syncTree, treeOrder } from './tree.svelte'
 import { countText } from './vectorshared'
 import { probe, unionBbox } from './ogc'
 import { BASEMAPS, OVERLAYS, isRaster, unavailable, type WmsService, type ServiceKind } from './services'
@@ -95,7 +96,7 @@ export const whyUnavailable = (s: WmsService) => unavailable(s, project.crs)
 
 export const isOverlay = (id: string) => ui.layers.some((l) => l.id === id)
 
-/** Włącza nakładkę (na wierzchu pasma) albo pokazuje już dodaną. */
+/** Włącza nakładkę (nad innymi usługami) albo pokazuje już dodaną. */
 export function addOverlay(id: string) {
   const have = ui.layers.find((l) => l.id === id)
   if (have) {
@@ -110,25 +111,41 @@ export function removeOverlay(id: string) {
   delete layerStatus[id]
 }
 
-/** Przesuwa nakładkę: `+1` wyżej (bliżej wierzchu), `-1` niżej. */
-export function moveOverlay(id: string, dir: 1 | -1) {
-  const i = ui.layers.findIndex((l) => l.id === id)
-  const j = i + dir
-  if (i < 0 || j < 0 || j >= ui.layers.length) return
-  const list = [...ui.layers]
-  ;[list[i], list[j]] = [list[j], list[i]]
-  ui.layers = list
+/** Nakładka widoczna na mapie: włączona razem ze wszystkimi grupami nad nią. */
+export const overlayOn = (l: OverlayEntry) => l.visible && groupOn(`s:${l.id}`)
+
+/** Warstwy z poprzedniej sesji są już na listach: można usuwać z drzewa odnośniki do nieistniejących. */
+export const restored = $state({ done: false })
+
+/** Uzgadnia drzewo z warstwami i układa listy warstw w jego kolejności (efekt w `App.svelte`). */
+export function arrangeLayers() {
+  syncTree(
+    [
+      ...rasters.layers.map((l) => `r:${l.id}`),
+      ...ui.layers.filter((l) => serviceOf(l.id)).map((l) => `s:${l.id}`),
+      ...gml.layers.map((l) => `g:${l.id}`),
+      POINTS,
+    ],
+    restored.done,
+  )
+  const files = byTree(gml.layers, (l) => `g:${l.id}`)
+  if (files !== gml.layers) gml.layers = files
+  const services = byTree(ui.layers, (l) => `s:${l.id}`)
+  if (services !== ui.layers) ui.layers = services
+  const grids = byTree(rasters.layers, (l) => `r:${l.id}`)
+  if (grids !== rasters.layers) {
+    rasters.layers = grids
+    persistRaster()
+  }
 }
 
-/** Przesuwa warstwę GML: `+1` wyżej (rysowana później), `-1` niżej. */
-export function moveGml(id: string, dir: 1 | -1) {
-  const i = gml.layers.findIndex((l) => l.id === id)
-  const j = i + dir
-  if (i < 0 || j < 0 || j >= gml.layers.length) return
-  const a = gml.layers[i]
-  gml.layers[i] = gml.layers[j]
-  gml.layers[j] = a
-  for (const l of gml.layers) persistLayer(l)
+/** Stos warstw dla mapy, od spodu. */
+export function mapStack(): StackItem[] {
+  const files = new Map(gml.layers.map((l) => [`g:${l.id}`, l]))
+  return [...treeOrder()].reverse().map((ref) => {
+    const l = files.get(ref)
+    return { ref, on: l ? l.on && !l.released : true, opacity: l?.opacity ?? 1 }
+  })
 }
 
 const newId = () => `u-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
