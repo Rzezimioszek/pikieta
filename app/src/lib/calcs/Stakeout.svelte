@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { T } from '../i18n'
   import DataTable from '../DataTable.svelte'
   import Icon from '../Icon.svelte'
   import type { StakeoutData } from '../calcs'
@@ -42,10 +43,10 @@
     data.rows.map((src): Item => {
       if (isBlank(src)) return { src, status: '' }
       const p = findPoint(src.id)
-      if (!p) return { src, status: 'brak punktu', tone: 'error' }
-      if (!st || !ref) return { src, p, status: 'brak stanowiska lub nawiązania', tone: 'muted' }
+      if (!p) return { src, status: T('brak punktu'), tone: 'error' }
+      if (!st || !ref) return { src, p, status: T('brak stanowiska lub nawiązania'), tone: 'muted' }
       const e = stakeout(st, ref, refReading, p)
-      if (!e) return { src, p, status: 'punkt na stanowisku', tone: 'error' }
+      if (!e) return { src, p, status: T('punkt na stanowisku'), tone: 'error' }
       // Długość w terenie: odwrócenie redukcji odwzorowawczej i na elipsoidę (wysokość średnia celowej).
       let terrain: number | undefined
       if (data.reduce === 'yes') {
@@ -71,7 +72,7 @@
   const columns = $derived.by((): Column<Item>[] => [
     {
       key: 'id',
-      label: 'Punkt',
+      label: T('Punkt'),
       width: 96,
       edit: 'point',
       value: (i) => i.src.id,
@@ -80,15 +81,15 @@
         keepTrailing(data.rows, empty)
       },
     },
-    { key: 'reading', label: 'Odczyt Hz [g]', width: 110, align: 'right', value: (i) => opt(i.reading, fa) },
-    { key: 'angle', label: 'Kąt od naw. [g]', width: 116, align: 'right', value: (i) => opt(i.angle, fa) },
-    { key: 'grid', label: 'Długość [m]', width: 100, align: 'right', value: (i) => opt(i.grid, fl) },
+    { key: 'reading', label: T('Odczyt Hz [g]'), width: 110, align: 'right', value: (i) => opt(i.reading, fa) },
+    { key: 'angle', label: T('Kąt od naw. [g]'), width: 116, align: 'right', value: (i) => opt(i.angle, fa) },
+    { key: 'grid', label: T('Długość [m]'), width: 100, align: 'right', value: (i) => opt(i.grid, fl) },
     ...(reduce
-      ? [{ key: 'terrain', label: 'W terenie [m]', width: 108, align: 'right', value: (i: Item) => opt(i.terrain, fl) } as Column<Item>]
+      ? [{ key: 'terrain', label: T('W terenie [m]'), width: 108, align: 'right', value: (i: Item) => opt(i.terrain, fl) } as Column<Item>]
       : []),
     { key: 'dh', label: 'ΔH [m]', width: 80, align: 'right', value: (i) => opt(i.dh, fl) },
-    { key: 'az', label: 'Azymut [g]', width: 104, align: 'right', value: (i) => opt(i.azimuth, fa) },
-    { key: 'status', label: 'Stan', width: 120, value: (i) => i.status, tone: (i) => i.tone },
+    { key: 'az', label: T('Azymut [g]'), width: 104, align: 'right', value: (i) => opt(i.azimuth, fa) },
+    { key: 'status', label: T('Stan'), width: 120, value: (i) => i.status, tone: (i) => i.tone },
   ])
 
   function fromSelection() {
@@ -100,12 +101,12 @@
     addReport({
       title: `${title} (${crsLabel})`,
       params: [
-        [`Stanowisko ${st!.id}`, coords(st!)],
-        [`Nawiązanie ${ref!.id}`, `${coords(ref!)}, odczyt ${fa(refReading)} g`],
-        ['Długości w terenie', reduce ? 'z odwróceniem redukcji odwzorowawczej i na elipsoidę' : 'równe długościom ze współrzędnych'],
+        [T('Stanowisko {0}', st!.id), coords(st!)],
+        [T('Nawiązanie {0}', ref!.id), T('{0}, odczyt {1} g', coords(ref!), fa(refReading))],
+        [T('Długości w terenie'), reduce ? T('z odwróceniem redukcji odwzorowawczej i na elipsoidę') : T('równe długościom ze współrzędnych')],
       ],
       table: reportTable(
-        ['Punkt', 'X', 'Y', 'Odczyt Hz [g]', 'Kąt od naw. [g]', 'Długość [m]', ...(reduce ? ['W terenie [m]'] : []), 'ΔH [m]'],
+        [T('Punkt'), 'X', 'Y', T('Odczyt Hz [g]'), T('Kąt od naw. [g]'), T('Długość [m]'), ...(reduce ? [T('W terenie [m]')] : []), 'ΔH [m]'],
         done.map((i) => [
           i.p!.id,
           fc(i.p!.x),
@@ -123,25 +124,25 @@
 
 <div class="calc">
   <div class="fields">
-    <PointField label="Stanowisko" bind:value={data.station} />
-    <PointField label="Nawiązanie" bind:value={data.ref} />
+    <PointField label={T('Stanowisko')} bind:value={data.station} />
+    <PointField label={T('Nawiązanie')} bind:value={data.ref} />
     <label class="field">
-      Odczyt na nawiązaniu [g]<input inputmode="decimal" placeholder="0.0000" bind:value={data.refReading} />
+      {T('Odczyt na nawiązaniu [g]')}<input inputmode="decimal" placeholder="0.0000" bind:value={data.refReading} />
     </label>
     <label class="field">
-      Długości do odmierzenia
+      {T('Długości do odmierzenia')}
       <select bind:value={data.reduce}>
-        <option value="no">ze współrzędnych</option>
-        <option value="yes">w terenie (redukcje odwrotne)</option>
+        <option value="no">{T('ze współrzędnych')}</option>
+        <option value="yes">{T('w terenie (redukcje odwrotne)')}</option>
       </select>
     </label>
   </div>
-  {#if badReading}<p class="error" role="alert">Odczyt na nawiązaniu nie jest liczbą.</p>{/if}
+  {#if badReading}<p class="error" role="alert">{T('Odczyt na nawiązaniu nie jest liczbą.')}</p>{/if}
 
   <div class="actions start">
-    <p class="hint">Punkty do wytyczenia z projektu. Odczyt Hz to wartość do ustawienia na kole przy podanym odczycie na nawiązaniu.</p>
+    <p class="hint">{T('Punkty do wytyczenia z projektu. Odczyt Hz to wartość do ustawienia na kole przy podanym odczycie na nawiązaniu.')}</p>
     <button class="small" disabled={selection.size === 0} onclick={fromSelection}>
-      <Icon name="selectAll" size={16} /> Wstaw zaznaczone ({selection.size})
+      <Icon name="selectAll" size={16} /> {T('Wstaw zaznaczone ({0})', selection.size)}
     </button>
   </div>
 
@@ -162,7 +163,7 @@
   />
 
   <div class="actions">
-    <span class="hint">Punkty: {done.length}</span>
-    <button class="primary" disabled={done.length === 0} onclick={save}><Icon name="save" /> Zapisz w raporcie</button>
+    <span class="hint">{T('Punkty: {0}', done.length)}</span>
+    <button class="primary" disabled={done.length === 0} onclick={save}><Icon name="save" /> {T('Zapisz w raporcie')}</button>
   </div>
 </div>

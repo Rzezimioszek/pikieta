@@ -1,5 +1,6 @@
 // Druk widoku mapy (także do PDF przez okno drukowania): mapa w stałym rozmiarze arkusza A4 poziomo
 // z nagłówkiem (tytuł, data, układ, skala, warstwy) i podziałką.
+import { LOCALE, T } from './i18n'
 import { crsLabel } from './crs'
 import { projectFile } from './files.svelte'
 import { overlayOn, serviceOf } from './layers.svelte'
@@ -26,8 +27,8 @@ export async function printView() {
   ].filter(Boolean)
   Object.assign(printing, {
     active: true,
-    title: projectFile.name.replace(/\.pikieta$/, '') || 'Widok mapy',
-    date: new Date().toLocaleString('pl-PL', { dateStyle: 'long', timeStyle: 'short' }),
+    title: projectFile.name.replace(/\.pikieta$/, '') || T('Widok mapy'),
+    date: new Date().toLocaleString(LOCALE, { dateStyle: 'long', timeStyle: 'short' }),
     crs,
     layers: names.join(' · '),
   })
@@ -51,7 +52,7 @@ export async function printView() {
     const n = handle.viewState().resolution / PX_M
     // Skala zaokrąglona do 2 cyfr znaczących (dokładna tylko przy druku w 100 %).
     const p = 10 ** Math.max(0, Math.floor(Math.log10(n)) - 1)
-    printing.scale = `1:${(Math.round(n / p) * p).toLocaleString('pl-PL')}`
+    printing.scale = `1:${(Math.round(n / p) * p).toLocaleString(LOCALE)}`
     window.print()
   } finally {
     addEventListener('pointerdown', restore, true)

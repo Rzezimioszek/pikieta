@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { T } from '../i18n'
   import DataTable from '../DataTable.svelte'
   import Icon from '../Icon.svelte'
   import type { OffsetData } from '../calcs'
@@ -38,11 +39,11 @@
     data.rows.map((src): Item => {
       if (isBlank(src)) return { src, status: '' }
       const p = findPoint(src.id)
-      if (!p) return { src, status: 'brak punktu', tone: 'error' }
-      if (!a || !b) return { src, p, status: 'brak linii', tone: 'muted' }
+      if (!p) return { src, status: T('brak punktu'), tone: 'error' }
+      if (!a || !b) return { src, p, status: T('brak linii'), tone: 'muted' }
       const m = lineOffset(a, b, p)
-      if (!m) return { src, p, status: 'linia ma zerową długość', tone: 'error' }
-      const side = Math.abs(m.offset) < 0.0005 ? 'na linii' : m.offset > 0 ? 'prawa' : 'lewa'
+      if (!m) return { src, p, status: T('linia ma zerową długość'), tone: 'error' }
+      const side = Math.abs(m.offset) < 0.0005 ? T('na linii') : m.offset > 0 ? 'prawa' : 'lewa'
       return { src, p, ...m, foot: pointFromOffset(a, b, m.along, 0) ?? undefined, status: side }
     }),
   )
@@ -57,7 +58,7 @@
   const columns: Column<Item>[] = [
     {
       key: 'id',
-      label: 'Nr punktu',
+      label: T('Nr punktu'),
       width: 96,
       edit: 'point',
       value: (i) => i.src.id,
@@ -68,9 +69,9 @@
     },
     { key: 'x', label: 'X', width: 116, align: 'right', value: (i) => (i.p ? fc(i.p.x) : '') },
     { key: 'y', label: 'Y', width: 116, align: 'right', value: (i) => (i.p ? fc(i.p.y) : '') },
-    { key: 'along', label: 'Bieżąca [m]', width: 104, align: 'right', value: (i) => (i.along === undefined ? '' : fl(i.along)) },
-    { key: 'offset', label: 'Domiar [m]', width: 104, align: 'right', value: (i) => (i.offset === undefined ? '' : fl(i.offset)) },
-    { key: 'status', label: 'Strona', width: 120, value: (i) => i.status, tone: (i) => i.tone },
+    { key: 'along', label: T('Bieżąca [m]'), width: 104, align: 'right', value: (i) => (i.along === undefined ? '' : fl(i.along)) },
+    { key: 'offset', label: T('Domiar [m]'), width: 104, align: 'right', value: (i) => (i.offset === undefined ? '' : fl(i.offset)) },
+    { key: 'status', label: T('Strona'), width: 120, value: (i) => i.status, tone: (i) => i.tone },
   ]
 
   function fromSelection() {
@@ -82,28 +83,28 @@
     addReport({
       title: `${title} (${crsLabel})`,
       params: [
-        [`Początek linii ${a!.id}`, coords(a!)],
-        [`Koniec linii ${b!.id}`, coords(b!)],
+        [T('Początek linii {0}', a!.id), coords(a!)],
+        [T('Koniec linii {0}', b!.id), coords(b!)],
       ],
       table: reportTable(
-        ['Nr', 'X', 'Y', 'Bieżąca [m]', 'Domiar [m]'],
+        [T('Nr'), 'X', 'Y', T('Bieżąca [m]'), T('Domiar [m]')],
         done.map((i) => [i.p!.id, fc(i.p!.x), fc(i.p!.y), fl(i.along!), fl(i.offset!)]),
       ),
-      notes: ['Domiar dodatni po prawej stronie linii.'],
+      notes: [T('Domiar dodatni po prawej stronie linii.')],
     })
   }
 </script>
 
 <div class="calc">
   <div class="fields">
-    <PointField label="Początek linii" bind:value={data.a} />
-    <PointField label="Koniec linii" bind:value={data.b} />
+    <PointField label={T('Początek linii')} bind:value={data.a} />
+    <PointField label={T('Koniec linii')} bind:value={data.b} />
   </div>
 
   <div class="actions start">
-    <p class="hint">Domiar dodatni po prawej stronie linii, patrząc od początku do końca.</p>
+    <p class="hint">{T('Domiar dodatni po prawej stronie linii, patrząc od początku do końca.')}</p>
     <button class="small" disabled={selection.size === 0} onclick={fromSelection}>
-      <Icon name="selectAll" size={16} /> Wstaw zaznaczone ({selection.size})
+      <Icon name="selectAll" size={16} /> {T('Wstaw zaznaczone ({0})', selection.size)}
     </button>
   </div>
 
@@ -124,7 +125,7 @@
   />
 
   <div class="actions">
-    <span class="hint">Zrzutowane punkty: {done.length}</span>
-    <button class="primary" disabled={done.length === 0} onclick={save}><Icon name="save" /> Zapisz w raporcie</button>
+    <span class="hint">{T('Zrzutowane punkty: {0}', done.length)}</span>
+    <button class="primary" disabled={done.length === 0} onclick={save}><Icon name="save" /> {T('Zapisz w raporcie')}</button>
   </div>
 </div>

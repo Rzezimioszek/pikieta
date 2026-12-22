@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { lang, LANGUAGES, setLanguage, T, type Lang } from './i18n'
   import { rovingKeys } from './a11y'
   import Icon from './Icon.svelte'
   import { CALC_GROUPS, CALCS } from './calcs'
@@ -81,17 +82,17 @@
     try {
       await ensureCrs(code)
     } catch (e) {
-      return notify(`Nie zmieniono układu: ${e instanceof Error ? e.message : String(e)}`, 'error')
+      return notify(T('Nie zmieniono układu: {0}', e instanceof Error ? e.message : String(e)), 'error')
     }
     if (project.points.length) pendingCrs = code
     else onchangecrs(code, true)
   }
 
   const TABS: [RibbonTab, string][] = [
-    ['project', 'Projekt'],
-    ['calc', 'Obliczenia'],
-    ['map', 'Mapa'],
-    ['net', 'Usługi sieciowe'],
+    ['project', T('Projekt')],
+    ['calc', T('Obliczenia')],
+    ['map', T('Mapa')],
+    ['net', T('Usługi sieciowe')],
   ]
 
   /** Na telefonie obliczenia mają własną kartę paska, więc nie powtarzają się w menu. */
@@ -104,16 +105,16 @@
     if (pin.active) {
       ui.addByClick = false
       if (ui.view === 'calc') ui.view = 'split'
-      notify('Kliknij miejsce na mapie (przy StreetView przeciągnij w stronę patrzenia). Esc anuluje.')
+      notify(T('Kliknij miejsce na mapie (przy StreetView przeciągnij w stronę patrzenia). Esc anuluje.'))
     }
   }
 
   async function copyPinLink() {
     try {
       await navigator.clipboard.writeText(pin.lastUrl)
-      notify('Skopiowano adres.')
+      notify(T('Skopiowano adres.'))
     } catch {
-      notify('Nie udało się skopiować do schowka.', 'error')
+      notify(T('Nie udało się skopiować do schowka.'), 'error')
     }
   }
 
@@ -126,15 +127,15 @@
   }
 
   const PRECISION: [keyof Precision, string, number][] = [
-    ['coord', 'Współrzędne', 4],
-    ['length', 'Długości', 4],
-    ['angle', 'Kąty [g]', 6],
-    ['area', 'Pola [m²]', 4],
+    ['coord', T('Współrzędne'), 4],
+    ['length', T('Długości'), 4],
+    ['angle', T('Kąty [g]'), 6],
+    ['area', T('Pola [m²]'), 4],
   ]
 
   function newProject() {
     const n = project.points.length + project.calcs.length + project.report.length + gml.layers.length
-    if (n && !confirm('Zacząć nowy projekt? Punkty, obliczenia, raport i warstwy zostaną usunięte.')) return
+    if (n && !confirm(T('Zacząć nowy projekt? Punkty, obliczenia, raport i warstwy zostaną usunięte.'))) return
     replaceLayers([])
     project.points = []
     project.calcs = []
@@ -142,7 +143,7 @@
     selection.clear()
     ui.active = null
     projectFile.name = ''
-    notify('Nowy projekt.')
+    notify(T('Nowy projekt.'))
   }
 
   async function doOpen() {
@@ -176,17 +177,17 @@
 
 <header class="ribbon surface" class:collapsed>
   <div class="strip">
-    <button class="burger" title="Panel boczny: historia obliczeń i warstwy" aria-label="Panel boczny" aria-pressed={ui.sidebar} onclick={() => (ui.sidebar = !ui.sidebar)}>
+    <button class="burger" title={T('Panel boczny: historia obliczeń i warstwy')} aria-label={T('Panel boczny')} aria-pressed={ui.sidebar} onclick={() => (ui.sidebar = !ui.sidebar)}>
       <Icon name="menu" />
     </button>
     <h1 class="brand">Pikieta</h1>
-    <button class="burger" title={history.undo ? `Cofnij: ${history.undo} (Ctrl+Z)` : 'Nie ma czego cofnąć (Ctrl+Z)'} aria-label="Cofnij" disabled={!history.undo || history.busy} onclick={() => stepHistory('undo')}>
+    <button class="burger" title={history.undo ? T('Cofnij: {0} (Ctrl+Z)', history.undo) : T('Nie ma czego cofnąć (Ctrl+Z)')} aria-label={T('Cofnij')} disabled={!history.undo || history.busy} onclick={() => stepHistory('undo')}>
       <Icon name="undo" />
     </button>
-    <button class="burger" title={history.redo ? `Ponów: ${history.redo} (Ctrl+Y)` : 'Nie ma czego ponowić (Ctrl+Y)'} aria-label="Ponów" disabled={!history.redo || history.busy} onclick={() => stepHistory('redo')}>
+    <button class="burger" title={history.redo ? T('Ponów: {0} (Ctrl+Y)', history.redo) : T('Nie ma czego ponowić (Ctrl+Y)')} aria-label={T('Ponów')} disabled={!history.redo || history.busy} onclick={() => stepHistory('redo')}>
       <Icon name="redo" />
     </button>
-    <div class="tabs" role="tablist" aria-label="Wstążka" use:rovingKeys>
+    <div class="tabs" role="tablist" aria-label={T('Wstążka')} use:rovingKeys>
       {#each tabs as [id, label] (id)}
         <button
           role="tab"
@@ -199,10 +200,13 @@
         </button>
       {/each}
     </div>
-    <span class="crs" title="Układ współrzędnych projektu"><Icon name="globe" size={14} /> {crsLabel}</span>
+    <span class="crs" title={T('Układ współrzędnych projektu')}><Icon name="globe" size={14} /> {crsLabel}</span>
+    <select class="lang" aria-label="Język / Language" title="Język / Language" value={lang} onchange={(e) => setLanguage(e.currentTarget.value as Lang)}>
+      {#each LANGUAGES as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
+    </select>
     <button
       class="fold"
-      title={ui.ribbonCollapsed ? 'Rozwiń wstążkę' : 'Zwiń wstążkę'}
+      title={ui.ribbonCollapsed ? T('Rozwiń wstążkę') : T('Zwiń wstążkę')}
       aria-expanded={!ui.ribbonCollapsed}
       onclick={() => (ui.ribbonCollapsed = !ui.ribbonCollapsed)}
     >
@@ -215,34 +219,34 @@
       {#if tab === 'project'}
         <div class="group">
           <div class="btns">
-            {@render big('file', 'Nowy', newProject, { title: 'Nowy projekt' })}
-            {@render big('folder', 'Otwórz', doOpen, { title: 'Otwórz projekt z pliku (Ctrl+O)' })}
-            {@render big('save', 'Zapisz', saveProjectFile, { title: 'Zapisz projekt do pliku (Ctrl+S)' })}
+            {@render big('file', T('Nowy'), newProject, { title: T('Nowy projekt') })}
+            {@render big('folder', T('Otwórz'), doOpen, { title: T('Otwórz projekt z pliku (Ctrl+O)') })}
+            {@render big('save', T('Zapisz'), saveProjectFile, { title: T('Zapisz projekt do pliku (Ctrl+S)') })}
           </div>
-          <span class="cap">Projekt{projectFile.name ? `: ${projectFile.name}` : ''}</span>
+          <span class="cap">{T('Projekt{0}', projectFile.name ? `: ${projectFile.name}` : '')}</span>
         </div>
         <div class="group">
           <div class="btns">
-            {@render big('upload', 'Wczytaj', doImport, { title: 'Wczytaj wykaz współrzędnych (TXT, CSV, Excel, ODS) z podglądem' })}
-            {@render big('download', 'Zapisz', exportPoints, {
-              title: 'Zapisz wykaz współrzędnych (TXT)',
+            {@render big('upload', T('Wczytaj'), doImport, { title: T('Wczytaj wykaz współrzędnych (TXT, CSV, Excel, ODS) z podglądem') })}
+            {@render big('download', T('Zapisz'), exportPoints, {
+              title: T('Zapisz wykaz współrzędnych (TXT)'),
               disabled: project.points.length === 0,
             })}
             <label class="stack">
-              <span>Kolumny</span>
-              <select bind:value={ui.yx} aria-label="Kolejność kolumn w pliku">
-                <option value={false}>Nr X Y</option>
-                <option value={true}>Nr Y X</option>
+              <span>{T('Kolumny')}</span>
+              <select bind:value={ui.yx} aria-label={T('Kolejność kolumn w pliku')}>
+                <option value={false}>{T('Nr X Y')}</option>
+                <option value={true}>{T('Nr Y X')}</option>
               </select>
             </label>
           </div>
-          <span class="cap">Wykaz współrzędnych</span>
+          <span class="cap">{T('Wykaz współrzędnych')}</span>
         </div>
         <div class="group">
           <div class="btns">
-            {@render big('layers', 'Wczytaj warstwę', doImportGml, { title: 'Wczytaj warstwę: GML (np. EGiB), DXF, Shapefile, GeoJSON, KML/KMZ, GPX, CSV z WKT (także w ZIP)' })}
-            {@render big('download', 'Punkty do GML', exportPointsGml, {
-              title: 'Zapisz punkty projektu jako GML 3.2',
+            {@render big('layers', T('Wczytaj warstwę'), doImportGml, { title: T('Wczytaj warstwę: GML (np. EGiB), DXF, Shapefile, GeoJSON, KML/KMZ, GPX, CSV z WKT (także w ZIP)') })}
+            {@render big('download', T('Punkty do GML'), exportPointsGml, {
+              title: T('Zapisz punkty projektu jako GML 3.2'),
               disabled: project.points.length === 0,
             })}
           </div>
@@ -250,19 +254,19 @@
         </div>
         <div class="group">
           <div class="btns">
-            {@render big('download', 'Punkty', exportPointsDxf, {
-              title: 'Punkty projektu jako DXF: znak, numer, wysokość i kod na osobnych warstwach (AutoCAD, QGIS, C-Geo)',
+            {@render big('download', T('Punkty'), exportPointsDxf, {
+              title: T('Punkty projektu jako DXF: znak, numer, wysokość i kod na osobnych warstwach (AutoCAD, QGIS, C-Geo)'),
               disabled: project.points.length === 0,
             })}
-            {@render big('download', 'Warstwa GML', () => dxfLayer && exportLayerDxf(dxfLayer, dxfTextHeight(), ui.dxfScale || 500), {
+            {@render big('download', T('Warstwa GML'), () => dxfLayer && exportLayerDxf(dxfLayer, dxfTextHeight(), ui.dxfScale || 500), {
               title: dxfLayer
-                ? `Warstwa ${dxfLayer.name} jako DXF (klasy na osobnych warstwach)`
-                : 'Otwórz warstwę (panel Warstwy), żeby zapisać ją jako DXF',
+                ? T('Warstwa {0} jako DXF (klasy na osobnych warstwach)', dxfLayer.name)
+                : T('Otwórz warstwę (panel Warstwy), żeby zapisać ją jako DXF'),
               disabled: !dxfLayer,
             })}
             <label class="stack">
-              <span>Opisy</span>
-              <select bind:value={ui.dxfScale} aria-label="Skala opisów w DXF" title="Wysokość tekstu 2 mm na papierze w tej skali">
+              <span>{T('Opisy')}</span>
+              <select bind:value={ui.dxfScale} aria-label={T('Skala opisów w DXF')} title={T('Wysokość tekstu 2 mm na papierze w tej skali')}>
                 {#each [250, 500, 1000, 2000, 5000] as s (s)}<option value={s}>1:{s}</option>{/each}
               </select>
             </label>
@@ -271,28 +275,28 @@
         </div>
         <div class="group">
           <div class="btns">
-            {@render big('report', 'Pokaż', showReport, { title: 'Pokaż raport obliczeń' })}
+            {@render big('report', T('Pokaż'), showReport, { title: T('Pokaż raport obliczeń') })}
             {@render big('download', 'TXT', () => exportReport(crsLabel, 'txt'), {
-              title: 'Zapisz raport jako tekst',
+              title: T('Zapisz raport jako tekst'),
               disabled: project.report.length === 0,
             })}
             {@render big('download', 'HTML', () => exportReport(crsLabel, 'html'), {
-              title: 'Zapisz raport jako stronę HTML',
+              title: T('Zapisz raport jako stronę HTML'),
               disabled: project.report.length === 0,
             })}
-            {@render big('printer', 'Drukuj', () => printReport(crsLabel), {
-              title: 'Drukuj raport albo zapisz jako PDF',
+            {@render big('printer', T('Drukuj'), () => printReport(crsLabel), {
+              title: T('Drukuj raport albo zapisz jako PDF'),
               disabled: project.report.length === 0,
             })}
           </div>
-          <span class="cap">Raport</span>
+          <span class="cap">{T('Raport')}</span>
         </div>
         <div class="group">
           <div class="btns precision">
             {#each PRECISION as [key, label, max] (key)}
               <label class="stack">
                 <span>{label}</span>
-                <select bind:value={project.precision[key]} aria-label={`Miejsca po przecinku: ${label}`}>
+                <select bind:value={project.precision[key]} aria-label={T('Miejsca po przecinku: {0}', label)}>
                   {#each Array.from({ length: max + 1 }, (_, i) => i) as d (d)}
                     <option value={d}>{d === 0 ? '1' : `0.${'0'.repeat(d - 1)}1`}</option>
                   {/each}
@@ -300,14 +304,14 @@
               </label>
             {/each}
           </div>
-          <span class="cap">Miejsca po przecinku (zaokrąglanie do parzystej)</span>
+          <span class="cap">{T('Miejsca po przecinku (zaokrąglanie do parzystej)')}</span>
         </div>
       {:else if tab === 'calc'}
         <div class="group">
           <div class="btns">
-            {@render big('plus', 'Nowe obliczenie', () => openTaskPicker(), { title: 'Okno wyboru zadania (Ctrl+K)' })}
+            {@render big('plus', T('Nowe obliczenie'), () => openTaskPicker(), { title: T('Okno wyboru zadania (Ctrl+K)') })}
           </div>
-          <span class="cap">Wszystkie zadania</span>
+          <span class="cap">{T('Wszystkie zadania')}</span>
         </div>
         <div class="group">
           <div class="btns">
@@ -317,139 +321,139 @@
               })}
             {/each}
           </div>
-          <span class="cap">Grupy zadań</span>
+          <span class="cap">{T('Grupy zadań')}</span>
         </div>
         {#if recent.length}
           <div class="group">
             <div class="btns">
               {#each recent as t (t)}
-                {@render big(CALCS[t].icon, CALCS[t].label, () => startCalc(t), { title: `Nowe: ${CALCS[t].label}. ${CALCS[t].hint}` })}
+                {@render big(CALCS[t].icon, CALCS[t].label, () => startCalc(t), { title: T('Nowe: {0}. {1}', CALCS[t].label, CALCS[t].hint) })}
               {/each}
             </div>
-            <span class="cap">Ostatnio używane</span>
+            <span class="cap">{T('Ostatnio używane')}</span>
           </div>
         {/if}
       {:else if tab === 'map'}
         <div class="group">
           <div class="btns">
             <label class="stack wide">
-              <span>Układ współrzędnych</span>
+              <span>{T('Układ współrzędnych')}</span>
               <select value={project.crs} onchange={pickCrs}>
                 {#each crsOptions as c (c.code)}<option value={c.code}>{c.label}</option>{/each}
-                <option value="other">Inny układ…</option>
+                <option value="other">{T('Inny układ…')}</option>
               </select>
             </label>
           </div>
-          <span class="cap">Mapa</span>
+          <span class="cap">{T('Mapa')}</span>
         </div>
         <div class="group">
           <div class="btns">
-            {@render big('layers', 'Warstwy', showLayers, {
+            {@render big('layers', T('Warstwy'), showLayers, {
               on: ui.sidebar && ui.side === 'layers',
-              title: 'Panel warstw: podkład, nakładki, GML i punkty, ich kolejność i widoczność',
+              title: T('Panel warstw: podkład, nakładki, GML i punkty, ich kolejność i widoczność'),
             })}
-            {@render big('plus', 'Z katalogu', () => (catalog.tab = 'catalog'), {
-              title: 'Dodaj nakładkę z katalogu usług GUGiK i innych instytucji',
+            {@render big('plus', T('Z katalogu'), () => (catalog.tab = 'catalog'), {
+              title: T('Dodaj nakładkę z katalogu usług GUGiK i innych instytucji'),
             })}
-            {@render big('globe', 'Z adresu', () => (catalog.tab = 'url'), {
-              title: 'Dodaj usługę WMS, WMTS, WFS, OGC API Features albo kafle XYZ po adresie',
+            {@render big('globe', T('Z adresu'), () => (catalog.tab = 'url'), {
+              title: T('Dodaj usługę WMS, WMTS, WFS, OGC API Features albo kafle XYZ po adresie'),
             })}
           </div>
-          <span class="cap">Warstwy</span>
+          <span class="cap">{T('Warstwy')}</span>
         </div>
         <div class="group">
           <div class="btns">
-            {@render big('pointAdd', 'Dodawaj', () => (ui.addByClick = !ui.addByClick), {
+            {@render big('pointAdd', T('Dodawaj'), () => (ui.addByClick = !ui.addByClick), {
               on: ui.addByClick,
-              title: 'Dodawaj punkty kliknięciem na mapie',
+              title: T('Dodawaj punkty kliknięciem na mapie'),
             })}
-            {@render big('fit', 'Wszystkie', () => onzoom(project.points), {
-              title: 'Pokaż wszystkie punkty',
+            {@render big('fit', T('Wszystkie'), () => onzoom(project.points), {
+              title: T('Pokaż wszystkie punkty'),
               disabled: project.points.length === 0,
             })}
-            {@render big('selectAll', 'Zaznaczone', () => onzoom(project.points.filter((p) => selection.has(p.id))), {
-              title: 'Przybliż do zaznaczonych punktów',
+            {@render big('selectAll', T('Zaznaczone'), () => onzoom(project.points.filter((p) => selection.has(p.id))), {
+              title: T('Przybliż do zaznaczonych punktów'),
               disabled: selection.size === 0,
             })}
           </div>
-          <span class="cap">Punkty</span>
+          <span class="cap">{T('Punkty')}</span>
         </div>
         <div class="group">
           <div class="btns">
-            {@render big('ruler', 'Odległość', () => (measure.kind = measure.kind === 'line' ? null : 'line'), {
+            {@render big('ruler', T('Odległość'), () => (measure.kind = measure.kind === 'line' ? null : 'line'), {
               on: measure.kind === 'line',
-              title: 'Zmierz długość łamanej na mapie (w układzie i na elipsoidzie), bez zakładania punktów',
+              title: T('Zmierz długość łamanej na mapie (w układzie i na elipsoidzie), bez zakładania punktów'),
             })}
-            {@render big('area', 'Powierzchnia', () => (measure.kind = measure.kind === 'area' ? null : 'area'), {
+            {@render big('area', T('Powierzchnia'), () => (measure.kind = measure.kind === 'area' ? null : 'area'), {
               on: measure.kind === 'area',
-              title: 'Zmierz powierzchnię i obwód wieloboku na mapie',
+              title: T('Zmierz powierzchnię i obwód wieloboku na mapie'),
             })}
           </div>
-          <span class="cap">Pomiar</span>
+          <span class="cap">{T('Pomiar')}</span>
         </div>
         <div class="group">
           <div class="btns">
-            {@render big('printer', 'Drukuj', () => printView(), {
-              title: 'Drukuj widok mapy (A4 poziomo, z nagłówkiem i podziałką); w oknie drukowania można zapisać PDF',
+            {@render big('printer', T('Drukuj'), () => printView(), {
+              title: T('Drukuj widok mapy (A4 poziomo, z nagłówkiem i podziałką); w oknie drukowania można zapisać PDF'),
             })}
-            {@render big('link', 'Odnośnik', () => copyViewLink(), {
-              title: 'Kopiuj odnośnik do tego widoku: położenie, podkład i nakładki (bez danych projektu)',
+            {@render big('link', T('Odnośnik'), () => copyViewLink(), {
+              title: T('Kopiuj odnośnik do tego widoku: położenie, podkład i nakładki (bez danych projektu)'),
             })}
           </div>
-          <span class="cap">Widok</span>
+          <span class="cap">{T('Widok')}</span>
         </div>
       {:else if tab === 'net'}
         <div class="group">
           <div class="btns">
-            {@render big('plus', 'Z katalogu', () => (catalog.tab = 'catalog'), {
-              title: 'Dodaj nakładkę z katalogu usług GUGiK i innych instytucji',
+            {@render big('plus', T('Z katalogu'), () => (catalog.tab = 'catalog'), {
+              title: T('Dodaj nakładkę z katalogu usług GUGiK i innych instytucji'),
             })}
-            {@render big('globe', 'Z adresu', () => (catalog.tab = 'url'), {
-              title: 'Dodaj usługę WMS, WMTS, WFS, OGC API Features albo kafle XYZ po adresie',
+            {@render big('globe', T('Z adresu'), () => (catalog.tab = 'url'), {
+              title: T('Dodaj usługę WMS, WMTS, WFS, OGC API Features albo kafle XYZ po adresie'),
             })}
           </div>
-          <span class="cap">Dodaj usługę</span>
+          <span class="cap">{T('Dodaj usługę')}</span>
         </div>
         <div class="group">
           <div class="btns">
             {@render big('search', 'EZiUDP', showEziudp, {
               on: ui.active?.kind === 'eziudp',
-              title: 'Usługi WMS i WFS powiatów i gmin z ewidencji zbiorów i usług danych przestrzennych',
+              title: T('Usługi WMS i WFS powiatów i gmin z ewidencji zbiorów i usług danych przestrzennych'),
             })}
-            {@render big('download', 'Pobierz dane', showDownload, {
+            {@render big('download', T('Pobierz dane'), showDownload, {
               on: ui.active?.kind === 'download',
-              title: 'Działki, budynki, transakcje RCN i granice z usług GUGiK do pliku GML',
+              title: T('Działki, budynki, transakcje RCN i granice z usług GUGiK do pliku GML'),
             })}
           </div>
           <span class="cap">GUGiK</span>
         </div>
         <div class="group">
           <div class="btns">
-            {@render big('pulse', netLog.errors ? `Debuger (${netLog.errors})` : 'Debuger', showNetLog, {
+            {@render big('pulse', netLog.errors ? T('Debuger ({0})', netLog.errors) : T('Debuger'), showNetLog, {
               on: ui.active?.kind === 'net',
-              title: 'Zapytania do usług: adresy, odpowiedzi, czasy i wyjaśnienie błędów',
+              title: T('Zapytania do usług: adresy, odpowiedzi, czasy i wyjaśnienie błędów'),
             })}
           </div>
-          <span class="cap">{nativeHttp ? 'Diagnostyka' : 'Diagnostyka (przeglądarka: CORS)'}</span>
+          <span class="cap">{nativeHttp ? T('Diagnostyka') : T('Diagnostyka (przeglądarka: CORS)')}</span>
         </div>
         <div class="group">
           <div class="btns">
             <label class="stack wide">
               <span>Portal</span>
               <select value={pin.portal} onchange={(e) => choosePortal(e.currentTarget.value)}>
-                {#each PORTALS as p (p.id)}<option value={p.id}>{p.name}{p.angle ? ' (kierunek)' : ''}</option>{/each}
+                {#each PORTALS as p (p.id)}<option value={p.id}>{p.name}{p.angle ? ` ${T('(kierunek)')}` : ''}</option>{/each}
               </select>
             </label>
-            {@render big('pin', 'Wskaż', togglePin, {
+            {@render big('pin', T('Wskaż'), togglePin, {
               on: pin.active,
-              title: 'Kliknij miejsce na mapie, żeby otworzyć je w portalu; przy StreetView przeciągnij w stronę patrzenia. Esc anuluje.',
+              title: T('Kliknij miejsce na mapie, żeby otworzyć je w portalu; przy StreetView przeciągnij w stronę patrzenia. Esc anuluje.'),
             })}
-            {@render big('copy', 'Kopiuj link', copyPinLink, {
+            {@render big('copy', T('Kopiuj link'), copyPinLink, {
               disabled: !pin.lastUrl,
-              title: 'Kopiuj adres ostatnio otwartego miejsca',
+              title: T('Kopiuj adres ostatnio otwartego miejsca'),
             })}
           </div>
-          <span class="cap">Pokaż w portalu</span>
+          <span class="cap">{T('Pokaż w portalu')}</span>
         </div>
       {/if}
     </div>
@@ -670,5 +674,10 @@
   }
   :global(.phone) .stack.wide {
     grid-column: 1 / -1;
+  }
+  .lang {
+    width: auto;
+    padding: 3px 6px;
+    font-size: 0.78rem;
   }
 </style>

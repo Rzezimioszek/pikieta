@@ -1,6 +1,7 @@
 // Plik projektu `.pikieta` (JSON), wersja 2: punkty, obliczenia i raport jak w wersji 1, a do tego cała mapa:
 // drzewo warstw z grupami, usługi z warunkami, podkład, rastry z dysku i położenie widoku.
 // Pliki w wersji 1 przechodzą przez `upgrade` i otwierają się bez strat; zapis jest zawsze w wersji 2.
+import { T } from './i18n'
 import { tick } from 'svelte'
 import { isTauri } from '@tauri-apps/api/core'
 import { ensureCrs } from './crs'
@@ -43,7 +44,7 @@ export async function saveProjectFile() {
   const used = new Set([ui.basemap, ...ui.layers.map((l) => l.id)])
   const lost = rasters.layers.filter((l) => !l.path)
   if (lost.length) {
-    notify(`Rastry wczytane w przeglądarce nie trafią do pliku projektu (${lost.map((l) => l.name).join(', ')}); po otwarciu wczytaj je osobno.`, 'error')
+    notify(T('Rastry wczytane w przeglądarce nie trafią do pliku projektu ({0}); po otwarciu wczytaj je osobno.', lost.map((l) => l.name).join(', ')), 'error')
   }
   const map: MapPart = {
     basemap: ui.basemap,
@@ -65,7 +66,7 @@ export async function saveProjectFile() {
   const name = await saveText(projectFile.name || 'projekt.pikieta', JSON.stringify(doc, null, 1), PROJECT)
   if (!name) return
   projectFile.name = name
-  notify(`Zapisano projekt ${name}.`)
+  notify(T('Zapisano projekt {0}.', name))
 }
 
 /** Wersja 1 nie miała części mapowej: podkład i usługi na mapie zostają takie, jakie są. */
@@ -106,7 +107,7 @@ async function applyMap(map: Partial<MapPart>, files: Map<string, string>) {
       layers.push({ id, visible: l.visible !== false, opacity: Number.isFinite(l.opacity) ? l.opacity : 1, ...(Array.isArray(l.where) ? { where: l.where } : {}) })
     }
   }
-  if (missing.length) notify(`Projekt używa usług, których ta wersja nie zna: ${missing.join(', ')}.`, 'error')
+  if (missing.length) notify(T('Projekt używa usług, których ta wersja nie zna: {0}.', missing.join(', ')), 'error')
   ui.layers = layers
   ui.pointsVisible = map.pointsVisible !== false
   const base = typeof map.basemap === 'string' ? (user.get(map.basemap) ?? map.basemap) : ''
@@ -115,7 +116,7 @@ async function applyMap(map: Partial<MapPart>, files: Map<string, string>) {
   for (const r of [...rasters.layers]) removeRaster(r)
   const grids = (Array.isArray(map.rasters) ? map.rasters : []).filter((r) => typeof r?.path === 'string')
   if (grids.length && !isTauri()) {
-    notify(`Rastry z dysku otworzy tylko wersja na komputer: ${grids.map((r) => r.name).join(', ')}.`, 'error')
+    notify(T('Rastry z dysku otworzy tylko wersja na komputer: {0}.', grids.map((r) => r.name).join(', ')), 'error')
   } else await loadRasters(grids)
 
   ui.tree = cleanTree(map.tree, (ref) => {
@@ -136,25 +137,25 @@ export async function openProjectFile(): Promise<Pt[] | null> {
   try {
     doc = JSON.parse(file.text)
   } catch {
-    notify(`${file.name} nie jest plikiem projektu (błędny JSON).`, 'error')
+    notify(T('{0} nie jest plikiem projektu (błędny JSON).', file.name), 'error')
     return null
   }
   if (doc?.format !== FORMAT || !Array.isArray(doc.points)) {
-    notify(`${file.name} nie jest plikiem projektu Pikiety.`, 'error')
+    notify(T('{0} nie jest plikiem projektu Pikiety.', file.name), 'error')
     return null
   }
   if ((doc.version ?? 0) > VERSION) {
-    notify(`${file.name} pochodzi z nowszej wersji Pikiety; część danych może się nie wczytać.`, 'error')
+    notify(T('{0} pochodzi z nowszej wersji Pikiety; część danych może się nie wczytać.', file.name), 'error')
   }
   doc = upgrade(doc)
   const busy = project.points.length + project.calcs.length + project.report.length + gml.layers.length + (doc.map ? rasters.layers.length : 0) > 0
-  if (busy && !confirm(`Otworzyć ${file.name}? Bieżący projekt zostanie zastąpiony.`)) return null
+  if (busy && !confirm(T('Otworzyć {0}? Bieżący projekt zostanie zastąpiony.', file.name))) return null
 
   const crs = typeof doc.crs === 'string' ? doc.crs : project.crs
   try {
     await ensureCrs(crs)
   } catch (e) {
-    notify(`Nie otwarto projektu ${file.name}. Układ ${crs}: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    notify(T('Nie otwarto projektu {0}. Układ {1}: {2}', file.name, crs, e instanceof Error ? e.message : String(e)), 'error')
     return null
   }
   project.crs = crs
@@ -168,8 +169,8 @@ export async function openProjectFile(): Promise<Pt[] | null> {
   projectFile.name = file.name
   if (doc.map) await applyMap(doc.map, files)
   notify(
-    `Otwarto projekt ${file.name}: ${project.points.length} pkt, ${project.calcs.length} obliczeń` +
-      (doc.gml?.length ? `, ${doc.gml.length} warstw.` : '.'),
+    T('Otwarto projekt {0}: {1} pkt, {2} obliczeń', file.name, project.points.length, project.calcs.length) +
+      (doc.gml?.length ? T(', {0} warstw.', doc.gml.length) : '.'),
   )
   const v = doc.map?.view
   if (v && Array.isArray(v.center) && v.center.length === 2 && [...v.center, v.resolution].every(Number.isFinite) && v.resolution > 0 && typeof v.crs === 'string') {

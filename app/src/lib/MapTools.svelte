@@ -1,6 +1,7 @@
 <script lang="ts">
   // Co robi kliknięcie na mapie: nic (samo przesuwanie), zaznaczanie albo informacje. Przeciąganie
   // zawsze przesuwa mapę. Na czas rysowania i wskazywania przyciski znikają: kliknięcie ma wtedy inne znaczenie.
+  import { T } from './i18n'
   import Icon from './Icon.svelte'
   import type { IconName } from './icons'
   import { mapBusy } from './modes.svelte'
@@ -9,21 +10,21 @@
   let { selected, onclear }: { selected: number; onclear: () => void } = $props()
 
   const TOOLS: { id: MapTool; label: string; icon: IconName; title: string }[] = [
-    { id: 'pan', label: 'Przesuń', icon: 'pan', title: 'Przesuwanie: kliknięcie niczego nie zaznacza ani nie otwiera' },
-    { id: 'select', label: 'Zaznacz', icon: 'cursor', title: 'Zaznaczanie punktów i obiektów bez otwierania atrybutów (kolejne: Ctrl+klik albo palcem)' },
-    { id: 'info', label: 'Atrybuty', icon: 'info', title: 'Atrybuty klikniętego obiektu' },
+    { id: 'pan', label: T('Przesuń'), icon: 'pan', title: T('Przesuwanie: kliknięcie niczego nie zaznacza ani nie otwiera') },
+    { id: 'select', label: T('Zaznacz'), icon: 'cursor', title: T('Zaznaczanie punktów i obiektów bez otwierania atrybutów (kolejne: Ctrl+klik albo palcem)') },
+    { id: 'info', label: T('Atrybuty'), icon: 'info', title: T('Atrybuty klikniętego obiektu') },
   ]
 </script>
 
 {#if !mapBusy()}
-  <div class="maptools" role="group" aria-label="Działanie kliknięcia na mapie">
+  <div class="maptools" role="group" aria-label={T('Działanie kliknięcia na mapie')}>
     {#each TOOLS as t (t.id)}
       <button aria-pressed={ui.mapTool === t.id} title={t.title} onclick={() => (ui.mapTool = t.id)}>
         <Icon name={t.icon} size={20} /><span>{t.label}</span>
       </button>
     {/each}
     {#if ui.mapTool === 'select' && selected}
-      <button class="clear" title="Czyści całe zaznaczenie" aria-label={`Wyczyść zaznaczenie (${selected})`} onclick={onclear}>
+      <button class="clear" title={T('Czyści całe zaznaczenie')} aria-label={T('Wyczyść zaznaczenie ({0})', selected)} onclick={onclear}>
         <Icon name="deselect" size={20} /><span>{selected}</span>
       </button>
     {/if}

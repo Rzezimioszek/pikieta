@@ -1,6 +1,7 @@
 // Wyszukiwarka nad mapą: działka (ULDK, po identyfikatorze albo „obręb numer”), jednostka (TERYT, ULDK),
 // adres albo miejscowość (UUG GUGiK). Wszystkie usługi wysyłają nagłówki CORS, więc działa też
 // w przeglądarce. Geometria wyników w EPSG:2180 jako WKT (wschód, północ).
+import { T } from './i18n'
 import { findUnit } from './gugik.svelte'
 import { request } from './net.svelte'
 
@@ -29,7 +30,7 @@ const withQuery = (base: string, params: Record<string, string>) => {
 
 /** Wiersze odpowiedzi ULDK po wierszu stanu (`0`, liczba wyników albo `-1 opis`). */
 async function uldkLines(params: Record<string, string>, signal?: AbortSignal): Promise<string[]> {
-  const res = await request(withQuery(ULDK, params), { kind: 'features', service: 'ULDK: wyszukiwanie', signal })
+  const res = await request(withQuery(ULDK, params), { kind: 'features', service: T('ULDK: wyszukiwanie'), signal })
   if (!res.ok) throw new Error(`ULDK: HTTP ${res.status}`)
   const lines = res.text.trim().split(/\r?\n/)
   if (lines[0].trim().startsWith('-1')) return []
@@ -54,7 +55,7 @@ async function parcelById(id: string, signal?: AbortSignal): Promise<SearchHit[]
   const lines = await uldkLines({ request: 'GetParcelById', id, result: 'geom_wkt,teryt,commune,region,parcel', srid: '2180' }, signal)
   return lines.map((l) => {
     const [wkt, teryt, commune, region, parcel] = l.split('|')
-    return { kind: 'działka', title: `Działka ${parcel || teryt}`, detail: `obręb ${region}, ${commune} · ${teryt}`, wkt, extent: wktExtent(wkt), id: parcel || teryt }
+    return { kind: 'działka', title: T('Działka {0}', parcel || teryt), detail: T('obręb {0}, {1} · {2}', region, commune, teryt), wkt, extent: wktExtent(wkt), id: parcel || teryt }
   })
 }
 
@@ -67,7 +68,7 @@ async function parcelsByName(q: string, signal?: AbortSignal): Promise<SearchHit
 
 /** Adresy i miejscowości z UUG (punkt w EPSG:2180). */
 async function addresses(q: string, signal?: AbortSignal): Promise<SearchHit[]> {
-  const res = await request(withQuery(UUG, { request: 'GetAddress', address: q }), { kind: 'features', service: 'UUG: geokodowanie', signal })
+  const res = await request(withQuery(UUG, { request: 'GetAddress', address: q }), { kind: 'features', service: T('UUG: geokodowanie'), signal })
   if (!res.ok) return []
   let doc: { type?: string; results?: Record<string, Record<string, string | null>> | null }
   try {
@@ -81,7 +82,7 @@ async function addresses(q: string, signal?: AbortSignal): Promise<SearchHit[]> 
     const city = doc.type === 'city'
     const street = [r.street, r.number].filter(Boolean).join(' ')
     const title = city ? String(r.city) : street || String(r.city)
-    const where = city ? [r.commune && `gm. ${r.commune}`, r.county && `pow. ${r.county}`, r.voivodeship].filter(Boolean).join(', ') : [r.code, r.city].filter(Boolean).join(' ')
+    const where = city ? [r.commune && T('gm. {0}', r.commune), r.county && T('pow. {0}', r.county), r.voivodeship].filter(Boolean).join(', ') : [r.code, r.city].filter(Boolean).join(' ')
     const d = city ? 1500 : 60
     return {
       kind: city ? 'miejscowość' : 'adres',

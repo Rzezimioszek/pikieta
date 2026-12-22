@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { T } from '../i18n'
   import DataTable from '../DataTable.svelte'
   import Icon from '../Icon.svelte'
   import type { TraverseData } from '../calcs'
@@ -32,7 +33,7 @@
     tone?: 'error' | 'muted' | 'ok'
   }
 
-  const KINDS = { connected: 'dwustronnie nawiązany', closed: 'zamknięty', open: 'wiszący' }
+  const KINDS = { connected: T('dwustronnie nawiązany'), closed: T('zamknięty'), open: T('wiszący') }
   const empty = (): Src => ({ id: '', angle: '', dist: '' })
   /** Grady na sekundy setne (cc). */
   const CC = 10000
@@ -55,23 +56,23 @@
 
   const problems = $derived.by(() => {
     const p: string[] = []
-    if (n < 2) return ['Wpisz wierzchołki ciągu: od punktu początkowego do końcowego.']
-    if (!back) p.push(data.back.trim() ? `Brak punktu nawiązania ${data.back.trim()}.` : 'Podaj punkt nawiązania na początku.')
-    if (!start) p.push(`Punkt początkowy ${rows[0].id.trim() || '(pusty)'} musi być w projekcie.`)
+    if (n < 2) return [T('Wpisz wierzchołki ciągu: od punktu początkowego do końcowego.')]
+    if (!back) p.push(data.back.trim() ? T('Brak punktu nawiązania {0}.', data.back.trim()) : T('Podaj punkt nawiązania na początku.'))
+    if (!start) p.push(T('Punkt początkowy {0} musi być w projekcie.', rows[0].id.trim() || '(pusty)'))
     if (kind === 'connected') {
-      if (!end) p.push(`Punkt końcowy ${rows[n - 1].id.trim() || '(pusty)'} musi być w projekcie.`)
-      if (!forward) p.push(data.forward.trim() ? `Brak punktu nawiązania ${data.forward.trim()}.` : 'Podaj punkt nawiązania na końcu.')
+      if (!end) p.push(T('Punkt końcowy {0} musi być w projekcie.', rows[n - 1].id.trim() || '(pusty)'))
+      if (!forward) p.push(data.forward.trim() ? T('Brak punktu nawiązania {0}.', data.forward.trim()) : T('Podaj punkt nawiązania na końcu.'))
     }
     if (kind === 'closed' && rows[n - 1].id.trim() !== rows[0].id.trim())
-      p.push('Ciąg zamknięty kończy się na punkcie początkowym: powtórz jego numer w ostatnim wierszu.')
+      p.push(T('Ciąg zamknięty kończy się na punkcie początkowym: powtórz jego numer w ostatnim wierszu.'))
     for (let i = 0; i < n; i++) {
       const r = rows[i]
       if (i < angleRows && num(r.angle) === null) {
-        p.push(`Brak lub błędny kąt w wierszu ${i + 1}.`)
+        p.push(T('Brak lub błędny kąt w wierszu {0}.', i + 1))
         break
       }
       if (i < n - 1 && !(num(r.dist)! > 0)) {
-        p.push(`Brak lub błędna długość w wierszu ${i + 1}.`)
+        p.push(T('Brak lub błędna długość w wierszu {0}.', i + 1))
         break
       }
     }
@@ -109,7 +110,7 @@
       const leg = result && i < n - 1 ? { az: result.azimuths[i], dist: (outcome as { dists: number[] }).dists[i] } : {}
       const v = result && i < angleRows ? result.angleCorrections[i] * CC : undefined
       const base = { src, id, p, v, ...leg }
-      if (!isNew(i)) return { ...base, status: findPoint(src.id) ? 'punkt znany' : '', tone: 'muted' }
+      if (!isNew(i)) return { ...base, status: findPoint(src.id) ? T('punkt znany') : '', tone: 'muted' }
       return p ? { ...base, ...pointState(id, p) } : { ...base, status: '' }
     }),
   )
@@ -148,20 +149,20 @@
   const columns: Column<Item>[] = [
     {
       key: 'id',
-      label: 'Punkt',
+      label: T('Punkt'),
       width: 96,
       edit: 'point',
       value: (i) => i.src.id,
       set: edit('id'),
       placeholder: (i) => (isBlank(i.src) ? '' : i.id),
     },
-    { key: 'angle', label: 'Kąt [g]', width: 100, align: 'right', edit: 'number', value: (i) => i.src.angle, set: edit('angle') },
-    { key: 'dist', label: 'Bok [m]', width: 96, align: 'right', edit: 'number', value: (i) => i.src.dist, set: edit('dist') },
-    { key: 'v', label: 'Popr. [cc]', width: 88, align: 'right', value: (i) => opt(i.v, (v) => fmt(v, 1)) },
-    { key: 'az', label: 'Azymut [g]', width: 100, align: 'right', value: (i) => opt(i.az, fa) },
+    { key: 'angle', label: T('Kąt [g]'), width: 100, align: 'right', edit: 'number', value: (i) => i.src.angle, set: edit('angle') },
+    { key: 'dist', label: T('Bok [m]'), width: 96, align: 'right', edit: 'number', value: (i) => i.src.dist, set: edit('dist') },
+    { key: 'v', label: T('Popr. [cc]'), width: 88, align: 'right', value: (i) => opt(i.v, (v) => fmt(v, 1)) },
+    { key: 'az', label: T('Azymut [g]'), width: 100, align: 'right', value: (i) => opt(i.az, fa) },
     { key: 'x', label: 'X', width: 116, align: 'right', value: (i) => opt(i.p?.x, fc) },
     { key: 'y', label: 'Y', width: 116, align: 'right', value: (i) => opt(i.p?.y, fc) },
-    { key: 'status', label: 'Stan', width: 110, value: (i) => i.status, tone: (i) => i.tone },
+    { key: 'status', label: T('Stan'), width: 110, value: (i) => i.status, tone: (i) => i.tone },
   ]
 
   function add() {
@@ -169,7 +170,7 @@
     addNewPoints(fresh.map((i) => ({ id: i.id, ...i.p!, h: null, code: '' })))
   }
 
-  const judge = (ok: boolean | null) => (ok === null ? '' : ok ? ' (w granicy)' : ' (przekroczona)')
+  const judge = (ok: boolean | null) => (ok === null ? '' : ok ? ' ' + T('(w granicy)') : ' (przekroczona)')
 
   function save() {
     const r = result!
@@ -179,15 +180,15 @@
     addReport({
       title: `${title} (${crsLabel})`,
       params: [
-        ['Rodzaj', KINDS[kind]],
-        ['Kąty', data.angles === 'left' ? 'lewe' : 'prawe'],
-        ...known('Nawiązanie początkowe', back),
-        ...known('Punkt początkowy', start),
-        ...(kind === 'connected' ? [...known('Punkt końcowy', end), ...known('Nawiązanie końcowe', forward)] : []),
-        ['Redukcja odwzorowawcza długości', data.reduce === 'yes' ? 'tak' : 'nie'],
+        [T('Rodzaj'), KINDS[kind]],
+        [T('Kąty'), data.angles === 'left' ? 'lewe' : 'prawe'],
+        ...known(T('Nawiązanie początkowe'), back),
+        ...known(T('Punkt początkowy'), start),
+        ...(kind === 'connected' ? [...known(T('Punkt końcowy'), end), ...known(T('Nawiązanie końcowe'), forward)] : []),
+        [T('Redukcja odwzorowawcza długości'), data.reduce === 'yes' ? T('tak') : T('nie')],
       ],
       table: reportTable(
-        ['Punkt', 'Kąt [g]', 'v [cc]', 'Azymut [g]', 'Bok [m]', 'Δx [m]', 'Δy [m]', 'vΔx [m]', 'vΔy [m]', 'X', 'Y'],
+        [T('Punkt'), T('Kąt [g]'), 'v [cc]', T('Azymut [g]'), T('Bok [m]'), 'Δx [m]', 'Δy [m]', 'vΔx [m]', 'vΔy [m]', 'X', 'Y'],
         rows.map((row, i) => {
           const leg = i < n - 1
           const [a, b] = [at(i), at(i + 1)]
@@ -209,21 +210,21 @@
       results: [
         ...(fAlpha !== null
           ? [
-              ['Odchyłka kątowa fα', `${fcc(fAlpha)} cc${fAlphaMax !== null ? `, dopuszczalna ${fmt(fAlphaMax, 0)} cc` : ''}${judge(angleOk)}`] as [string, string],
+              [T('Odchyłka kątowa fα'), `${fcc(fAlpha)} cc${fAlphaMax !== null ? T(', dopuszczalna {0} cc', fmt(fAlphaMax, 0)) : ''}${judge(angleOk)}`] as [string, string],
             ]
           : []),
         ...(r.fx !== null && r.fy !== null
           ? [
-              ['Odchyłki fx, fy', `${fl(r.fx)} m, ${fl(r.fy)} m`] as [string, string],
-              ['Odchyłka liniowa fL', `${fl(fL!)} m`] as [string, string],
-              ['Odchyłka względna', `1 : ${Math.round(rel!)}${relLimit ? `, dopuszczalna 1 : ${relLimit}` : ''}${judge(linearOk)}`] as [string, string],
+              [T('Odchyłki fx, fy'), `${fl(r.fx)} m, ${fl(r.fy)} m`] as [string, string],
+              [T('Odchyłka liniowa fL'), `${fl(fL!)} m`] as [string, string],
+              [T('Odchyłka względna'), `1 : ${Math.round(rel!)}${relLimit ? T(', dopuszczalna 1 : {0}', relLimit) : ''}${judge(linearOk)}`] as [string, string],
             ]
           : []),
-        ['Długość ciągu', `${fl(r.length)} m`],
+        [T('Długość ciągu'), `${fl(r.length)} m`],
       ],
       notes: [
-        kind === 'open' ? 'Ciąg wiszący: brak kontroli, wyniki bez wyrównania.' : 'Wyrównanie przybliżone: poprawki kątów po równo, przyrostów proporcjonalnie do długości boków.',
-        ...(fAlphaMax !== null ? [`Odchyłka kątowa dopuszczalna 2·mα·√n, mα = ${data.mAngle.trim()} cc, n = ${nAngles}.`] : []),
+        kind === 'open' ? T('Ciąg wiszący: brak kontroli, wyniki bez wyrównania.') : T('Wyrównanie przybliżone: poprawki kątów po równo, przyrostów proporcjonalnie do długości boków.'),
+        ...(fAlphaMax !== null ? [T('Odchyłka kątowa dopuszczalna 2·mα·√n, mα = {0} cc, n = {1}.', data.mAngle.trim(), nAngles)] : []),
       ],
     })
   }
@@ -232,37 +233,35 @@
 <div class="calc">
   <div class="fields">
     <label class="field">
-      Rodzaj ciągu
+      {T('Rodzaj ciągu')}
       <select bind:value={data.kind}>
         {#each Object.entries(KINDS) as [k, label] (k)}<option value={k}>{label}</option>{/each}
       </select>
     </label>
     <label class="field">
-      Kąty
+      {T('Kąty')}
       <select bind:value={data.angles}>
-        <option value="left">lewe</option>
-        <option value="right">prawe</option>
+        <option value="left">{T('lewe')}</option>
+        <option value="right">{T('prawe')}</option>
       </select>
     </label>
-    <PointField label="Nawiązanie na początku" bind:value={data.back} />
-    {#if kind === 'connected'}<PointField label="Nawiązanie na końcu" bind:value={data.forward} />{/if}
+    <PointField label={T('Nawiązanie na początku')} bind:value={data.back} />
+    {#if kind === 'connected'}<PointField label={T('Nawiązanie na końcu')} bind:value={data.forward} />{/if}
     <label class="field">
-      Redukcja odwzorowawcza
+      {T('Redukcja odwzorowawcza')}
       <select bind:value={data.reduce}>
-        <option value="no">nie</option>
-        <option value="yes">tak</option>
+        <option value="no">{T('nie')}</option>
+        <option value="yes">{T('tak')}</option>
       </select>
     </label>
-    <label class="field">mα do fα dop. [cc]<input inputmode="decimal" placeholder="bez sprawdzania" bind:value={data.mAngle} /></label>
-    <label class="field">fL dop. względna 1 :<input inputmode="decimal" placeholder="bez sprawdzania" bind:value={data.relLimit} /></label>
+    <label class="field">{T('mα do fα dop. [cc]')}<input inputmode="decimal" placeholder={T('bez sprawdzania')} bind:value={data.mAngle} /></label>
+    <label class="field">{T('fL dop. względna 1 :')}<input inputmode="decimal" placeholder={T('bez sprawdzania')} bind:value={data.relLimit} /></label>
   </div>
 
   <p class="hint">
-    Wiersze od punktu początkowego: kąt na punkcie (pierwszy od nawiązania) i bok do następnego.
-    {#if kind === 'connected'}Ostatni wiersz to znany punkt końcowy z kątem na nawiązanie końcowe.{:else if kind === 'closed'}Ostatni
-      wiersz powtarza punkt początkowy z kątem zamykającym (od ostatniego punktu do pierwszego nowego).{:else}Ostatni wiersz to ostatni
-      nowy punkt, bez kąta.{/if}
-    Puste numery dostaną kolejne wolne.
+    {T('Wiersze od punktu początkowego: kąt na punkcie (pierwszy od nawiązania) i bok do następnego.')}
+    {#if kind === 'connected'}{T('Ostatni wiersz to znany punkt końcowy z kątem na nawiązanie końcowe.')}{:else if kind === 'closed'}{T('Ostatni wiersz powtarza punkt początkowy z kątem zamykającym (od ostatniego punktu do pierwszego nowego).')}{:else}{T('Ostatni wiersz to ostatni nowy punkt, bez kąta.')}{/if}
+    {T('Puste numery dostaną kolejne wolne.')}
   </p>
 
   <DataTable
@@ -290,25 +289,25 @@
   {#if result}
     <dl class="card result">
       {#if fAlpha !== null}
-        <dt>Odchyłka kątowa fα</dt>
+        <dt>{T('Odchyłka kątowa fα')}</dt>
         <dd class:bad={angleOk === false}>{fcc(fAlpha)} cc{fAlphaMax !== null ? ` / ${fmt(fAlphaMax, 0)}` : ''}</dd>
       {/if}
       {#if result.fx !== null && result.fy !== null}
-        <dt>Odchyłki fx, fy</dt><dd>{fl(result.fx)} / {fl(result.fy)} m</dd>
-        <dt>Odchyłka liniowa fL</dt><dd>{fl(fL!)} m</dd>
-        <dt>Odchyłka względna</dt>
+        <dt>{T('Odchyłki fx, fy')}</dt><dd>{fl(result.fx)} / {fl(result.fy)} m</dd>
+        <dt>{T('Odchyłka liniowa fL')}</dt><dd>{fl(fL!)} m</dd>
+        <dt>{T('Odchyłka względna')}</dt>
         <dd class:bad={linearOk === false}>1 : {Math.round(rel!)}{relLimit ? ` / 1 : ${relLimit}` : ''}</dd>
       {:else}
-        <dt>Kontrola</dt><dd class="muted">brak (ciąg wiszący)</dd>
+        <dt>{T('Kontrola')}</dt><dd class="muted">{T('brak (ciąg wiszący)')}</dd>
       {/if}
-      <dt>Długość ciągu</dt><dd>{fl(result.length)} m</dd>
+      <dt>{T('Długość ciągu')}</dt><dd>{fl(result.length)} m</dd>
     </dl>
   {/if}
 
   <div class="actions">
-    <span class="hint">Nowe punkty: {fresh.length}</span>
-    <button disabled={fresh.length === 0} onclick={add}><Icon name="pointAdd" /> Dodaj do projektu</button>
-    <button class="primary" disabled={!result} onclick={save}><Icon name="save" /> Zapisz w raporcie</button>
+    <span class="hint">{T('Nowe punkty: {0}', fresh.length)}</span>
+    <button disabled={fresh.length === 0} onclick={add}><Icon name="pointAdd" /> {T('Dodaj do projektu')}</button>
+    <button class="primary" disabled={!result} onclick={save}><Icon name="save" /> {T('Zapisz w raporcie')}</button>
   </div>
 </div>
 

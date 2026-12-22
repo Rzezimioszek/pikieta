@@ -1,3 +1,4 @@
+import { T } from './i18n'
 // Arkusze kalkulacyjne (Excel .xlsx, OpenDocument .ods) jako tekst wykazu: pierwszy niepusty arkusz,
 // kolumny rozdzielone tabulatorem, liczby z pełną dokładnością. Oba formaty to archiwa ZIP z XML;
 // rozpakowuje je przeglądarka (DecompressionStream), więc moduł WASM nie rośnie. Stary format .xls
@@ -24,7 +25,7 @@ export async function unzipBytes(data: Uint8Array, wanted: (name: string) => boo
       break
     }
   }
-  if (eocd < 0) throw new Error('Plik nie jest archiwum ZIP.')
+  if (eocd < 0) throw new Error(T('Plik nie jest archiwum ZIP.'))
   const count = view.getUint16(eocd + 10, true)
   let at = view.getUint32(eocd + 16, true)
   const out = new Map<string, Uint8Array>()
@@ -46,7 +47,7 @@ export async function unzipBytes(data: Uint8Array, wanted: (name: string) => boo
     else if (method === 8) {
       const stream = new Blob([raw as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
       out.set(name, new Uint8Array(await new Response(stream).arrayBuffer()))
-    } else throw new Error(`Nieobsługiwana kompresja w archiwum (metoda ${method}).`)
+    } else throw new Error(T('Nieobsługiwana kompresja w archiwum (metoda {0}).', method))
   }
   return out
 }
@@ -69,7 +70,7 @@ function colOf(ref: string): number {
 async function xlsx(data: Uint8Array): Promise<{ rows: string[][]; sheet: string }> {
   const files = await unzip(data, (n) => n === 'xl/workbook.xml' || n === 'xl/_rels/workbook.xml.rels' || n === 'xl/sharedStrings.xml' || n.startsWith('xl/worksheets/'))
   const book = files.get('xl/workbook.xml')
-  if (!book) throw new Error('To nie jest skoroszyt Excel (brak xl/workbook.xml).')
+  if (!book) throw new Error(T('To nie jest skoroszyt Excel (brak xl/workbook.xml).'))
   const rels = new Map(
     byTag(xml(files.get('xl/_rels/workbook.xml.rels') ?? '<r/>'), 'Relationship').map((r) => [r.getAttribute('Id'), r.getAttribute('Target') ?? '']),
   )
@@ -97,12 +98,12 @@ async function xlsx(data: Uint8Array): Promise<{ rows: string[][]; sheet: string
     }
     if (rows.some((r) => r.some(Boolean))) return { rows, sheet: sh.getAttribute('name') ?? '' }
   }
-  throw new Error('Skoroszyt jest pusty.')
+  throw new Error(T('Skoroszyt jest pusty.'))
 }
 
 async function ods(data: Uint8Array): Promise<{ rows: string[][]; sheet: string }> {
   const content = (await unzip(data, (n) => n === 'content.xml')).get('content.xml')
-  if (!content) throw new Error('To nie jest arkusz OpenDocument (brak content.xml).')
+  if (!content) throw new Error(T('To nie jest arkusz OpenDocument (brak content.xml).'))
   const TABLE = 'urn:oasis:names:tc:opendocument:xmlns:table:1.0'
   const OFFICE = 'urn:oasis:names:tc:opendocument:xmlns:office:1.0'
   for (const table of byTag(xml(content), 'table')) {
@@ -122,7 +123,7 @@ async function ods(data: Uint8Array): Promise<{ rows: string[][]; sheet: string 
     }
     if (rows.length) return { rows, sheet: table.getAttributeNS(TABLE, 'name') ?? '' }
   }
-  throw new Error('Arkusz jest pusty.')
+  throw new Error(T('Arkusz jest pusty.'))
 }
 
 /** Czy nazwa pliku wskazuje arkusz kalkulacyjny. */
@@ -130,7 +131,7 @@ export const isSheet = (name: string) => /\.(xlsx|xlsm|ods|xls|xlsb)$/i.test(nam
 
 /** Pierwszy niepusty arkusz jako tekst wykazu (tabulatory) i nazwa arkusza. */
 export async function sheetToText(name: string, data: Uint8Array): Promise<{ text: string; sheet: string }> {
-  if (/\.(xls|xlsb)$/i.test(name)) throw new Error('Stary format Excela (.xls, .xlsb) nie jest obsługiwany; zapisz arkusz jako .xlsx.')
+  if (/\.(xls|xlsb)$/i.test(name)) throw new Error(T('Stary format Excela (.xls, .xlsb) nie jest obsługiwany; zapisz arkusz jako .xlsx.'))
   const { rows, sheet } = /\.ods$/i.test(name) ? await ods(data) : await xlsx(data)
   const text = rows
     .filter((r) => r.some(Boolean))

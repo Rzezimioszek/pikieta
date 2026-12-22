@@ -2,6 +2,7 @@
   // Zmiana układu projektu z punktami: dwie różne operacje, które łatwo pomylić. Przeliczenie
   // zmienia liczby, a punkty zostają w tym samym miejscu w terenie; zmiana bez przeliczania
   // zostawia liczby, a punkty „przeskakują” (to naprawia punkty wczytane w złym układzie).
+  import { LOCALE, T } from './i18n'
   import { toGeodetic } from './core'
   import { crsLabel as label, epsgOf, geoNow, isPolish } from './crs'
   import { inPoland } from './importCheck'
@@ -43,57 +44,53 @@
     if (!target || fit || !p) return ''
     try {
       const q = JSON.parse(geoNow()!.crs_quality(epsgOf(project.crs), epsgOf(target), p.y, p.x)) as { accuracy: number | null; approximate: boolean }
-      if (q.approximate) return 'Baza EPSG nie zna przeliczenia między układami odniesienia tych układów. Przyjęto, że się pokrywają: błąd może sięgać metrów.'
-      if (q.accuracy) return `Dokładność przeliczenia według bazy EPSG: ok. ${q.accuracy.toLocaleString('pl-PL')} m.`
+      if (q.approximate) return T('Baza EPSG nie zna przeliczenia między układami odniesienia tych układów. Przyjęto, że się pokrywają: błąd może sięgać metrów.')
+      if (q.accuracy) return T('Dokładność przeliczenia według bazy EPSG: ok. {0} m.', q.accuracy.toLocaleString(LOCALE))
       return ''
     } catch {
-      return 'Pierwszego punktu projektu nie da się przeliczyć do tego układu.'
+      return T('Pierwszego punktu projektu nie da się przeliczyć do tego układu.')
     }
   })
   /** „jest 1 punkt”, „są 3 punkty”, „jest 5 punktów”, „są 22 punkty”. */
   function count(k: number) {
-    if (k === 1) return 'jest 1 punkt'
+    if (k === 1) return T('jest 1 punkt')
     const few = k % 10 >= 2 && k % 10 <= 4 && (k % 100 < 12 || k % 100 > 14)
-    return few ? `są ${k} punkty` : `jest ${k} punktów`
+    return few ? T('są {0} punkty', k) : T('jest {0} punktów', k)
   }
 </script>
 
 <dialog bind:this={dialog} class="crs surface" aria-labelledby="crs-title" onclose={() => target && oncancel()}>
   {#if target}
-    <h2 id="crs-title">Zmiana układu współrzędnych</h2>
+    <h2 id="crs-title">{T('Zmiana układu współrzędnych')}</h2>
     <p>
-      Z <strong>{label(project.crs)}</strong> na <strong>{label(target)}</strong>. W projekcie {count(n)}.
-      Co zrobić z ich współrzędnymi?
+      Z <strong>{label(project.crs)}</strong> {T('na')} <strong>{label(target)}</strong>{T('. W projekcie {0}. Co zrobić z ich współrzędnymi?', count(n))}
     </p>
 
     {#if quality}
       <p class="warn" role="status">{quality}</p>
     {:else if fit && relabelLikely}
       <p class="warn" role="status">
-        W obecnym układzie punkty leżą poza Polską ({fit.now} z {fit.n}), a w układzie {label(target)} w Polsce
-        ({fit.relabel} z {fit.n}). Wygląda na to, że zostały wczytane w złym układzie: wybierz „Zmień układ bez
-        przeliczania”.
+        {T('W obecnym układzie punkty leżą poza Polską ({0} z {1}), a w układzie {2} w Polsce ({3} z {4}). Wygląda na to, że zostały wczytane w złym układzie: wybierz „Zmień układ bez przeliczania”.', fit.now, fit.n, label(target), fit.relabel, fit.n)}
       </p>
     {:else if fit && fit.now === fit.n}
-      <p class="ok">Punkty leżą w Polsce w obecnym układzie, więc zwykle trzeba je przeliczyć.</p>
+      <p class="ok">{T('Punkty leżą w Polsce w obecnym układzie, więc zwykle trzeba je przeliczyć.')}</p>
     {/if}
 
     <div class="choices">
       <button class:primary={!relabelLikely} onclick={() => onchoose(true)}>
-        <strong>Przelicz punkty do nowego układu</strong>
-        <small>Współrzędne się zmienią, a punkty zostaną w tym samym miejscu w terenie.</small>
+        <strong>{T('Przelicz punkty do nowego układu')}</strong>
+        <small>{T('Współrzędne się zmienią, a punkty zostaną w tym samym miejscu w terenie.')}</small>
       </button>
       <button class:primary={relabelLikely} onclick={() => onchoose(false)}>
-        <strong>Zmień układ bez przeliczania</strong>
-        <small>Liczby zostaną bez zmian, a punkty przesuną się na mapie. Dla punktów wczytanych w złym układzie.</small>
+        <strong>{T('Zmień układ bez przeliczania')}</strong>
+        <small>{T('Liczby zostaną bez zmian, a punkty przesuną się na mapie. Dla punktów wczytanych w złym układzie.')}</small>
       </button>
     </div>
 
     <p class="hint">
-      Warstwy GML mają własny układ i zawsze są rysowane na swoim miejscu. Współrzędne wpisane ręcznie w oknach
-      obliczeń i raport się nie zmieniają.
+      {T('Warstwy GML mają własny układ i zawsze są rysowane na swoim miejscu. Współrzędne wpisane ręcznie w oknach obliczeń i raport się nie zmieniają.')}
     </p>
-    <footer><button onclick={oncancel}>Anuluj</button></footer>
+    <footer><button onclick={oncancel}>{T('Anuluj')}</button></footer>
   {/if}
 </dialog>
 

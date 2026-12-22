@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { T } from '../i18n'
   import DataTable from '../DataTable.svelte'
   import Icon from '../Icon.svelte'
   import type { AreaData } from '../calcs'
@@ -39,7 +40,7 @@
     return data.rows.map((src): Item => {
       if (isBlank(src)) return { src, status: '' }
       const p = findPoint(src.id)
-      if (!p) return { src, status: 'brak punktu', tone: 'error' }
+      if (!p) return { src, status: T('brak punktu'), tone: 'error' }
       return { src, p, side: vertices.length >= 2 ? sides[k++] : undefined, status: '' }
     })
   })
@@ -47,14 +48,14 @@
   const area = $derived(vertices.length >= 3 && !missing ? polygonArea(epsg, vertices) : null)
   const perimeter = $derived(sides.reduce((s, d) => s + d, 0))
   const crossed = $derived(selfIntersects(vertices))
-  const CROSSED = 'Boki wieloboku się przecinają: pole jest błędne, sprawdź kolejność wierzchołków.'
+  const CROSSED = T('Boki wieloboku się przecinają: pole jest błędne, sprawdź kolejność wierzchołków.')
 
   $effect(() => onsketch({ paths: [vertices], closed: true }))
 
   const columns: Column<Item>[] = [
     {
       key: 'id',
-      label: 'Wierzchołek',
+      label: T('Wierzchołek'),
       width: 104,
       edit: 'point',
       value: (i) => i.src.id,
@@ -65,8 +66,8 @@
     },
     { key: 'x', label: 'X', width: 116, align: 'right', value: (i) => (i.p ? fc(i.p.x) : '') },
     { key: 'y', label: 'Y', width: 116, align: 'right', value: (i) => (i.p ? fc(i.p.y) : '') },
-    { key: 'side', label: 'Bok do następnego [m]', width: 160, align: 'right', value: (i) => (i.side === undefined ? '' : fl(i.side)) },
-    { key: 'status', label: 'Uwagi', width: 110, value: (i) => i.status, tone: (i) => i.tone },
+    { key: 'side', label: T('Bok do następnego [m]'), width: 160, align: 'right', value: (i) => (i.side === undefined ? '' : fl(i.side)) },
+    { key: 'status', label: T('Uwagi'), width: 110, value: (i) => i.status, tone: (i) => i.tone },
   ]
 
   function fromSelection() {
@@ -78,13 +79,13 @@
     addReport({
       title: `${title} (${crsLabel})`,
       table: reportTable(
-        ['Wierzchołek', 'X', 'Y', 'Bok do następnego [m]'],
+        [T('Wierzchołek'), 'X', 'Y', T('Bok do następnego [m]')],
         vertices.map((p, i) => [p.id, fc(p.x), fc(p.y), fl(sides[i])]),
       ),
       results: [
-        ['Pole ze współrzędnych', `${fm2(area!.grid)} m² (${fha(area!.grid)} ha)`],
-        ['Pole na elipsoidzie', `${fm2(area!.ellipsoidal)} m²`],
-        ['Obwód', `${fl(perimeter)} m`],
+        [T('Pole ze współrzędnych'), `${fm2(area!.grid)} m² (${fha(area!.grid)} ha)`],
+        [T('Pole na elipsoidzie'), `${fm2(area!.ellipsoidal)} m²`],
+        [T('Obwód'), `${fl(perimeter)} m`],
       ],
       notes: crossed ? [CROSSED] : [],
     })
@@ -93,9 +94,9 @@
 
 <div class="calc">
   <div class="actions start">
-    <p class="hint">Wierzchołki po kolei, wielobok zamyka się sam. Zaznaczone punkty wstawią się w kolejności z tabeli.</p>
+    <p class="hint">{T('Wierzchołki po kolei, wielobok zamyka się sam. Zaznaczone punkty wstawią się w kolejności z tabeli.')}</p>
     <button class="small" disabled={selection.size < 3} onclick={fromSelection}>
-      <Icon name="selectAll" size={16} /> Wstaw zaznaczone ({selection.size})
+      <Icon name="selectAll" size={16} /> {T('Wstaw zaznaczone ({0})', selection.size)}
     </button>
   </div>
 
@@ -118,17 +119,17 @@
   {#if area && crossed}<p class="error" role="alert">{CROSSED}</p>{/if}
   {#if area}
     <dl class="card result">
-      <dt>Pole ze współrzędnych</dt><dd>{fm2(area.grid)} m²</dd>
-      <dt>Pole w hektarach</dt><dd>{fha(area.grid)} ha</dd>
-      <dt>Pole na elipsoidzie</dt><dd>{fm2(area.ellipsoidal)} m²</dd>
-      <dt>Obwód</dt><dd>{fl(perimeter)} m</dd>
-      <dt>Wierzchołki</dt><dd>{vertices.length}</dd>
+      <dt>{T('Pole ze współrzędnych')}</dt><dd>{fm2(area.grid)} m²</dd>
+      <dt>{T('Pole w hektarach')}</dt><dd>{fha(area.grid)} ha</dd>
+      <dt>{T('Pole na elipsoidzie')}</dt><dd>{fm2(area.ellipsoidal)} m²</dd>
+      <dt>{T('Obwód')}</dt><dd>{fl(perimeter)} m</dd>
+      <dt>{T('Wierzchołki')}</dt><dd>{vertices.length}</dd>
     </dl>
   {:else}
-    <p class="hint">{missing ? 'Popraw wierzchołki oznaczone jako brakujące.' : 'Podaj co najmniej trzy wierzchołki.'}</p>
+    <p class="hint">{missing ? T('Popraw wierzchołki oznaczone jako brakujące.') : T('Podaj co najmniej trzy wierzchołki.')}</p>
   {/if}
 
   <div class="actions">
-    <button class="primary" disabled={!area} onclick={save}><Icon name="save" /> Zapisz w raporcie</button>
+    <button class="primary" disabled={!area} onclick={save}><Icon name="save" /> {T('Zapisz w raporcie')}</button>
   </div>
 </div>

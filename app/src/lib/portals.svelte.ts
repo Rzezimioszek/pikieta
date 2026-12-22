@@ -1,5 +1,6 @@
 // „Pokaż w portalu” (jak wtyczka QGIS Power Pin): wskazane miejsce otwiera się w Geoportalu,
 // Google Maps, StreetView i innych serwisach. Szablony adresów jak w `portals.json` wtyczki.
+import { T } from './i18n'
 import { transform, transformExtent } from 'ol/proj'
 
 export interface Portal {
@@ -18,13 +19,13 @@ export interface Portal {
 }
 
 export const PORTALS: Portal[] = [
-  { id: 'geoportal', name: 'Geoportal krajowy', crs: 'EPSG:2180', url: 'https://mapy.geoportal.gov.pl/?bbox={xmin},{ymin},{xmax},{ymax}&variant=KATASTER' },
-  { id: 'geoportalgik', name: 'Geoportal: geodezja i kartografia', crs: 'EPSG:4326', url: 'https://mapy.geoportal.gov.pl/imapnext/imap/index.html?moduleId=modulGiK&mapview={y},{x},{scale}s' },
+  { id: 'geoportal', name: T('Geoportal krajowy'), crs: 'EPSG:2180', url: 'https://mapy.geoportal.gov.pl/?bbox={xmin},{ymin},{xmax},{ymax}&variant=KATASTER' },
+  { id: 'geoportalgik', name: T('Geoportal: geodezja i kartografia'), crs: 'EPSG:4326', url: 'https://mapy.geoportal.gov.pl/imapnext/imap/index.html?moduleId=modulGiK&mapview={y},{x},{scale}s' },
   { id: 'geoportal2', name: 'Geoportal2', crs: 'EPSG:2180', url: 'https://polska.geoportal2.pl/map/www/mapa.php?CFGF=wms&mylayers=%20OSM%20wmts1:ORTOFOTOMAPA@EPSG:2180%20g1:dzialki%20g1:numery_dzialek%20g1:budynki&bbox={xmin},{ymin},{xmax},{ymax}&markery=0,{x},{y}' },
   { id: 'c-geo', name: 'C-Geoportal', crs: 'EPSG:2180', url: 'https://www.c-geoportal.pl/map?extent={xmin},{ymin},{xmax},{ymax}' },
   { id: 'emapa', name: 'e-mapa', crs: 'EPSG:2180', url: 'https://polska.e-mapa.net?x={x}&y={y}&zoom={zoom}' },
   { id: 'g360', name: 'Geoportal360', crs: 'EPSG:4326', url: 'https://geoportal360.pl/map/#l:{y},{x},{zoom}' },
-  { id: 'geologia', name: 'Mapa geologiczna PIG', crs: 'EPSG:2180', url: 'https://geologia.pgi.gov.pl/wpkg_kartogeo/?center={x},{y},2180&level={zoom}' },
+  { id: 'geologia', name: T('Mapa geologiczna PIG'), crs: 'EPSG:2180', url: 'https://geologia.pgi.gov.pl/wpkg_kartogeo/?center={x},{y},2180&level={zoom}' },
   { id: 'internet.gov', name: 'Internet.gov.pl', crs: 'EPSG:3857', url: 'https://internet.gov.pl/map/?center={x};{y}&zoom={zoom}' },
   { id: 'google', name: 'Google Maps', crs: 'EPSG:4326', url: 'https://www.google.pl/maps/place/{y},{x}/@{y},{x},{zoom}z' },
   { id: 'streetview', name: 'Google StreetView', crs: 'EPSG:4326', angle: true, url: 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint={y},{x}&heading={angle}&pitch=10&fov=250' },

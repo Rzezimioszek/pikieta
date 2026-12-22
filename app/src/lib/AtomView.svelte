@@ -1,5 +1,6 @@
 <script lang="ts">
   // Kanał ATOM (usługa pobierania INSPIRE): zbiory danych i pliki; GML wczytywany jako warstwa.
+  import { T } from './i18n'
   import { addLayer } from './gml.svelte'
   import { catalog } from './layers.svelte'
   import { request } from './net.svelte'
@@ -32,7 +33,7 @@
       stack = [...stack, await fetchAtom(url)]
       filter = ''
     } catch (e) {
-      error = `Nie udało się otworzyć kanału: ${e instanceof Error ? e.message : String(e)}`
+      error = T('Nie udało się otworzyć kanału: {0}', e instanceof Error ? e.message : String(e))
     } finally {
       busy = ''
     }
@@ -44,11 +45,11 @@
     try {
       const res = await request(l.href, { kind: 'features', service: `ATOM: ${current.title}` })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      if (!/^\s*(<\?xml|<)/.test(res.text.slice(0, 200))) throw new Error('plik nie jest dokumentem XML (może archiwum ZIP: użyj „Pobierz”)')
+      if (!/^\s*(<\?xml|<)/.test(res.text.slice(0, 200))) throw new Error(T('plik nie jest dokumentem XML (może archiwum ZIP: użyj „Pobierz”)'))
       catalog.tab = null
       await addLayer(fileName(l), { text: res.text })
     } catch (e) {
-      error = `Nie udało się wczytać pliku: ${e instanceof Error ? e.message : String(e)}. Szczegóły w debugerze usług.`
+      error = T('Nie udało się wczytać pliku: {0}. Szczegóły w debugerze usług.', e instanceof Error ? e.message : String(e))
     } finally {
       busy = ''
     }
@@ -58,13 +59,13 @@
 </script>
 
 <section class="atom" aria-labelledby="atom-title">
-  <h3 id="atom-title">{current.title || 'Kanał ATOM'} <small>ATOM</small></h3>
+  <h3 id="atom-title">{current.title || T('Kanał ATOM')} <small>ATOM</small></h3>
   {#if stack.length > 1}
     <button class="link" onclick={() => (stack = stack.slice(0, -1))}>← {stack[stack.length - 2].title || 'wstecz'}</button>
   {/if}
   {#if current.subtitle}<p class="hint">{current.subtitle}</p>{/if}
   {#if current.entries.length > 8}
-    <input class="filter" placeholder={`Filtruj (${current.entries.length} wpisów), np. nazwa gminy albo TERYT`} aria-label="Filtruj wpisy" bind:value={filter} />
+    <input class="filter" placeholder={T('Filtruj ({0} wpisów), np. nazwa gminy albo TERYT', current.entries.length)} aria-label={T('Filtruj wpisy')} bind:value={filter} />
   {/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   <ul>
@@ -74,21 +75,21 @@
         {#if e.summary && e.summary !== e.title}<div class="s">{e.summary}</div>{/if}
         <div class="btns">
           {#if e.feed}
-            <button onclick={() => openFeed(e.feed)} disabled={!!busy}>{busy === e.feed ? 'Otwieranie…' : 'Pliki zbioru'}</button>
+            <button onclick={() => openFeed(e.feed)} disabled={!!busy}>{busy === e.feed ? T('Otwieranie…') : T('Pliki zbioru')}</button>
           {/if}
           {#each e.files as l (l.href)}
             {#if isGmlFile(l)}
               <button class="primary" onclick={() => load(l)} disabled={!!busy} title={l.href}>
-                {busy === l.href ? 'Wczytywanie…' : `Wczytaj GML${l.length ? ` (${sizeText(l.length)})` : ''}`}
+                {busy === l.href ? T('Wczytywanie…') : T('Wczytaj GML{0}', l.length ? ` (${sizeText(l.length)})` : '')}
               </button>
             {/if}
-            <button onclick={() => download(l)} title={l.href}>Pobierz {fileName(l)}{l.length ? ` · ${sizeText(l.length)}` : ''}</button>
+            <button onclick={() => download(l)} title={l.href}>{T('Pobierz {0}{1}', fileName(l), l.length ? ` · ${sizeText(l.length)}` : '')}</button>
           {/each}
         </div>
       </li>
     {/each}
   </ul>
-  {#if entries.length > 200}<p class="hint">Pokazano 200 z {entries.length}; użyj filtra.</p>{/if}
+  {#if entries.length > 200}<p class="hint">{T('Pokazano 200 z {0}; użyj filtra.', entries.length)}</p>{/if}
 </section>
 
 <style>

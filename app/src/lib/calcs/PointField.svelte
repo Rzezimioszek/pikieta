@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { T } from '../i18n'
   import { tick } from 'svelte'
   import { coords } from './util'
   import { findPoint, phone, picker } from '../project.svelte'
@@ -36,11 +37,11 @@
     data-pick
     inputmode={phone.picking ? 'none' : undefined}
     list="point-ids"
-    placeholder="nr punktu"
+    placeholder={T('nr punktu')}
     autocomplete="off"
     onfocus={arm}
   />
-  <small class:error={missing}>{missing ? 'brak punktu w projekcie' : p ? coords(p) : ' '}</small>
+  <small class:error={missing}>{missing ? T('brak punktu w projekcie') : p ? coords(p) : ' '}</small>
 </label>
 
 <style>

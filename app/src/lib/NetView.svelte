@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { LOCALE, T } from './i18n'
   import Icon from './Icon.svelte'
   import { saveText, type FileType } from './files.svelte'
   import {
@@ -15,7 +16,7 @@
   } from './net.svelte'
   import { notify } from './project.svelte'
 
-  const JSON_FILE: FileType = { name: 'Dziennik JSON', extensions: ['json'], mime: 'application/json' }
+  const JSON_FILE: FileType = { name: T('Dziennik JSON'), extensions: ['json'], mime: 'application/json' }
   const MAX_SHOWN = 30_000
 
   let kind = $state<'' | NetKind>('')
@@ -36,19 +37,19 @@
   )
   const selected = $derived(all.find((e) => e.id === selectedId) ?? null)
 
-  const time = (t: number) => new Date(t).toLocaleTimeString('pl-PL')
+  const time = (t: number) => new Date(t).toLocaleTimeString(LOCALE)
   const ms = (v?: number) => (v === undefined ? '' : v < 1000 ? `${Math.round(v)} ms` : `${(v / 1000).toFixed(1)} s`)
   const size = (b?: number) =>
     b === undefined ? '' : b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(1)} kB` : `${(b / 1048576).toFixed(1)} MB`
 
   function stateText(e: NetEntry): string {
     if (e.kind === 'tile' && e.count !== undefined) {
-      return `${e.count} wczytanych${e.failed ? `, ${e.failed} z błędem` : ''}`
+      return T('{0} wczytanych{1}', e.count, e.failed ? T(', {0} z błędem', e.failed) : '')
     }
-    if (e.state === 'pending') return 'w toku…'
-    if (e.state === 'aborted') return 'przerwane'
-    if (e.status !== undefined) return e.state === 'error' ? `błąd · HTTP ${e.status}` : `HTTP ${e.status}`
-    return e.state === 'error' ? 'błąd' : 'wczytane'
+    if (e.state === 'pending') return T('w toku…')
+    if (e.state === 'aborted') return T('przerwane')
+    if (e.status !== undefined) return e.state === 'error' ? T('błąd · HTTP {0}', e.status) : `HTTP ${e.status}`
+    return e.state === 'error' ? T('błąd') : 'wczytane'
   }
 
   /** Parametry zapytania (np. LAYERS, CRS, BBOX) do przejrzenia bez czytania całego adresu. */
@@ -102,9 +103,9 @@
   async function copy(text: string) {
     try {
       await navigator.clipboard.writeText(text)
-      notify('Skopiowano adres.')
+      notify(T('Skopiowano adres.'))
     } catch {
-      notify('Nie udało się skopiować do schowka.', 'error')
+      notify(T('Nie udało się skopiować do schowka.'), 'error')
     }
   }
 
@@ -123,7 +124,7 @@
 
   async function exportLog() {
     const name = await saveText('pikieta-dziennik-uslug.json', netLogJson(), JSON_FILE)
-    if (name) notify(`Zapisano dziennik do ${name}.`)
+    if (name) notify(T('Zapisano dziennik do {0}.', name))
   }
 </script>
 
@@ -131,54 +132,52 @@
   <div class="actions start">
     <div class="group">
       <label class="field">
-        <span>Usługa</span>
+        <span>{T('Usługa')}</span>
         <select bind:value={netLog.service}>
-          <option value="">wszystkie</option>
+          <option value="">{T('wszystkie')}</option>
           {#each services as s (s)}<option value={s}>{s}</option>{/each}
         </select>
       </label>
       <label class="field">
-        <span>Rodzaj</span>
+        <span>{T('Rodzaj')}</span>
         <select bind:value={kind}>
-          <option value="">wszystkie</option>
+          <option value="">{T('wszystkie')}</option>
           {#each Object.entries(NET_KIND_LABEL) as [k, label] (k)}<option value={k}>{label}</option>{/each}
         </select>
       </label>
-      <label class="check"><input type="checkbox" bind:checked={onlyErrors} /> Tylko błędy ({netLog.errors})</label>
+      <label class="check"><input type="checkbox" bind:checked={onlyErrors} /> {T('Tylko błędy ({0})', netLog.errors)}</label>
     </div>
     <div class="group">
       <button onclick={() => (netLog.paused = !netLog.paused)} aria-pressed={netLog.paused}>
-        {netLog.paused ? 'Wznów zapis' : 'Wstrzymaj zapis'}
+        {netLog.paused ? T('Wznów zapis') : T('Wstrzymaj zapis')}
       </button>
-      <button onclick={exportLog} disabled={all.length === 0}><Icon name="download" /> Zapisz</button>
+      <button onclick={exportLog} disabled={all.length === 0}><Icon name="download" /> {T('Zapisz')}</button>
       <button
         onclick={() => {
           clearNetLog()
           selectedId = null
         }}
-        disabled={all.length === 0}><Icon name="trash" /> Wyczyść</button
+        disabled={all.length === 0}><Icon name="trash" /> {T('Wyczyść')}</button
       >
     </div>
   </div>
 
   <p class="hint">
     {#if nativeHttp}
-      Opisy usług, obiekty i informacje o obiektach pobiera aplikacja, więc ograniczenia CORS ich nie dotyczą. Obrazy i
-      kafle ładuje okno mapy.
+      {T('Opisy usług, obiekty i informacje o obiektach pobiera aplikacja, więc ograniczenia CORS ich nie dotyczą. Obrazy i kafle ładuje okno mapy.')}
     {:else}
-      Wersja przeglądarkowa: usługi bez nagłówka CORS odpowiadają tylko obrazem, a ich odpowiedzi tekstowych nie da się
-      odczytać. W aplikacji na komputer to ograniczenie nie obowiązuje.
+      {T('Wersja przeglądarkowa: usługi bez nagłówka CORS odpowiadają tylko obrazem, a ich odpowiedzi tekstowych nie da się odczytać. W aplikacji na komputer to ograniczenie nie obowiązuje.')}
     {/if}
-    Dziennik obejmuje ostatnie 500 zapytań i nie trafia do projektu; klucze w adresach są ukryte.
+    {T('Dziennik obejmuje ostatnie 500 zapytań i nie trafia do projektu; klucze w adresach są ukryte.')}
   </p>
 
   {#if all.length === 0}
-    <p class="hint">Brak zapytań. Włącz nakładkę z usługi albo dodaj usługę z adresu, a zapytania pojawią się tutaj.</p>
+    <p class="hint">{T('Brak zapytań. Włącz nakładkę z usługi albo dodaj usługę z adresu, a zapytania pojawią się tutaj.')}</p>
   {:else}
-    <div class="list" role="listbox" aria-label="Zapytania do usług">
+    <div class="list" role="listbox" aria-label={T('Zapytania do usług')}>
       <table>
         <thead>
-          <tr><th>Czas</th><th>Usługa</th><th>Rodzaj</th><th>Stan</th><th class="r">Trwało</th><th class="r">Rozmiar</th></tr>
+          <tr><th>{T('Czas')}</th><th>{T('Usługa')}</th><th>{T('Rodzaj')}</th><th>{T('Stan')}</th><th class="r">{T('Trwało')}</th><th class="r">{T('Rozmiar')}</th></tr>
         </thead>
         <tbody>
           {#each shown as e (e.id)}
@@ -201,13 +200,13 @@
           {/each}
         </tbody>
       </table>
-      {#if shown.length === 0}<p class="hint">Żadne zapytanie nie pasuje do filtrów.</p>{/if}
+      {#if shown.length === 0}<p class="hint">{T('Żadne zapytanie nie pasuje do filtrów.')}</p>{/if}
     </div>
   {/if}
 
   {#if selected}
     {@const e = selected}
-    <section class="details" aria-label="Szczegóły zapytania">
+    <section class="details" aria-label={T('Szczegóły zapytania')}>
       <h3>{NET_KIND_LABEL[e.kind]} · {e.service}</h3>
       {#if e.diagnosis && (e.state === 'error' || e.state === 'aborted')}
         <p class="diag" role="status">{e.diagnosis}</p>
@@ -216,34 +215,34 @@
         <div class="url">
           <code>{maskUrl(e.url)}</code>
           <div class="group">
-            <button onclick={() => copy(e.url)}>Kopiuj adres</button>
-            {#if !nativeHttp}<a class="button" href={e.url} target="_blank" rel="noopener noreferrer">Otwórz</a>{/if}
+            <button onclick={() => copy(e.url)}>{T('Kopiuj adres')}</button>
+            {#if !nativeHttp}<a class="button" href={e.url} target="_blank" rel="noopener noreferrer">{T('Otwórz')}</a>{/if}
             <button onclick={() => check(e)} disabled={checking}>
-              {e.state === 'error' && e.body === undefined ? 'Sprawdź odpowiedź' : 'Powtórz zapytanie'}
+              {e.state === 'error' && e.body === undefined ? T('Sprawdź odpowiedź') : T('Powtórz zapytanie')}
             </button>
           </div>
         </div>
         <dl>
-          <dt>Adres usługi</dt>
+          <dt>{T('Adres usługi')}</dt>
           <dd>{base(e.url)}</dd>
-          <dt>Metoda</dt>
-          <dd>{e.method}{e.native ? ' · wysłane przez aplikację' : ' · wysłane przez przeglądarkę'}</dd>
-          {#if e.contentType}<dt>Typ treści</dt><dd>{e.contentType}</dd>{/if}
+          <dt>{T('Metoda')}</dt>
+          <dd>{e.method}{e.native ? ' ' + T('· wysłane przez aplikację') : ' ' + T('· wysłane przez przeglądarkę')}</dd>
+          {#if e.contentType}<dt>{T('Typ treści')}</dt><dd>{e.contentType}</dd>{/if}
           {#each params(e.url) as [k, v], i (i)}<dt>{k}</dt><dd>{v}</dd>{/each}
         </dl>
       {/if}
       {#if isImage(e)}
-        <img class="preview" src={e.url} alt="Obraz zwrócony przez usługę" loading="lazy" />
+        <img class="preview" src={e.url} alt={T('Obraz zwrócony przez usługę')} loading="lazy" />
       {/if}
       {#if e.body}
         <details open={e.state === 'error'}>
-          <summary>Treść odpowiedzi{e.truncated ? ' (początek)' : ''}</summary>
+          <summary>{T('Treść odpowiedzi{0}', e.truncated ? ' ' + T('(początek)') : '')}</summary>
           <pre>{pretty(e)}</pre>
         </details>
       {/if}
       {#if e.headers?.length}
         <details>
-          <summary>Nagłówki odpowiedzi</summary>
+          <summary>{T('Nagłówki odpowiedzi')}</summary>
           <dl>{#each e.headers as [k, v], i (i)}<dt>{k}</dt><dd>{v}</dd>{/each}</dl>
         </details>
       {/if}

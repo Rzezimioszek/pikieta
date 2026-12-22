@@ -1,6 +1,7 @@
 <script lang="ts">
   // Kontrola jakości działek warstwy: uruchomienie, liczby według reguł, lista zgłoszeń
   // (kliknięcie zaznacza obiekty i przybliża), sąsiedzi zaznaczonych.
+  import { LOCALE, T } from './i18n'
   import Icon from './Icon.svelte'
   import { featureKey, gmlSelection, type GmlLayer } from './gml.svelte'
   import { fitTo } from './layers.svelte'
@@ -21,7 +22,7 @@
   const list = $derived((report?.issues ?? []).filter((i) => !only || i.kind === only))
   const incomplete = $derived((report?.fields ?? []).filter(([, n]) => report && n < report.checked))
 
-  const label = (f: number | null) => (f === null ? '' : layer.index?.label[f] || `obiekt ${f + 1}`)
+  const label = (f: number | null) => (f === null ? '' : layer.index?.label[f] || T('obiekt {0}', f + 1))
   const who = (i: QualityIssue) => (i.feature === null ? '' : `${label(i.feature)}${i.other !== null ? ` i ${label(i.other)}` : ''}: `)
 
   function focus(i: QualityIssue) {
@@ -37,40 +38,40 @@
 
 <section>
   <h3>
-    Kontrola działek
+    {T('Kontrola działek')}
     {#if report}
       <span class="badges">
-        {#if report.issues.some((i) => i.severity === 'blad')}<span class="b error">{report.counts.filter(([k]) => k !== 'luka').reduce((a, [, n]) => a + n, 0)} uwag</span>{/if}
-        {#if count('luka')}<span class="b warning">{count('luka')} luk</span>{/if}
-        {#if !report.counts.length}<span class="b ok">bez uwag</span>{/if}
+        {#if report.issues.some((i) => i.severity === 'blad')}<span class="b error">{T('{0} uwag', report.counts.filter(([k]) => k !== 'luka').reduce((a, [, n]) => a + n, 0))}</span>{/if}
+        {#if count('luka')}<span class="b warning">{T('{0} luk', count('luka'))}</span>{/if}
+        {#if !report.counts.length}<span class="b ok">{T('bez uwag')}</span>{/if}
       </span>
     {/if}
   </h3>
   <div class="row">
     <button class="primary" disabled={quality.running || layer.status !== 'ready'} onclick={() => runQuality(layer, tolerance)}>
-      <Icon name="search" /> {quality.running ? 'Sprawdzanie…' : report ? 'Sprawdź ponownie' : 'Sprawdź'}
+      <Icon name="search" /> {quality.running ? T('Sprawdzanie…') : report ? T('Sprawdź ponownie') : T('Sprawdź')}
     </button>
-    <label class="tol" title="Punkty bliżej niż tolerancja są tym samym punktem; krawędzie bliżej niż tolerancja się stykają">
-      tolerancja
+    <label class="tol" title={T('Punkty bliżej niż tolerancja są tym samym punktem; krawędzie bliżej niż tolerancja się stykają')}>
+      {T('tolerancja')}
       <input type="number" min="0.001" max="1" step="0.005" bind:value={tolerance} /> m
     </label>
-    <button onclick={() => selectNeighbours(layer, Math.max(tolerance, 0.001))} title="Dodaj do zaznaczenia obiekty tej samej klasy, które stykają się z zaznaczonymi">
-      <Icon name="selectAll" /> Sąsiedzi zaznaczonych
+    <button onclick={() => selectNeighbours(layer, Math.max(tolerance, 0.001))} title={T('Dodaj do zaznaczenia obiekty tej samej klasy, które stykają się z zaznaczonymi')}>
+      <Icon name="selectAll" /> {T('Sąsiedzi zaznaczonych')}
     </button>
   </div>
 
   {#if report}
     <p class="hint">
-      Sprawdzono {report.checked.toLocaleString('pl-PL')} wieloboków{report.idField ? `, identyfikator: ${report.idField}` : ', bez pola identyfikatora'}.
-      <label class="inline"><input type="checkbox" bind:checked={quality.shown} /> na mapie</label>
-      <button class="link" onclick={clearQuality}>wyczyść</button>
+      {T('Sprawdzono {0} wieloboków{1}.', report.checked.toLocaleString(LOCALE), report.idField ? T(', identyfikator: {0}', report.idField) : T(', bez pola identyfikatora'))}
+      <label class="inline"><input type="checkbox" bind:checked={quality.shown} /> {T('na mapie')}</label>
+      <button class="link" onclick={clearQuality}>{T('wyczyść')}</button>
     </p>
     <ul class="rules">
       {#each RULES as r (r.kind)}
         {@const n = count(r.kind)}
         <li>
           <button class:on={only === r.kind} disabled={!n} onclick={() => (only = only === r.kind ? null : r.kind)}>
-            <span>{r.label}</span><span class="n" class:bad={n > 0}>{n.toLocaleString('pl-PL')}</span>
+            <span>{r.label}</span><span class="n" class:bad={n > 0}>{n.toLocaleString(LOCALE)}</span>
           </button>
         </li>
       {/each}
@@ -83,11 +84,11 @@
           </li>
         {/each}
       </ul>
-      {#if list.length > MAX}<p class="hint">Pokazano {MAX} z {list.length}.</p>{/if}
+      {#if list.length > MAX}<p class="hint">{T('Pokazano {0} z {1}.', MAX, list.length)}</p>{/if}
     {/if}
     {#if incomplete.length}
       <details>
-        <summary>Niepełne atrybuty ({incomplete.length})</summary>
+        <summary>{T('Niepełne atrybuty ({0})', incomplete.length)}</summary>
         <ul class="fields">
           {#each incomplete as [k, n] (k)}
             <li><span>{k}</span><span class="n">{Math.round((100 * n) / report.checked)}%</span></li>
@@ -96,12 +97,11 @@
       </details>
     {/if}
     <p class="hint">
-      Luki przy brzegu pobranego obszaru mogą być działkami spoza niego (pobierz większy obszar albo cały obręb).
+      {T('Luki przy brzegu pobranego obszaru mogą być działkami spoza niego (pobierz większy obszar albo cały obręb).')}
     </p>
   {:else}
     <p class="hint">
-      Wieloboki (w warstwie EGiB tylko działki): wzorzec i powtórzenia identyfikatorów, kompletność atrybutów, poprawność
-      geometrii, duplikaty, nakładanie się i luki między działkami.
+      {T('Wieloboki (w warstwie EGiB tylko działki): wzorzec i powtórzenia identyfikatorów, kompletność atrybutów, poprawność geometrii, duplikaty, nakładanie się i luki między działkami.')}
     </p>
   {/if}
 </section>

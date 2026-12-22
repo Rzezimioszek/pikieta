@@ -1,5 +1,6 @@
 <script lang="ts">
   // Wybór warstw GeoPackage przed wczytaniem.
+  import { LOCALE, T } from './i18n'
   import Icon from './Icon.svelte'
   import { engine } from './gml-engine'
   import { gpkgDraft, importGpkgLayers } from './gml.svelte'
@@ -25,25 +26,24 @@
 <dialog bind:this={dialog} class="gpkg" aria-labelledby="gpkg-title" onclose={() => (gpkgDraft.draft = null)}>
   {#if draft}
     <h2 id="gpkg-title"><Icon name="layers" /> {draft.name}</h2>
-    <p class="hint">Warstwy GeoPackage. Każda wybrana trafi na mapę jako osobna warstwa.</p>
-    <div class="list" role="group" aria-label="Warstwy">
+    <p class="hint">{T('Warstwy GeoPackage. Każda wybrana trafi na mapę jako osobna warstwa.')}</p>
+    <div class="list" role="group" aria-label={T('Warstwy')}>
       {#each draft.layers as l (l.table)}
         <label>
           <input type="checkbox" value={l.table} bind:group={picked} />
           <span class="t">{l.table}</span>
-          <small>{l.geom_type.toLowerCase()} · {l.count.toLocaleString('pl-PL')} obiektów · EPSG:{l.epsg || '?'}</small>
+          <small>{T('{0} · {1} obiektów · EPSG:{2}', l.geom_type.toLowerCase(), l.count.toLocaleString(LOCALE), l.epsg || '?')}</small>
         </label>
       {/each}
     </div>
     {#if !engine.native && big > 200000}
       <p class="warn">
-        Wybrane warstwy mają razem {big.toLocaleString('pl-PL')} obiektów. Przeglądarka wczytuje je do pamięci; tak duże pliki lepiej otwierać w wersji na
-        komputer, która czyta je z dysku.
+        {T('Wybrane warstwy mają razem {0} obiektów. Przeglądarka wczytuje je do pamięci; tak duże pliki lepiej otwierać w wersji na komputer, która czyta je z dysku.', big.toLocaleString(LOCALE))}
       </p>
     {/if}
     <div class="actions">
-      <button onclick={() => (gpkgDraft.draft = null)}>Anuluj</button>
-      <button class="primary" disabled={!picked.length} onclick={load}><Icon name="upload" /> Wczytaj ({picked.length})</button>
+      <button onclick={() => (gpkgDraft.draft = null)}>{T('Anuluj')}</button>
+      <button class="primary" disabled={!picked.length} onclick={load}><Icon name="upload" /> {T('Wczytaj ({0})', picked.length)}</button>
     </div>
   {/if}
 </dialog>

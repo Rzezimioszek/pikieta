@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { T } from '../i18n'
   import DataTable from '../DataTable.svelte'
   import Icon from '../Icon.svelte'
   import type { TachyData } from '../calcs'
@@ -61,8 +62,8 @@
     data.refs.map((src): RefItem => {
       if (isBlank(src)) return { src, status: '' }
       const p = findPoint(src.id)
-      if (!p) return { src, status: src.id.trim() ? 'brak punktu' : 'niepełny', tone: src.id.trim() ? 'error' : 'muted' }
-      if (num(src.hz) === null) return { src, p, status: 'brak kierunku', tone: 'muted' }
+      if (!p) return { src, status: src.id.trim() ? T('brak punktu') : T('niepełny'), tone: src.id.trim() ? 'error' : 'muted' }
+      if (num(src.hz) === null) return { src, p, status: T('brak kierunku'), tone: 'muted' }
       const k = refsIn.findIndex((x) => x.r === src)
       const o = orient && 'refs' in orient && k >= 0 ? orient.refs[k] : undefined
       const az = st ? azimuthDistance(st, p)?.azimuth : undefined
@@ -90,10 +91,10 @@
       const id = ids[i]
       const [hz, s] = [num(src.hz), num(src.s)]
       const zenith = src.v.trim() === '' ? null : num(src.v)
-      if (src.hz.trim() === '' || src.s.trim() === '') return { src, id, status: 'niepełny', tone: 'muted' }
+      if (src.hz.trim() === '' || src.s.trim() === '') return { src, id, status: T('niepełny'), tone: 'muted' }
       if (hz === null || s === null || (src.v.trim() !== '' && zenith === null))
-        return { src, id, status: 'błędna liczba', tone: 'error' }
-      if (!st || constant === null) return { src, id, status: 'brak orientacji', tone: 'muted' }
+        return { src, id, status: T('błędna liczba'), tone: 'error' }
+      if (!st || constant === null) return { src, id, status: T('brak orientacji'), tone: 'muted' }
       try {
         const station = { x: st.x, y: st.y, h: stationH, instrument }
         const m = { hz, zenith, distance: s, target }
@@ -134,33 +135,33 @@
   }
 
   const refColumns: Column<RefItem>[] = [
-    { key: 'id', label: 'Nawiązanie', width: 104, edit: 'point', value: (i) => i.src.id, set: editRef('id') },
-    { key: 'hz', label: 'Kierunek [g]', width: 104, align: 'right', edit: 'number', value: (i) => i.src.hz, set: editRef('hz') },
-    { key: 'az', label: 'Azymut [g]', width: 104, align: 'right', value: (i) => opt(i.az, fa) },
-    { key: 'res', label: 'Odchyłka [cc]', width: 104, align: 'right', value: (i) => opt(i.residual, (v) => fmt(v * CC, 1)) },
-    { key: 'd', label: 'Celowa [m]', width: 96, align: 'right', value: (i) => opt(i.distance, fl) },
-    { key: 'status', label: 'Stan', width: 110, value: (i) => i.status, tone: (i) => i.tone },
+    { key: 'id', label: T('Nawiązanie'), width: 104, edit: 'point', value: (i) => i.src.id, set: editRef('id') },
+    { key: 'hz', label: T('Kierunek [g]'), width: 104, align: 'right', edit: 'number', value: (i) => i.src.hz, set: editRef('hz') },
+    { key: 'az', label: T('Azymut [g]'), width: 104, align: 'right', value: (i) => opt(i.az, fa) },
+    { key: 'res', label: T('Odchyłka [cc]'), width: 104, align: 'right', value: (i) => opt(i.residual, (v) => fmt(v * CC, 1)) },
+    { key: 'd', label: T('Celowa [m]'), width: 96, align: 'right', value: (i) => opt(i.distance, fl) },
+    { key: 'status', label: T('Stan'), width: 110, value: (i) => i.status, tone: (i) => i.tone },
   ]
 
   const columns: Column<Item>[] = [
     {
       key: 'id',
-      label: 'Nr',
+      label: T('Nr'),
       width: 84,
       edit: 'text',
       value: (i) => i.src.id,
       set: edit('id'),
       placeholder: (i) => (isBlank(i.src) ? '' : i.id),
     },
-    { key: 'code', label: 'Kod', width: 70, edit: 'text', value: (i) => i.src.code, set: edit('code') },
-    { key: 'hz', label: 'Kierunek [g]', width: 100, align: 'right', edit: 'number', value: (i) => i.src.hz, set: edit('hz') },
-    { key: 'v', label: 'Zenit [g]', width: 92, align: 'right', edit: 'number', value: (i) => i.src.v, set: edit('v') },
-    { key: 's', label: 'Odl. [m]', width: 88, align: 'right', edit: 'number', value: (i) => i.src.s, set: edit('s') },
-    { key: 'target', label: 'Cel [m]', width: 72, align: 'right', edit: 'number', value: (i) => i.src.target, set: edit('target') },
+    { key: 'code', label: T('Kod'), width: 70, edit: 'text', value: (i) => i.src.code, set: edit('code') },
+    { key: 'hz', label: T('Kierunek [g]'), width: 100, align: 'right', edit: 'number', value: (i) => i.src.hz, set: edit('hz') },
+    { key: 'v', label: T('Zenit [g]'), width: 92, align: 'right', edit: 'number', value: (i) => i.src.v, set: edit('v') },
+    { key: 's', label: T('Odl. [m]'), width: 88, align: 'right', edit: 'number', value: (i) => i.src.s, set: edit('s') },
+    { key: 'target', label: T('Cel [m]'), width: 72, align: 'right', edit: 'number', value: (i) => i.src.target, set: edit('target') },
     { key: 'x', label: 'X', width: 112, align: 'right', value: (i) => opt(i.p?.x, fc) },
     { key: 'y', label: 'Y', width: 112, align: 'right', value: (i) => opt(i.p?.y, fc) },
     { key: 'h', label: 'H', width: 80, align: 'right', value: (i) => opt(i.h, fc) },
-    { key: 'status', label: 'Stan', width: 104, value: (i) => i.status, tone: (i) => i.tone },
+    { key: 'status', label: T('Stan'), width: 104, value: (i) => i.status, tone: (i) => i.tone },
   ]
 
   function add() {
@@ -173,20 +174,20 @@
     addReport({
       title: `${title} (${crsLabel})`,
       params: [
-        [`Stanowisko ${st!.id}`, coords(st!) + (stationH !== null ? `  H ${fc(stationH)}` : '')],
-        ['Wysokość instrumentu', `${fl(instrument)} m`],
-        ['Stała orientacji', `${fa(constant!)} g`],
+        [T('Stanowisko {0}', st!.id), coords(st!) + (stationH !== null ? `  H ${fc(stationH)}` : '')],
+        [T('Wysokość instrumentu'), `${fl(instrument)} m`],
+        [T('Stała orientacji'), `${fa(constant!)} g`],
         ...refs.map(
           (r): [string, string] => [
-            `Nawiązanie ${r.src.id.trim()}`,
-            `kierunek ${fa(num(r.src.hz)!)} g, azymut ${fa(r.az!)} g, odchyłka ${fmt(r.residual! * CC, 1)} cc, celowa ${fl(r.distance!)} m`,
+            T('Nawiązanie {0}', r.src.id.trim()),
+            T('kierunek {0} g, azymut {1} g, odchyłka {2} cc, celowa {3} m', fa(num(r.src.hz)!), fa(r.az!), fmt(r.residual! * CC, 1), fl(r.distance!)),
           ],
         ),
-        ['Krzywizna Ziemi i refrakcja', data.curvature === 'yes' ? 'tak (k = 0,13)' : 'nie'],
-        ['Redukcje odległości', data.reduce === 'yes' ? 'na elipsoidę i odwzorowawcza' : 'nie'],
+        [T('Krzywizna Ziemi i refrakcja'), data.curvature === 'yes' ? T('tak (k = 0,13)') : T('nie')],
+        [T('Redukcje odległości'), data.reduce === 'yes' ? T('na elipsoidę i odwzorowawcza') : T('nie')],
       ],
       table: reportTable(
-        ['Nr', 'Kod', 'Kierunek [g]', 'Zenit [g]', 'Odl. [m]', 'Cel [m]', 'X', 'Y', 'H'],
+        [T('Nr'), T('Kod'), T('Kierunek [g]'), T('Zenit [g]'), T('Odl. [m]'), T('Cel [m]'), 'X', 'Y', 'H'],
         computed.map((i) => [
           i.id,
           i.src.code,
@@ -205,27 +206,27 @@
 
 <div class="calc">
   <div class="fields">
-    <PointField label="Stanowisko" bind:value={data.station} />
+    <PointField label={T('Stanowisko')} bind:value={data.station} />
     <label class="field">
-      H stanowiska [m]<input inputmode="decimal" placeholder={st?.h != null ? fc(st.h) : 'brak'} bind:value={data.stationH} />
+      {T('H stanowiska [m]')}<input inputmode="decimal" placeholder={st?.h != null ? fc(st.h) : T('brak')} bind:value={data.stationH} />
     </label>
-    <label class="field">Wysokość instrumentu [m]<input inputmode="decimal" placeholder="0" bind:value={data.instrument} /></label>
+    <label class="field">{T('Wysokość instrumentu [m]')}<input inputmode="decimal" placeholder="0" bind:value={data.instrument} /></label>
     <label class="field">
-      Krzywizna i refrakcja
+      {T('Krzywizna i refrakcja')}
       <select bind:value={data.curvature}>
-        <option value="yes">tak</option>
-        <option value="no">nie</option>
+        <option value="yes">{T('tak')}</option>
+        <option value="no">{T('nie')}</option>
       </select>
     </label>
     <label class="field">
-      Redukcje odległości
+      {T('Redukcje odległości')}
       <select bind:value={data.reduce}>
-        <option value="no">nie</option>
-        <option value="yes">na elipsoidę i odwzorowawcza</option>
+        <option value="no">{T('nie')}</option>
+        <option value="yes">{T('na elipsoidę i odwzorowawcza')}</option>
       </select>
     </label>
     <div class="field">
-      Stała orientacji
+      {T('Stała orientacji')}
       <output>{constant === null ? '—' : `${fa(constant)} g`}</output>
     </div>
   </div>
@@ -246,8 +247,7 @@
   {#if orient && 'error' in orient}<p class="error" role="alert">{orient.error}</p>{/if}
 
   <p class="hint">
-    Kierunki i kąty zenitalne w gradach, odległości skośne. Bez kąta zenitalnego odległość jest poziomą i punkt nie dostaje
-    wysokości. Pusta wysokość celu: jak w wierszu wyżej.
+    {T('Kierunki i kąty zenitalne w gradach, odległości skośne. Bez kąta zenitalnego odległość jest poziomą i punkt nie dostaje wysokości. Pusta wysokość celu: jak w wierszu wyżej.')}
   </p>
 
   <DataTable
@@ -267,8 +267,8 @@
   />
 
   <div class="actions">
-    <span class="hint">Obliczone: {computed.length}, nowe: {fresh.length}</span>
-    <button disabled={fresh.length === 0} onclick={add}><Icon name="pointAdd" /> Dodaj do projektu</button>
-    <button class="primary" disabled={computed.length === 0} onclick={save}><Icon name="save" /> Zapisz w raporcie</button>
+    <span class="hint">{T('Obliczone: {0}, nowe: {1}', computed.length, fresh.length)}</span>
+    <button disabled={fresh.length === 0} onclick={add}><Icon name="pointAdd" /> {T('Dodaj do projektu')}</button>
+    <button class="primary" disabled={computed.length === 0} onclick={save}><Icon name="save" /> {T('Zapisz w raporcie')}</button>
   </div>
 </div>

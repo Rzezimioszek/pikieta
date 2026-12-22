@@ -1,4 +1,5 @@
 // Warstwy mapy: kolejność i grupy trzyma drzewo (`tree.svelte.ts`), podkład leży pod wszystkim. Usługi dodane po adresie są zapisywane na tym urządzeniu.
+import { LOCALE, T } from './i18n'
 import { gml } from './gml.svelte'
 import { SvelteSet } from 'svelte/reactivity'
 import type { XY } from './core'
@@ -180,11 +181,11 @@ export function statusText(id: string): { text: string; tone: 'muted' | 'error' 
   const st = layerStatus[id]
   if (!st) return null
   if (st.state === 'loading') {
-    const of = st.matched ? ` z ${st.matched.toLocaleString('pl-PL')}` : ''
-    return { text: st.count ? `wczytywanie… ${st.count.toLocaleString('pl-PL')}${of}` : 'wczytywanie…', tone: 'muted' }
+    const of = st.matched ? ` z ${st.matched.toLocaleString(LOCALE)}` : ''
+    return { text: st.count ? T('wczytywanie… {0}{1}', st.count.toLocaleString(LOCALE), of) : T('wczytywanie…'), tone: 'muted' }
   }
-  if (st.state === 'error') return { text: st.text ?? 'błąd wczytywania', tone: 'error' }
+  if (st.state === 'error') return { text: st.text ?? T('błąd wczytywania'), tone: 'error' }
   if (st.state === 'zoom' || st.state === 'limit') return { text: st.text ?? '', tone: 'muted' }
-  if (st.count !== undefined) return { text: `${countText(st.count)} w widoku${st.gpu ? ' · GPU' : ''}`, tone: 'muted' }
+  if (st.count !== undefined) return { text: T('{0} w widoku{1}', countText(st.count), st.gpu ? ' · GPU' : ''), tone: 'muted' }
   return null
 }

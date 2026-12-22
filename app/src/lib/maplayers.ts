@@ -1,5 +1,6 @@
 // Warstwy OpenLayers dla usług z katalogu i dodanych po adresie: WMS, WMTS, kafle XYZ, WFS i OGC API
 // Features. Każda warstwa zgłasza swój stan (wczytywanie, błąd, za mała skala), który pokazuje panel warstw.
+import { T } from './i18n'
 import type { Extent } from 'ol/extent'
 import type BaseLayer from 'ol/layer/Base'
 import ImageLayer from 'ol/layer/Image'
@@ -41,7 +42,7 @@ function allLayers(url: string): Promise<string> {
       if (!res.ok) throw new Error(`GetCapabilities: HTTP ${res.status}`)
       const doc = new DOMParser().parseFromString(res.text, 'text/xml')
       const names = Array.from(doc.querySelectorAll('Layer > Name'), (n) => n.textContent ?? '')
-      if (names.length === 0) throw new Error('GetCapabilities: brak warstw')
+      if (names.length === 0) throw new Error(T('GetCapabilities: brak warstw'))
       // Capabilities wymienia warstwy od wierzchniej, a LAYERS rysuje od spodniej.
       return names.reverse().join(',')
     })()
@@ -68,7 +69,7 @@ function tracker(status: StatusFn) {
       if (pending > 0) return
       status(
         failed && !loaded
-          ? { state: 'error', text: 'Serwer nie zwrócił obrazu. Usługa może być chwilowo niedostępna.' }
+          ? { state: 'error', text: T('Serwer nie zwrócił obrazu. Usługa może być chwilowo niedostępna.') }
           : { state: 'ok' },
       )
     },
@@ -152,7 +153,7 @@ async function wmtsLayer(s: WmsService, crs: string, status: StatusFn) {
   const setId = wmtsMatrixSets(caps, s.layers)[crs]
   const set = caps.Contents.TileMatrixSet.find((x: WmtsCaps) => x.Identifier === setId)
   const layer = caps.Contents.Layer.find((x: WmtsCaps) => x.Identifier === s.layers)
-  if (!set || !layer) throw new Error('Usługa nie udostępnia już tej warstwy.')
+  if (!set || !layer) throw new Error(T('Usługa nie udostępnia już tej warstwy.'))
   const proj = getProjection(crs)!
   const mpu = proj.getMetersPerUnit() ?? 1
   const bbox = layer.WGS84BoundingBox as Extent | undefined

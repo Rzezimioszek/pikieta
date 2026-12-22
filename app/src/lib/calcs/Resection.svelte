@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { T } from '../i18n'
   import DataTable from '../DataTable.svelte'
   import Icon from '../Icon.svelte'
   import type { ResectionData } from '../calcs'
@@ -51,8 +52,8 @@
     data.rows.map((src): Item => {
       if (isBlank(src)) return { src, status: '' }
       const p = findPoint(src.id)
-      if (!p) return { src, status: src.id.trim() ? 'brak punktu' : 'niepełny', tone: src.id.trim() ? 'error' : 'muted' }
-      if (num(src.hz) === null) return { src, p, status: src.hz.trim() ? 'błędna liczba' : 'brak kierunku', tone: 'muted' }
+      if (!p) return { src, status: src.id.trim() ? T('brak punktu') : T('niepełny'), tone: src.id.trim() ? 'error' : 'muted' }
+      if (num(src.hz) === null) return { src, p, status: src.hz.trim() ? T('błędna liczba') : T('brak kierunku'), tone: 'muted' }
       const k = used.findIndex((x) => x.r === src)
       return { src, p, residual: res && k >= 0 ? res.residualsCc[k] : undefined, status: '' }
     }),
@@ -70,12 +71,12 @@
     keepTrailing(data.rows, empty)
   }
   const columns: Column<Item>[] = [
-    { key: 'id', label: 'Punkt znany', width: 110, edit: 'point', value: (i) => i.src.id, set: edit('id') },
-    { key: 'hz', label: 'Kierunek [g]', width: 110, align: 'right', edit: 'number', value: (i) => i.src.hz, set: edit('hz') },
+    { key: 'id', label: T('Punkt znany'), width: 110, edit: 'point', value: (i) => i.src.id, set: edit('id') },
+    { key: 'hz', label: T('Kierunek [g]'), width: 110, align: 'right', edit: 'number', value: (i) => i.src.hz, set: edit('hz') },
     { key: 'x', label: 'X', width: 116, align: 'right', value: (i) => (i.p ? fc(i.p.x) : '') },
     { key: 'y', label: 'Y', width: 116, align: 'right', value: (i) => (i.p ? fc(i.p.y) : '') },
-    { key: 'v', label: 'Odchyłka [cc]', width: 108, align: 'right', value: (i) => (i.residual === undefined ? '' : fmt(i.residual, 1)) },
-    { key: 'status', label: 'Stan', width: 110, value: (i) => i.status, tone: (i) => i.tone },
+    { key: 'v', label: T('Odchyłka [cc]'), width: 108, align: 'right', value: (i) => (i.residual === undefined ? '' : fmt(i.residual, 1)) },
+    { key: 'status', label: T('Stan'), width: 110, value: (i) => i.status, tone: (i) => i.tone },
   ]
 
   function add() {
@@ -88,24 +89,24 @@
     addReport({
       title: `${title} (${crsLabel})`,
       table: reportTable(
-        ['Punkt', 'X', 'Y', 'Kierunek [g]', 'Odchyłka [cc]'],
+        [T('Punkt'), 'X', 'Y', T('Kierunek [g]'), T('Odchyłka [cc]')],
         used.map((x, k) => [x.p!.id, fc(x.p!.x), fc(x.p!.y), fa(x.hz!), fmt(r.residualsCc[k], 1)]),
       ),
       results: [
-        [`Stanowisko ${id}`, coords(r.p)],
-        ['Stała orientacji', `${fa(r.orientation)} g`],
+        [T('Stanowisko {0}', id), coords(r.p)],
+        [T('Stała orientacji'), `${fa(r.orientation)} g`],
         ...(r.m0cc !== null
           ? [
-              ['Błąd średni kierunku m₀', `${fmt(r.m0cc, 1)} cc`] as [string, string],
-              ['Błędy średnie mx, my', `${fl(r.mx!)} m, ${fl(r.my!)} m`] as [string, string],
+              [T('Błąd średni kierunku m₀'), `${fmt(r.m0cc, 1)} cc`] as [string, string],
+              [T('Błędy średnie mx, my'), `${fl(r.mx!)} m, ${fl(r.my!)} m`] as [string, string],
             ]
           : []),
       ],
       notes: [
         used.length > 3
-          ? 'Wyrównanie metodą najmniejszych kwadratów (niewiadome X, Y i stała orientacji).'
-          : 'Rozwiązanie z trzech kierunków, bez kontroli.',
-        ...(r.danger < DANGER ? ['Stanowisko blisko okręgu przez punkty znane: wynik słabo wyznaczony.'] : []),
+          ? T('Wyrównanie metodą najmniejszych kwadratów (niewiadome X, Y i stała orientacji).')
+          : T('Rozwiązanie z trzech kierunków, bez kontroli.'),
+        ...(r.danger < DANGER ? [T('Stanowisko blisko okręgu przez punkty znane: wynik słabo wyznaczony.')] : []),
       ],
     })
   }
@@ -113,12 +114,11 @@
 
 <div class="calc">
   <div class="fields">
-    <label class="field">Numer stanowiska<input placeholder={nextId()} bind:value={data.id} /></label>
+    <label class="field">{T('Numer stanowiska')}<input placeholder={nextId()} bind:value={data.id} /></label>
   </div>
 
   <p class="hint">
-    Kierunki (odczyty koła poziomego) na co najmniej trzy punkty znane. Przy czterech i więcej wynik jest wyrównany, z
-    odchyłkami i błędami średnimi.
+    {T('Kierunki (odczyty koła poziomego) na co najmniej trzy punkty znane. Przy czterech i więcej wynik jest wyrównany, z odchyłkami i błędami średnimi.')}
   </p>
 
   <DataTable
@@ -141,26 +141,26 @@
     <p class="error" role="alert">{outcome.error}</p>
   {:else if res}
     {#if res.danger < DANGER}
-      <p class="error" role="alert">Stanowisko leży blisko okręgu przez punkty znane: wynik jest słabo wyznaczony.</p>
+      <p class="error" role="alert">{T('Stanowisko leży blisko okręgu przez punkty znane: wynik jest słabo wyznaczony.')}</p>
     {/if}
     <dl class="card result">
       <dt>X</dt><dd>{fc(res.p.x)}</dd>
       <dt>Y</dt><dd>{fc(res.p.y)}</dd>
-      <dt>Stała orientacji</dt><dd>{fa(res.orientation)} g</dd>
+      <dt>{T('Stała orientacji')}</dt><dd>{fa(res.orientation)} g</dd>
       {#if res.m0cc !== null}
-        <dt>Błąd średni kierunku m₀</dt><dd>{fmt(res.m0cc, 1)} cc</dd>
-        <dt>Błędy średnie mx, my</dt><dd>{fl(res.mx!)} / {fl(res.my!)} m</dd>
+        <dt>{T('Błąd średni kierunku m₀')}</dt><dd>{fmt(res.m0cc, 1)} cc</dd>
+        <dt>{T('Błędy średnie mx, my')}</dt><dd>{fl(res.mx!)} / {fl(res.my!)} m</dd>
       {:else}
-        <dt>Kontrola</dt><dd class="muted">brak (trzy kierunki)</dd>
+        <dt>{T('Kontrola')}</dt><dd class="muted">{T('brak (trzy kierunki)')}</dd>
       {/if}
-      <dt>Stan punktu {id}</dt><dd class="muted">{state?.status}</dd>
+      <dt>{T('Stan punktu {0}', id)}</dt><dd class="muted">{state?.status}</dd>
     </dl>
   {:else}
-    <p class="hint">Podaj co najmniej trzy punkty znane z kierunkami.</p>
+    <p class="hint">{T('Podaj co najmniej trzy punkty znane z kierunkami.')}</p>
   {/if}
 
   <div class="actions">
-    <button disabled={!res || state?.tone !== 'ok'} onclick={add}><Icon name="pointAdd" /> Dodaj do projektu</button>
-    <button class="primary" disabled={!res} onclick={save}><Icon name="save" /> Zapisz w raporcie</button>
+    <button disabled={!res || state?.tone !== 'ok'} onclick={add}><Icon name="pointAdd" /> {T('Dodaj do projektu')}</button>
+    <button class="primary" disabled={!res} onclick={save}><Icon name="save" /> {T('Zapisz w raporcie')}</button>
   </div>
 </div>

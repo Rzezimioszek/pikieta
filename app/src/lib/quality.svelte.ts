@@ -1,5 +1,6 @@
 // Kontrola jakości działek warstwy GML: wynik z rdzenia (Rust), znaczniki zgłoszeń na mapie
 // i zaznaczanie sąsiadów.
+import { T } from './i18n'
 import { epsgOf } from './core'
 import { engine, type QualityReport } from './gml-engine'
 import { featureKey, gmlSelection, type GmlLayer } from './gml.svelte'
@@ -22,24 +23,24 @@ export const quality = $state<{
 }>({ layer: null, report: null, crs: 'EPSG:2180', running: false, shown: true })
 
 export const RULES: { kind: string; label: string }[] = [
-  { kind: 'nakladanie', label: 'Nakładanie' },
-  { kind: 'luka', label: 'Luki' },
-  { kind: 'duplikat', label: 'Duplikaty geometrii' },
-  { kind: 'id-powtorzony', label: 'Powtórzone identyfikatory' },
-  { kind: 'id', label: 'Identyfikatory' },
-  { kind: 'geometria', label: 'Poprawność geometrii' },
+  { kind: 'nakladanie', label: T('Nakładanie') },
+  { kind: 'luka', label: T('Luki') },
+  { kind: 'duplikat', label: T('Duplikaty geometrii') },
+  { kind: 'id-powtorzony', label: T('Powtórzone identyfikatory') },
+  { kind: 'id', label: T('Identyfikatory') },
+  { kind: 'geometria', label: T('Poprawność geometrii') },
 ]
 
 export async function runQuality(layer: GmlLayer, tolerance: number) {
-  if (layer.released || layer.status !== 'ready') return notify('Warstwa nie jest wczytana do pamięci.', 'error')
+  if (layer.released || layer.status !== 'ready') return notify(T('Warstwa nie jest wczytana do pamięci.'), 'error')
   quality.running = true
   try {
     const crs = project.crs
     const report = await engine.quality(layer.doc, epsgOf(crs), layer.hidden, tolerance)
     Object.assign(quality, { layer: layer.id, report, crs, shown: true })
-    if (!report.checked) notify('Warstwa nie ma wieloboków do sprawdzenia.', 'error')
+    if (!report.checked) notify(T('Warstwa nie ma wieloboków do sprawdzenia.'), 'error')
   } catch (e) {
-    notify(`Kontrola nie powiodła się: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    notify(T('Kontrola nie powiodła się: {0}', e instanceof Error ? e.message : String(e)), 'error')
   } finally {
     quality.running = false
   }
@@ -58,14 +59,14 @@ export function qualityMarks(): Mark[] {
 /** Dodaje do zaznaczenia obiekty tej samej klasy stykające się z zaznaczonymi obiektami warstwy. */
 export async function selectNeighbours(layer: GmlLayer, tolerance: number) {
   const sel = [...gmlSelection].filter((k) => k.startsWith(`${layer.id}:`)).map((k) => Number(k.split(':')[1]))
-  if (!sel.length) return notify('Zaznacz najpierw obiekty warstwy (kliknięciem, w tabeli albo obszarem).', 'error')
+  if (!sel.length) return notify(T('Zaznacz najpierw obiekty warstwy (kliknięciem, w tabeli albo obszarem).'), 'error')
   try {
     // Sąsiedzi tej samej klasy (działka obok działki, nie budynek na niej).
     const classes = new Set(sel.map((i) => layer.classOf(i)))
     const found = (await engine.neighbours(layer.doc, epsgOf(project.crs), sel, tolerance)).filter((i) => classes.has(layer.classOf(i)))
     for (const i of found) gmlSelection.add(featureKey(layer.id, i))
-    notify(found.length ? `Dodano do zaznaczenia ${found.length} sąsiednich obiektów.` : 'Zaznaczone obiekty nie mają sąsiadów w tej warstwie.')
+    notify(found.length ? T('Dodano do zaznaczenia {0} sąsiednich obiektów.', found.length) : T('Zaznaczone obiekty nie mają sąsiadów w tej warstwie.'))
   } catch (e) {
-    notify(`Nie udało się znaleźć sąsiadów: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    notify(T('Nie udało się znaleźć sąsiadów: {0}', e instanceof Error ? e.message : String(e)), 'error')
   }
 }

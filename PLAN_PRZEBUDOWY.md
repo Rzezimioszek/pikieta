@@ -451,13 +451,18 @@ na komputerze przyjmował tylko ścieżkę do GML, więc według kodu nie wczyty
 | Jedna tabela | częściowo: wspólne miejsce z kartami dla punktów, plików i usług, ale trzy osobne komponenty |
 | Punkty i usługi jako warstwy | zrobione w drzewie i na mapie; stan nadal w osobnych listach (`ui.layers`, `gml.layers`, `rasters.layers`) |
 | Plik projektu w wersji 2 | zrobione: drzewo, usługi z warunkami, podkład, ścieżki rastrów, widok; wersja 1 otwiera się jak dotąd |
-| Słowniki polski i angielski, podział `App.svelte` i `map.ts` | do zrobienia |
+| Słowniki polski i angielski | zrobione: ok. 1650 tekstów interfejsu i ok. 230 komunikatów rdzenia; kompletność interfejsu pilnuje `npm run i18n` w CI |
+| Podział `App.svelte` i `map.ts` | zrobiony: 1230 → 466 i 1150 → 325 linii; praca na mapie w `workspace`, `mapsync`, `MapPane`, `TableDock`, mapa w `mapapi`, `mapstack`, `maptools` |
 | `pikieta-pl` wydzielone | do zrobienia |
 
 Drzewo (`tree.svelte.ts`) trzyma tylko odnośniki do warstw; listy warstw są sortowane według niego. Warstwy z plików rysuje
 jedno płótno WebGL, więc gdy między nimi leży usługa albo raster, niższe ciągi dostają kopię obrazu. Etykiety
 i zaznaczenia są zawsze na wierzchu. Podkład zostaje osobno, pod wszystkim. Plik projektu z przeglądarki nie zawiera rastrów
 (tylko ich ścieżki na komputerze) ani usług, których adres nie zaczyna się od `http`.
+
+Kluczem słownika jest polski tekst w `T('…')`, więc kod czyta się jak dotąd, a wersja polska nie pobiera słownika. Zmiana języka
+wczytuje program od nowa. Komunikaty rdzenia w Rust zostają polskie i są tłumaczone po stronie interfejsu (`coreText`);
+nowy komunikat w Rust trzeba dopisać do `en-core.json` ręcznie. Wiersz poleceń i serwer MCP są tylko po polsku.
 
 Moduł układów (1,9 MB) pobiera się dopiero przy pierwszym układzie spoza polskich. Polskie układy na mapie rysuje nadal
 proj4, a liczy `pikieta-crs`. Układy w stopach i stopniach nie mogą być układem projektu, bo obliczenia zakładają metry.

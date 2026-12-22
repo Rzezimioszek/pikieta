@@ -1,5 +1,6 @@
 // Odnośnik do widoku mapy: położenie, podkład i nakładki (także usługi dodane z adresu, z warunkami).
 // Projekt (punkty, warstwy GML) zostaje lokalny; odnośnik odtwarza tylko mapę.
+import { T } from './i18n'
 import { addOverlay, addService, basemapChoices, overlayOn, serviceOf } from './layers.svelte'
 import { notify, ui } from './project.svelte'
 import { OVERLAYS, type Condition, type WmsService } from './services'
@@ -103,9 +104,9 @@ export async function copyViewLink() {
   const link = buildViewLink(view)
   try {
     await navigator.clipboard.writeText(link)
-    notify(link.startsWith('?') ? 'Skopiowano odnośnik do widoku (wklej go w wyszukiwarkę nad mapą).' : 'Skopiowano odnośnik do widoku mapy.')
+    notify(link.startsWith('?') ? T('Skopiowano odnośnik do widoku (wklej go w wyszukiwarkę nad mapą).') : T('Skopiowano odnośnik do widoku mapy.'))
   } catch {
-    notify(`Odnośnik do widoku: ${link}`)
+    notify(T('Odnośnik do widoku: {0}', link))
   }
 }
 

@@ -243,6 +243,16 @@ Wiedza i inne programy:
 - [ ] **[P]** Druk mapy, gdy usługa leży nad warstwą z pliku.
 - Adres usługi zapisuje się w projekcie i w odnośniku do widoku w całości. Jeśli zawiera klucz dostępu, trafi do odbiorcy pliku.
 
+## Język angielski (etap 3)
+
+- [x] (automat) Główne karty, katalog usług, wszystkie okna obliczeń i widok warstwy bez polskich napisów; przełącznik w obie strony
+  nie zmienia projektu; komplet tłumaczeń interfejsu.
+- [ ] **[P]** Terminy geodezyjne po angielsku przejrzane przez kogoś, kto ich używa, np. nawiązanie = backsight, domiar = offset,
+  miara bieżąca = chainage, obręb = cadastral district, odchyłka = misclosure. Słownik: `app/src/lib/i18n/en.json`.
+- [ ] **[D]** Przełączenie języka w oknie programu na komputerze i na Androidzie; systemowe okna plików.
+- [ ] **[P]** Szerokość wstążki i przycisków po angielsku na telefonie.
+- Raport i nazwy grup zostają w języku, w którym powstały. Atrybuty i nazwy klas z plików nie są tłumaczone.
+
 ## GeoPackage (desktop)
 
 - [ ] **[D]** „Wczytaj warstwę z pliku” → plik .gpkg: okno z listą warstw (rodzaj, liczba obiektów, EPSG), wybór

@@ -1,5 +1,6 @@
 <script lang="ts">
   // Tabele pod mapą: punkty projektu, warstwy z plików i nakładki z obiektami, każda na swojej karcie.
+  import { T } from './i18n'
   import { rovingKeys } from './a11y'
   import { findLayer, gml } from './gml.svelte'
   import GmlTable from './GmlTable.svelte'
@@ -25,9 +26,9 @@
 </script>
 
 {#if gml.layers.length || overlays.length}
-  <div class="docktabs" role="tablist" aria-label="Tabele" use:rovingKeys>
+  <div class="docktabs" role="tablist" aria-label={T('Tabele')} use:rovingKeys>
     <button role="tab" aria-selected={!layer && !overlay} tabindex={layer || overlay ? -1 : 0} class:on={!layer && !overlay} onclick={() => (ui.tableTab = 'points')}>
-      <Icon name="table" size={15} /> Punkty
+      <Icon name="table" size={15} /> {T('Punkty')}
     </button>
     {#each gml.layers.filter((l) => !l.released) as l (l.id)}
       <button role="tab" aria-selected={layer === l} tabindex={layer === l ? 0 : -1} class:on={layer === l} onclick={() => (ui.tableTab = l.id)}>

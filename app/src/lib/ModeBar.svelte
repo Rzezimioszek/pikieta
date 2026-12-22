@@ -1,5 +1,6 @@
 <script lang="ts">
   // Podpowiedź trybu na mapie; na ekranie dotykowym z przyciskami zamiast klawiszy i dwukliku.
+  import { T } from './i18n'
   import Icon from './Icon.svelte'
   import type { MapHandle } from './mapapi'
   import { currentMode, mapBusy, stopModes } from './modes.svelte'
@@ -18,21 +19,21 @@
   })
 
   function finish() {
-    if (map && !map.finishDrawing()) notify('Za mało wierzchołków: linia potrzebuje dwóch, wielobok trzech.', 'error')
+    if (map && !map.finishDrawing()) notify(T('Za mało wierzchołków: linia potrzebuje dwóch, wielobok trzech.'), 'error')
   }
 </script>
 
 {#if mode}
   <div class="modebar" class:touch={buttons} class:short={!mode.vertices && !mode.removal} role="status">
-    <span>{removal ? 'Dotknij wierzchołka, żeby go usunąć' : mode.text}</span>
+    <span>{removal ? T('Dotknij wierzchołka, żeby go usunąć') : mode.text}</span>
     {#if buttons}
       <div class="btns">
         {#if mode.vertices}
-          <button onclick={() => map?.undoVertex()}><Icon name="undo" size={16} /> Cofnij punkt</button>
-          <button class="primary" onclick={finish}><Icon name="check" size={16} /> Zakończ</button>
+          <button onclick={() => map?.undoVertex()}><Icon name="undo" size={16} /> {T('Cofnij punkt')}</button>
+          <button class="primary" onclick={finish}><Icon name="check" size={16} /> {T('Zakończ')}</button>
         {/if}
         {#if mode.removal}
-          <button aria-pressed={removal} class:on={removal} onclick={() => (removal = !removal)}><Icon name="trash" size={16} /> Usuwaj wierzchołki</button>
+          <button aria-pressed={removal} class:on={removal} onclick={() => (removal = !removal)}><Icon name="trash" size={16} /> {T('Usuwaj wierzchołki')}</button>
         {/if}
         <button class:primary={!mode.vertices} onclick={stopModes}>{mode.done}</button>
       </div>

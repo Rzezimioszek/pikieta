@@ -1,5 +1,6 @@
 <script lang="ts">
   // Profil terenu: wysokości z rastra wysokościowego (NMT) wzdłuż linii łamanej przez punkty projektu.
+  import { T } from '../i18n'
   import DataTable from '../DataTable.svelte'
   import Icon from '../Icon.svelte'
   import type { ProfileData } from '../calcs'
@@ -91,7 +92,7 @@
     return data.rows.map((src): Item => {
       if (isBlank(src)) return { src, status: '' }
       const p = findPoint(src.id)
-      if (!p) return { src, status: 'brak punktu', tone: 'error' }
+      if (!p) return { src, status: T('brak punktu'), tone: 'error' }
       const i = k++
       const at = profile?.atVertex[i]
       const h = hAt(p)?.h
@@ -99,7 +100,7 @@
       const hn = next ? hAt(next)?.h : undefined
       const len = profile && next ? profile.atVertex[i + 1] - profile.atVertex[i] : 0
       const slope = h !== undefined && hn !== undefined && len > 0 ? ((hn - h) / len) * 100 : undefined
-      return { src, p, at, h, slope, status: h === undefined ? 'poza rastrem' : '', tone: h === undefined ? 'muted' : undefined }
+      return { src, p, at, h, slope, status: h === undefined ? T('poza rastrem') : '', tone: h === undefined ? 'muted' : undefined }
     })
   })
 
@@ -111,7 +112,7 @@
   const columns: Column<Item>[] = [
     {
       key: 'id',
-      label: 'Wierzchołek',
+      label: T('Wierzchołek'),
       width: 100,
       edit: 'point',
       value: (i) => i.src.id,
@@ -122,10 +123,10 @@
     },
     { key: 'x', label: 'X', width: 112, align: 'right', value: (i) => (i.p ? fc(i.p.x) : '') },
     { key: 'y', label: 'Y', width: 112, align: 'right', value: (i) => (i.p ? fc(i.p.y) : '') },
-    { key: 'at', label: 'Bieżąca [m]', width: 96, align: 'right', value: (i) => (i.at === undefined ? '' : fl(i.at)) },
-    { key: 'h', label: 'H z NMT [m]', width: 92, align: 'right', value: (i) => fh(i.h) },
-    { key: 'slope', label: 'Spadek do nast.', width: 112, align: 'right', value: (i) => fs(i.slope) },
-    { key: 'status', label: 'Uwagi', width: 100, value: (i) => i.status, tone: (i) => i.tone },
+    { key: 'at', label: T('Bieżąca [m]'), width: 96, align: 'right', value: (i) => (i.at === undefined ? '' : fl(i.at)) },
+    { key: 'h', label: T('H z NMT [m]'), width: 92, align: 'right', value: (i) => fh(i.h) },
+    { key: 'slope', label: T('Spadek do nast.'), width: 112, align: 'right', value: (i) => fs(i.slope) },
+    { key: 'status', label: T('Uwagi'), width: 100, value: (i) => i.status, tone: (i) => i.tone },
   ]
 
   // --- Wykres (SVG): odległość poziomo, wysokość pionowo, wierzchołki pionowymi kreskami ---
@@ -168,27 +169,27 @@
       title: `${title} (${crsLabel})`,
       params: [
         ['Raster', p.source],
-        ['Krok próbkowania', `${fl(p.step)} m`],
-        ['Długość profilu', `${fl(p.total)} m`],
+        [T('Krok próbkowania'), `${fl(p.step)} m`],
+        [T('Długość profilu'), `${fl(p.total)} m`],
       ],
       table: reportTable(
-        ['Wierzchołek', 'X', 'Y', 'Bieżąca [m]', 'H z NMT [m]', 'Spadek do nast.'],
+        [T('Wierzchołek'), 'X', 'Y', T('Bieżąca [m]'), T('H z NMT [m]'), T('Spadek do nast.')],
         items.filter((i) => i.p).map((i) => [i.p!.id, fc(i.p!.x), fc(i.p!.y), i.at === undefined ? '' : fl(i.at), fh(i.h), fs(i.slope)]),
       ),
       results: [
-        ['Najniżej', `${s.lo.h.toFixed(2)} m (bieżąca ${fl(s.lo.d)} m)`],
-        ['Najwyżej', `${s.hi.h.toFixed(2)} m (bieżąca ${fl(s.hi.d)} m)`],
-        ['Różnica początek–koniec', `${(s.last.h - s.first.h).toFixed(2)} m`],
-        ['Spadek średni', `${s.mean.toFixed(2)} %`],
-        ['Największy spadek między próbkami', `${s.maxSlope.toFixed(1)} %`],
+        [T('Najniżej'), T('{0} m (bieżąca {1} m)', s.lo.h.toFixed(2), fl(s.lo.d))],
+        [T('Najwyżej'), T('{0} m (bieżąca {1} m)', s.hi.h.toFixed(2), fl(s.hi.d))],
+        [T('Różnica początek–koniec'), `${(s.last.h - s.first.h).toFixed(2)} m`],
+        [T('Spadek średni'), `${s.mean.toFixed(2)} %`],
+        [T('Największy spadek między próbkami'), `${s.maxSlope.toFixed(1)} %`],
       ],
       notes: [
-        `Próbki co ${fl(p.step)} m${every > 1 ? `; w raporcie co ${every}. próbka` : ''}: ${p.samples
+        T('Próbki co {0} m{1}: {2}.', fl(p.step), every > 1 ? T('; w raporcie co {0}. próbka', every) : '', p.samples
           .filter((_, i) => i % every === 0 || i === p.samples.length - 1)
           .map((x) => `${fl(x.d)}: ${fh(x.h) || '—'}`)
-          .join('; ')}.`,
-        'Wysokości z rastra (interpolacja dwuliniowa), nie z pomiaru.',
-        ...(s.gaps ? [`Poza rastrem albo bez danych: ${s.gaps} próbek.`] : []),
+          .join('; ')),
+        T('Wysokości z rastra (interpolacja dwuliniowa), nie z pomiaru.'),
+        ...(s.gaps ? [T('Poza rastrem albo bez danych: {0} próbek.', s.gaps)] : []),
       ],
     })
   }
@@ -197,15 +198,14 @@
 <div class="calc">
   {#if !rasters.layers.length}
     <p class="warn" role="status">
-      Brak rastra wysokościowego. Pobierz NMT w „Pobierz dane GUGiK” (karta Usługi sieciowe) albo wczytaj plik w panelu
-      Warstwy.
+      {T('Brak rastra wysokościowego. Pobierz NMT w „Pobierz dane GUGiK” (karta Usługi sieciowe) albo wczytaj plik w panelu Warstwy.')}
     </p>
   {/if}
   <div class="actions start">
-    <p class="hint">Wierzchołki linii profilu po kolei (co najmniej dwa).</p>
-    <label class="field step">Krok [m]<input inputmode="decimal" bind:value={data.step} /></label>
+    <p class="hint">{T('Wierzchołki linii profilu po kolei (co najmniej dwa).')}</p>
+    <label class="field step">{T('Krok [m]')}<input inputmode="decimal" bind:value={data.step} /></label>
     <button class="small" disabled={selection.size < 2} onclick={fromSelection}>
-      <Icon name="selectAll" size={16} /> Wstaw zaznaczone ({selection.size})
+      <Icon name="selectAll" size={16} /> {T('Wstaw zaznaczone ({0})', selection.size)}
     </button>
   </div>
 
@@ -226,7 +226,7 @@
   />
 
   {#if chart && profile && stats}
-    <svg class="chart" viewBox="0 0 {W} {H}" role="img" aria-label="Wykres profilu terenu">
+    <svg class="chart" viewBox="0 0 {W} {H}" role="img" aria-label={T('Wykres profilu terenu')}>
       {#each [chart.lo, (chart.lo + chart.hi) / 2, chart.hi] as h (h)}
         <line x1={PAD.l} x2={W - PAD.r} y1={chart.sy(h)} y2={chart.sy(h)} class="grid" />
         <text x={PAD.l - 4} y={chart.sy(h) + 3} text-anchor="end">{h.toFixed(1)}</text>
@@ -239,26 +239,26 @@
       <path d={chart.d} class="line" />
     </svg>
     <dl class="card result">
-      <dt>Długość</dt>
-      <dd>{fl(profile.total)} m, próbki co {fl(profile.step)} m ({profile.samples.length})</dd>
-      <dt>Najniżej / najwyżej</dt>
+      <dt>{T('Długość')}</dt>
+      <dd>{T('{0} m, próbki co {1} m ({2})', fl(profile.total), fl(profile.step), profile.samples.length)}</dd>
+      <dt>{T('Najniżej / najwyżej')}</dt>
       <dd>{stats.lo.h.toFixed(2)} m / {stats.hi.h.toFixed(2)} m</dd>
-      <dt>Różnica początek–koniec</dt>
-      <dd>{(stats.last.h - stats.first.h).toFixed(2)} m, spadek średni {stats.mean.toFixed(2)} %</dd>
-      <dt>Największy spadek</dt>
-      <dd>{stats.maxSlope.toFixed(1)} % (między próbkami)</dd>
+      <dt>{T('Różnica początek–koniec')}</dt>
+      <dd>{T('{0} m, spadek średni {1} %', (stats.last.h - stats.first.h).toFixed(2), stats.mean.toFixed(2))}</dd>
+      <dt>{T('Największy spadek')}</dt>
+      <dd>{T('{0} % (między próbkami)', stats.maxSlope.toFixed(1))}</dd>
       {#if stats.gaps}
-        <dt>Bez danych</dt>
-        <dd>{stats.gaps} próbek poza rastrem</dd>
+        <dt>{T('Bez danych')}</dt>
+        <dd>{T('{0} próbek poza rastrem', stats.gaps)}</dd>
       {/if}
     </dl>
   {:else if profile}
-    <p class="hint">Linia profilu nie przechodzi przez wczytany raster wysokościowy.</p>
+    <p class="hint">{T('Linia profilu nie przechodzi przez wczytany raster wysokościowy.')}</p>
   {/if}
 
   <div class="actions">
     <span class="hint">{profile?.source ? `Raster: ${profile.source}` : ''}</span>
-    <button class="primary" disabled={!stats} onclick={save}><Icon name="save" /> Zapisz w raporcie</button>
+    <button class="primary" disabled={!stats} onclick={save}><Icon name="save" /> {T('Zapisz w raporcie')}</button>
   </div>
 </div>
 

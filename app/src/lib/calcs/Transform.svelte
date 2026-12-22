@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { T } from '../i18n'
   import DataTable from '../DataTable.svelte'
   import Icon from '../Icon.svelte'
   import type { TransformData } from '../calcs'
@@ -21,16 +22,16 @@
   type Row = TransformData['rows'][number]
   const emptyCtrl = (): Ctrl => ({ id: '', xs: '', ys: '', xt: '', yt: '' })
   const emptyRow = (): Row => ({ id: '', x: '', y: '' })
-  const METHODS = { helmert: 'Helmerta (przez podobieństwo)', affine: 'Afiniczna' } as const
+  const METHODS = { helmert: T('Helmerta (przez podobieństwo)'), affine: T('Afiniczna') } as const
 
   /** Współrzędne z pól albo, gdy puste, z punktu projektu o tym numerze. */
   function pick(id: string, x: string, y: string): { p: XY | null; fromProject: boolean; error?: string } {
     if (!x.trim() && !y.trim()) {
       const p = findPoint(id)
-      return p ? { p, fromProject: true } : { p: null, fromProject: false, error: id.trim() ? 'brak w projekcie' : 'brak współrzędnych' }
+      return p ? { p, fromProject: true } : { p: null, fromProject: false, error: id.trim() ? T('brak w projekcie') : T('brak współrzędnych') }
     }
     const [px, py] = [num(x), num(y)]
-    return px === null || py === null ? { p: null, fromProject: false, error: 'błędne współrzędne' } : { p: { x: px, y: py }, fromProject: false }
+    return px === null || py === null ? { p: null, fromProject: false, error: T('błędne współrzędne') } : { p: { x: px, y: py }, fromProject: false }
   }
 
   const ctrl = $derived(
@@ -38,9 +39,9 @@
       if (isBlank(src)) return { src, status: '' }
       const from = pick(src.id, src.xs, src.ys)
       const to = pick(src.id, src.xt, src.yt)
-      if (from.fromProject && to.fromProject) return { src, status: 'podaj jeden z układów', tone: 'error' as const }
+      if (from.fromProject && to.fromProject) return { src, status: T('podaj jeden z układów'), tone: 'error' as const }
       const error = from.error ?? to.error
-      if (error || !from.p || !to.p) return { src, status: error ?? 'niepełny', tone: 'error' as const }
+      if (error || !from.p || !to.p) return { src, status: error ?? T('niepełny'), tone: 'error' as const }
       return { src, from: from.p, to: to.p, fromProject: from.fromProject, toProject: to.fromProject, status: '' }
     }),
   )
@@ -95,10 +96,10 @@
   )
   const MIN_CHECK = $derived(data.method === 'helmert' ? 4 : 5)
   const noCheckText = $derived(
-    `Punktów nie da się sprawdzić: potrzeba co najmniej ${MIN_CHECK} punktów dostosowania (${data.method === 'helmert' ? 'Helmert' : 'afiniczna'}).`,
+    T('Punktów nie da się sprawdzić: potrzeba co najmniej {0} punktów dostosowania ({1}).', MIN_CHECK, data.method === 'helmert' ? 'Helmert' : 'afiniczna'),
   )
   const CHECK_NOTE =
-    'Kontrola punktu: transformacja z pozostałych punktów przenosi go do układu wtórnego; odległość od jego współrzędnych wtórnych jest porównana z odchyłką dopuszczalną (test F na poziomie 1%, z błędu średniego bez tego punktu i jego położenia względem pozostałych).'
+    T('Kontrola punktu: transformacja z pozostałych punktów przenosi go do układu wtórnego; odległość od jego współrzędnych wtórnych jest porównana z odchyłką dopuszczalną (test F na poziomie 1%, z błędu średniego bez tego punktu i jego położenia względem pozostałych).')
 
   const ctrlItems = $derived.by(() => {
     let k = 0
@@ -110,7 +111,7 @@
       const check: Check | undefined = res ? (off ? skippedChecks[s++] : res.checks[i]) : undefined
       const v = off ? undefined : res?.residuals[i]
       const vl = off ? undefined : vLen[i]
-      const status = check?.suspect ? (off ? 'wyłączony · odstaje' : 'sprawdź') : off ? 'wyłączony' : res && check === null ? 'brak kontroli' : ''
+      const status = check?.suspect ? (off ? T('wyłączony · odstaje') : T('sprawdź')) : off ? T('wyłączony') : res && check === null ? T('brak kontroli') : ''
       const tone = check?.suspect && !off ? ('error' as const) : off || check === null ? ('muted' as const) : undefined
       return { ...c, v, vl, check, off, status, tone }
     })
@@ -124,7 +125,7 @@
       const q = res?.points[k++]
       const newId = data.prefix + r.src.id.trim()
       const st = q && r.src.id.trim() ? pointState(newId, q) : null
-      return { ...r, q, newId, status: st?.status ?? (r.src.id.trim() ? '' : 'brak numeru'), tone: st?.tone ?? (r.src.id.trim() ? undefined : ('error' as const)) }
+      return { ...r, q, newId, status: st?.status ?? (r.src.id.trim() ? '' : T('brak numeru')), tone: st?.tone ?? (r.src.id.trim() ? undefined : ('error' as const)) }
     })
   })
   const fresh = $derived(items.filter((i) => i.q && i.tone === 'ok'))
@@ -155,7 +156,7 @@
   const ctrlColumns: Column<(typeof ctrlItems)[number]>[] = [
     {
       key: 'use',
-      label: 'Użyj',
+      label: T('Użyj'),
       width: 50,
       edit: 'check',
       value: (i) => (i.src.skip === '1' ? '' : '1'),
@@ -165,25 +166,25 @@
       },
       hidden: (i) => isBlank(i.src),
     },
-    { key: 'id', label: 'Nr', width: 80, edit: 'point', value: (i) => i.src.id, set: editCtrl('id') },
-    { key: 'xs', label: 'x pierwotny', width: 110, align: 'right', edit: 'number', value: (i) => i.src.xs, set: editCtrl('xs'), placeholder: (i) => (i.src.xt.trim() ? hint(i.src.id, 'x') : '') },
-    { key: 'ys', label: 'y pierwotny', width: 110, align: 'right', edit: 'number', value: (i) => i.src.ys, set: editCtrl('ys'), placeholder: (i) => (i.src.yt.trim() ? hint(i.src.id, 'y') : '') },
-    { key: 'xt', label: 'X wtórny', width: 110, align: 'right', edit: 'number', value: (i) => i.src.xt, set: editCtrl('xt'), placeholder: (i) => (i.src.xs.trim() ? hint(i.src.id, 'x') : '') },
-    { key: 'yt', label: 'Y wtórny', width: 110, align: 'right', edit: 'number', value: (i) => i.src.yt, set: editCtrl('yt'), placeholder: (i) => (i.src.ys.trim() ? hint(i.src.id, 'y') : '') },
+    { key: 'id', label: T('Nr'), width: 80, edit: 'point', value: (i) => i.src.id, set: editCtrl('id') },
+    { key: 'xs', label: T('x pierwotny'), width: 110, align: 'right', edit: 'number', value: (i) => i.src.xs, set: editCtrl('xs'), placeholder: (i) => (i.src.xt.trim() ? hint(i.src.id, 'x') : '') },
+    { key: 'ys', label: T('y pierwotny'), width: 110, align: 'right', edit: 'number', value: (i) => i.src.ys, set: editCtrl('ys'), placeholder: (i) => (i.src.yt.trim() ? hint(i.src.id, 'y') : '') },
+    { key: 'xt', label: T('X wtórny'), width: 110, align: 'right', edit: 'number', value: (i) => i.src.xt, set: editCtrl('xt'), placeholder: (i) => (i.src.xs.trim() ? hint(i.src.id, 'x') : '') },
+    { key: 'yt', label: T('Y wtórny'), width: 110, align: 'right', edit: 'number', value: (i) => i.src.yt, set: editCtrl('yt'), placeholder: (i) => (i.src.ys.trim() ? hint(i.src.id, 'y') : '') },
     { key: 'vx', label: 'vX [mm]', width: 80, align: 'right', value: (i) => mm(i.v?.x) },
     { key: 'vy', label: 'vY [mm]', width: 80, align: 'right', value: (i) => mm(i.v?.y) },
     { key: 'v', label: 'v [mm]', width: 80, align: 'right', value: (i) => mm(i.vl) },
-    { key: 'chk', label: 'Bez punktu / dop. [mm]', width: 150, align: 'right', value: (i) => checkText(i.check), tone: (i) => (i.check?.suspect ? 'error' : undefined) },
-    { key: 'status', label: 'Stan', width: 130, value: (i) => i.status, tone: (i) => i.tone },
+    { key: 'chk', label: T('Bez punktu / dop. [mm]'), width: 150, align: 'right', value: (i) => checkText(i.check), tone: (i) => (i.check?.suspect ? 'error' : undefined) },
+    { key: 'status', label: T('Stan'), width: 130, value: (i) => i.status, tone: (i) => i.tone },
   ]
   const rowColumns: Column<(typeof items)[number]>[] = [
-    { key: 'id', label: 'Nr', width: 80, edit: 'point', value: (i) => i.src.id, set: editRow('id') },
-    { key: 'x', label: 'x pierwotny', width: 110, align: 'right', edit: 'number', value: (i) => i.src.x, set: editRow('x'), placeholder: (i) => hint(i.src.id, 'x') },
-    { key: 'y', label: 'y pierwotny', width: 110, align: 'right', edit: 'number', value: (i) => i.src.y, set: editRow('y'), placeholder: (i) => hint(i.src.id, 'y') },
-    { key: 'nid', label: 'Nr wynikowy', width: 90, value: (i) => (i.q ? i.newId : '') },
+    { key: 'id', label: T('Nr'), width: 80, edit: 'point', value: (i) => i.src.id, set: editRow('id') },
+    { key: 'x', label: T('x pierwotny'), width: 110, align: 'right', edit: 'number', value: (i) => i.src.x, set: editRow('x'), placeholder: (i) => hint(i.src.id, 'x') },
+    { key: 'y', label: T('y pierwotny'), width: 110, align: 'right', edit: 'number', value: (i) => i.src.y, set: editRow('y'), placeholder: (i) => hint(i.src.id, 'y') },
+    { key: 'nid', label: T('Nr wynikowy'), width: 90, value: (i) => (i.q ? i.newId : '') },
     { key: 'X', label: 'X', width: 110, align: 'right', value: (i) => (i.q ? fc(i.q.x) : '') },
     { key: 'Y', label: 'Y', width: 110, align: 'right', value: (i) => (i.q ? fc(i.q.y) : '') },
-    { key: 'status', label: 'Stan', width: 110, value: (i) => i.status, tone: (i) => i.tone },
+    { key: 'status', label: T('Stan'), width: 110, value: (i) => i.status, tone: (i) => i.tone },
   ]
 
   /** Wklejanie wierszy: numer i współrzędne oddzielone spacją, tabulatorem albo średnikiem. */
@@ -226,12 +227,12 @@
     addReport({
       title: `${title} (${crsLabel})`,
       params: [
-        ['Metoda', METHODS[data.method]],
-        ['Korekta Hausbrandta', hausbrandt ? 'tak' : 'nie'],
-        ['Punkty dostosowania', skipped.length ? `${used.length} (wyłączone: ${skipped.length})` : String(used.length)],
+        [T('Metoda'), METHODS[data.method]],
+        [T('Korekta Hausbrandta'), hausbrandt ? T('tak') : T('nie')],
+        [T('Punkty dostosowania'), skipped.length ? T('{0} (wyłączone: {1})', used.length, skipped.length) : String(used.length)],
       ],
       table: reportTable(
-        ['Nr', 'x pierwotny', 'y pierwotny', 'X wtórny', 'Y wtórny', 'vX [mm]', 'vY [mm]', 'v [mm]', 'Bez punktu / dop. [mm]', 'Uwagi'],
+        [T('Nr'), T('x pierwotny'), T('y pierwotny'), T('X wtórny'), T('Y wtórny'), 'vX [mm]', 'vY [mm]', 'v [mm]', T('Bez punktu / dop. [mm]'), T('Uwagi')],
         ctrlItems
           .filter((c) => c.from && c.to)
           .map((c) => [
@@ -248,19 +249,19 @@
           ]),
       ),
       results: [
-        ...(r.m0 !== null ? [['Błąd średni transformacji m₀', `${fl(r.m0)} m`] as [string, string]] : []),
+        ...(r.m0 !== null ? [[T('Błąd średni transformacji m₀'), `${fl(r.m0)} m`] as [string, string]] : []),
         helmert
-          ? ['Skala', `${fmt(r.scale.x, 8)} (${fmt((r.scale.x - 1) * 1e6, 1)} mm/km)`]
-          : ['Skale osi x, y', `${fmt(r.scale.x, 8)}, ${fmt(r.scale.y, 8)}`],
-        helmert ? ['Kąt obrotu', `${fa(r.rotation.x)} g`] : ['Kąty obrotu osi x, y', `${fa(r.rotation.x)} g, ${fa(r.rotation.y)} g`],
-        ...items.filter((i) => i.q).map((i) => [`Punkt ${i.newId}`, coords(i.q!)] as [string, string]),
+          ? [T('Skala'), `${fmt(r.scale.x, 8)} (${fmt((r.scale.x - 1) * 1e6, 1)} mm/km)`]
+          : [T('Skale osi x, y'), `${fmt(r.scale.x, 8)}, ${fmt(r.scale.y, 8)}`],
+        helmert ? [T('Kąt obrotu'), `${fa(r.rotation.x)} g`] : [T('Kąty obrotu osi x, y'), `${fa(r.rotation.x)} g, ${fa(r.rotation.y)} g`],
+        ...items.filter((i) => i.q).map((i) => [T('Punkt {0}', i.newId), coords(i.q!)] as [string, string]),
       ],
       notes: [
-        ...(r.m0 === null ? ['Brak punktów nadliczbowych: odchyłki nie kontrolują transformacji.'] : []),
+        ...(r.m0 === null ? [T('Brak punktów nadliczbowych: odchyłki nie kontrolują transformacji.')] : []),
         ...(r.checks.every((c) => c === null) ? [noCheckText] : []),
         CHECK_NOTE,
-        ...suspects.map((c) => `Punkt ${c.src.id.trim()} do sprawdzenia: bez niego odstaje o ${mm(c.check!.misfit)} mm (dopuszczalnie ${mm(c.check!.limit)} mm).`),
-        ...ctrlItems.filter((c) => c.off).map((c) => `Punkt ${c.src.id.trim()} wyłączony z dopasowania.`),
+        ...suspects.map((c) => T('Punkt {0} do sprawdzenia: bez niego odstaje o {1} mm (dopuszczalnie {2} mm).', c.src.id.trim(), mm(c.check!.misfit), mm(c.check!.limit))),
+        ...ctrlItems.filter((c) => c.off).map((c) => T('Punkt {0} wyłączony z dopasowania.', c.src.id.trim())),
       ],
     })
   }
@@ -269,26 +270,24 @@
 <div class="calc">
   <div class="fields">
     <label class="field">
-      Metoda
+      {T('Metoda')}
       <select bind:value={data.method}>
         {#each Object.entries(METHODS) as [k, label] (k)}<option value={k}>{label}</option>{/each}
       </select>
     </label>
     <label class="field">
-      Korekta Hausbrandta
+      {T('Korekta Hausbrandta')}
       <select bind:value={data.hausbrandt}>
-        <option value="yes">tak</option>
-        <option value="no">nie</option>
+        <option value="yes">{T('tak')}</option>
+        <option value="no">{T('nie')}</option>
       </select>
     </label>
-    <label class="field">Przedrostek numerów wynikowych<input bind:value={data.prefix} /></label>
+    <label class="field">{T('Przedrostek numerów wynikowych')}<input bind:value={data.prefix} /></label>
   </div>
 
-  <h3>Punkty dostosowania</h3>
+  <h3>{T('Punkty dostosowania')}</h3>
   <p class="hint">
-    Te same punkty w obu układach. Puste współrzędne jednego z układów są brane z punktu projektu o tym numerze.
-    Każdy punkt jest sprawdzany transformacją z pozostałych: kolumna „Bez punktu” podaje, o ile wtedy odstaje,
-    obok odchyłka dopuszczalna. Odznacz „Użyj”, żeby wyłączyć punkt z dopasowania bez usuwania go z tabeli.
+    {T('Te same punkty w obu układach. Puste współrzędne jednego z układów są brane z punktu projektu o tym numerze. Każdy punkt jest sprawdzany transformacją z pozostałych: kolumna „Bez punktu” podaje, o ile wtedy odstaje, obok odchyłka dopuszczalna. Odznacz „Użyj”, żeby wyłączyć punkt z dopasowania bez usuwania go z tabeli.')}
   </p>
   <DataTable
     columns={ctrlColumns}
@@ -306,9 +305,9 @@
     maxHeight="min(35vh, 300px)"
   />
   <details>
-    <summary>Wklej punkty dostosowania</summary>
-    <textarea rows="4" placeholder="Nr x y X Y" bind:value={pasteCtrl}></textarea>
-    <button disabled={!pasteCtrl.trim()} onclick={appendCtrl}>Dodaj wiersze</button>
+    <summary>{T('Wklej punkty dostosowania')}</summary>
+    <textarea rows="4" placeholder={T('Nr x y X Y')} bind:value={pasteCtrl}></textarea>
+    <button disabled={!pasteCtrl.trim()} onclick={appendCtrl}>{T('Dodaj wiersze')}</button>
   </details>
 
   {#if outcome && 'error' in outcome}
@@ -318,42 +317,41 @@
       <div class="error" role="status">
         {#each suspects as c (c.src)}
           <p>
-            Sprawdź punkt {c.src.id.trim() || '(bez numeru)'}: transformacja z pozostałych punktów daje go o {mm(c.check!.misfit)} mm
-            od podanych współrzędnych wtórnych (dopuszczalnie {mm(c.check!.limit)} mm).
+            {T('Sprawdź punkt {0}: transformacja z pozostałych punktów daje go o {1} mm od podanych współrzędnych wtórnych (dopuszczalnie {2} mm).', c.src.id.trim() || T('(bez numeru)'), mm(c.check!.misfit), mm(c.check!.limit))}
           </p>
         {/each}
-        <p>Popraw jego współrzędne albo odznacz „Użyj”, jeśli punkt jest uszkodzony lub przemieszczony.</p>
+        <p>{T('Popraw jego współrzędne albo odznacz „Użyj”, jeśli punkt jest uszkodzony lub przemieszczony.')}</p>
       </div>
     {/if}
     <dl class="card result">
       {#if res.m0 !== null}
-        <dt>Błąd średni transformacji m₀</dt><dd>{fl(res.m0)} m</dd>
+        <dt>{T('Błąd średni transformacji m₀')}</dt><dd>{fl(res.m0)} m</dd>
       {:else}
-        <dt>Kontrola</dt><dd class="muted">brak punktów nadliczbowych</dd>
+        <dt>{T('Kontrola')}</dt><dd class="muted">{T('brak punktów nadliczbowych')}</dd>
       {/if}
-      <dt>Kontrola punktów</dt>
+      <dt>{T('Kontrola punktów')}</dt>
       <dd class:muted={!suspects.length}>
         {#if res.checks.every((c) => c === null)}
-          brak: potrzeba co najmniej {MIN_CHECK} punktów
+          {T('brak: potrzeba co najmniej {0} punktów', MIN_CHECK)}
         {:else if suspects.length}
-          do sprawdzenia: {suspects.length}
+          {T('do sprawdzenia: {0}', suspects.length)}
         {:else}
-          bez uwag
+          {T('bez uwag')}
         {/if}
       </dd>
       {#if data.method === 'helmert'}
-        <dt>Skala</dt><dd>{fmt(res.scale.x, 8)} <span class="muted">· {fmt((res.scale.x - 1) * 1e6, 1)} mm/km</span></dd>
-        <dt>Kąt obrotu</dt><dd>{fa(res.rotation.x)} g</dd>
+        <dt>{T('Skala')}</dt><dd>{fmt(res.scale.x, 8)} <span class="muted">· {fmt((res.scale.x - 1) * 1e6, 1)} mm/km</span></dd>
+        <dt>{T('Kąt obrotu')}</dt><dd>{fa(res.rotation.x)} g</dd>
       {:else}
-        <dt>Skale osi x, y</dt><dd>{fmt(res.scale.x, 8)} / {fmt(res.scale.y, 8)}</dd>
-        <dt>Kąty obrotu osi x, y</dt><dd>{fa(res.rotation.x)} / {fa(res.rotation.y)} g</dd>
+        <dt>{T('Skale osi x, y')}</dt><dd>{fmt(res.scale.x, 8)} / {fmt(res.scale.y, 8)}</dd>
+        <dt>{T('Kąty obrotu osi x, y')}</dt><dd>{fa(res.rotation.x)} / {fa(res.rotation.y)} g</dd>
       {/if}
     </dl>
   {:else}
-    <p class="hint">Podaj co najmniej {data.method === 'helmert' ? 'dwa' : 'trzy'} punkty dostosowania.</p>
+    <p class="hint">{T('Podaj co najmniej {0} punkty dostosowania.', data.method === 'helmert' ? T('dwa') : T('trzy'))}</p>
   {/if}
 
-  <h3>Punkty do przeliczenia</h3>
+  <h3>{T('Punkty do przeliczenia')}</h3>
   <DataTable
     columns={rowColumns}
     rows={items}
@@ -370,18 +368,18 @@
     maxHeight="min(35vh, 300px)"
   />
   <details>
-    <summary>Wklej punkty do przeliczenia</summary>
-    <textarea rows="4" placeholder="Nr x y" bind:value={pasteRows}></textarea>
-    <button disabled={!pasteRows.trim()} onclick={pasteToRows}>Dodaj wiersze</button>
+    <summary>{T('Wklej punkty do przeliczenia')}</summary>
+    <textarea rows="4" placeholder={T('Nr x y')} bind:value={pasteRows}></textarea>
+    <button disabled={!pasteRows.trim()} onclick={pasteToRows}>{T('Dodaj wiersze')}</button>
   </details>
 
   <div class="actions">
     <button onclick={fromProject}>
-      <Icon name="pointAdd" /> {selection.size ? `Zaznaczone punkty (${selection.size})` : 'Wszystkie punkty projektu'}
+      <Icon name="pointAdd" /> {selection.size ? T('Zaznaczone punkty ({0})', selection.size) : T('Wszystkie punkty projektu')}
     </button>
-    <span class="hint">Nowe: {fresh.length}</span>
-    <button disabled={fresh.length === 0} onclick={add}><Icon name="pointAdd" /> Dodaj do projektu</button>
-    <button class="primary" disabled={!res} onclick={save}><Icon name="save" /> Zapisz w raporcie</button>
+    <span class="hint">{T('Nowe: {0}', fresh.length)}</span>
+    <button disabled={fresh.length === 0} onclick={add}><Icon name="pointAdd" /> {T('Dodaj do projektu')}</button>
+    <button class="primary" disabled={!res} onclick={save}><Icon name="save" /> {T('Zapisz w raporcie')}</button>
   </div>
 </div>
 

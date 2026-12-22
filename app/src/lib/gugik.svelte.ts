@@ -4,6 +4,7 @@
 //
 // Nagłówki CORS (pole `cors`, sprawdzone 22.12.2026) wysyłają EGiB, RCN, skorowidze LIDAR i OGC API;
 // pozostałe działają tylko w aplikacji desktopowej i na Androidzie (zapytania wysyła Rust, `net.svelte.ts`). Granice jednostek (TERYT) z ULDK mają CORS.
+import { LOCALE, T } from './i18n'
 import { transformExtent } from 'ol/proj'
 import { fitTo } from './layers.svelte'
 import { geojson_to_gml } from './wasm/pikieta.js'
@@ -50,36 +51,36 @@ export interface Dataset {
 }
 
 export const DATASETS: Dataset[] = [
-  { id: 'egib-dz', label: 'Działki', group: 'EGiB (usługa zbiorcza)', url: EGIB, layer: 'ms:dzialki', geom: 'geom', idField: 'id_dzialki', cors: true, sort: 'ID_DZIALKI' },
-  { id: 'egib-bu', label: 'Budynki', group: 'EGiB (usługa zbiorcza)', url: EGIB, layer: 'ms:budynki', geom: 'geom', idField: 'id_budynku', cors: true, sort: 'ID_BUDYNKU' },
-  { id: 'rcn-dz', label: 'Transakcje: działki', group: 'Rejestr cen nieruchomości (RCN)', url: RCN, layer: 'ms:dzialki', geom: 'GEOMETRIA', cors: true, sort: 'gid' },
-  { id: 'rcn-bu', label: 'Transakcje: budynki', group: 'Rejestr cen nieruchomości (RCN)', url: RCN, layer: 'ms:budynki', geom: 'GEOMETRIA', cors: true, sort: 'gid' },
-  { id: 'rcn-lo', label: 'Transakcje: lokale', group: 'Rejestr cen nieruchomości (RCN)', url: RCN, layer: 'ms:lokale', geom: 'GEOMETRIA', cors: true, sort: 'gid' },
-  { id: 'prg-a01', label: 'Granice województw', group: 'Państwowy rejestr granic (PRG)', url: PRG, layer: 'ms:A01_Granice_wojewodztw', geom: 'msGeometry', sort: 'JPT_KOD_JE' },
-  { id: 'prg-a02', label: 'Granice powiatów', group: 'Państwowy rejestr granic (PRG)', url: PRG, layer: 'ms:A02_Granice_powiatow', geom: 'msGeometry', sort: 'JPT_KOD_JE' },
-  { id: 'prg-a03', label: 'Granice gmin', group: 'Państwowy rejestr granic (PRG)', url: PRG, layer: 'ms:A03_Granice_gmin', geom: 'msGeometry', sort: 'JPT_KOD_JE' },
-  { id: 'prg-a05', label: 'Granice jednostek ewidencyjnych', group: 'Państwowy rejestr granic (PRG)', url: PRG, layer: 'ms:A05_Granice_jednostek_ewidencyjnych', geom: 'msGeometry', sort: 'JPT_KOD_JE' },
-  { id: 'prg-a06', label: 'Granice obrębów ewidencyjnych', group: 'Państwowy rejestr granic (PRG)', url: PRG, layer: 'ms:A06_Granice_obrebow_ewidencyjnych', geom: 'msGeometry', sort: 'JPT_KOD_JE' },
-  { id: 'prng-m1', label: 'Urzędowe nazwy miejscowości', group: 'Nazwy geograficzne (PRNG)', url: PRNG, layer: 'ms:M1_UrzedoweNazwyMiejscowosci', geom: 'msGeometry', sort: 'IDIIP' },
-  { id: 'prng-m2', label: 'Pozostałe nazwy miejscowości', group: 'Nazwy geograficzne (PRNG)', url: PRNG, layer: 'ms:M2_PozostaleNazwyMiejscowosci', geom: 'msGeometry', sort: 'IDIIP' },
-  { id: 'prng-o1', label: 'Urzędowe nazwy obiektów fizjograficznych', group: 'Nazwy geograficzne (PRNG)', url: PRNG, layer: 'ms:O1_UrzedoweNazwyObiektowFizjograficznych', geom: 'msGeometry', sort: 'IDIIP' },
-  { id: 'prng-o2', label: 'Zestandaryzowane nazwy obiektów fizjograficznych', group: 'Nazwy geograficzne (PRNG)', url: PRNG, layer: 'ms:O2_ZestandaryzowaneNazwyObiektowFizjograficznych', geom: 'msGeometry', sort: 'IDIIP' },
-  { id: 'prng-o3', label: 'Pozostałe nazwy obiektów fizjograficznych', group: 'Nazwy geograficzne (PRNG)', url: PRNG, layer: 'ms:O3_PozostaleNazwyObiektowFizjograficznych', geom: 'msGeometry', sort: 'IDIIP' },
+  { id: 'egib-dz', label: T('Działki'), group: T('EGiB (usługa zbiorcza)'), url: EGIB, layer: 'ms:dzialki', geom: 'geom', idField: 'id_dzialki', cors: true, sort: 'ID_DZIALKI' },
+  { id: 'egib-bu', label: T('Budynki'), group: T('EGiB (usługa zbiorcza)'), url: EGIB, layer: 'ms:budynki', geom: 'geom', idField: 'id_budynku', cors: true, sort: 'ID_BUDYNKU' },
+  { id: 'rcn-dz', label: T('Transakcje: działki'), group: T('Rejestr cen nieruchomości (RCN)'), url: RCN, layer: 'ms:dzialki', geom: 'GEOMETRIA', cors: true, sort: 'gid' },
+  { id: 'rcn-bu', label: T('Transakcje: budynki'), group: T('Rejestr cen nieruchomości (RCN)'), url: RCN, layer: 'ms:budynki', geom: 'GEOMETRIA', cors: true, sort: 'gid' },
+  { id: 'rcn-lo', label: T('Transakcje: lokale'), group: T('Rejestr cen nieruchomości (RCN)'), url: RCN, layer: 'ms:lokale', geom: 'GEOMETRIA', cors: true, sort: 'gid' },
+  { id: 'prg-a01', label: T('Granice województw'), group: T('Państwowy rejestr granic (PRG)'), url: PRG, layer: 'ms:A01_Granice_wojewodztw', geom: 'msGeometry', sort: 'JPT_KOD_JE' },
+  { id: 'prg-a02', label: T('Granice powiatów'), group: T('Państwowy rejestr granic (PRG)'), url: PRG, layer: 'ms:A02_Granice_powiatow', geom: 'msGeometry', sort: 'JPT_KOD_JE' },
+  { id: 'prg-a03', label: T('Granice gmin'), group: T('Państwowy rejestr granic (PRG)'), url: PRG, layer: 'ms:A03_Granice_gmin', geom: 'msGeometry', sort: 'JPT_KOD_JE' },
+  { id: 'prg-a05', label: T('Granice jednostek ewidencyjnych'), group: T('Państwowy rejestr granic (PRG)'), url: PRG, layer: 'ms:A05_Granice_jednostek_ewidencyjnych', geom: 'msGeometry', sort: 'JPT_KOD_JE' },
+  { id: 'prg-a06', label: T('Granice obrębów ewidencyjnych'), group: T('Państwowy rejestr granic (PRG)'), url: PRG, layer: 'ms:A06_Granice_obrebow_ewidencyjnych', geom: 'msGeometry', sort: 'JPT_KOD_JE' },
+  { id: 'prng-m1', label: T('Urzędowe nazwy miejscowości'), group: T('Nazwy geograficzne (PRNG)'), url: PRNG, layer: 'ms:M1_UrzedoweNazwyMiejscowosci', geom: 'msGeometry', sort: 'IDIIP' },
+  { id: 'prng-m2', label: T('Pozostałe nazwy miejscowości'), group: T('Nazwy geograficzne (PRNG)'), url: PRNG, layer: 'ms:M2_PozostaleNazwyMiejscowosci', geom: 'msGeometry', sort: 'IDIIP' },
+  { id: 'prng-o1', label: T('Urzędowe nazwy obiektów fizjograficznych'), group: T('Nazwy geograficzne (PRNG)'), url: PRNG, layer: 'ms:O1_UrzedoweNazwyObiektowFizjograficznych', geom: 'msGeometry', sort: 'IDIIP' },
+  { id: 'prng-o2', label: T('Zestandaryzowane nazwy obiektów fizjograficznych'), group: T('Nazwy geograficzne (PRNG)'), url: PRNG, layer: 'ms:O2_ZestandaryzowaneNazwyObiektowFizjograficznych', geom: 'msGeometry', sort: 'IDIIP' },
+  { id: 'prng-o3', label: T('Pozostałe nazwy obiektów fizjograficznych'), group: T('Nazwy geograficzne (PRNG)'), url: PRNG, layer: 'ms:O3_PozostaleNazwyObiektowFizjograficznych', geom: 'msGeometry', sort: 'IDIIP' },
   ...(
     [
-      ['ogc-adresy', 'Punkty adresowe', 'prg_ad', 'PunktAdresowy'],
-      ['ogc-ulice', 'Ulice', 'prg_ad', 'Ulica'],
-      ['ogc-woj', 'Granice województw', 'PRG', 'GranicaWojewodztwa'],
-      ['ogc-pow', 'Granice powiatów', 'PRG', 'GranicaPowiatu'],
-      ['ogc-gmi', 'Granice gmin', 'PRG', 'GranicaGminy'],
-      ['ogc-je', 'Granice jednostek ewidencyjnych', 'PRG', 'GranicaJednostkiEwidencyjnej'],
-      ['ogc-obr', 'Granice obrębów ewidencyjnych', 'PRG', 'GranicaObrebuEwidencyjnego'],
-      ['ogc-prng', 'Nazwy geograficzne', 'PRNG', 'NazwaGeograficznaRP'],
+      ['ogc-adresy', T('Punkty adresowe'), 'prg_ad', 'PunktAdresowy'],
+      ['ogc-ulice', T('Ulice'), 'prg_ad', 'Ulica'],
+      ['ogc-woj', T('Granice województw'), 'PRG', 'GranicaWojewodztwa'],
+      ['ogc-pow', T('Granice powiatów'), 'PRG', 'GranicaPowiatu'],
+      ['ogc-gmi', T('Granice gmin'), 'PRG', 'GranicaGminy'],
+      ['ogc-je', T('Granice jednostek ewidencyjnych'), 'PRG', 'GranicaJednostkiEwidencyjnej'],
+      ['ogc-obr', T('Granice obrębów ewidencyjnych'), 'PRG', 'GranicaObrebuEwidencyjnego'],
+      ['ogc-prng', T('Nazwy geograficzne'), 'PRNG', 'NazwaGeograficznaRP'],
     ] as [string, string, string, string][]
   ).map(([id, label, api, collection]) => ({
     id,
     label,
-    group: 'Adresy, granice i nazwy (OGC API GUGiK, także w przeglądarce)',
+    group: T('Adresy, granice i nazwy (OGC API GUGiK, także w przeglądarce)'),
     url: `${OGC}/${api}/apiFeatures`,
     layer: collection,
     geom: '',
@@ -89,15 +90,15 @@ export const DATASETS: Dataset[] = [
   })),
   ...(
     [
-      ['nmt-kron', 'NMT 1 m, Kronsztad 86 (GeoTIFF)', 'NMT/GRID1/WCS/DigitalTerrainModelFormatTIFF', 'DTM_PL-KRON86-NH_TIFF', 'image/tiff', 1],
-      ['nmt-evrf', 'NMT 1 m, EVRF2007 (siatka ASCII)', 'NMT/GRID1/WCS/DigitalTerrainModel', 'DTM_PL-EVRF2007-NH', 'image/x-aaigrid', 1],
-      ['nmpt-evrf', 'NMPT 0,5 m, EVRF2007 (siatka ASCII)', 'NMPT/GRID1/WCS/DigitalSurfaceModel', 'DSM_PL-EVRF2007-NH', 'image/x-aaigrid', 0.5],
-      ['nmpt-kron', 'NMPT 0,5 m, Kronsztad 86 (siatka ASCII)', 'NMPT/GRID1/WCS/DigitalSurfaceModel', 'DSM_PL-KRON86-NH', 'image/x-aaigrid', 0.5],
+      ['nmt-kron', T('NMT 1 m, Kronsztad 86 (GeoTIFF)'), 'NMT/GRID1/WCS/DigitalTerrainModelFormatTIFF', 'DTM_PL-KRON86-NH_TIFF', 'image/tiff', 1],
+      ['nmt-evrf', T('NMT 1 m, EVRF2007 (siatka ASCII)'), 'NMT/GRID1/WCS/DigitalTerrainModel', 'DTM_PL-EVRF2007-NH', 'image/x-aaigrid', 1],
+      ['nmpt-evrf', T('NMPT 0,5 m, EVRF2007 (siatka ASCII)'), 'NMPT/GRID1/WCS/DigitalSurfaceModel', 'DSM_PL-EVRF2007-NH', 'image/x-aaigrid', 0.5],
+      ['nmpt-kron', T('NMPT 0,5 m, Kronsztad 86 (siatka ASCII)'), 'NMPT/GRID1/WCS/DigitalSurfaceModel', 'DSM_PL-KRON86-NH', 'image/x-aaigrid', 0.5],
     ] as [string, string, string, string, string, number][]
   ).map(([id, label, path, coverage, format, cell]) => ({
     id,
     label,
-    group: 'Modele wysokościowe (WCS, plik rastrowy)',
+    group: T('Modele wysokościowe (WCS, plik rastrowy)'),
     url: `${PZGIK}/${path}`,
     layer: coverage,
     geom: '',
@@ -106,19 +107,19 @@ export const DATASETS: Dataset[] = [
   })),
   ...(
     [
-      ['sk-orto', 'Ortofotomapa', 'ORTO/WFS/Skorowidze', 'gugik:SkorowidzOrtofomapy', [1957, 2026]],
-      ['sk-torto', 'Prawdziwa ortofotomapa', 'ORTO/WFS/SkorowidzPrawdziwejOrtofotomapy', 'gugik:SkorowidzPrawdziwejOrtofomapy', null],
+      ['sk-orto', T('Ortofotomapa'), 'ORTO/WFS/Skorowidze', 'gugik:SkorowidzOrtofomapy', [1957, 2026]],
+      ['sk-torto', T('Prawdziwa ortofotomapa'), 'ORTO/WFS/SkorowidzPrawdziwejOrtofotomapy', 'gugik:SkorowidzPrawdziwejOrtofomapy', null],
       ['sk-lidar-evrf', 'LIDAR (EVRF2007)', 'DanePomiaroweLidarEVRF2007/WFS/Skorowidze', 'gugik:SkorowidzDanychPomiarowychLIDAR', [2018, 2026], true],
-      ['sk-lidar-kron', 'LIDAR (Kronsztad 86)', 'DanePomiaroweLidarKRON86/WFS/Skorowidze', 'gugik:SkorowidzDanychPomiarowychLIDAR', [2010, 2019], true],
-      ['sk-nmt-evrf', 'NMT (EVRF2007)', 'NumerycznyModelTerenuEVRF2007/WFS/Skorowidze', 'gugik:SkorowidzNMT', [2018, 2026]],
-      ['sk-nmt-kron', 'NMT (Kronsztad 86)', 'NumerycznyModelTerenuKRON86/WFS/Skorowidze', 'gugik:SkorowidzNMT', [2000, 2019]],
-      ['sk-nmpt-evrf', 'NMPT (EVRF2007)', 'NumerycznyModelPokryciaTerenuEVRF2007/WFS/Skorowidze', 'gugik:SkorowidzNMPT', [2019, 2026]],
-      ['sk-nmpt-kron', 'NMPT (Kronsztad 86)', 'NumerycznyModelPokryciaTerenuKRON86/WFS/Skorowidze', 'gugik:SkorowidzNMPT', [2010, 2019]],
+      ['sk-lidar-kron', T('LIDAR (Kronsztad 86)'), 'DanePomiaroweLidarKRON86/WFS/Skorowidze', 'gugik:SkorowidzDanychPomiarowychLIDAR', [2010, 2019], true],
+      ['sk-nmt-evrf', T('NMT (EVRF2007)'), 'NumerycznyModelTerenuEVRF2007/WFS/Skorowidze', 'gugik:SkorowidzNMT', [2018, 2026]],
+      ['sk-nmt-kron', T('NMT (Kronsztad 86)'), 'NumerycznyModelTerenuKRON86/WFS/Skorowidze', 'gugik:SkorowidzNMT', [2000, 2019]],
+      ['sk-nmpt-evrf', T('NMPT (EVRF2007)'), 'NumerycznyModelPokryciaTerenuEVRF2007/WFS/Skorowidze', 'gugik:SkorowidzNMPT', [2019, 2026]],
+      ['sk-nmpt-kron', T('NMPT (Kronsztad 86)'), 'NumerycznyModelPokryciaTerenuKRON86/WFS/Skorowidze', 'gugik:SkorowidzNMPT', [2010, 2019]],
     ] as [string, string, string, string, [number, number] | null, boolean?][]
   ).map(([id, label, path, layer, years, cors]) => ({
     id,
     label,
-    group: 'Skorowidze arkuszy (pliki do pobrania)',
+    group: T('Skorowidze arkuszy (pliki do pobrania)'),
     url: `${PZGIK}/${path}`,
     layer,
     geom: 'msGeometry',
@@ -235,16 +236,16 @@ const ULDK = 'https://uldk.gugik.gov.pl/'
 /** Zapytanie ULDK dla kodu TERYT. ULDK nie ma jednostek ewidencyjnych: dla nich prostokąt całej gminy. */
 function unitQuery(teryt: string): { request: string; kind: string; code: string; name: string } | null {
   const t = teryt.trim()
-  if (/^\d{2}$/.test(t)) return { request: 'GetVoivodeshipById', kind: 'województwo', code: t, name: 'voivodeship' }
+  if (/^\d{2}$/.test(t)) return { request: 'GetVoivodeshipById', kind: T('województwo'), code: t, name: 'voivodeship' }
   if (/^\d{4}$/.test(t)) return { request: 'GetCountyById', kind: 'powiat', code: t, name: 'county' }
-  if (/^\d{6}_\d$/.test(t)) return { request: 'GetCommuneById', kind: 'jednostka ewidencyjna', code: t, name: 'commune' }
+  if (/^\d{6}_\d$/.test(t)) return { request: 'GetCommuneById', kind: T('jednostka ewidencyjna'), code: t, name: 'commune' }
   if (/^\d{7}$/.test(t)) return { request: 'GetCommuneById', kind: 'gmina', code: t, name: 'commune' }
-  if (/^\d{6}_\d\.\d{4}$/.test(t)) return { request: 'GetRegionById', kind: 'obręb', code: t, name: 'region' }
+  if (/^\d{6}_\d\.\d{4}$/.test(t)) return { request: 'GetRegionById', kind: T('obręb'), code: t, name: 'region' }
   return null
 }
 
 export const TERYT_HINT =
-  'Województwo 12, powiat 1209, gmina 1209074, jednostka ewidencyjna 120907_4, obręb 120907_4.0001'
+  T('Województwo 12, powiat 1209, gmina 1209074, jednostka ewidencyjna 120907_4, obręb 120907_4.0001')
 
 /**
  * Odpowiedź ULDK: pierwszy wiersz `0` (wynik) albo `-1 opis`, potem pola rozdzielone `|`.
@@ -252,25 +253,25 @@ export const TERYT_HINT =
  */
 async function uldk(params: Record<string, string>, service: string, signal?: AbortSignal): Promise<string[]> {
   const res = await request(withQuery(ULDK, params), { kind: 'features', service, signal })
-  if (!res.ok) throw new Error(`ULDK odpowiedział błędem HTTP ${res.status}.`)
+  if (!res.ok) throw new Error(T('ULDK odpowiedział błędem HTTP {0}.', res.status))
   const [status, line = ''] = res.text.trim().split(/\r?\n/)
-  if (status.trim() !== '0') throw new Error(status.replace(/^-1\s*/, '').trim() || 'brak wyników')
+  if (status.trim() !== '0') throw new Error(status.replace(/^-1\s*/, '').trim() || T('brak wyników'))
   return line.split('|')
 }
 
 /** Granica jednostki (prostokąt otaczający) i nazwa z ULDK. */
 export async function findUnit(teryt: string, signal?: AbortSignal): Promise<Unit> {
   const q = unitQuery(teryt)
-  if (!q) throw new Error(`Nieznany format kodu TERYT. Przykłady: ${TERYT_HINT}.`)
+  if (!q) throw new Error(T('Nieznany format kodu TERYT. Przykłady: {0}.', TERYT_HINT))
   let f: string[]
   try {
-    f = await uldk({ request: q.request, id: q.code, result: `geom_extent,teryt,${q.name}`, srid: '2180' }, 'ULDK: granica jednostki', signal)
+    f = await uldk({ request: q.request, id: q.code, result: `geom_extent,teryt,${q.name}`, srid: '2180' }, T('ULDK: granica jednostki'), signal)
   } catch (e) {
-    throw new Error(`Nie znaleziono jednostki (${q.kind}) o kodzie ${q.code}: ${e instanceof Error ? e.message : String(e)}.`)
+    throw new Error(T('Nie znaleziono jednostki ({0}) o kodzie {1}: {2}.', q.kind, q.code, e instanceof Error ? e.message : String(e)))
   }
   // Zasięg w EPSG:2180: min wschód, min północ, max wschód, max północ.
   const [e0, n0, e1, n1] = (f[0] ?? '').split(',').map(Number)
-  if (![e0, n0, e1, n1].every(Number.isFinite)) throw new Error(`ULDK nie podał zasięgu jednostki ${q.code}.`)
+  if (![e0, n0, e1, n1].every(Number.isFinite)) throw new Error(T('ULDK nie podał zasięgu jednostki {0}.', q.code))
   return { teryt: q.code, kind: q.kind, name: f[2] ?? '', bbox: [n0, e0, n1, e1] }
 }
 
@@ -278,12 +279,12 @@ export async function findUnit(teryt: string, signal?: AbortSignal): Promise<Uni
 export async function unitsAtPoint(e: number, n: number, signal?: AbortSignal): Promise<{ gmina: string; name: string; powiat: string; wojewodztwo: string }> {
   let f: string[]
   try {
-    f = await uldk({ request: 'GetCommuneByXY', xy: `${e.toFixed(2)},${n.toFixed(2)},2180`, result: 'teryt,commune' }, 'ULDK: jednostki w punkcie', signal)
+    f = await uldk({ request: 'GetCommuneByXY', xy: `${e.toFixed(2)},${n.toFixed(2)},2180`, result: 'teryt,commune' }, T('ULDK: jednostki w punkcie'), signal)
   } catch (err) {
-    throw new Error(`W tym miejscu nie ma gminy (poza Polską?): ${err instanceof Error ? err.message : String(err)}.`)
+    throw new Error(T('W tym miejscu nie ma gminy (poza Polską?): {0}.', err instanceof Error ? err.message : String(err)))
   }
   const code = f[0] ?? ''
-  if (!/^\d{6}_\d$/.test(code)) throw new Error('ULDK nie podał gminy w tym miejscu.')
+  if (!/^\d{6}_\d$/.test(code)) throw new Error(T('ULDK nie podał gminy w tym miejscu.'))
   return { gmina: code, name: f[1] ?? '', powiat: code.slice(0, 4), wojewodztwo: code.slice(0, 2) }
 }
 
@@ -322,7 +323,7 @@ export const MAX_FEATURES = 100_000
 
 function pageFilters(ds: Dataset, area: Area): string[] {
   if (area.kind === 'ids') {
-    if (!ds.idField) throw new Error('Ten rodzaj danych nie ma identyfikatora do wyszukania.')
+    if (!ds.idField) throw new Error(T('Ten rodzaj danych nie ma identyfikatora do wyszukania.'))
     const ids = area.ids.map((s) => s.trim()).filter(Boolean)
     const out: string[] = []
     for (let i = 0; i < ids.length; i += ID_BATCH) {
@@ -382,7 +383,7 @@ const OGC_PAGE = 100
  * Wynik: GML w układzie `epsg` projektu (zamiana przez rdzeń).
  */
 async function downloadOgc(ds: Dataset, area: Area, onProgress: (p: Progress) => void, signal: AbortSignal, epsg: number) {
-  if (area.kind === 'ids') throw new Error('Te dane pobiera się dla jednostki, widoku albo prostokąta.')
+  if (area.kind === 'ids') throw new Error(T('Te dane pobiera się dla jednostki, widoku albo prostokąta.'))
   const b = area.kind === 'unit' ? area.unit.bbox : area.bbox
   const [w, s, e, n] = transformExtent([b[1], b[0], b[3], b[2]], 'EPSG:2180', 'EPSG:4326')
   const bbox = [w, s, e, n].map((v) => v.toFixed(6)).join(',')
@@ -390,7 +391,7 @@ async function downloadOgc(ds: Dataset, area: Area, onProgress: (p: Progress) =>
   const page = async (offset: number) => {
     const url = withQuery(`${ds.url}/collections/${ds.layer}/items`, { f: 'json', limit: String(OGC_PAGE), offset: String(offset), bbox })
     const res = await request(url, { kind: 'features', service, signal })
-    if (!res.ok) throw new Error(`Usługa odpowiedziała błędem HTTP ${res.status}. Szczegóły w debugerze usług.`)
+    if (!res.ok) throw new Error(T('Usługa odpowiedziała błędem HTTP {0}. Szczegóły w debugerze usług.', res.status))
     return JSON.parse(res.text) as { numberMatched?: number; features?: { id?: string | number }[] }
   }
   const first = await page(0)
@@ -399,13 +400,13 @@ async function downloadOgc(ds: Dataset, area: Area, onProgress: (p: Progress) =>
   const offsets: number[] = []
   for (let o = OGC_PAGE; o < matched; o += OGC_PAGE) offsets.push(o)
   let pages = 1
-  onProgress({ features: features.length, pages, text: `Pobrano ${features.length} z ${matched} obiektów…` })
+  onProgress({ features: features.length, pages, text: T('Pobrano {0} z {1} obiektów…', features.length, matched) })
   // Po 6 stron naraz.
   for (let i = 0; i < offsets.length; i += 6) {
     const got = await Promise.all(offsets.slice(i, i + 6).map(page))
     for (const g of got) features.push(...(g.features ?? []))
     pages += got.length
-    onProgress({ features: features.length, pages, text: `Pobrano ${features.length.toLocaleString('pl-PL')} z ${matched.toLocaleString('pl-PL')} obiektów (stron: ${pages})…` })
+    onProgress({ features: features.length, pages, text: T('Pobrano {0} z {1} obiektów (stron: {2})…', features.length.toLocaleString(LOCALE), matched.toLocaleString(LOCALE), pages) })
   }
   // Bez powtórzeń (stronicowanie bez sortowania).
   const seen = new Set<string | number>()
@@ -433,7 +434,7 @@ export async function download(
   const seen = new Set<string>()
   const service = `GUGiK: ${ds.label}${opts.year ? ` ${opts.year}` : ''}`
   const layer = layerFor(ds, opts.year ?? null)
-  if (ds.years && !opts.year) throw new Error('Wybierz rok skorowidza.')
+  if (ds.years && !opts.year) throw new Error(T('Wybierz rok skorowidza.'))
 
   outer: for (const f of pageFilters(ds, area)) {
     let url: string | null = withQuery(ds.url, {
@@ -450,16 +451,16 @@ export async function download(
     let start = 0
     while (url) {
       const res = await request(url, { kind: 'features', service, signal })
-      if (!res.ok) throw new Error(`Usługa odpowiedziała błędem HTTP ${res.status}. Szczegóły w debugerze usług.`)
+      if (!res.ok) throw new Error(T('Usługa odpowiedziała błędem HTTP {0}. Szczegóły w debugerze usług.', res.status))
       const ex = serviceException(res.text)
-      if (ex) throw new Error(`Usługa zgłosiła błąd: ${ex.text || ex.code}. Szczegóły w debugerze usług.`)
-      if (!/<wfs:FeatureCollection/.test(res.text)) throw new Error('Usługa nie zwróciła kolekcji obiektów GML.')
+      if (ex) throw new Error(T('Usługa zgłosiła błąd: {0}. Szczegóły w debugerze usług.', ex.text || ex.code))
+      if (!/<wfs:FeatureCollection/.test(res.text)) throw new Error(T('Usługa nie zwróciła kolekcji obiektów GML.'))
       if (!header) header = head(res.text)
       const m = members(res.text, seen)
       if (m.count) parts.push(m.body)
       count += m.count
       pages++
-      onProgress({ features: count, pages, text: `Pobrano ${count.toLocaleString('pl-PL')} obiektów (stron: ${pages})…` })
+      onProgress({ features: count, pages, text: T('Pobrano {0} obiektów (stron: {1})…', count.toLocaleString(LOCALE), pages) })
       if (count >= MAX_FEATURES) {
         truncated = true
         break outer
@@ -470,7 +471,7 @@ export async function download(
       url = m.returned < PAGE ? null : next ? decodeAttr(next) : withQuery(url, { STARTINDEX: String(start) })
     }
   }
-  if (!header) throw new Error('Usługa nie zwróciła odpowiedzi.')
+  if (!header) throw new Error(T('Usługa nie zwróciła odpowiedzi.'))
   const opened = header
     .replace(/numberMatched="[^"]*"/, `numberMatched="${count}"`)
     .replace(/numberReturned="[^"]*"/, `numberReturned="${count}"`)
@@ -505,15 +506,15 @@ export function packagesFor(ds: Dataset, teryt: string): Package[] {
     const p = t.slice(0, 4)
     out.push(
       egib
-        ? { label: `GeoPackage powiatu ${p} (działki i budynki EGiB)`, url: `${OPENDATA}/eziudp_wfs/GPKG/${p}.gpkg.zip` }
-        : { label: `GeoPackage powiatu ${p} (transakcje RCN)`, url: `${OPENDATA}/rcn_transakcje_ceny/GPKG/${p}_transakcje_ceny.gpkg.zip` },
+        ? { label: T('GeoPackage powiatu {0} (działki i budynki EGiB)', p), url: `${OPENDATA}/eziudp_wfs/GPKG/${p}.gpkg.zip` }
+        : { label: T('GeoPackage powiatu {0} (transakcje RCN)', p), url: `${OPENDATA}/rcn_transakcje_ceny/GPKG/${p}_transakcje_ceny.gpkg.zip` },
     )
   }
   const w = t.slice(0, 2)
   out.push(
     egib
-      ? { label: `GeoParquet województwa ${w} (${ds.label.toLowerCase()})`, url: `${OPENDATA}/eziudp_wfs/PARQUET/${w}_${what}.parquet` }
-      : { label: `GeoParquet województwa ${w} (${ds.label.toLowerCase()})`, url: `${OPENDATA}/rcn_transakcje_ceny/PARQUET/${w}_transakcje_ceny_${what}.parquet` },
+      ? { label: T('GeoParquet województwa {0} ({1})', w, ds.label.toLowerCase()), url: `${OPENDATA}/eziudp_wfs/PARQUET/${w}_${what}.parquet` }
+      : { label: T('GeoParquet województwa {0} ({1})', w, ds.label.toLowerCase()), url: `${OPENDATA}/rcn_transakcje_ceny/PARQUET/${w}_transakcje_ceny_${what}.parquet` },
   )
   return out
 }

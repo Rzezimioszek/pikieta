@@ -2,6 +2,7 @@
   // Tabela atrybutów nakładki wektorowej (WFS, OGC API Features, kafle wektorowe): obiekty wczytane
   // w widoku mapy, wyszukiwanie, warunki stosowane na serwerze, zaznaczanie obszarem i zapis
   // zaznaczonych (CSV, GeoJSON albo jako warstwa GML projektu).
+  import { T } from './i18n'
   import DataTable from './DataTable.svelte'
   import Icon from './Icon.svelte'
   import { gmlTableClass, addLayer } from './gml.svelte'
@@ -70,7 +71,7 @@
   })
 
   const columns = $derived.by((): Column<OverlayRow>[] => [
-    { key: '#geom', label: 'Geometria', width: 110, value: (r) => r.geom, tone: (r) => (r.geom ? 'muted' : 'error') },
+    { key: '#geom', label: T('Geometria'), width: 110, value: (r) => r.geom, tone: (r) => (r.geom ? 'muted' : 'error') },
     ...keys.map(
       (k): Column<OverlayRow> => ({
         key: k,
@@ -88,7 +89,7 @@
     { op: '!=', label: '≠' },
     { op: '<', label: '<' },
     { op: '>', label: '>' },
-    { op: '~', label: 'zawiera' },
+    { op: '~', label: T('zawiera') },
   ]
   let draft = $state<Condition>({ field: '', op: '=', value: '' })
   let showWhere = $state(false)
@@ -120,7 +121,7 @@
     const head = [...keys, 'WKT']
     const lines = [head.map(csvCell).join(';'), ...out.map((r) => [...keys.map((k) => r.props[k] ?? ''), r.wkt].map(csvCell).join(';'))]
     const name = await saveText(`${base}.csv`, '﻿' + lines.join('\r\n') + '\r\n', { name: 'CSV', extensions: ['csv'], mime: 'text/csv' })
-    if (name) notify(`Zapisano ${out.length} obiektów do ${name} (WKT w układzie mapy).`)
+    if (name) notify(T('Zapisano {0} obiektów do {1} (WKT w układzie mapy).', out.length, name))
   }
 
   async function saveGeojson() {
@@ -128,7 +129,7 @@
     const ids = targetIds()
     const { geojson } = map.overlayExport(entry.id, ids)
     const name = await saveText(`${base}.geojson`, geojson, { name: 'GeoJSON', extensions: ['geojson', 'json'], mime: 'application/geo+json' })
-    if (name) notify(`Zapisano ${ids.length} obiektów do ${name}.`)
+    if (name) notify(T('Zapisano {0} obiektów do {1}.', ids.length, name))
   }
 
   async function asLayer() {
@@ -147,7 +148,7 @@
       const layer = await addLayer(`${service?.label ?? base} (${ids.length})`, { text })
       if (layer) delete gmlTableClass[layer.id]
     } catch (e) {
-      notify(`Nie udało się utworzyć warstwy: ${e instanceof Error ? e.message : String(e)}`, 'error')
+      notify(T('Nie udało się utworzyć warstwy: {0}', e instanceof Error ? e.message : String(e)), 'error')
     }
   }
 
@@ -158,66 +159,66 @@
   <div class="bar">
     <strong class="name" title={service?.label}><Icon name="globe" /> {service?.label ?? entry.id}</strong>
     <div class="tools">
-      <button class="ib" class:on={shapeTool.kind === 'box'} title="Zaznacz prostokątem (Shift dokłada)" aria-pressed={shapeTool.kind === 'box'} onclick={() => setShape('box')}>
+      <button class="ib" class:on={shapeTool.kind === 'box'} title={T('Zaznacz prostokątem (Shift dokłada)')} aria-pressed={shapeTool.kind === 'box'} onclick={() => setShape('box')}>
         <Icon name="selBox" />
       </button>
-      <button class="ib" class:on={shapeTool.kind === 'polygon'} title="Zaznacz wielobokiem (dwuklik kończy, Shift dokłada)" aria-pressed={shapeTool.kind === 'polygon'} onclick={() => setShape('polygon')}>
+      <button class="ib" class:on={shapeTool.kind === 'polygon'} title={T('Zaznacz wielobokiem (dwuklik kończy, Shift dokłada)')} aria-pressed={shapeTool.kind === 'polygon'} onclick={() => setShape('polygon')}>
         <Icon name="selPolygon" />
       </button>
-      <button class="ib" class:on={shapeTool.kind === 'circle'} title="Zaznacz okręgiem (Shift dokłada)" aria-pressed={shapeTool.kind === 'circle'} onclick={() => setShape('circle')}>
+      <button class="ib" class:on={shapeTool.kind === 'circle'} title={T('Zaznacz okręgiem (Shift dokłada)')} aria-pressed={shapeTool.kind === 'circle'} onclick={() => setShape('circle')}>
         <Icon name="selCircle" />
       </button>
       <span class="sep"></span>
-      <button class="ib" title="Zaznacz wszystkie widoczne" onclick={() => rows.forEach((r) => selection.add(r.id))}>
+      <button class="ib" title={T('Zaznacz wszystkie widoczne')} onclick={() => rows.forEach((r) => selection.add(r.id))}>
         <Icon name="selectAll" />
       </button>
-      <button class="ib" title="Odznacz wszystkie" disabled={selection.size === 0} onclick={() => selection.clear()}>
+      <button class="ib" title={T('Odznacz wszystkie')} disabled={selection.size === 0} onclick={() => selection.clear()}>
         <Icon name="deselect" />
       </button>
-      <button class="ib" title="Przybliż do zaznaczonych" disabled={selection.size === 0} onclick={() => map?.zoomToOverlay(entry.id, selectedIds())}>
+      <button class="ib" title={T('Przybliż do zaznaczonych')} disabled={selection.size === 0} onclick={() => map?.zoomToOverlay(entry.id, selectedIds())}>
         <Icon name="fit" />
       </button>
-      <button class="ib" class:on={onlySelected} title="Pokaż tylko zaznaczone" aria-pressed={onlySelected} onclick={() => (onlySelected = !onlySelected)}>
+      <button class="ib" class:on={onlySelected} title={T('Pokaż tylko zaznaczone')} aria-pressed={onlySelected} onclick={() => (onlySelected = !onlySelected)}>
         <Icon name="filter" />
       </button>
       {#if server}
         <span class="sep"></span>
-        <button class="ib" class:on={showWhere || !!entry.where?.length} title="Warunki na serwerze" aria-pressed={showWhere} onclick={() => (showWhere = !showWhere)}>
+        <button class="ib" class:on={showWhere || !!entry.where?.length} title={T('Warunki na serwerze')} aria-pressed={showWhere} onclick={() => (showWhere = !showWhere)}>
           <Icon name="list" />
         </button>
       {/if}
     </div>
     <div class="tools">
-      <button class="tb" title="Zapisz {selection.size ? 'zaznaczone' : 'widoczne w tabeli'} do CSV (WKT w układzie mapy)" disabled={!rows.length && !selection.size} onclick={saveCsv}>CSV</button>
-      <button class="tb" title="Zapisz {selection.size ? 'zaznaczone' : 'widoczne w tabeli'} do GeoJSON (WGS 84)" disabled={!rows.length && !selection.size} onclick={saveGeojson}>GeoJSON</button>
-      <button class="tb" title="Wczytaj {selection.size ? 'zaznaczone' : 'widoczne w tabeli'} jako warstwę GML projektu" disabled={!rows.length && !selection.size} onclick={asLayer}>
-        <Icon name="layers" size={14} /> warstwa
+      <button class="tb" title={T('Zapisz {0} do CSV (WKT w układzie mapy)', selection.size ? T('zaznaczone') : T('widoczne w tabeli'))} disabled={!rows.length && !selection.size} onclick={saveCsv}>CSV</button>
+      <button class="tb" title={T('Zapisz {0} do GeoJSON (WGS 84)', selection.size ? T('zaznaczone') : T('widoczne w tabeli'))} disabled={!rows.length && !selection.size} onclick={saveGeojson}>GeoJSON</button>
+      <button class="tb" title={T('Wczytaj {0} jako warstwę GML projektu', selection.size ? T('zaznaczone') : T('widoczne w tabeli'))} disabled={!rows.length && !selection.size} onclick={asLayer}>
+        <Icon name="layers" size={14} /> {T('warstwa')}
       </button>
     </div>
     <label class="search">
       <Icon name="search" size={16} />
-      <input placeholder="Szukaj w atrybutach" aria-label="Szukaj obiektu" bind:value={filter} />
+      <input placeholder={T('Szukaj w atrybutach')} aria-label={T('Szukaj obiektu')} bind:value={filter} />
     </label>
-    <button class="ib" title="Zamknij tabelę" onclick={onclose}><Icon name="x" /></button>
+    <button class="ib" title={T('Zamknij tabelę')} onclick={onclose}><Icon name="x" /></button>
   </div>
 
   {#if server && (showWhere || entry.where?.length)}
     <div class="where">
-      <span class="lbl">Na serwerze:</span>
+      <span class="lbl">{T('Na serwerze:')}</span>
       {#each entry.where ?? [] as c, i (i)}
-        <span class="chip">{c.field} {opLabel(c.op)} „{c.value}”<button title="Usuń warunek" onclick={() => dropCondition(i)}><Icon name="x" size={12} /></button></span>
+        <span class="chip">{c.field} {opLabel(c.op)} „{c.value}”<button title={T('Usuń warunek')} onclick={() => dropCondition(i)}><Icon name="x" size={12} /></button></span>
       {/each}
       {#if showWhere}
-        <select aria-label="Pole" bind:value={draft.field}>
-          {#if !keys.length}<option value="">(brak pól: wczytaj obiekty)</option>{/if}
+        <select aria-label={T('Pole')} bind:value={draft.field}>
+          {#if !keys.length}<option value="">{T('(brak pól: wczytaj obiekty)')}</option>{/if}
           {#each keys as k (k)}<option value={k}>{k}</option>{/each}
         </select>
-        <select aria-label="Warunek" bind:value={draft.op}>
+        <select aria-label={T('Warunek')} bind:value={draft.op}>
           {#each OPS as o (o.op)}<option value={o.op}>{o.label}</option>{/each}
         </select>
-        <input aria-label="Wartość" placeholder="wartość (* dowolny ciąg)" bind:value={draft.value} onkeydown={(e) => e.key === 'Enter' && addCondition()} />
-        <button class="tb" disabled={!keys.length && !draft.field} onclick={addCondition}>Dodaj</button>
-        {#if service?.kind === 'oapif'}<span class="hint">OGC API: na serwerze tylko „=”, reszta po pobraniu.</span>{/if}
+        <input aria-label={T('Wartość')} placeholder={T('wartość (* dowolny ciąg)')} bind:value={draft.value} onkeydown={(e) => e.key === 'Enter' && addCondition()} />
+        <button class="tb" disabled={!keys.length && !draft.field} onclick={addCondition}>{T('Dodaj')}</button>
+        {#if service?.kind === 'oapif'}<span class="hint">{T('OGC API: na serwerze tylko „=”, reszta po pobraniu.')}</span>{/if}
       {/if}
     </div>
   {/if}
@@ -230,15 +231,15 @@
     sortable
     {selection}
     onactivate={(r) => map?.zoomToOverlay(entry.id, [r.id])}
-    empty={all.length ? 'Żaden obiekt nie pasuje do wyszukiwania.' : (st?.text ?? 'W widoku nie ma wczytanych obiektów. Przybliż mapę albo przesuń widok.')}
+    empty={all.length ? T('Żaden obiekt nie pasuje do wyszukiwania.') : (st?.text ?? T('W widoku nie ma wczytanych obiektów. Przybliż mapę albo przesuń widok.'))}
   />
 
   <footer>
-    <span>wczytane w widoku: {all.length}</span>
-    <span>widoczne: {rows.length}</span>
-    <span>zaznaczone: {selection.size}</span>
+    <span>{T('wczytane w widoku: {0}', all.length)}</span>
+    <span>{T('widoczne: {0}', rows.length)}</span>
+    <span>{T('zaznaczone: {0}', selection.size)}</span>
     {#if st}<span class:err={st.tone === 'error'}>{st.text}</span>{/if}
-    {#if shapeTool.kind}<span class="edit">rysuj obszar na mapie; Esc kończy</span>{/if}
+    {#if shapeTool.kind}<span class="edit">{T('rysuj obszar na mapie; Esc kończy')}</span>{/if}
   </footer>
 </div>
 

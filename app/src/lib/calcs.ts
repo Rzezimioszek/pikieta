@@ -1,4 +1,5 @@
 // Rodzaje obliczeń: opis, ikona, dane początkowe i automatyczny tytuł sesji.
+import { T } from './i18n'
 import type { IconName } from './icons'
 import type { CalcSession } from './project.svelte'
 
@@ -183,59 +184,59 @@ const filled = (...v: string[]) => v.every((s) => s.trim() !== '')
 
 export const CALCS: Record<CalcType, CalcInfo> = {
   azimuth: {
-    label: 'Azymut i długość',
+    label: T('Azymut i długość'),
     icon: 'azimuth',
-    hint: 'Azymuty i długości odcinków, z redukcją na elipsoidę.',
+    hint: T('Azymuty i długości odcinków, z redukcją na elipsoidę.'),
     init: (): AzimuthData => ({ rows: [{ from: '', to: '' }] }),
     title: (d: AzimuthData) => {
       const rows = d.rows.filter((r) => filled(r.from, r.to))
-      if (rows.length === 0) return 'Azymut i długość'
+      if (rows.length === 0) return T('Azymut i długość')
       const first = `${rows[0].from.trim()}→${rows[0].to.trim()}`
-      return rows.length === 1 ? `Azymut ${first}` : `Azymuty ${first} +${rows.length - 1}`
+      return rows.length === 1 ? T('Azymut {0}', first) : T('Azymuty {0} +{1}', first, rows.length - 1)
     },
   },
   polar: {
-    label: 'Metoda biegunowa',
+    label: T('Metoda biegunowa'),
     icon: 'polar',
-    hint: 'Nowe punkty ze stanowiska po kącie od nawiązania i długości.',
+    hint: T('Nowe punkty ze stanowiska po kącie od nawiązania i długości.'),
     init: (): PolarData => ({ station: '', ref: '', rows: [{ id: '', angle: '', dist: '' }] }),
-    title: (d: PolarData) => (filled(d.station) ? `Biegunowe ze st. ${d.station.trim()}` : 'Metoda biegunowa'),
+    title: (d: PolarData) => (filled(d.station) ? T('Biegunowe ze st. {0}', d.station.trim()) : T('Metoda biegunowa')),
   },
   offset: {
-    label: 'Rzutowanie na linię',
+    label: T('Rzutowanie na linię'),
     icon: 'offset',
-    hint: 'Miary bieżące i domiary istniejących punktów względem linii.',
+    hint: T('Miary bieżące i domiary istniejących punktów względem linii.'),
     init: (): OffsetData => ({ a: '', b: '', rows: [{ id: '' }] }),
-    title: (d: OffsetData) => (filled(d.a, d.b) ? `Rzutowanie na ${d.a.trim()}–${d.b.trim()}` : 'Rzutowanie na linię'),
+    title: (d: OffsetData) => (filled(d.a, d.b) ? T('Rzutowanie na {0}–{1}', d.a.trim(), d.b.trim()) : T('Rzutowanie na linię')),
   },
   fromOffset: {
-    label: 'Punkty z domiarów',
+    label: T('Punkty z domiarów'),
     icon: 'fromOffset',
-    hint: 'Nowe punkty z miar bieżących i domiarów względem linii.',
+    hint: T('Nowe punkty z miar bieżących i domiarów względem linii.'),
     init: (): FromOffsetData => ({ a: '', b: '', rows: [{ id: '', along: '', offset: '' }] }),
-    title: (d: FromOffsetData) => (filled(d.a, d.b) ? `Domiary od ${d.a.trim()}–${d.b.trim()}` : 'Punkty z domiarów'),
+    title: (d: FromOffsetData) => (filled(d.a, d.b) ? T('Domiary od {0}–{1}', d.a.trim(), d.b.trim()) : T('Punkty z domiarów')),
   },
   distInt: {
-    label: 'Wcięcie liniowe',
+    label: T('Wcięcie liniowe'),
     icon: 'distInt',
-    hint: 'Punkt z długości od dwóch punktów znanych.',
+    hint: T('Punkt z długości od dwóch punktów znanych.'),
     init: (): DistIntData => ({ a: '', b: '', ra: '', rb: '', side: 'left', id: '' }),
-    title: (d: DistIntData) => (filled(d.a, d.b) ? `Wcięcie liniowe ${d.a.trim()}, ${d.b.trim()}` : 'Wcięcie liniowe'),
+    title: (d: DistIntData) => (filled(d.a, d.b) ? T('Wcięcie liniowe {0}, {1}', d.a.trim(), d.b.trim()) : T('Wcięcie liniowe')),
   },
   lineInt: {
-    label: 'Przecięcie prostych',
+    label: T('Przecięcie prostych'),
     icon: 'lineInt',
-    hint: 'Punkt przecięcia dwóch prostych zadanych parami punktów.',
+    hint: T('Punkt przecięcia dwóch prostych zadanych parami punktów.'),
     init: (): LineIntData => ({ a: '', b: '', c: '', d: '', id: '' }),
     title: (d: LineIntData) =>
       filled(d.a, d.b, d.c, d.d)
-        ? `Przecięcie ${d.a.trim()}–${d.b.trim()} × ${d.c.trim()}–${d.d.trim()}`
-        : 'Przecięcie prostych',
+        ? T('Przecięcie {0}–{1} × {2}–{3}', d.a.trim(), d.b.trim(), d.c.trim(), d.d.trim())
+        : T('Przecięcie prostych'),
   },
   construct: {
-    label: 'Konstrukcje',
+    label: T('Konstrukcje'),
     icon: 'construct',
-    hint: 'Przecięcie prostej z okręgiem, prosta równoległa, podział odcinka, spodek prostopadłej.',
+    hint: T('Przecięcie prostej z okręgiem, prosta równoległa, podział odcinka, spodek prostopadłej.'),
     init: (): ConstructData => ({
       mode: 'lineCircle',
       a: '',
@@ -248,21 +249,21 @@ export const CALCS: Record<CalcType, CalcInfo> = {
       firstId: '',
     }),
     title: (d: ConstructData) => {
-      const names = { lineCircle: 'Prosta i okrąg', parallel: 'Równoległa', divide: 'Podział', foot: 'Prostopadła' }
-      return filled(d.a, d.b) ? `${names[d.mode]} ${d.a.trim()}–${d.b.trim()}` : 'Konstrukcje'
+      const names = { lineCircle: T('Prosta i okrąg'), parallel: T('Równoległa'), divide: T('Podział'), foot: T('Prostopadła') }
+      return filled(d.a, d.b) ? `${names[d.mode]} ${d.a.trim()}–${d.b.trim()}` : T('Konstrukcje')
     },
   },
   areaAdjust: {
-    label: 'Wyrównanie pól',
+    label: T('Wyrównanie pól'),
     icon: 'areaAdjust',
-    hint: 'Rozrzucenie odchyłki między polem działki a sumą pól użytków lub części.',
+    hint: T('Rozrzucenie odchyłki między polem działki a sumą pól użytków lub części.'),
     init: (): AreaAdjustData => ({ total: '', unit: '1', limit: '', rows: [{ name: '', area: '' }] }),
-    title: (d: AreaAdjustData) => (d.total.trim() ? `Wyrównanie pól do ${d.total.trim()} m²` : 'Wyrównanie pól'),
+    title: (d: AreaAdjustData) => (d.total.trim() ? T('Wyrównanie pól do {0} m²', d.total.trim()) : T('Wyrównanie pól')),
   },
   division: {
-    label: 'Podział działki',
+    label: T('Podział działki'),
     icon: 'division',
-    hint: 'Podział na części o zadanych polach albo równe: równolegle do boku lub z punktu.',
+    hint: T('Podział na części o zadanych polach albo równe: równolegle do boku lub z punktu.'),
     init: (): DivisionData => ({
       mode: 'parallel',
       rows: [{ id: '' }],
@@ -276,13 +277,13 @@ export const CALCS: Record<CalcType, CalcInfo> = {
     }),
     title: (d: DivisionData) => {
       const ids = d.rows.map((r) => r.id.trim()).filter(Boolean)
-      return ids.length >= 3 ? `Podział ${ids.slice(0, 4).join('-')}${ids.length > 4 ? '…' : ''}` : 'Podział działki'
+      return ids.length >= 3 ? T('Podział {0}{1}', ids.slice(0, 4).join('-'), ids.length > 4 ? '…' : '') : T('Podział działki')
     },
   },
   transform: {
-    label: 'Transformacja płaska',
+    label: T('Transformacja płaska'),
     icon: 'transform',
-    hint: 'Helmerta albo afiniczna z punktów dostosowania, z korektą Hausbrandta i raportem odchyłek.',
+    hint: T('Helmerta albo afiniczna z punktów dostosowania, z korektą Hausbrandta i raportem odchyłek.'),
     init: (): TransformData => ({
       method: 'helmert',
       hausbrandt: 'yes',
@@ -292,14 +293,14 @@ export const CALCS: Record<CalcType, CalcInfo> = {
     }),
     title: (d: TransformData) => {
       const n = d.control.filter((r) => r.id.trim()).length
-      const name = d.method === 'helmert' ? 'Helmert' : 'Afiniczna'
-      return n >= 2 ? `${name} na ${n} punktach` : 'Transformacja płaska'
+      const name = d.method === 'helmert' ? 'Helmert' : T('Afiniczna')
+      return n >= 2 ? T('{0} na {1} punktach', name, n) : T('Transformacja płaska')
     },
   },
   combinedInt: {
-    label: 'Wcięcie z wyrównaniem',
+    label: T('Wcięcie z wyrównaniem'),
     icon: 'combinedInt',
-    hint: 'Punkt z dowolnych kątów i długości do punktów znanych, z wyrównaniem przy obserwacjach nadliczbowych.',
+    hint: T('Punkt z dowolnych kątów i długości do punktów znanych, z wyrównaniem przy obserwacjach nadliczbowych.'),
     init: (): CombinedIntData => ({
       id: '',
       sigmaAngle: '10',
@@ -309,38 +310,38 @@ export const CALCS: Record<CalcType, CalcInfo> = {
     }),
     title: (d: CombinedIntData) => {
       const ids = [...new Set(d.rows.map((r) => r.at.trim()).filter(Boolean))]
-      return ids.length ? `Wcięcie z ${ids.slice(0, 3).join(', ')}` : 'Wcięcie z wyrównaniem'
+      return ids.length ? T('Wcięcie z {0}', ids.slice(0, 3).join(', ')) : T('Wcięcie z wyrównaniem')
     },
   },
   angleInt: {
-    label: 'Wcięcie kątowe w przód',
+    label: T('Wcięcie kątowe w przód'),
     icon: 'angleInt',
-    hint: 'Punkt z kątów pomierzonych na dwóch punktach znanych (kąty wewnętrzne trójkąta).',
+    hint: T('Punkt z kątów pomierzonych na dwóch punktach znanych (kąty wewnętrzne trójkąta).'),
     init: (): AngleIntData => ({ a: '', b: '', alpha: '', beta: '', side: 'left', id: '' }),
     title: (d: AngleIntData) =>
-      filled(d.a, d.b) ? `Wcięcie kątowe ${d.a.trim()}, ${d.b.trim()}` : 'Wcięcie kątowe w przód',
+      filled(d.a, d.b) ? T('Wcięcie kątowe {0}, {1}', d.a.trim(), d.b.trim()) : T('Wcięcie kątowe w przód'),
   },
   resection: {
-    label: 'Wcięcie wstecz',
+    label: T('Wcięcie wstecz'),
     icon: 'resection',
-    hint: 'Stanowisko z kierunków na co najmniej trzy punkty znane; przy większej liczbie z wyrównaniem.',
+    hint: T('Stanowisko z kierunków na co najmniej trzy punkty znane; przy większej liczbie z wyrównaniem.'),
     init: (): ResectionData => ({ id: '', rows: [{ id: '', hz: '' }] }),
     title: (d: ResectionData) => {
       const ids = d.rows.map((r) => r.id.trim()).filter(Boolean)
-      return ids.length >= 3 ? `Wcięcie wstecz na ${ids.slice(0, 4).join(', ')}` : 'Wcięcie wstecz'
+      return ids.length >= 3 ? T('Wcięcie wstecz na {0}', ids.slice(0, 4).join(', ')) : T('Wcięcie wstecz')
     },
   },
   stakeout: {
-    label: 'Tyczenie',
+    label: T('Tyczenie'),
     icon: 'stakeout',
-    hint: 'Elementy tyczenia biegunowego: odczyt koła, kąt od nawiązania i długość do odmierzenia.',
+    hint: T('Elementy tyczenia biegunowego: odczyt koła, kąt od nawiązania i długość do odmierzenia.'),
     init: (): StakeoutData => ({ station: '', ref: '', refReading: '', reduce: 'no', rows: [{ id: '' }] }),
-    title: (d: StakeoutData) => (d.station.trim() ? `Tyczenie ze st. ${d.station.trim()}` : 'Tyczenie'),
+    title: (d: StakeoutData) => (d.station.trim() ? T('Tyczenie ze st. {0}', d.station.trim()) : T('Tyczenie')),
   },
   tachy: {
-    label: 'Tachimetria',
+    label: T('Tachimetria'),
     icon: 'tachy',
-    hint: 'Orientacja stanowiska na nawiązania i pikiety z kierunku, kąta zenitalnego i odległości skośnej.',
+    hint: T('Orientacja stanowiska na nawiązania i pikiety z kierunku, kąta zenitalnego i odległości skośnej.'),
     init: (): TachyData => ({
       station: '',
       stationH: '',
@@ -350,12 +351,12 @@ export const CALCS: Record<CalcType, CalcInfo> = {
       refs: [{ id: '', hz: '' }],
       rows: [{ id: '', code: '', hz: '', v: '', s: '', target: '' }],
     }),
-    title: (d: TachyData) => (d.station.trim() ? `Tachimetria ze st. ${d.station.trim()}` : 'Tachimetria'),
+    title: (d: TachyData) => (d.station.trim() ? T('Tachimetria ze st. {0}', d.station.trim()) : T('Tachimetria')),
   },
   traverse: {
-    label: 'Ciąg poligonowy',
+    label: T('Ciąg poligonowy'),
     icon: 'traverse',
-    hint: 'Ciąg dwustronnie nawiązany, zamknięty lub wiszący z wyrównaniem przybliżonym.',
+    hint: T('Ciąg dwustronnie nawiązany, zamknięty lub wiszący z wyrównaniem przybliżonym.'),
     init: (): TraverseData => ({
       kind: 'connected',
       angles: 'left',
@@ -368,42 +369,42 @@ export const CALCS: Record<CalcType, CalcInfo> = {
     }),
     title: (d: TraverseData) => {
       const ids = d.rows.map((r) => r.id.trim()).filter(Boolean)
-      return ids.length >= 2 ? `Ciąg ${ids[0]}–${ids.at(-1)}` : 'Ciąg poligonowy'
+      return ids.length >= 2 ? T('Ciąg {0}–{1}', ids[0], ids.at(-1)) : T('Ciąg poligonowy')
     },
   },
   area: {
-    label: 'Pole powierzchni',
+    label: T('Pole powierzchni'),
     icon: 'area',
-    hint: 'Pole i obwód wieloboku ze współrzędnych wierzchołków.',
+    hint: T('Pole i obwód wieloboku ze współrzędnych wierzchołków.'),
     init: (): AreaData => ({ rows: [{ id: '' }] }),
     title: (d: AreaData) => {
       const ids = d.rows.map((r) => r.id.trim()).filter(Boolean)
-      if (ids.length < 3) return 'Pole powierzchni'
-      return `Pole ${ids.slice(0, 4).join('-')}${ids.length > 4 ? '…' : ''}`
+      if (ids.length < 3) return T('Pole powierzchni')
+      return T('Pole {0}{1}', ids.slice(0, 4).join('-'), ids.length > 4 ? '…' : '')
     },
   },
   profile: {
-    label: 'Profil terenu',
+    label: T('Profil terenu'),
     icon: 'mountain',
-    hint: 'Wysokości z NMT wzdłuż linii przez punkty: wykres, tabela, spadki.',
+    hint: T('Wysokości z NMT wzdłuż linii przez punkty: wykres, tabela, spadki.'),
     init: (): ProfileData => ({ rows: [{ id: '' }], step: '1' }),
     title: (d: ProfileData) => {
       const ids = d.rows.map((r) => r.id.trim()).filter(Boolean)
-      return ids.length >= 2 ? `Profil ${ids[0]}–${ids[ids.length - 1]}` : 'Profil terenu'
+      return ids.length >= 2 ? T('Profil {0}–{1}', ids[0], ids[ids.length - 1]) : T('Profil terenu')
     },
   },
 }
 
 export const CALC_GROUPS: { label: string; types: CalcType[] }[] = [
-  { label: 'Podstawowe', types: ['azimuth', 'polar'] },
-  { label: 'Osnowa', types: ['traverse'] },
-  { label: 'Pomiary', types: ['tachy', 'stakeout'] },
-  { label: 'Domiary', types: ['offset', 'fromOffset'] },
-  { label: 'Wcięcia', types: ['distInt', 'angleInt', 'combinedInt', 'lineInt', 'resection'] },
-  { label: 'Konstrukcje', types: ['construct'] },
-  { label: 'Transformacje', types: ['transform'] },
-  { label: 'Pola', types: ['area', 'areaAdjust', 'division'] },
-  { label: 'Wysokości', types: ['profile'] },
+  { label: T('Podstawowe'), types: ['azimuth', 'polar'] },
+  { label: T('Osnowa'), types: ['traverse'] },
+  { label: T('Pomiary'), types: ['tachy', 'stakeout'] },
+  { label: T('Domiary'), types: ['offset', 'fromOffset'] },
+  { label: T('Wcięcia'), types: ['distInt', 'angleInt', 'combinedInt', 'lineInt', 'resection'] },
+  { label: T('Konstrukcje'), types: ['construct'] },
+  { label: T('Transformacje'), types: ['transform'] },
+  { label: T('Pola'), types: ['area', 'areaAdjust', 'division'] },
+  { label: T('Wysokości'), types: ['profile'] },
 ]
 
 export const calcTitle = (s: CalcSession) => s.name ?? CALCS[s.type].title(s.data)

@@ -1,5 +1,6 @@
 <script lang="ts">
   // Wyszukiwarka układów EPSG: nazwa, kod albo obszar.
+  import { T } from './i18n'
   import { searchCrs, type CrsEntry } from './crs'
   import Icon from './Icon.svelte'
 
@@ -32,7 +33,7 @@
     const t = setTimeout(() => {
       searchCrs(q || 'ETRS89 UTM').then(
         (r) => !stale && (list = r),
-        () => !stale && (error = 'Nie udało się pobrać bazy układów. Sprawdź połączenie i spróbuj ponownie.'),
+        () => !stale && (error = T('Nie udało się pobrać bazy układów. Sprawdź połączenie i spróbuj ponownie.')),
       )
     }, 150)
     return () => {
@@ -43,15 +44,15 @@
 </script>
 
 <dialog bind:this={dialog} class="surface" aria-labelledby="crsp-title" onclose={() => open && onclose()}>
-  <h2 id="crsp-title"><Icon name="globe" /> Układ współrzędnych projektu</h2>
+  <h2 id="crsp-title"><Icon name="globe" /> {T('Układ współrzędnych projektu')}</h2>
   <!-- svelte-ignore a11y_autofocus -->
-  <input autofocus placeholder="Nazwa, kod EPSG albo kraj, np. UTM 32, 27700, Czech" aria-label="Szukaj układu" bind:value={text} />
+  <input autofocus placeholder={T('Nazwa, kod EPSG albo kraj, np. UTM 32, 27700, Czech')} aria-label={T('Szukaj układu')} bind:value={text} />
   {#if error}
     <p class="error">{error}</p>
   {:else if !list}
-    <p class="hint">Pobieranie bazy układów…</p>
+    <p class="hint">{T('Pobieranie bazy układów…')}</p>
   {:else if !list.length}
-    <p class="hint">Brak układu płaskiego w metrach pasującego do tekstu.</p>
+    <p class="hint">{T('Brak układu płaskiego w metrach pasującego do tekstu.')}</p>
   {:else}
     <ul>
       {#each list as c (c.code)}
@@ -64,7 +65,7 @@
       {/each}
     </ul>
   {/if}
-  <div class="actions"><button onclick={onclose}>Anuluj</button></div>
+  <div class="actions"><button onclick={onclose}>{T('Anuluj')}</button></div>
 </dialog>
 
 <style>

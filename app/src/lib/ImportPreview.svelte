@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { T } from './i18n'
   import { epsgOf, fmt, type Pt } from './core'
   import { crsArea, isPolish } from './crs'
   import { finishImport, importDraft } from './files.svelte'
@@ -42,8 +43,8 @@
     const old = findPoint(p.id)
     if (!old) return { text: 'nowy', tone: 'ok' }
     const d = Math.hypot(old.x - p.x, old.y - p.y)
-    if (d < 0.001) return { text: 'taki sam', tone: 'muted' }
-    return replace ? { text: `zastąpi (Δ ${fmt(d, 3)} m)`, tone: 'error' } : { text: 'pominięty', tone: 'muted' }
+    if (d < 0.001) return { text: T('taki sam'), tone: 'muted' }
+    return replace ? { text: T('zastąpi (Δ {0} m)', fmt(d, 3)), tone: 'error' } : { text: T('pominięty'), tone: 'muted' }
   }
 
   function confirm() {
@@ -51,43 +52,42 @@
     finishImport(points, replace)
   }
   const fc = (v: number) => fmt(v, project.precision.coord)
-  const where = $derived(isPolish(project.crs) ? 'w Polsce' : 'w obszarze układu')
+  const where = $derived(isPolish(project.crs) ? T('w Polsce') : T('w obszarze układu'))
 </script>
 
 <dialog bind:this={dialog} class="preview surface" aria-labelledby="import-title" onclose={() => draft && finishImport(null, false)}>
   {#if draft && check}
     <header>
-      <h2 id="import-title">Import punktów: {draft.name}</h2>
+      <h2 id="import-title">{T('Import punktów: {0}', draft.name)}</h2>
     </header>
 
     <div class="body">
       <fieldset>
-        <legend>Kolejność kolumn w pliku</legend>
-        <label><input type="radio" name="yx" value={false} bind:group={yx} /> Nr X Y (H kod): najpierw północ, jak w geodezji</label>
-        <label><input type="radio" name="yx" value={true} bind:group={yx} /> Nr Y X (H kod): najpierw wschód, jak w GIS</label>
+        <legend>{T('Kolejność kolumn w pliku')}</legend>
+        <label><input type="radio" name="yx" value={false} bind:group={yx} /> {T('Nr X Y (H kod): najpierw północ, jak w geodezji')}</label>
+        <label><input type="radio" name="yx" value={true} bind:group={yx} /> {T('Nr Y X (H kod): najpierw wschód, jak w GIS')}</label>
       </fieldset>
 
       {#if check.checked}
         {#if share >= 0.9}
           <p class="ok">
-            W układzie projektu ({crsLabel}) {inside === check.checked ? 'wszystkie punkty leżą' : `${inside} z ${check.checked} sprawdzonych punktów leży`} {where}.
+            {T('W układzie projektu ({0}) {1} {2}.', crsLabel, inside === check.checked ? T('wszystkie punkty leżą') : T('{0} z {1} sprawdzonych punktów leży', inside, check.checked), where)}
             {#if detected !== null && detected !== ui.yx && yx === detected}
-              Kolejność kolumn wykryta automatycznie: {yx ? 'Nr Y X' : 'Nr X Y'}.
+              {T('Kolejność kolumn wykryta automatycznie: {0}.', yx ? T('Nr Y X') : T('Nr X Y'))}
             {/if}
           </p>
         {:else}
           <div class="warn" role="status">
             <p>
-              Przy tej kolejności {inside ? `tylko ${inside} z ${check.checked}` : 'żaden z'} sprawdzonych punktów
-              {inside === 1 ? 'leży' : 'leżą'} {where} w układzie projektu ({crsLabel}).
+              {T('Przy tej kolejności {0} sprawdzonych punktów {1} {2} w układzie projektu ({3}).', inside ? T('tylko {0} z {1}', inside, check.checked) : T('żaden z'), inside === 1 ? T('leży') : T('leżą'), where, crsLabel)}
             </p>
             {#if (yx ? check.inside.xy : check.inside.yx) > inside}
-              <p>Przy drugiej kolejności kolumn {where} leży {yx ? check.inside.xy : check.inside.yx} punktów: kolumny są pewnie zamienione.</p>
+              <p>{T('Przy drugiej kolejności kolumn {0} leży {1} punktów: kolumny są pewnie zamienione.', where, yx ? check.inside.xy : check.inside.yx)}</p>
             {/if}
             {#if yx ? check.otherZone.yx : check.otherZone.xy}
-              <p>Współrzędne Y wyglądają na strefę {yx ? check.otherZone.yx : check.otherZone.xy} układu 2000. Zmień układ projektu na karcie Mapa przed importem albo przelicz punkty później.</p>
+              <p>{T('Współrzędne Y wyglądają na strefę {0} układu 2000. Zmień układ projektu na karcie Mapa przed importem albo przelicz punkty później.', yx ? check.otherZone.yx : check.otherZone.xy)}</p>
             {:else if !inside && !(yx ? check.inside.xy : check.inside.yx)}
-              <p>Punkty mogą być w innym układzie (np. lokalnym). Można je wczytać i przeliczyć transformacją.</p>
+              <p>{T('Punkty mogą być w innym układzie (np. lokalnym). Można je wczytać i przeliczyć transformacją.')}</p>
             {/if}
           </div>
         {/if}
@@ -95,9 +95,9 @@
 
       <div class="scroll">
       <table>
-        <caption class="sr-only">Pierwsze punkty z pliku</caption>
+        <caption class="sr-only">{T('Pierwsze punkty z pliku')}</caption>
         <thead>
-          <tr><th>Nr</th><th class="r">X (północ)</th><th class="r">Y (wschód)</th><th class="r">H</th><th>Kod</th><th>Stan</th></tr>
+          <tr><th>{T('Nr')}</th><th class="r">{T('X (północ)')}</th><th class="r">{T('Y (wschód)')}</th><th class="r">H</th><th>{T('Kod')}</th><th>{T('Stan')}</th></tr>
         </thead>
         <tbody>
           {#each points.slice(0, PREVIEW) as p, i (i)}
@@ -114,15 +114,15 @@
         </tbody>
       </table>
       </div>
-      {#if points.length > PREVIEW}<p class="hint">…i {points.length - PREVIEW} kolejnych.</p>{/if}
+      {#if points.length > PREVIEW}<p class="hint">{T('…i {0} kolejnych.', points.length - PREVIEW)}</p>{/if}
 
       {#if clash.length}
         <fieldset>
           <legend>
-            Numery już w projekcie: {clash.length}{moved.length ? `, w tym ${moved.length} o innych współrzędnych` : ''}
+            {T('Numery już w projekcie: {0}{1}', clash.length, moved.length ? T(', w tym {0} o innych współrzędnych', moved.length) : '')}
           </legend>
-          <label><input type="radio" name="replace" value={true} bind:group={replace} /> Zastąp współrzędne w projekcie</label>
-          <label><input type="radio" name="replace" value={false} bind:group={replace} /> Pomiń te punkty</label>
+          <label><input type="radio" name="replace" value={true} bind:group={replace} /> {T('Zastąp współrzędne w projekcie')}</label>
+          <label><input type="radio" name="replace" value={false} bind:group={replace} /> {T('Pomiń te punkty')}</label>
           {#if moved.length}
             <p class="hint">
               {moved.slice(0, 6).map((c) => `${c.p.id} (Δ ${fmt(c.d, 3)} m)`).join(', ')}{moved.length > 6 ? '…' : ''}
@@ -133,20 +133,20 @@
 
       {#if draft.errors.length}
         <details>
-          <summary>Pominięte wiersze: {draft.errors.length}</summary>
+          <summary>{T('Pominięte wiersze: {0}', draft.errors.length)}</summary>
           <ul>
             {#each draft.errors.slice(0, 50) as e, i (i)}<li>{e}</li>{/each}
           </ul>
-          {#if draft.errors.length > 50}<p class="hint">…i {draft.errors.length - 50} kolejnych.</p>{/if}
+          {#if draft.errors.length > 50}<p class="hint">{T('…i {0} kolejnych.', draft.errors.length - 50)}</p>{/if}
         </details>
       {/if}
-      {#if !points.length}<p class="error" role="alert">W pliku nie ma żadnego poprawnego wiersza z punktem.</p>{/if}
+      {#if !points.length}<p class="error" role="alert">{T('W pliku nie ma żadnego poprawnego wiersza z punktem.')}</p>{/if}
     </div>
 
     <footer>
-      <button onclick={() => finishImport(null, false)}>Anuluj</button>
+      <button onclick={() => finishImport(null, false)}>{T('Anuluj')}</button>
       <button class="primary" disabled={!points.length} onclick={confirm}>
-        Wczytaj {replace ? points.length : points.length - clash.length} pkt
+        {T('Wczytaj {0} pkt', replace ? points.length : points.length - clash.length)}
       </button>
     </footer>
   {/if}

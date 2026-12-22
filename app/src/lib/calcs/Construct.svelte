@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { T } from '../i18n'
   import Icon from '../Icon.svelte'
   import type { ConstructData } from '../calcs'
   import { divideSegment, lineCircle, parallelIntersection, perpendicularFoot, type XY } from '../core'
@@ -17,10 +18,10 @@
   let { data, title, crsLabel, onsketch }: Props = $props()
 
   const MODES = {
-    lineCircle: 'Przecięcie prostej z okręgiem',
-    parallel: 'Prosta równoległa przecięta prostą',
-    divide: 'Podział odcinka',
-    foot: 'Spodek prostopadłej',
+    lineCircle: T('Przecięcie prostej z okręgiem'),
+    parallel: T('Prosta równoległa przecięta prostą'),
+    divide: T('Podział odcinka'),
+    foot: T('Spodek prostopadłej'),
   } as const
 
   const a = $derived(findPoint(data.a))
@@ -35,27 +36,27 @@
     switch (data.mode) {
       case 'lineCircle': {
         if (!c || value === null) return null
-        if (value <= 0) return { message: 'Promień musi być dodatni.' }
+        if (value <= 0) return { message: T('Promień musi być dodatni.') }
         const pts = lineCircle(a, b, c, value)
-        return pts.length ? { points: pts } : { message: 'Prosta nie przecina okręgu.' }
+        return pts.length ? { points: pts } : { message: T('Prosta nie przecina okręgu.') }
       }
       case 'parallel': {
         if (!c || !d || value === null) return null
         const p = parallelIntersection(a, b, data.side === 'right' ? value : -value, c, d)
-        return p ? { points: [p] } : { message: 'Prosta równoległa nie przecina prostej C→D.' }
+        return p ? { points: [p] } : { message: T('Prosta równoległa nie przecina prostej C→D.') }
       }
       case 'divide': {
         if (value === null) return null
         if (data.divideBy === 'parts' && (!Number.isInteger(value) || value < 2))
-          return { message: 'Liczba części musi być liczbą całkowitą, co najmniej 2.' }
-        if (data.divideBy === 'step' && value <= 0) return { message: 'Krok musi być dodatni.' }
+          return { message: T('Liczba części musi być liczbą całkowitą, co najmniej 2.') }
+        if (data.divideBy === 'step' && value <= 0) return { message: T('Krok musi być dodatni.') }
         const pts = data.divideBy === 'parts' ? divideSegment(a, b, value, 0) : divideSegment(a, b, 0, value)
-        return pts.length ? { points: pts } : { message: 'Krok jest dłuższy niż odcinek.' }
+        return pts.length ? { points: pts } : { message: T('Krok jest dłuższy niż odcinek.') }
       }
       case 'foot': {
         if (!c) return null
         const p = perpendicularFoot(a, b, c)
-        return p ? { points: [p] } : { message: 'Punkty A i B się pokrywają.' }
+        return p ? { points: [p] } : { message: T('Punkty A i B się pokrywają.') }
       }
     }
   })
@@ -79,24 +80,24 @@
 
   function save() {
     const params: [string, string][] = [
-      ['Konstrukcja', MODES[data.mode]],
-      [`Punkt A ${a!.id}`, coords(a!)],
-      [`Punkt B ${b!.id}`, coords(b!)],
+      [T('Konstrukcja'), MODES[data.mode]],
+      [T('Punkt A {0}', a!.id), coords(a!)],
+      [T('Punkt B {0}', b!.id), coords(b!)],
     ]
-    if (data.mode === 'lineCircle') params.push([`Środek okręgu ${c!.id}`, coords(c!)], ['Promień', `${fl(value!)} m`])
+    if (data.mode === 'lineCircle') params.push([T('Środek okręgu {0}', c!.id), coords(c!)], [T('Promień'), `${fl(value!)} m`])
     if (data.mode === 'parallel')
       params.push(
-        ['Odsunięcie', `${fl(value!)} m w ${data.side === 'right' ? 'prawo' : 'lewo'} od A→B`],
-        [`Prosta C ${c!.id} → D ${d!.id}`, `${coords(c!)} → ${coords(d!)}`],
+        [T('Odsunięcie'), T('{0} m w {1} od A→B', fl(value!), data.side === 'right' ? T('prawo') : T('lewo'))],
+        [T('Prosta C {0} → D {1}', c!.id, d!.id), `${coords(c!)} → ${coords(d!)}`],
       )
     if (data.mode === 'divide')
-      params.push([data.divideBy === 'parts' ? 'Liczba części' : 'Krok', data.divideBy === 'parts' ? String(value) : `${fl(value!)} m`])
-    if (data.mode === 'foot') params.push([`Punkt rzutowany ${c!.id}`, coords(c!)])
+      params.push([data.divideBy === 'parts' ? T('Liczba części') : T('Krok'), data.divideBy === 'parts' ? String(value) : `${fl(value!)} m`])
+    if (data.mode === 'foot') params.push([T('Punkt rzutowany {0}', c!.id), coords(c!)])
     addReport({
       title: `${title} (${crsLabel})`,
       params,
       table: reportTable(
-        ['Nr', 'X', 'Y'],
+        [T('Nr'), 'X', 'Y'],
         items.map((i) => [i.id, fc(i.p.x), fc(i.p.y)]),
       ),
     })
@@ -106,42 +107,42 @@
 <div class="calc">
   <div class="fields">
     <label class="field">
-      Konstrukcja
+      {T('Konstrukcja')}
       <select bind:value={data.mode}>
         {#each Object.entries(MODES) as [k, label] (k)}<option value={k}>{label}</option>{/each}
       </select>
     </label>
-    <PointField label="Punkt A" bind:value={data.a} />
-    <PointField label="Punkt B" bind:value={data.b} />
+    <PointField label={T('Punkt A')} bind:value={data.a} />
+    <PointField label={T('Punkt B')} bind:value={data.b} />
     {#if data.mode === 'lineCircle'}
-      <PointField label="Środek okręgu" bind:value={data.c} />
-      <label class="field">Promień [m]<input inputmode="decimal" bind:value={data.value} /></label>
+      <PointField label={T('Środek okręgu')} bind:value={data.c} />
+      <label class="field">{T('Promień [m]')}<input inputmode="decimal" bind:value={data.value} /></label>
     {:else if data.mode === 'parallel'}
-      <label class="field">Odsunięcie [m]<input inputmode="decimal" bind:value={data.value} /></label>
+      <label class="field">{T('Odsunięcie [m]')}<input inputmode="decimal" bind:value={data.value} /></label>
       <label class="field">
-        Strona względem A→B
+        {T('Strona względem A→B')}
         <select bind:value={data.side}>
-          <option value="right">prawa</option>
-          <option value="left">lewa</option>
+          <option value="right">{T('prawa')}</option>
+          <option value="left">{T('lewa')}</option>
         </select>
       </label>
-      <PointField label="Prosta przecinająca C" bind:value={data.c} />
-      <PointField label="Prosta przecinająca D" bind:value={data.d} />
+      <PointField label={T('Prosta przecinająca C')} bind:value={data.c} />
+      <PointField label={T('Prosta przecinająca D')} bind:value={data.d} />
     {:else if data.mode === 'divide'}
       <label class="field">
-        Podział
+        {T('Podział')}
         <select bind:value={data.divideBy}>
-          <option value="parts">na równe części</option>
-          <option value="step">co zadany krok</option>
+          <option value="parts">{T('na równe części')}</option>
+          <option value="step">{T('co zadany krok')}</option>
         </select>
       </label>
       <label class="field">
-        {data.divideBy === 'parts' ? 'Liczba części' : 'Krok [m]'}<input inputmode="decimal" bind:value={data.value} />
+        {data.divideBy === 'parts' ? T('Liczba części') : T('Krok [m]')}<input inputmode="decimal" bind:value={data.value} />
       </label>
     {:else}
-      <PointField label="Punkt rzutowany" bind:value={data.c} />
+      <PointField label={T('Punkt rzutowany')} bind:value={data.c} />
     {/if}
-    <label class="field">Numer pierwszego punktu<input placeholder={nextId()} bind:value={data.firstId} /></label>
+    <label class="field">{T('Numer pierwszego punktu')}<input placeholder={nextId()} bind:value={data.firstId} /></label>
   </div>
 
   {#if outcome && 'message' in outcome}
@@ -154,12 +155,12 @@
       {/each}
     </dl>
   {:else}
-    <p class="hint">Uzupełnij punkty i wartości.</p>
+    <p class="hint">{T('Uzupełnij punkty i wartości.')}</p>
   {/if}
 
   <div class="actions">
-    <span class="hint">Punkty: {items.length}, nowe: {fresh.length}</span>
-    <button disabled={fresh.length === 0} onclick={add}><Icon name="pointAdd" /> Dodaj do projektu</button>
-    <button class="primary" disabled={items.length === 0} onclick={save}><Icon name="save" /> Zapisz w raporcie</button>
+    <span class="hint">{T('Punkty: {0}, nowe: {1}', items.length, fresh.length)}</span>
+    <button disabled={fresh.length === 0} onclick={add}><Icon name="pointAdd" /> {T('Dodaj do projektu')}</button>
+    <button class="primary" disabled={items.length === 0} onclick={save}><Icon name="save" /> {T('Zapisz w raporcie')}</button>
   </div>
 </div>

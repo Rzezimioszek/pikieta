@@ -1,6 +1,7 @@
 // Układy współrzędnych projektu. Polskie są od razu; każdy inny układ płaski EPSG dociąga moduł
 // `pikieta-geo-wasm` (ok. 1,9 MB), który podaje opis, przelicza i liczy redukcje. OpenLayers dostaje te same
 // przeliczenia, więc mapa, punkty i warstwy trafiają w to samo miejsce.
+import { T } from './i18n'
 import { addCoordinateTransforms, addProjection, get as getProjection, Projection } from 'ol/proj'
 import { register } from 'ol/proj/proj4'
 import proj4 from 'proj4'
@@ -22,10 +23,10 @@ interface CrsInfo extends CrsEntry {
 }
 
 export const CRS_LIST: { code: string; label: string }[] = [
-  { code: 'EPSG:2176', label: 'PL-2000 strefa 5 (15°E)' },
-  { code: 'EPSG:2177', label: 'PL-2000 strefa 6 (18°E)' },
-  { code: 'EPSG:2178', label: 'PL-2000 strefa 7 (21°E)' },
-  { code: 'EPSG:2179', label: 'PL-2000 strefa 8 (24°E)' },
+  { code: 'EPSG:2176', label: T('PL-2000 strefa 5 (15°E)') },
+  { code: 'EPSG:2177', label: T('PL-2000 strefa 6 (18°E)') },
+  { code: 'EPSG:2178', label: T('PL-2000 strefa 7 (21°E)') },
+  { code: 'EPSG:2179', label: T('PL-2000 strefa 8 (24°E)') },
   { code: 'EPSG:2180', label: 'PL-1992' },
 ]
 const POLISH = new Set(CRS_LIST.map((c) => c.code))
@@ -83,7 +84,7 @@ export async function ensureCrs(code: string): Promise<void> {
   const m = await geoModule()
   const epsg = epsgOf(code)
   const info = JSON.parse(m.crs_info(epsg)) as CrsInfo
-  if (!info.planar) throw new Error(`Układ ${info.name} nie jest płaski w metrach, a w takim prowadzi się projekt.`)
+  if (!info.planar) throw new Error(T('Układ {0} nie jest płaski w metrach, a w takim prowadzi się projekt.', info.name))
   names.delete(code)
   names.set(code, info.name)
   while (names.size > 8) names.delete(names.keys().next().value!)

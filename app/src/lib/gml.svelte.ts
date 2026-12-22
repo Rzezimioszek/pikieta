@@ -1,5 +1,6 @@
 // Warstwy wektorowe z plików: GML i pozostałe formaty. Dokument żyje w silniku (Web Worker z WASM albo
 // natywny Rust w Tauri), tu jest lekki indeks, uwagi, dziennik zmian i bufor geometrii dla mapy.
+import { coreText, LOCALE, T, decimal } from './i18n'
 import { groupOn } from './tree.svelte'
 import { SvelteSet } from 'svelte/reactivity'
 import { epsgOf, type Pt, type XY } from './core'
@@ -214,14 +215,14 @@ export const classOrder = (c: string) => {
 }
 
 const CLASS_NAMES: Record<string, string> = {
-  EGB_DzialkaEwidencyjna: 'Działki',
-  EGB_PunktGraniczny: 'Punkty graniczne',
-  EGB_Budynek: 'Budynki',
-  EGB_KonturUzytkuGruntowego: 'Kontury użytków',
-  EGB_KonturKlasyfikacyjny: 'Kontury klasyfikacyjne',
-  EGB_ObrebEwidencyjny: 'Obręby',
-  EGB_JednostkaEwidencyjna: 'Jednostki ewidencyjne',
-  EGB_Lokal: 'Lokale',
+  EGB_DzialkaEwidencyjna: T('Działki'),
+  EGB_PunktGraniczny: T('Punkty graniczne'),
+  EGB_Budynek: T('Budynki'),
+  EGB_KonturUzytkuGruntowego: T('Kontury użytków'),
+  EGB_KonturKlasyfikacyjny: T('Kontury klasyfikacyjne'),
+  EGB_ObrebEwidencyjny: T('Obręby'),
+  EGB_JednostkaEwidencyjna: T('Jednostki ewidencyjne'),
+  EGB_Lokal: T('Lokale'),
 }
 export const className = (c: string) => CLASS_NAMES[c] ?? c
 
@@ -245,11 +246,11 @@ export const findLayer = (id: string) => gml.layers.find((l) => l.id === id)
 export function sizeText(bytes: number) {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} kB`
   const mb = bytes / (1024 * 1024)
-  return `${mb < 10 ? mb.toFixed(1).replace('.', ',') : Math.round(mb)} MB`
+  return `${mb < 10 ? decimal(mb.toFixed(1)) : Math.round(mb)} MB`
 }
 
 /** Skąd jest warstwa: ścieżka na dysku albo kopia w programie. */
-export const sourceText = (l: GmlLayer) => ('path' in l.origin ? l.origin.path : 'kopia pliku w programie')
+export const sourceText = (l: GmlLayer) => ('path' in l.origin ? l.origin.path : T('kopia pliku w programie'))
 
 // --- IndexedDB: ustawienia warstw i źródła plików (localStorage jest za mały) ---
 
@@ -339,7 +340,7 @@ function jobOf(layer: GmlLayer): Job {
   layer.abort = engine.native ? new AbortController() : null
   return {
     signal: layer.abort?.signal,
-    onprogress: (done, total, stage) => (layer.stage = total ? `${stage} ${Math.round((100 * done) / total)}%` : stage),
+    onprogress: (done, total, stage) => (layer.stage = total ? `${coreText(stage)} ${Math.round((100 * done) / total)}%` : coreText(stage)),
   }
 }
 
@@ -371,7 +372,7 @@ async function load(layer: GmlLayer, src: GmlSource, replaced = false) {
     else {
       if (layer.edits.length) {
         const failed = await replay(opened.id, layer.edits)
-        if (failed) notify(`${layer.name}: nie udało się odtworzyć zmian: ${failed} z ${layer.edits.length}.`, 'error')
+        if (failed) notify(T('{0}: nie udało się odtworzyć zmian: {1} z {2}.', layer.name, failed, layer.edits.length), 'error')
         index = await engine.index(opened.id)
       }
       // Odcisk zostaje ten, na którym powstały zmiany; bez zmian (albo bez odcisku) bierzemy nowy.
@@ -383,8 +384,8 @@ async function load(layer: GmlLayer, src: GmlSource, replaced = false) {
     layer.status = 'ready'
     if (changed)
       notify(
-        `Plik ${layer.name} zmienił się od czasu zmian w warstwie (${layer.edits.length}). ` +
-          'Nie nałożono ich, bo ktoś mógł poprawić te same obiekty. Wybierz w widoku warstwy, co z nimi zrobić.',
+        T('Plik {0} zmienił się od czasu zmian w warstwie ({1}).', layer.name, layer.edits.length) + ' ' +
+          T('Nie nałożono ich, bo ktoś mógł poprawić te same obiekty. Wybierz w widoku warstwy, co z nimi zrobić.'),
         'error',
       )
     await render(layer)
@@ -407,7 +408,7 @@ async function sourceOf(layer: GmlLayer): Promise<GmlSource | null> {
   return copy ? storedSource(copy) : null
 }
 
-const NO_SOURCE = 'Brak zapisanego źródła warstwy. Wskaż plik albo usuń warstwę.'
+const NO_SOURCE = T('Brak zapisanego źródła warstwy. Wskaż plik albo usuń warstwę.')
 
 /** Geometria w układzie projektu; po zmianie układu wywoływana ponownie. */
 export async function render(layer: GmlLayer) {
@@ -415,7 +416,7 @@ export async function render(layer: GmlLayer) {
   if (layer.index?.windowed) return renderWindow(layer)
   if (layer.isGml && !engine.native && !layer.full && !isPolish(project.crs)) {
     const src = await sourceOf(layer)
-    if (!src) return notify(`${layer.name}: brak kopii pliku, warstwa nie przeliczy się do nowego układu.`, 'error')
+    if (!src) return notify(T('{0}: brak kopii pliku, warstwa nie przeliczy się do nowego układu.', layer.name), 'error')
     engine.close(layer.doc)
     layer.decoded = null
     return load(layer, src)
@@ -525,11 +526,11 @@ async function pickSources(): Promise<Picked[]> {
     const paths = await open({
       multiple: true,
       filters: [
-        { name: 'Warstwy (GML, GeoPackage, Shapefile, DXF, GeoJSON, KML, GPX, FlatGeobuf, GeoParquet, MapInfo, CSV z WKT, ZIP)', extensions: LAYER_EXT },
+        { name: T('Warstwy (GML, GeoPackage, Shapefile, DXF, GeoJSON, KML, GPX, FlatGeobuf, GeoParquet, MapInfo, CSV z WKT, ZIP)'), extensions: LAYER_EXT },
         { name: GML.name, extensions: GML.extensions },
         { name: 'GeoPackage', extensions: ['gpkg'] },
         { name: 'Shapefile', extensions: ['shp', 'zip'] },
-        { name: 'Rysunek DXF', extensions: ['dxf'] },
+        { name: T('Rysunek DXF'), extensions: ['dxf'] },
       ],
     })
     const list = Array.isArray(paths) ? paths : paths ? [paths] : []
@@ -551,8 +552,8 @@ function summary(l: GmlLayer) {
   const warnings = l.issues.filter((i) => i.severity === 'warning').length
   const notes = l.isGml ? [] : l.issues.map((i) => i.message)
   return (
-    `${l.name}: ${l.count.toLocaleString('pl-PL')} obiektów` +
-    (errors || warnings ? `, błędy: ${errors}, ostrzeżenia: ${warnings}.` : l.isGml ? ', bez błędów.' : notes.length ? `. ${notes.join('. ')}.` : '.')
+    T('{0}: {1} obiektów', l.name, l.count.toLocaleString(LOCALE)) +
+    (errors || warnings ? T(', błędy: {0}, ostrzeżenia: {1}.', errors, warnings) : l.isGml ? T(', bez błędów.') : notes.length ? `. ${notes.join('. ')}.` : '.')
   )
 }
 
@@ -565,7 +566,7 @@ const baseName = (name: string) => (LAYER_EXT.includes(ext(name)) ? stem(name) :
 export async function importGml(): Promise<GmlLayer | null> {
   const picked = await pickSources()
   if (picked.length && picked.every((p) => SIDE_EXT.includes(ext(p.name)))) {
-    notify('Wybierz też główny plik .shp, .tab albo .mif (pozostałe tylko go uzupełniają).', 'error')
+    notify(T('Wybierz też główny plik .shp, .tab albo .mif (pozostałe tylko go uzupełniają).'), 'error')
     return null
   }
   return importFiles(picked)
@@ -580,7 +581,7 @@ async function importFiles(picked: Picked[]): Promise<GmlLayer | null> {
     else if (e === 'gpkg') last = (await openGpkg(p.name, p.src)) ?? last
     else if (e === 'gml' || e === 'xml') last = (await addLayer(p.name, p.src)) ?? last
     else if (DATA_EXT.includes(e)) last = (await addLayer(p.name, withSides(p, picked))) ?? last
-    else notify(`${p.name}: nieobsługiwany rodzaj pliku.`, 'error')
+    else notify(T('{0}: nieobsługiwany rodzaj pliku.', p.name), 'error')
   }
   return last
 }
@@ -604,9 +605,9 @@ async function openGpkg(name: string, src: GmlSource): Promise<GmlLayer | null> 
   // Z archiwum na komputerze: wszystkie warstwy naraz, jako klasy jednej warstwy.
   if (engine.native && !('path' in src)) return addLayer(name, src)
   try {
-    if (!engine.native) notify(`${name}: czytam plik…`)
+    if (!engine.native) notify(T('{0}: czytam plik…', name))
     const layers = (await engine.list(src)).filter((l) => l.count > 0)
-    if (!layers.length) notify(`${name}: w pliku nie ma warstw z geometrią.`, 'error')
+    if (!layers.length) notify(T('{0}: w pliku nie ma warstw z geometrią.', name), 'error')
     else if (layers.length === 1) return await addLayer(name, src, layers[0].table)
     else gpkgDraft.draft = { name, src, layers }
   } catch (e) {
@@ -631,7 +632,7 @@ async function importZip(name: string, src: GmlSource): Promise<GmlLayer | null>
       const short = n.split('/').pop() ?? n
       return { name: short, src: { files: [{ name: short, file: new Blob([b as BlobPart]) }] } }
     })
-    if (list.every((p) => SIDE_EXT.includes(ext(p.name)))) throw new Error(`w archiwum nie ma plików warstw (${LAYER_EXT.filter((e) => e !== 'zip').join(', ')})`)
+    if (list.every((p) => SIDE_EXT.includes(ext(p.name)))) throw new Error(T('w archiwum nie ma plików warstw ({0})', LAYER_EXT.filter((e) => e !== 'zip').join(', ')))
     return await importFiles(list)
   } catch (e) {
     notify(`${name}: ${e instanceof Error ? e.message : String(e)}`, 'error')
@@ -720,10 +721,10 @@ function unload(layer: GmlLayer) {
 
 /** Powód, dla którego warstwy nie da się zwolnić; `null`, gdy można. */
 export function cannotRelease(layer: GmlLayer): string | null {
-  if (layer.status === 'loading') return 'Warstwa się wczytuje.'
-  if (layer.conflict) return 'Najpierw zdecyduj, co zrobić ze zmianami atrybutów.'
+  if (layer.status === 'loading') return T('Warstwa się wczytuje.')
+  if (layer.conflict) return T('Najpierw zdecyduj, co zrobić ze zmianami atrybutów.')
   if (!('path' in layer.origin) && !layer.copyOk)
-    return 'Przeglądarka nie zapisała kopii pliku. Po zwolnieniu nie dałoby się wczytać warstwy ponownie.'
+    return T('Przeglądarka nie zapisała kopii pliku. Po zwolnieniu nie dałoby się wczytać warstwy ponownie.')
   return null
 }
 
@@ -743,10 +744,10 @@ export async function releaseLayer(layer: GmlLayer) {
   layer.released = true
   if ((await persistLayer(layer)) === undefined && !engine.native) {
     layer.released = false
-    return notify('Nie udało się zapisać stanu warstwy w programie; warstwa zostaje w pamięci.', 'error')
+    return notify(T('Nie udało się zapisać stanu warstwy w programie; warstwa zostaje w pamięci.'), 'error')
   }
   unload(layer)
-  notify(`Zwolniono z pamięci: ${layer.name}.`)
+  notify(T('Zwolniono z pamięci: {0}.', layer.name))
 }
 
 /** Wczytuje zwolnioną warstwę z jej źródła. */
@@ -771,7 +772,7 @@ export async function relinkLayer(layer: GmlLayer) {
   const wanted = layer.isGml ? ['gml', 'xml'] : DATA_EXT
   const main = all.find((p) => wanted.includes(ext(p.name)))
   if (!main) {
-    if (all.length) notify(`Wskaż plik w formacie: ${wanted.join(', ')}.`, 'error')
+    if (all.length) notify(T('Wskaż plik w formacie: {0}.', wanted.join(', ')), 'error')
     return
   }
   const src = withSides(main, all)
@@ -800,7 +801,7 @@ export function discardEdits(layer: GmlLayer) {
   layer.source = layer.conflict.size ? layer.conflict : undefined
   layer.conflict = null
   persistLayer(layer)
-  notify(`Porzucono zmiany warstwy ${layer.name}.`)
+  notify(T('Porzucono zmiany warstwy {0}.', layer.name))
 }
 
 /** Nakłada zmiany na zmieniony plik: po stałych identyfikatorach obiektów. */
@@ -814,8 +815,8 @@ export async function applyEditsAnyway(layer: GmlLayer) {
   persistLayer(layer)
   notify(
     failed
-      ? `Nałożono zmiany; ${failed} z ${layer.edits.length} nie pasowało do obiektów nowej wersji pliku.`
-      : `Nałożono zmiany warstwy ${layer.name}.`,
+      ? T('Nałożono zmiany; {0} z {1} nie pasowało do obiektów nowej wersji pliku.', failed, layer.edits.length)
+      : T('Nałożono zmiany warstwy {0}.', layer.name),
     failed ? 'error' : 'info',
   )
 }
@@ -840,7 +841,7 @@ export async function saveSource(layer: GmlLayer) {
   try {
     if (layer.isGml) {
       const now = await engine.stamp(path)
-      if (layer.source && !sameSource(layer.source, now)) throw new Error('plik zmienił się na dysku od wczytania. Wczytaj warstwę ponownie, żeby nałożyć na niego zmiany')
+      if (layer.source && !sameSource(layer.source, now)) throw new Error(T('plik zmienił się na dysku od wczytania. Wczytaj warstwę ponownie, żeby nałożyć na niego zmiany'))
       await engine.save(layer.doc, path)
       await savedInPlace(layer, path)
     } else {
@@ -853,9 +854,9 @@ export async function saveSource(layer: GmlLayer) {
       layer.attrRev++
     }
     persistLayer(layer)
-    notify(`Zapisano zmiany w pliku ${path.split(/[\\/]/).pop()}.`)
+    notify(T('Zapisano zmiany w pliku {0}.', path.split(/[\\/]/).pop()))
   } catch (e) {
-    notify(`Nie zapisano zmian: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    notify(T('Nie zapisano zmian: {0}', e instanceof Error ? e.message : String(e)), 'error')
   }
 }
 
@@ -867,20 +868,20 @@ export async function exportGml(layer: GmlLayer) {
       const path = await save({ defaultPath: suggested, filters: [{ name: GML.name, extensions: GML.extensions }] })
       if (!path) return
       await engine.save(layer.doc, path)
-      notify(`Zapisano ${path.split(/[\\/]/).pop()}.`)
+      notify(T('Zapisano {0}.', path.split(/[\\/]/).pop()))
       // Zapis do pliku źródłowego: zmiany są już w pliku, a odcisk trzeba wziąć od nowa.
       if ('path' in layer.origin && samePath(layer.origin.path, path)) await savedInPlace(layer, path)
     } else {
       const { bytes, notes } = await engine.exportAs(layer.doc, 'gml', epsgOf(project.crs), [], baseName(layer.name))
       const name = await saveBytes(suggested, bytes, GML)
       if (!name) return
-      notify([`Zapisano ${name}.`, ...notes].join(' '))
+      notify([T('Zapisano {0}.', name), ...notes].join(' '))
     }
     // Dla innych formatów GML to kopia, a nie zapis zmian w źródle.
     if (layer.isGml) layer.dirty = false
     persistLayer(layer)
   } catch (e) {
-    notify(`Nie udało się zapisać: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    notify(T('Nie udało się zapisać: {0}', e instanceof Error ? e.message : String(e)), 'error')
   }
 }
 
@@ -888,7 +889,7 @@ export function removeLayer(layer: GmlLayer, ask = true) {
   if (
     ask &&
     layer.dirty &&
-    !confirm(`Warstwa ${layer.name} ma zmiany niezapisane w pliku. Usunąć ją mimo to?`)
+    !confirm(T('Warstwa {0} ma zmiany niezapisane w pliku. Usunąć ją mimo to?', layer.name))
   )
     return
   unload(layer)
@@ -927,11 +928,11 @@ export async function setGmlProperty(layer: GmlLayer, feature: number, key: stri
     const apply = async (v: string) => {
       // Warstwa mogła zniknąć albo zostać zwolniona z pamięci od czasu zmiany.
       const l = gml.layers.find((x) => x.id === id)
-      if (!l || l.released || l.status !== 'ready') throw new Error(`Warstwa ${layer.name} nie jest wczytana; tej zmiany nie da się cofnąć.`)
-      if (!(await setGmlProperty(l, feature, key, v, false))) throw new Error(`Nie udało się zmienić atrybutu ${key}.`)
+      if (!l || l.released || l.status !== 'ready') throw new Error(T('Warstwa {0} nie jest wczytana; tej zmiany nie da się cofnąć.', layer.name))
+      if (!(await setGmlProperty(l, feature, key, v, false))) throw new Error(T('Nie udało się zmienić atrybutu {0}.', key))
       l.attrRev++
     }
-    record({ layer: id, label: `atrybut ${key} (${layer.name})`, size: key.length + value.length + old.length + 64, undo: () => apply(old!), redo: () => apply(value) })
+    record({ layer: id, label: T('atrybut {0} ({1})', key, layer.name), size: key.length + value.length + old.length + 64, undo: () => apply(old!), redo: () => apply(value) })
   }
   return true
 }
@@ -973,7 +974,7 @@ const MAX_PROJECT_TEXT = 30_000_000
 export async function layersForProject(): Promise<ProjectLayer[]> {
   const out: ProjectLayer[] = []
   const tooBig = (l: GmlLayer) =>
-    notify(`${l.name} jest za duży, żeby zapisać go w pliku projektu; wczytaj go osobno.`, 'error')
+    notify(T('{0} jest za duży, żeby zapisać go w pliku projektu; wczytaj go osobno.', l.name), 'error')
   for (const l of gml.layers) {
     const base = { id: l.id, name: l.name, visible: l.visible, opacity: l.opacity, hidden: [...l.hidden], dirty: l.dirty, table: l.origin.table, epsg: l.isGml ? undefined : l.origin.epsg }
     if ('path' in l.origin)
@@ -982,7 +983,7 @@ export async function layersForProject(): Promise<ProjectLayer[]> {
       // Pliki źródła i dziennik zmian: po otwarciu projektu zmiany odtwarzają się na oryginale.
       const copy = await storedCopy(l.id)
       if (!copy || !Array.isArray(copy)) {
-        notify(`${l.name}: brak kopii pliku w programie, warstwa nie trafi do pliku projektu.`, 'error')
+        notify(T('{0}: brak kopii pliku w programie, warstwa nie trafi do pliku projektu.', l.name), 'error')
         continue
       }
       if (copySize(copy) * 1.34 > MAX_PROJECT_TEXT) {
@@ -995,7 +996,7 @@ export async function layersForProject(): Promise<ProjectLayer[]> {
       // Zwolniona: oryginał z kopii w programie i osobno zmiany atrybutów (silnik nie ma dokumentu).
       const blob = await storedCopy(l.id)
       if (!blob || Array.isArray(blob)) {
-        notify(`${l.name}: brak kopii pliku w programie, warstwa nie trafi do pliku projektu.`, 'error')
+        notify(T('{0}: brak kopii pliku w programie, warstwa nie trafi do pliku projektu.', l.name), 'error')
         continue
       }
       if (blob.size > MAX_PROJECT_TEXT) {
@@ -1039,7 +1040,7 @@ export function replaceLayers(list: ProjectLayer[]): Map<string, string> {
     if (!layer.released) load(layer, src)
     else
       stored.then(
-        () => !layer.copyOk && notify(`${layer.name}: nie udało się zapisać kopii pliku w programie.`, 'error'),
+        () => !layer.copyOk && notify(T('{0}: nie udało się zapisać kopii pliku w programie.', layer.name), 'error'),
       )
   }
   return ids
@@ -1065,17 +1066,17 @@ export function boundaryPointsToProject(layer: GmlLayer) {
     if (p?.t !== 'point') continue
     pts.push({ id: idx.label[i], x: d.coords[2 * p.c + 1], y: d.coords[2 * p.c], h: null, code: 'PG' })
   }
-  if (pts.length === 0) return notify('Warstwa nie ma punktów granicznych.', 'error')
+  if (pts.length === 0) return notify(T('Warstwa nie ma punktów granicznych.'), 'error')
   const fresh = pts.filter((p) => !findPoint(p.id))
   addPoints(fresh)
   notify(
-    `Dodano ${fresh.length} punktów granicznych` +
-      (pts.length > fresh.length ? `; pominięto ${pts.length - fresh.length} o numerach już istniejących.` : '.'),
+    T('Dodano {0} punktów granicznych', fresh.length) +
+      (pts.length > fresh.length ? T('; pominięto {0} o numerach już istniejących.', pts.length - fresh.length) : '.'),
   )
 }
 
 export async function exportPointsGml() {
-  if (project.points.length === 0) return notify('Brak punktów do eksportu.', 'error')
+  if (project.points.length === 0) return notify(T('Brak punktów do eksportu.'), 'error')
   const text = points_to_gml(
     project.points.map((p) => p.id),
     project.points.flatMap((p) => [p.x, p.y, p.h ?? NaN]),
@@ -1085,22 +1086,22 @@ export async function exportPointsGml() {
     NORTH_FIRST.includes(project.crs),
   )
   const name = await saveText('punkty.gml', text, GML)
-  if (name) notify(`Zapisano ${project.points.length} pkt do ${name}.`)
+  if (name) notify(T('Zapisano {0} pkt do {1}.', project.points.length, name))
 }
 
 /** Warstwa GML jako rysunek DXF w układzie projektu (bez ukrytych klas). */
 export async function exportLayerDxf(layer: GmlLayer, textHeight: number, scale: number) {
-  if (layer.released || layer.status !== 'ready') return notify('Warstwa nie jest wczytana do pamięci.', 'error')
+  if (layer.released || layer.status !== 'ready') return notify(T('Warstwa nie jest wczytana do pamięci.'), 'error')
   try {
     const base = baseName(layer.name)
     const { bytes } = await engine.exportAs(layer.doc, 'dxf', epsgOf(project.crs), layer.hidden, base, textHeight)
-    const saved = await saveBytes(`${base}.dxf`, bytes, { name: 'Rysunek DXF', extensions: ['dxf'], mime: 'application/dxf' })
+    const saved = await saveBytes(`${base}.dxf`, bytes, { name: T('Rysunek DXF'), extensions: ['dxf'], mime: 'application/dxf' })
     if (saved) {
-      const hidden = layer.hidden.length ? `; pominięte ukryte klasy: ${layer.hidden.length}` : ''
-      notify(`Zapisano ${layer.name} do ${saved.split(/[\\/]/).pop()} (klasy na osobnych warstwach, opisy dla skali 1:${scale}${hidden}).`)
+      const hidden = layer.hidden.length ? T('; pominięte ukryte klasy: {0}', layer.hidden.length) : ''
+      notify(T('Zapisano {0} do {1} (klasy na osobnych warstwach, opisy dla skali 1:{2}{3}).', layer.name, saved.split(/[\\/]/).pop(), scale, hidden))
     }
   } catch (e) {
-    notify(`Nie udało się zapisać DXF: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    notify(T('Nie udało się zapisać DXF: {0}', e instanceof Error ? e.message : String(e)), 'error')
   }
 }
 
@@ -1108,17 +1109,17 @@ export async function exportLayerDxf(layer: GmlLayer, textHeight: number, scale:
 export const EXPORT_FORMATS: [string, string, string][] = [
   ['geojson', 'GeoJSON (WGS 84)', 'geojson'],
   ['kml', 'KML (Google Earth, WGS 84)', 'kml'],
-  ['gpx', 'GPX (odbiorniki GNSS, WGS 84)', 'gpx'],
-  ['csv', 'CSV z geometrią WKT (układ projektu)', 'csv'],
-  ['shp', 'Shapefile w ZIP (układ projektu)', 'zip'],
-  ['fgb', 'FlatGeobuf (układ projektu)', 'fgb'],
-  ['parquet', 'GeoParquet (układ projektu)', 'parquet'],
-  ['gpkg', 'GeoPackage (układ projektu)', 'gpkg'],
+  ['gpx', T('GPX (odbiorniki GNSS, WGS 84)'), 'gpx'],
+  ['csv', T('CSV z geometrią WKT (układ projektu)'), 'csv'],
+  ['shp', T('Shapefile w ZIP (układ projektu)'), 'zip'],
+  ['fgb', T('FlatGeobuf (układ projektu)'), 'fgb'],
+  ['parquet', T('GeoParquet (układ projektu)'), 'parquet'],
+  ['gpkg', T('GeoPackage (układ projektu)'), 'gpkg'],
 ]
 
 /** Zapis warstwy w formacie wymiany (bez ukrytych klas). */
 export async function exportLayerAs(layer: GmlLayer, format: string) {
-  if (layer.released || layer.status !== 'ready') return notify('Warstwa nie jest wczytana do pamięci.', 'error')
+  if (layer.released || layer.status !== 'ready') return notify(T('Warstwa nie jest wczytana do pamięci.'), 'error')
   const f = EXPORT_FORMATS.find(([k]) => k === format)
   if (!f) return
   const base = baseName(layer.name)
@@ -1126,9 +1127,9 @@ export async function exportLayerAs(layer: GmlLayer, format: string) {
     const { bytes, notes } = await engine.exportAs(layer.doc, format, epsgOf(project.crs), layer.hidden, base)
     const saved = await saveBytes(`${base}.${f[2]}`, bytes, { name: f[1], extensions: [f[2]], mime: 'application/octet-stream' })
     // Czego format nie pomieścił, widać od razu, a nie po otwarciu pliku u odbiorcy.
-    if (saved) notify([`Zapisano ${layer.name} jako ${f[1]}: ${saved.split(/[\\/]/).pop()}.`, ...notes.map((n) => `${n}.`)].join(' '), notes.length ? 'error' : 'info')
+    if (saved) notify([T('Zapisano {0} jako {1}: {2}.', layer.name, f[1], saved.split(/[\\/]/).pop()), ...notes.map((n) => `${n}.`)].join(' '), notes.length ? 'error' : 'info')
   } catch (e) {
-    notify(`Nie udało się zapisać: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    notify(T('Nie udało się zapisać: {0}', e instanceof Error ? e.message : String(e)), 'error')
   }
 }
 
@@ -1151,7 +1152,7 @@ export async function refreshGeometry(layer: GmlLayer) {
 
 const live = (id: string, name: string) => {
   const l = gml.layers.find((x) => x.id === id)
-  if (!l || l.released || l.status !== 'ready') throw new Error(`Warstwa ${name} nie jest wczytana; tej zmiany nie da się cofnąć.`)
+  if (!l || l.released || l.status !== 'ready') throw new Error(T('Warstwa {0} nie jest wczytana; tej zmiany nie da się cofnąć.', name))
   return l
 }
 
@@ -1178,7 +1179,7 @@ export async function setFeatureGeometry(layer: GmlLayer, i: number, geojson: st
     const hint = await engine.setGeometry(layer.doc, i, geojson, epsg)
     if (hint) notify(hint)
   } catch (e) {
-    notify(`Nie udało się zmienić geometrii: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    notify(T('Nie udało się zmienić geometrii: {0}', e instanceof Error ? e.message : String(e)), 'error')
     return false
   }
   logEdit(layer, { g: i, geo: geojson, epsg, id })
@@ -1188,9 +1189,9 @@ export async function setFeatureGeometry(layer: GmlLayer, i: number, geojson: st
     const layerId = layer.id
     const was = old
     const apply = async (g: string) => {
-      if (!(await setFeatureGeometry(live(layerId, layer.name), i, g, false))) throw new Error('Nie udało się zmienić geometrii.')
+      if (!(await setFeatureGeometry(live(layerId, layer.name), i, g, false))) throw new Error(T('Nie udało się zmienić geometrii.'))
     }
-    record({ layer: layerId, label: `geometria ${layer.index?.label[i] ?? ''} (${layer.name})`, size: was.length + geojson.length + 64, undo: () => apply(was), redo: () => apply(geojson) })
+    record({ layer: layerId, label: T('geometria {0} ({1})', layer.index?.label[i] ?? '', layer.name), size: was.length + geojson.length + 64, undo: () => apply(was), redo: () => apply(geojson) })
   }
   return true
 }
@@ -1203,7 +1204,7 @@ export async function featureOp(layer: GmlLayer, i: number, op: OpEdit['op']): P
     await refreshGeometry(layer)
     return n
   } catch (e) {
-    notify(`${op === 'copy' ? 'Powielenie' : op === 'delete' ? 'Usunięcie' : 'Przywrócenie'} obiektu nie powiodło się: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    notify(T('{0} obiektu nie powiodło się: {1}', op === 'copy' ? T('Powielenie') : op === 'delete' ? T('Usunięcie') : T('Przywrócenie'), e instanceof Error ? e.message : String(e)), 'error')
     return null
   }
 }
@@ -1217,10 +1218,10 @@ export async function deleteFeatures(layer: GmlLayer, list: number[]) {
   const id = layer.id
   const each = async (op: OpEdit['op']) => {
     const l = live(id, layer.name)
-    for (const i of done) if ((await featureOp(l, i, op)) === null) throw new Error('Nie udało się cofnąć zmiany obiektów.')
+    for (const i of done) if ((await featureOp(l, i, op)) === null) throw new Error(T('Nie udało się cofnąć zmiany obiektów.'))
   }
-  record({ layer: id, label: `usunięcie ${done.length} obiektów (${layer.name})`, size: 64 * done.length, undo: () => each('restore'), redo: () => each('delete') })
-  notify(`Usunięto ${done.length} obiektów z warstwy ${layer.name} (Ctrl+Z cofa).`)
+  record({ layer: id, label: T('usunięcie {0} obiektów ({1})', done.length, layer.name), size: 64 * done.length, undo: () => each('restore'), redo: () => each('delete') })
+  notify(T('Usunięto {0} obiektów z warstwy {1} (Ctrl+Z cofa).', done.length, layer.name))
 }
 
 /** Powiela obiekt; zwraca numer kopii (krok cofania usuwa kopię). */
@@ -1230,7 +1231,7 @@ export async function copyFeature(layer: GmlLayer, i: number, recordStep = true)
   const id = layer.id
   record({
     layer: id,
-    label: `nowy obiekt (${layer.name})`,
+    label: T('nowy obiekt ({0})', layer.name),
     size: 128,
     undo: async () => void (await featureOp(live(id, layer.name), n, 'delete')),
     redo: async () => void (await featureOp(live(id, layer.name), n, 'restore')),

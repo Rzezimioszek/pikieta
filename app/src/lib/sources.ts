@@ -1,5 +1,6 @@
 // Źródła poza usługami z warstwami (jak w Power OGC): kanały ATOM (usługi pobierania INSPIRE)
 // i katalogi CSW (wyszukiwanie metadanych i usług).
+import { T } from './i18n'
 import { request } from './net.svelte'
 
 const kids = (el: Element | null | undefined, name: string) => (el ? [...el.children].filter((c) => c.localName === name) : [])
@@ -11,7 +12,7 @@ const first = (el: Element | Document | null | undefined, name: string): Element
 
 function xml(t: string): Document {
   const doc = new DOMParser().parseFromString(t, 'text/xml')
-  if (doc.querySelector('parsererror')) throw new Error('Odpowiedź nie jest poprawnym dokumentem XML.')
+  if (doc.querySelector('parsererror')) throw new Error(T('Odpowiedź nie jest poprawnym dokumentem XML.'))
   return doc
 }
 
@@ -51,7 +52,7 @@ export const looksLikeAtom = (t: string) => /<feed[\s>]/.test(t.slice(0, 3000)) 
 export function parseAtom(t: string, url: string): AtomFeed {
   const doc = xml(t)
   const root = doc.documentElement
-  if (root.localName !== 'feed') throw new Error(`To nie jest kanał ATOM (element główny <${root.localName}>).`)
+  if (root.localName !== 'feed') throw new Error(T('To nie jest kanał ATOM (element główny <{0}>).', root.localName))
   const entries = kids(root, 'entry').map((e): AtomEntry => {
     const links = kids(e, 'link')
       .map((l) => {
@@ -87,7 +88,7 @@ export function parseAtom(t: string, url: string): AtomFeed {
 
 export async function fetchAtom(url: string, signal?: AbortSignal): Promise<AtomFeed> {
   const res = await request(url, { kind: 'capabilities', service: 'ATOM', signal })
-  if (!res.ok) throw new Error(`Serwer odpowiedział błędem HTTP ${res.status}.`)
+  if (!res.ok) throw new Error(T('Serwer odpowiedział błędem HTTP {0}.', res.status))
   return parseAtom(res.text, url)
 }
 
@@ -229,9 +230,9 @@ export function parseCsw(t: string, url: string): CswResult {
   const doc = xml(t)
   const root = doc.documentElement
   if (/Exception/.test(root.localName)) {
-    throw new Error([...root.getElementsByTagNameNS('*', 'ExceptionText')].map(text).join('; ') || 'Katalog zgłosił błąd.')
+    throw new Error([...root.getElementsByTagNameNS('*', 'ExceptionText')].map(text).join('; ') || T('Katalog zgłosił błąd.'))
   }
-  if (root.localName !== 'GetRecordsResponse') throw new Error(`Nieznana odpowiedź katalogu (<${root.localName}>).`)
+  if (root.localName !== 'GetRecordsResponse') throw new Error(T('Nieznana odpowiedź katalogu (<{0}>).', root.localName))
   const sr = first(doc, 'SearchResults')
   const md = [...doc.getElementsByTagNameNS('*', 'MD_Metadata')]
   const records = md.length
@@ -313,7 +314,7 @@ export async function searchCsw(url: string, query: string, servicesOnly: boolea
     }
   }
   if (empty) return empty
-  throw new Error(`Katalog nie odpowiedział na wyszukiwanie: ${last}`)
+  throw new Error(T('Katalog nie odpowiedział na wyszukiwanie: {0}', last))
 }
 
 /** Czy tekst to opis usługi CSW (GetCapabilities). */
@@ -324,6 +325,6 @@ export async function probeCsw(url: string, signal?: AbortSignal): Promise<strin
   u.searchParams.set('SERVICE', 'CSW')
   u.searchParams.set('REQUEST', 'GetCapabilities')
   const res = await request(u.toString(), { kind: 'capabilities', service: 'CSW', signal })
-  if (!res.ok || !looksLikeCsw(res.text)) throw new Error('To nie jest katalog CSW.')
-  return text(first(xml(res.text), 'Title')) || 'Katalog CSW'
+  if (!res.ok || !looksLikeCsw(res.text)) throw new Error(T('To nie jest katalog CSW.'))
+  return text(first(xml(res.text), 'Title')) || T('Katalog CSW')
 }

@@ -1,5 +1,6 @@
 // Odczyt opisu usług OGC (GetCapabilities, /collections) przy dodawaniu usługi po adresie.
 // Wynik to lista warstw z układami, w których usługa je udostępnia.
+import { T } from './i18n'
 import WMTSCapabilities from 'ol/format/WMTSCapabilities'
 import { crsCode, type ServiceKind } from './services'
 import { request, type NetResponse } from './net.svelte'
@@ -78,9 +79,9 @@ async function getText(url: string): Promise<string> {
   try {
     res = await request(url, { kind: 'capabilities' })
   } catch (e) {
-    throw new ProbeError(`Nie udało się pobrać opisu usługi. ${e instanceof Error ? e.message : ''}`.trim())
+    throw new ProbeError(T('Nie udało się pobrać opisu usługi. {0}', e instanceof Error ? e.message : '').trim())
   }
-  if (!res.ok) throw new ProbeError(`Serwer odpowiedział błędem HTTP ${res.status}.`)
+  if (!res.ok) throw new ProbeError(T('Serwer odpowiedział błędem HTTP {0}.', res.status))
   try {
     corsByHost.set(new URL(url).host, res.cors)
   } catch {
@@ -91,9 +92,9 @@ async function getText(url: string): Promise<string> {
 
 function xml(text: string): Document {
   const doc = new DOMParser().parseFromString(text, 'text/xml')
-  if (doc.querySelector('parsererror')) throw new ProbeError('Odpowiedź serwera nie jest poprawnym dokumentem XML.')
+  if (doc.querySelector('parsererror')) throw new ProbeError(T('Odpowiedź serwera nie jest poprawnym dokumentem XML.'))
   const ex = doc.getElementsByTagNameNS('*', 'ExceptionText')[0] ?? doc.getElementsByTagName('ServiceException')[0]
-  if (ex) throw new ProbeError(`Serwer zgłosił błąd: ${ex.textContent?.trim()}`)
+  if (ex) throw new ProbeError(T('Serwer zgłosił błąd: {0}', ex.textContent?.trim()))
   return doc
 }
 
@@ -150,7 +151,7 @@ function parseWms(doc: Document, url: string): Probe {
   const root = doc.documentElement
   const service = kid(root, 'Service')
   const cap = kid(root, 'Capability')
-  if (!cap) throw new ProbeError('To nie jest opis usługi WMS.')
+  if (!cap) throw new ProbeError(T('To nie jest opis usługi WMS.'))
   const offers: Offer[] = []
   const walk = (layer: Element, inherited: string[], parentBox: number[] | undefined) => {
     const own = [...kids(layer, 'CRS'), ...kids(layer, 'SRS')].flatMap((e) => (e.textContent ?? '').split(/\s+/))
@@ -168,7 +169,7 @@ function parseWms(doc: Document, url: string): Probe {
   return {
     kind: 'wms',
     url,
-    title: text(service, 'Title') || 'Usługa WMS',
+    title: text(service, 'Title') || T('Usługa WMS'),
     offers,
     cors: corsOf(url),
     format: formats.includes('image/png') || !formats.includes('image/jpeg') ? 'image/png' : 'image/jpeg',
@@ -190,7 +191,7 @@ export function wmtsCapabilities(url: string): Promise<WmtsCaps> {
       const t = await getText(withParams(url, { SERVICE: 'WMTS', REQUEST: 'GetCapabilities', VERSION: '1.0.0' }))
       xml(t)
       const caps = new WMTSCapabilities().read(t)
-      if (!caps?.Contents?.Layer) throw new ProbeError('To nie jest opis usługi WMTS.')
+      if (!caps?.Contents?.Layer) throw new ProbeError(T('To nie jest opis usługi WMTS.'))
       return caps
     })()
     p.catch(() => wmtsCache.delete(url))
@@ -219,13 +220,13 @@ async function probeWmts(url: string): Promise<Probe> {
     crs: sortCrs(Object.keys(wmtsMatrixSets(caps, l.Identifier))),
     bbox: Array.isArray(l.WGS84BoundingBox) ? okBbox(l.WGS84BoundingBox.map(Number)) : undefined,
   }))
-  return { kind: 'wmts', url, title: caps.ServiceIdentification?.Title || 'Usługa WMTS', offers, cors: corsOf(url) }
+  return { kind: 'wmts', url, title: caps.ServiceIdentification?.Title || T('Usługa WMTS'), offers, cors: corsOf(url) }
 }
 
 function parseWfs(doc: Document, url: string): Probe {
   const root = doc.documentElement
   const list = kid(root, 'FeatureTypeList')
-  if (!list) throw new ProbeError('To nie jest opis usługi WFS.')
+  if (!list) throw new ProbeError(T('To nie jest opis usługi WFS.'))
   const offers = kids(list, 'FeatureType').map((ft) => {
     const crs = ['DefaultCRS', 'OtherCRS', 'DefaultSRS', 'OtherSRS', 'SRS'].flatMap((n) =>
       kids(ft, n).map((e) => e.textContent ?? ''),
@@ -242,7 +243,7 @@ function parseWfs(doc: Document, url: string): Probe {
   return {
     kind: 'wfs',
     url,
-    title: text(ident, 'Title') || 'Usługa WFS',
+    title: text(ident, 'Title') || T('Usługa WFS'),
     offers,
     cors: true,
     version: root.getAttribute('version') ?? '2.0.0',
@@ -272,12 +273,12 @@ async function probeOapif(url: string): Promise<Probe> {
       return JSON.parse(await getText(withParams(u, { f: 'json' })))
     } catch (e) {
       if (e instanceof ProbeError) throw e
-      throw new ProbeError('Odpowiedź serwera nie jest opisem OGC API Features (JSON).')
+      throw new ProbeError(T('Odpowiedź serwera nie jest opisem OGC API Features (JSON).'))
     }
   }
   const base = one ? clean.replace(/\/collections\/[^/]+$/, '') : clean.replace(/\/collections$/, '')
   const cols: Collection[] = one ? [await json(clean)] : ((await json(`${base}/collections`)).collections ?? [])
-  if (!cols.length || !cols[0].id) throw new ProbeError('Usługa nie udostępnia żadnej kolekcji obiektów.')
+  if (!cols.length || !cols[0].id) throw new ProbeError(T('Usługa nie udostępnia żadnej kolekcji obiektów.'))
   return {
     kind: 'oapif',
     url: base,
@@ -297,7 +298,7 @@ async function probeXyz(url: string): Promise<Probe> {
   let cors = true
   try {
     const res = await request(tile, { kind: 'tile', read: false })
-    if (!res.ok) throw new ProbeError(`Serwer kafli odpowiedział błędem HTTP ${res.status}.`)
+    if (!res.ok) throw new ProbeError(T('Serwer kafli odpowiedział błędem HTTP {0}.', res.status))
     cors = res.cors
   } catch (e) {
     if (e instanceof ProbeError) throw e
@@ -407,7 +408,7 @@ async function probeTiles(raw: string): Promise<Probe> {
       if (p) return p
     }
   }
-  throw new ProbeError('Pod tym adresem nie ma kafli w siatce Web Mercator (TileJSON, OGC API Tiles ani szablonu {z}/{x}/{y}).')
+  throw new ProbeError(T('Pod tym adresem nie ma kafli w siatce Web Mercator (TileJSON, OGC API Tiles ani szablonu {z}/{x}/{y}).'))
 }
 
 // --- OGC API Maps: kolekcje z odnośnikiem do mapy (`…/map`) ---
@@ -422,15 +423,15 @@ async function probeMaps(raw: string): Promise<Probe> {
   let cols: Col[]
   if (one) {
     const d = await getJson(url)
-    if (!d) throw new ProbeError('Odpowiedź serwera nie jest opisem kolekcji OGC API (JSON).')
+    if (!d) throw new ProbeError(T('Odpowiedź serwera nie jest opisem kolekcji OGC API (JSON).'))
     cols = [d.data as unknown as Col]
   } else {
     const d = await getJson(`${base}/collections`)
-    if (!d) throw new ProbeError('Odpowiedź serwera nie jest opisem OGC API (JSON).')
+    if (!d) throw new ProbeError(T('Odpowiedź serwera nie jest opisem OGC API (JSON).'))
     cols = (d.data.collections as Col[]) ?? []
   }
   const maps = cols.filter((c) => hasMap(c.links))
-  if (!maps.length) throw new ProbeError('Usługa nie udostępnia map (OGC API Maps) dla żadnej kolekcji.')
+  if (!maps.length) throw new ProbeError(T('Usługa nie udostępnia map (OGC API Maps) dla żadnej kolekcji.'))
   return {
     kind: 'oapim',
     url: base,
@@ -447,14 +448,14 @@ export async function probe(kind: ServiceKind, raw: string): Promise<Probe> {
   if (kind === 'mvt') return probeTiles(raw)
   if (kind === 'oapim') return probeMaps(raw)
   if (kind === 'xyz') {
-    if (!/\{z\}/.test(raw) || !/\{x\}/.test(raw)) throw new ProbeError('Adres kafli musi zawierać {z}, {x} i {y}.')
+    if (!/\{z\}/.test(raw) || !/\{x\}/.test(raw)) throw new ProbeError(T('Adres kafli musi zawierać {z}, {x} i {y}.'))
     return probeXyz(raw)
   }
   let url: string
   try {
     url = baseUrl(new URL(raw.trim()).toString())
   } catch {
-    throw new ProbeError('To nie jest poprawny adres (np. https://…).')
+    throw new ProbeError(T('To nie jest poprawny adres (np. https://…).'))
   }
   if (kind === 'wmts') return probeWmts(url)
   if (kind === 'oapif') return probeOapif(url)
@@ -472,13 +473,13 @@ export type AutoKind = ServiceKind | 'atom' | 'csw' | 'wcs'
 export const AUTO_LABEL: Record<AutoKind, string> = {
   wms: 'WMS',
   wmts: 'WMTS',
-  xyz: 'Kafle XYZ',
+  xyz: T('Kafle XYZ'),
   wfs: 'WFS',
   oapif: 'OGC API Features',
   atom: 'ATOM',
-  csw: 'Katalog CSW',
+  csw: T('Katalog CSW'),
   wcs: 'WCS',
-  mvt: 'Kafle wektorowe / OGC API Tiles',
+  mvt: T('Kafle wektorowe / OGC API Tiles'),
   oapim: 'OGC API Maps',
 }
 

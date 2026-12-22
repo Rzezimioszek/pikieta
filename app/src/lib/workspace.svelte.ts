@@ -1,5 +1,6 @@
 // Praca na mapie: kliknięcia, zaznaczanie, identyfikacja i przybliżanie, a także zmiana układu projektu.
 // Mapa jest jedna, więc jej uchwyt i tabele (do przewijania) są stanem modułu.
+import { T } from './i18n'
 import { crsLabel } from './crs'
 import { epsgOf, transformXY, type XY } from './core'
 import { eziudp, unitsAt } from './eziudp.svelte'
@@ -33,16 +34,16 @@ export function changeCrs(code: string, reproject: boolean) {
   const [from, to] = [epsgOf(project.crs), epsgOf(code)]
   const n = project.points.length
   if (reproject && n) {
-    if (!env.core) return notify('Rdzeń jeszcze się wczytuje. Spróbuj za chwilę.', 'error')
+    if (!env.core) return notify(T('Rdzeń jeszcze się wczytuje. Spróbuj za chwilę.'), 'error')
     // Wszystkie albo żaden: punkt pozostawiony bez przeliczenia trafiłby po cichu w inne miejsce.
     const moved = project.points.map((p) => transformXY(from, to, p))
     const bad = project.points.filter((_, i) => !moved[i])
     if (bad.length)
-      return notify(`Nie zmieniono układu: ${bad.length} pkt nie da się przeliczyć (np. ${bad[0].id}), bo leżą poza jego zasięgiem.`, 'error')
+      return notify(T('Nie zmieniono układu: {0} pkt nie da się przeliczyć (np. {1}), bo leżą poza jego zasięgiem.', bad.length, bad[0].id), 'error')
     project.points = project.points.map((p, i) => ({ ...p, ...moved[i]! }))
   }
   project.crs = code
-  if (n) notify(reproject ? `Przeliczono ${n} pkt do układu ${crsLabel(code)}.` : `Zmieniono układ na ${crsLabel(code)} bez przeliczania ${n} pkt.`)
+  if (n) notify(reproject ? T('Przeliczono {0} pkt do układu {1}.', n, crsLabel(code)) : T('Zmieniono układ na {0} bez przeliczania {1} pkt.', crsLabel(code), n))
 }
 
 /** Odsłania mapę przed przybliżeniem: panel na cały ekran wraca do połowy, menu się zamyka. */
@@ -67,8 +68,8 @@ export function onPinPick(pick: PinPick) {
   pin.active = false
   pinPickedAt = Date.now()
   openExternal(url).then(
-    () => notify(`Otwieram miejsce w: ${portal.name}.`),
-    (e: Error) => notify(`Nie udało się otworzyć adresu: ${e.message}`, 'error'),
+    () => notify(T('Otwieram miejsce w: {0}.', portal.name)),
+    (e: Error) => notify(T('Nie udało się otworzyć adresu: {0}', e.message), 'error'),
   )
 }
 
@@ -81,9 +82,9 @@ export function onUnitPick(pick: PinPick) {
       eziudp.place = place
       const r = eziudp.query.rodzaj
       eziudp.query.teryt = r === 'wojewodztwa' ? place.wojewodztwo : r === 'gminy' ? place.gmina.teryt : place.powiat
-      notify(`Gmina ${place.gmina.name} (${place.gmina.teryt}), powiat ${place.powiat}. Kliknij „Szukaj”.`)
+      notify(T('Gmina {0} ({1}), powiat {2}. Kliknij „Szukaj”.', place.gmina.name, place.gmina.teryt, place.powiat))
     },
-    (e: Error) => notify(`Nie udało się ustalić jednostki: ${e.message}`, 'error'),
+    (e: Error) => notify(T('Nie udało się ustalić jednostki: {0}', e.message), 'error'),
   )
 }
 

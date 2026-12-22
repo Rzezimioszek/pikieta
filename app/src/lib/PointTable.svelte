@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { T } from './i18n'
   import { untilFrame } from './perf'
   import DataTable from './DataTable.svelte'
   import Icon from './Icon.svelte'
@@ -45,7 +46,7 @@
   function setNumber(label: string, apply: (v: number | null) => void, optional = false) {
     return (raw: string) => {
       const v = num(raw)
-      if (v === null && !(optional && raw.trim() === '')) notify(`${label}: „${raw}” nie jest liczbą.`, 'error')
+      if (v === null && !(optional && raw.trim() === '')) notify(T('{0}: „{1}” nie jest liczbą.', label, raw), 'error')
       else apply(v)
     }
   }
@@ -71,16 +72,16 @@
         pointsChanged()
         return out
       },
-      placeholder: (p) => (isNew(p) ? (key === 'id' ? `nowy (${nextId()})` : key === 'x' || key === 'y' ? label : '') : ''),
+      placeholder: (p) => (isNew(p) ? (key === 'id' ? T('nowy ({0})', nextId()) : key === 'x' || key === 'y' ? label : '') : ''),
     }
   }
 
   const columns: Column<Pt>[] = [
-    col('id', 'Nr', 96, 'text', (p) => p.id, (p, v) => renamePoint(p.id, v)),
+    col('id', T('Nr'), 96, 'text', (p) => p.id, (p, v) => renamePoint(p.id, v)),
     col('x', 'X', 128, 'number', (p) => fc(p.x), (p, v) => setNumber('X', (n) => (p.x = n!))(v), 'right'),
     col('y', 'Y', 128, 'number', (p) => fc(p.y), (p, v) => setNumber('Y', (n) => (p.y = n!))(v), 'right'),
     col('h', 'H', 90, 'number', (p) => (p.h === null ? '' : fc(p.h)), (p, v) => setNumber('H', (n) => (p.h = n), true)(v), 'right'),
-    col('code', 'Kod', 160, 'text', (p) => p.code, (p, v) => (p.code = v.trim())),
+    col('code', T('Kod'), 160, 'text', (p) => p.code, (p, v) => (p.code = v.trim())),
   ]
 
   /** Dodaje punkt z wiersza końcowego, gdy ma liczbowe X i Y. */
@@ -89,16 +90,16 @@
     if (!filled) return false
     const [x, y, h] = [num(draft.x), num(draft.y), num(draft.h)]
     if (x === null || y === null) {
-      if (explicit) notify('Nowy punkt: podaj liczbowe X i Y.', 'error')
+      if (explicit) notify(T('Nowy punkt: podaj liczbowe X i Y.'), 'error')
       return false
     }
     if (draft.h.trim() !== '' && h === null) {
-      notify('Nowy punkt: H nie jest liczbą.', 'error')
+      notify(T('Nowy punkt: H nie jest liczbą.'), 'error')
       return false
     }
     const id = draft.id.trim() || nextId()
     if (findPoint(id)) {
-      notify(`Punkt ${id} już istnieje.`, 'error')
+      notify(T('Punkt {0} już istnieje.', id), 'error')
       return false
     }
     addPoints([{ id, x, y, h, code: draft.code.trim() }])
@@ -127,25 +128,25 @@
     if (set) pointsChanged()
     notify(
       set
-        ? `Wysokość z ${source}: ${set} pkt${missing ? `; ${missing} poza rastrem (bez zmian)` : ''}. Cofniesz Ctrl+Z.`
-        : 'Żaden punkt nie leży na wczytanym rastrze wysokościowym.',
+        ? T('Wysokość z {0}: {1} pkt{2}. Cofniesz Ctrl+Z.', source, set, missing ? T('; {0} poza rastrem (bez zmian)', missing) : '')
+        : T('Żaden punkt nie leży na wczytanym rastrze wysokościowym.'),
       set ? 'info' : 'error',
     )
   }
 
   function showInPortal() {
     const p = selectedPoints()[0]
-    if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return notify('Zaznaczony punkt nie ma współrzędnych.', 'error')
+    if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return notify(T('Zaznaczony punkt nie ma współrzędnych.'), 'error')
     openPointInPortal(p.x, p.y, project.crs).then(
-      (name) => notify(`Otwieram punkt ${p.id} w: ${name}.`),
-      (e: Error) => notify(`Nie udało się otworzyć adresu: ${e.message}`, 'error'),
+      (name) => notify(T('Otwieram punkt {0} w: {1}.', p.id, name)),
+      (e: Error) => notify(T('Nie udało się otworzyć adresu: {0}', e.message), 'error'),
     )
   }
 
   function remove() {
     const n = selection.size
     if (n === 0) return
-    if (n > 1 && !confirm(`Usunąć zaznaczone punkty (${n})?`)) return
+    if (n > 1 && !confirm(T('Usunąć zaznaczone punkty ({0})?', n))) return
     removePoints([...selection])
   }
 
@@ -160,35 +161,35 @@
 
 <div class="pt">
   <div class="bar">
-    <strong class="name"><Icon name="table" /> Punkty</strong>
+    <strong class="name"><Icon name="table" /> {T('Punkty')}</strong>
     <div class="tools">
       <button
         class="ib"
         class:on={editing}
-        title={editing ? 'Edycja włączona (kliknij, aby zablokować)' : 'Edycja zablokowana (kliknij, aby włączyć)'}
+        title={editing ? T('Edycja włączona (kliknij, aby zablokować)') : T('Edycja zablokowana (kliknij, aby włączyć)')}
         aria-pressed={editing}
         onclick={() => (editing = !editing)}
       >
         <Icon name="pencil" />
       </button>
-      <button class="ib" title="Nowy punkt: wpisz w ostatnim wierszu tabeli" disabled={!editing} onclick={() => table?.focusNew()}>
+      <button class="ib" title={T('Nowy punkt: wpisz w ostatnim wierszu tabeli')} disabled={!editing} onclick={() => table?.focusNew()}>
         <Icon name="plus" />
       </button>
-      <button class="ib" title="Usuń zaznaczone" disabled={selection.size === 0} onclick={remove}>
+      <button class="ib" title={T('Usuń zaznaczone')} disabled={selection.size === 0} onclick={remove}>
         <Icon name="trash" />
       </button>
       <span class="sep"></span>
-      <button class="ib" title="Zaznacz wszystkie" onclick={() => project.points.forEach((p) => selection.add(p.id))}>
+      <button class="ib" title={T('Zaznacz wszystkie')} onclick={() => project.points.forEach((p) => selection.add(p.id))}>
         <Icon name="selectAll" />
       </button>
-      <button class="ib" title="Odwróć zaznaczenie" onclick={invert}><Icon name="invert" /></button>
-      <button class="ib" title="Odznacz wszystkie" disabled={selection.size === 0} onclick={() => selection.clear()}>
+      <button class="ib" title={T('Odwróć zaznaczenie')} onclick={invert}><Icon name="invert" /></button>
+      <button class="ib" title={T('Odznacz wszystkie')} disabled={selection.size === 0} onclick={() => selection.clear()}>
         <Icon name="deselect" />
       </button>
       <span class="sep"></span>
       <button
         class="ib"
-        title="Przybliż do zaznaczonych"
+        title={T('Przybliż do zaznaczonych')}
         disabled={selection.size === 0}
         onclick={() => onzoom(selectedPoints())}
       >
@@ -197,8 +198,8 @@
       <button
         class="ib"
         title={rasters.layers.length
-          ? `Wysokość H z rastra wysokościowego (${selection.size ? 'zaznaczone punkty' : 'wszystkie punkty'})`
-          : 'Wysokość H z NMT: najpierw wczytaj raster (panel Warstwy albo Pobierz dane GUGiK)'}
+          ? T('Wysokość H z rastra wysokościowego ({0})', selection.size ? T('zaznaczone punkty') : T('wszystkie punkty'))
+          : T('Wysokość H z NMT: najpierw wczytaj raster (panel Warstwy albo Pobierz dane GUGiK)')}
         disabled={!rasters.layers.length || !project.points.length}
         onclick={heightsFromRaster}
       >
@@ -206,7 +207,7 @@
       </button>
       <button
         class="ib"
-        title={`Pokaż zaznaczony punkt w portalu (${currentPortal().name}; portal wybierzesz na karcie Usługi sieciowe)`}
+        title={T('Pokaż zaznaczony punkt w portalu ({0}; portal wybierzesz na karcie Usługi sieciowe)', currentPortal().name)}
         disabled={selection.size !== 1}
         onclick={showInPortal}
       >
@@ -215,7 +216,7 @@
       <button
         class="ib"
         class:on={onlySelected}
-        title="Pokaż tylko zaznaczone"
+        title={T('Pokaż tylko zaznaczone')}
         aria-pressed={onlySelected}
         onclick={() => (onlySelected = !onlySelected)}
       >
@@ -224,9 +225,9 @@
     </div>
     <label class="search">
       <Icon name="search" size={16} />
-      <input placeholder="Szukaj numeru lub kodu" aria-label="Szukaj punktu" bind:value={filter} />
+      <input placeholder={T('Szukaj numeru lub kodu')} aria-label={T('Szukaj punktu')} bind:value={filter} />
     </label>
-    <button class="ib" title="Zamknij tabelę" onclick={onclose}><Icon name="x" /></button>
+    <button class="ib" title={T('Zamknij tabelę')} onclick={onclose}><Icon name="x" /></button>
   </div>
 
 
@@ -242,15 +243,15 @@
     {selection}
     onactivate={(p) => onzoom([p])}
     empty={project.points.length
-      ? 'Żaden punkt nie pasuje do filtra.'
-      : 'Brak punktów. Zaimportuj wykaz (Projekt → Importuj) albo dodaj punkt.'}
+      ? T('Żaden punkt nie pasuje do filtra.')
+      : T('Brak punktów. Zaimportuj wykaz (Projekt → Importuj) albo dodaj punkt.')}
   />
 
   <footer>
-    <span>Punkty: {project.points.length}</span>
-    <span>widoczne: {rows.length}</span>
-    <span>zaznaczone: {selection.size}</span>
-    {#if editing && !env.phone}<span class="edit">nowy punkt wpisz w ostatnim wierszu; Enter zatwierdza</span>{/if}
+    <span>{T('Punkty: {0}', project.points.length)}</span>
+    <span>{T('widoczne: {0}', rows.length)}</span>
+    <span>{T('zaznaczone: {0}', selection.size)}</span>
+    {#if editing && !env.phone}<span class="edit">{T('nowy punkt wpisz w ostatnim wierszu; Enter zatwierdza')}</span>{/if}
   </footer>
 </div>
 

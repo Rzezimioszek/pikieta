@@ -1,5 +1,6 @@
 // Odczyt i zapis plików: okna systemowe w Tauri, File System Access w przeglądarkach
 // Chromium, a w pozostałych przeglądarkach zwykłe pobieranie i wybór pliku.
+import { T } from './i18n'
 import { decodeText } from './textdecode'
 import { isTauri } from '@tauri-apps/api/core'
 import { parsePoints, pointsDxf, renderReport, writePoints, type Pt } from './core'
@@ -19,16 +20,16 @@ export interface FileType {
   mime: string
 }
 
-export const TXT: FileType = { name: 'Plik tekstowy', extensions: ['txt', 'csv', 'xyz'], mime: 'text/plain' }
+export const TXT: FileType = { name: T('Plik tekstowy'), extensions: ['txt', 'csv', 'xyz'], mime: 'text/plain' }
 /** Wykaz współrzędnych: tekst albo arkusz kalkulacyjny. */
 export const POINTS_FILE: FileType = {
-  name: 'Wykaz współrzędnych (TXT, CSV, Excel .xlsx, ODS)',
+  name: T('Wykaz współrzędnych (TXT, CSV, Excel .xlsx, ODS)'),
   extensions: ['txt', 'csv', 'xyz', 'xlsx', 'ods'],
   mime: 'text/plain',
 }
 
-export const HTML: FileType = { name: 'Strona HTML', extensions: ['html'], mime: 'text/html' }
-export const PROJECT: FileType = { name: 'Projekt Pikiety', extensions: ['pikieta'], mime: 'application/json' }
+export const HTML: FileType = { name: T('Strona HTML'), extensions: ['html'], mime: 'text/html' }
+export const PROJECT: FileType = { name: T('Projekt Pikiety'), extensions: ['pikieta'], mime: 'application/json' }
 
 interface PickerWindow {
   showSaveFilePicker?: (o: object) => Promise<{
@@ -66,7 +67,7 @@ export async function saveText(suggested: string, text: string, type: FileType):
     return suggested
   } catch (e) {
     if (isAbort(e)) return null
-    notify(`Nie udało się zapisać pliku: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    notify(T('Nie udało się zapisać pliku: {0}', e instanceof Error ? e.message : String(e)), 'error')
     return null
   }
 }
@@ -103,7 +104,7 @@ export async function saveBytes(suggested: string, data: Uint8Array, type: FileT
     return suggested
   } catch (e) {
     if (isAbort(e)) return null
-    notify(`Nie udało się zapisać pliku: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    notify(T('Nie udało się zapisać pliku: {0}', e instanceof Error ? e.message : String(e)), 'error')
     return null
   }
 }
@@ -123,7 +124,7 @@ function pickInBrowser(type: FileType): Promise<File | null> {
 async function asText(name: string, data: ArrayBuffer | Uint8Array): Promise<string> {
   if (!isSheet(name)) return decodeText(data)
   const { text, sheet } = await sheetToText(name, data instanceof Uint8Array ? data : new Uint8Array(data))
-  notify(`${name}: arkusz „${sheet}”.`)
+  notify(T('{0}: arkusz „{1}”.', name, sheet))
   return text
 }
 
@@ -140,7 +141,7 @@ export async function openText(type: FileType): Promise<{ name: string; text: st
     const file = await pickInBrowser(type)
     return file ? { name: file.name, text: await asText(file.name, await file.arrayBuffer()) } : null
   } catch (e) {
-    notify(`Nie udało się wczytać pliku: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    notify(T('Nie udało się wczytać pliku: {0}', e instanceof Error ? e.message : String(e)), 'error')
     return null
   }
 }
@@ -175,36 +176,36 @@ export function finishImport(points: Pt[] | null, replace: boolean) {
   const replaced = addPoints(add)
   const skipped = points.length - add.length
   notify(
-    `${name}: wczytano ${add.length} pkt` +
-      (replaced ? `, zastąpiono ${replaced}` : '') +
-      (skipped ? `, pominięto ${skipped} o istniejących numerach` : '') +
+    T('{0}: wczytano {1} pkt', name, add.length) +
+      (replaced ? T(', zastąpiono {0}', replaced) : '') +
+      (skipped ? T(', pominięto {0} o istniejących numerach', skipped) : '') +
       '.',
   )
   done?.(add)
 }
 
 export async function exportPoints() {
-  if (project.points.length === 0) return notify('Brak punktów do eksportu.', 'error')
+  if (project.points.length === 0) return notify(T('Brak punktów do eksportu.'), 'error')
   const name = await saveText('punkty.txt', writePoints(project.points, ui.yx, project.precision.coord), TXT)
-  if (name) notify(`Zapisano ${project.points.length} pkt do ${name}.`)
+  if (name) notify(T('Zapisano {0} pkt do {1}.', project.points.length, name))
 }
 
 // --- DXF ---
 
-export const DXF: FileType = { name: 'Rysunek DXF', extensions: ['dxf'], mime: 'application/dxf' }
+export const DXF: FileType = { name: T('Rysunek DXF'), extensions: ['dxf'], mime: 'application/dxf' }
 
 /** Wysokość opisów w metrach terenu dla skali opisów (2 mm na papierze). */
 export const dxfTextHeight = () => (ui.dxfScale || 500) / 500
 
 export async function exportPointsDxf() {
-  if (project.points.length === 0) return notify('Brak punktów do eksportu.', 'error')
+  if (project.points.length === 0) return notify(T('Brak punktów do eksportu.'), 'error')
   const withH = project.points.some((p) => p.h !== null)
   const withCodes = project.points.some((p) => p.code.trim() !== '')
   const bytes = pointsDxf(project.points, dxfTextHeight(), withH, withCodes)
   const saved = await saveBytes('punkty.dxf', bytes, DXF)
   if (saved) {
     const layers = ['PUNKTY', 'NUMERY', ...(withH ? ['WYSOKOSCI'] : []), ...(withCodes ? ['KODY'] : [])]
-    notify(`Zapisano ${project.points.length} pkt do ${saved.split(/[\\/]/).pop()} (warstwy ${layers.join(', ')}; opisy dla skali 1:${ui.dxfScale || 500}).`)
+    notify(T('Zapisano {0} pkt do {1} (warstwy {2}; opisy dla skali 1:{3}).', project.points.length, saved.split(/[\\/]/).pop(), layers.join(', '), ui.dxfScale || 500))
   }
 }
 
@@ -213,15 +214,15 @@ export async function exportPointsDxf() {
 export const reportHtml = (crsLabel: string) => renderReport(reportData(crsLabel), 'html')
 
 export async function exportReport(crsLabel: string, format: 'txt' | 'html') {
-  if (project.report.length === 0) return notify('Raport jest pusty.', 'error')
+  if (project.report.length === 0) return notify(T('Raport jest pusty.'), 'error')
   const text = renderReport(reportData(crsLabel), format)
   const name = await saveText(`raport.${format}`, text, format === 'txt' ? { ...TXT, extensions: ['txt'] } : HTML)
-  if (name) notify(`Zapisano raport do ${name}.`)
+  if (name) notify(T('Zapisano raport do {0}.', name))
 }
 
 /** Drukuje raport; w oknie drukowania można wybrać zapis do PDF. */
 export function printReport(crsLabel: string) {
-  if (project.report.length === 0) return notify('Raport jest pusty.', 'error')
+  if (project.report.length === 0) return notify(T('Raport jest pusty.'), 'error')
   const frame = document.createElement('iframe')
   frame.style.cssText = 'position:fixed;width:0;height:0;border:0;visibility:hidden'
   frame.srcdoc = reportHtml(crsLabel)

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { T } from '../i18n'
   import Icon from '../Icon.svelte'
   import type { LineIntData } from '../calcs'
   import { lineIntersection } from '../core'
@@ -34,34 +35,34 @@
     addReport({
       title: `${title} (${crsLabel})`,
       params: [
-        [`Prosta 1: początek ${a!.id}`, coords(a!)],
-        [`Prosta 1: koniec ${b!.id}`, coords(b!)],
-        [`Prosta 2: początek ${c!.id}`, coords(c!)],
-        [`Prosta 2: koniec ${d!.id}`, coords(d!)],
+        [T('Prosta 1: początek {0}', a!.id), coords(a!)],
+        [T('Prosta 1: koniec {0}', b!.id), coords(b!)],
+        [T('Prosta 2: początek {0}', c!.id), coords(c!)],
+        [T('Prosta 2: koniec {0}', d!.id), coords(d!)],
       ],
-      results: [[`Punkt ${id}`, coords(p!)]],
+      results: [[T('Punkt {0}', id), coords(p!)]],
     })
   }
 </script>
 
 <div class="calc">
   <div class="fields">
-    <PointField label="Prosta 1: początek" bind:value={data.a} />
-    <PointField label="Prosta 1: koniec" bind:value={data.b} />
-    <PointField label="Prosta 2: początek" bind:value={data.c} />
-    <PointField label="Prosta 2: koniec" bind:value={data.d} />
-    <label class="field">Numer nowego punktu<input placeholder={nextId()} bind:value={data.id} /></label>
+    <PointField label={T('Prosta 1: początek')} bind:value={data.a} />
+    <PointField label={T('Prosta 1: koniec')} bind:value={data.b} />
+    <PointField label={T('Prosta 2: początek')} bind:value={data.c} />
+    <PointField label={T('Prosta 2: koniec')} bind:value={data.d} />
+    <label class="field">{T('Numer nowego punktu')}<input placeholder={nextId()} bind:value={data.id} /></label>
   </div>
 
   {#if ready && !p}
-    <p class="error" role="alert">Proste są równoległe albo punkty jednej prostej się pokrywają.</p>
+    <p class="error" role="alert">{T('Proste są równoległe albo punkty jednej prostej się pokrywają.')}</p>
   {:else if p}
     <dl class="card result">
       <dt>X</dt><dd>{fc(p.x)}</dd>
       <dt>Y</dt><dd>{fc(p.y)}</dd>
     </dl>
   {:else}
-    <p class="hint">Uzupełnij cztery punkty.</p>
+    <p class="hint">{T('Uzupełnij cztery punkty.')}</p>
   {/if}
 
   <div class="actions">
@@ -69,8 +70,8 @@
         data.id = id
         addNewPoints([{ id, ...p!, h: null, code: '' }])
       }}>
-      <Icon name="pointAdd" /> Dodaj punkt {id}
+      <Icon name="pointAdd" /> {T('Dodaj punkt {0}', id)}
     </button>
-    <button class="primary" disabled={!p} onclick={save}><Icon name="save" /> Zapisz w raporcie</button>
+    <button class="primary" disabled={!p} onclick={save}><Icon name="save" /> {T('Zapisz w raporcie')}</button>
   </div>
 </div>

@@ -1,5 +1,6 @@
 // Tryby pracy na mapie (wskazywanie, rysowanie, pomiar, edycja): jeden opis dla podpowiedzi na mapie
 // i dla telefonu, na którym na czas trybu panel się chowa, a klawisze zastępują przyciski.
+import { T } from './i18n'
 import { editing, stopEditing } from './geomedit.svelte'
 import { gugik } from './gugik.svelte'
 import { eziudp } from './eziudp.svelte'
@@ -20,35 +21,35 @@ export interface Mode {
 
 export function currentMode(): Mode | null {
   const tap = env.touch || env.phone
-  if (picker.fill) return { text: `${tap ? 'Dotknij punktu' : 'Kliknij punkt'} na mapie: ${picker.label}`, done: 'Gotowe' }
-  if (ui.addByClick) return { text: `${tap ? 'Dotknij mapy' : 'Kliknij na mapie'}, żeby dodać punkt ${nextId()}`, done: 'Gotowe' }
+  if (picker.fill) return { text: T('{0} na mapie: {1}', tap ? T('Dotknij punktu') : T('Kliknij punkt'), picker.label), done: T('Gotowe') }
+  if (ui.addByClick) return { text: T('{0}, żeby dodać punkt {1}', tap ? T('Dotknij mapy') : T('Kliknij na mapie'), nextId()), done: T('Gotowe') }
   if (editing.draw) {
     const point = editing.draw === 'Point'
     return {
-      text: point ? `Nowy obiekt: ${tap ? 'dotknij' : 'kliknij'} miejsce` : tap ? 'Nowy obiekt: dotykaj kolejnych wierzchołków' : 'Narysuj nowy obiekt (dwuklik kończy); przyciąganie do punktów i wierzchołków',
+      text: point ? T('Nowy obiekt: {0} miejsce', tap ? T('dotknij') : T('kliknij')) : tap ? T('Nowy obiekt: dotykaj kolejnych wierzchołków') : T('Narysuj nowy obiekt (dwuklik kończy); przyciąganie do punktów i wierzchołków'),
       vertices: !point,
-      done: 'Anuluj',
+      done: T('Anuluj'),
     }
   }
   if (editing.start)
     return {
       text: tap
-        ? 'Przeciągnij wierzchołek albo krawędź (nowy wierzchołek)'
-        : 'Edycja geometrii: przeciągnij wierzchołek albo krawędź (nowy wierzchołek), Alt+klik usuwa; Ctrl+Z cofa',
+        ? T('Przeciągnij wierzchołek albo krawędź (nowy wierzchołek)')
+        : T('Edycja geometrii: przeciągnij wierzchołek albo krawędź (nowy wierzchołek), Alt+klik usuwa; Ctrl+Z cofa'),
       removal: true,
-      done: 'Gotowe',
+      done: T('Gotowe'),
     }
   if (measure.kind) {
-    const what = measure.kind === 'area' ? 'wieloboku' : 'łamanej'
-    return { text: tap ? `Pomiar: dotykaj wierzchołków ${what}` : `Klikaj wierzchołki ${what}, dwuklik kończy, Shift dokłada pomiar`, vertices: true, done: tap ? 'Zamknij' : 'Gotowe' }
+    const what = measure.kind === 'area' ? T('wieloboku') : T('łamanej')
+    return { text: tap ? T('Pomiar: dotykaj wierzchołków {0}', what) : T('Klikaj wierzchołki {0}, dwuklik kończy, Shift dokłada pomiar', what), vertices: true, done: tap ? T('Zamknij') : T('Gotowe') }
   }
   if (shapeTool.kind)
     return shapeTool.kind === 'polygon'
-      ? { text: tap ? 'Zaznaczanie: dotykaj wierzchołków obszaru' : 'Zaznaczanie obszarem: klikaj wierzchołki, dwuklik kończy', vertices: true, done: 'Anuluj' }
-      : { text: `Zaznaczanie: ${tap ? 'dotknij' : 'kliknij'} ${shapeTool.kind === 'box' ? 'dwa przeciwległe rogi' : 'środek, a potem brzeg okręgu'}`, done: 'Anuluj' }
-  if (gugik.drawing) return { text: `Przeciągnij ${tap ? 'palcem ' : ''}po mapie, żeby zaznaczyć obszar pobierania`, done: 'Anuluj' }
-  if (pin.active) return { text: `${tap ? 'Dotknij' : 'Kliknij'} miejsce, które otworzyć w portalu (przeciągnięcie wskazuje kierunek)`, done: 'Anuluj' }
-  if (eziudp.picking) return { text: `${tap ? 'Dotknij' : 'Kliknij'} miejsce na mapie: gmina i powiat`, done: 'Anuluj' }
+      ? { text: tap ? T('Zaznaczanie: dotykaj wierzchołków obszaru') : T('Zaznaczanie obszarem: klikaj wierzchołki, dwuklik kończy'), vertices: true, done: T('Anuluj') }
+      : { text: T('Zaznaczanie: {0} {1}', tap ? T('dotknij') : T('kliknij'), shapeTool.kind === 'box' ? T('dwa przeciwległe rogi') : T('środek, a potem brzeg okręgu')), done: T('Anuluj') }
+  if (gugik.drawing) return { text: T('Przeciągnij {0}po mapie, żeby zaznaczyć obszar pobierania', tap ? 'palcem ' : ''), done: T('Anuluj') }
+  if (pin.active) return { text: T('{0} miejsce, które otworzyć w portalu (przeciągnięcie wskazuje kierunek)', tap ? T('Dotknij') : T('Kliknij')), done: T('Anuluj') }
+  if (eziudp.picking) return { text: T('{0} miejsce na mapie: gmina i powiat', tap ? T('Dotknij') : T('Kliknij')), done: T('Anuluj') }
   return null
 }
 

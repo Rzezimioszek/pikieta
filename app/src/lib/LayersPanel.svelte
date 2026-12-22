@@ -1,6 +1,7 @@
 <script lang="ts">
   // Panel warstw: jedno drzewo z grupami dla punktów, warstw z plików, usług i rastrów. Kolejność w drzewie
   // to kolejność rysowania (góra na wierzchu). Zmienia ją przeciąganie za uchwyt albo strzałki w ustawieniach.
+  import { LOCALE, T, decimal } from './i18n'
   import Icon from './Icon.svelte'
   import type { IconName } from './icons'
   import {
@@ -63,7 +64,7 @@
   }
 
   const rasterSub = (l: RasterLayer) =>
-    `${l.size[0]} × ${l.size[1]} · komórka ${String(l.cell).replace('.', ',')} m${l.range.length ? ` · H ${l.range[0].toFixed(1)}–${l.range[1].toFixed(1)} m` : ''}`
+    T('{0} × {1} · komórka {2} m{3}', l.size[0], l.size[1], decimal(l.cell), l.range.length ? ` · H ${l.range[0].toFixed(1)}–${l.range[1].toFixed(1)} m` : '')
   /** Siatka ASCII nie zapisuje układu: można go poprawić (GeoTIFF ma własny). */
   const PLANAR = $derived((void project.crs, KNOWN_CRS.filter((c) => c !== 'EPSG:4326' && c !== 'EPSG:3857')))
 
@@ -72,21 +73,21 @@
   async function zoomService(s: WmsService) {
     zooming = s.id
     try {
-      if (!(await zoomToService(s))) notify(`Usługa „${s.label}” nie podaje zasięgu warstw.`, 'error')
+      if (!(await zoomToService(s))) notify(T('Usługa „{0}” nie podaje zasięgu warstw.', s.label), 'error')
     } catch (e) {
-      notify(`Nie udało się odczytać zasięgu „${s.label}”: ${e instanceof Error ? e.message : String(e)}`, 'error')
+      notify(T('Nie udało się odczytać zasięgu „{0}”: {1}', s.label, e instanceof Error ? e.message : String(e)), 'error')
     } finally {
       zooming = ''
     }
   }
 
   function gmlSub(l: GmlLayer) {
-    if (l.released) return `zwolniona z pamięci${l.source ? ` · ${sizeText(l.source.size)}` : ''}`
-    if (l.status === 'loading') return `${l.stage || 'wczytywanie'}…`
-    if (l.conflict) return 'plik się zmienił · zmiany nie nałożone'
-    if (l.status === 'error') return l.error || 'błąd wczytywania'
+    if (l.released) return T('zwolniona z pamięci{0}', l.source ? ` · ${sizeText(l.source.size)}` : '')
+    if (l.status === 'loading') return `${l.stage || T('wczytywanie')}…`
+    if (l.conflict) return T('plik się zmienił · zmiany nie nałożone')
+    if (l.status === 'error') return l.error || T('błąd wczytywania')
     const size = l.source ? ` · ${sizeText(l.source.size)}` : ''
-    return `${l.count.toLocaleString('pl-PL')} obiektów${size}${l.issues.some((i) => i.severity === 'error') ? ' · błędy w pliku' : ''}`
+    return T('{0} obiektów{1}{2}', l.count.toLocaleString(LOCALE), size, l.issues.some((i) => i.severity === 'error') ? ' ' + T('· błędy w pliku') : '')
   }
 
   function newGroup(around?: string) {
@@ -156,28 +157,28 @@
 
 {#snippet opacity(value: number, label: string, set: (v: number) => void, done?: () => void)}
   <label class="opacity">
-    <span>Krycie</span>
-    <input type="range" min="0.1" max="1" step="0.05" {value} oninput={(e) => set(+e.currentTarget.value)} onchange={done} aria-label={`Krycie: ${label}`} />
+    <span>{T('Krycie')}</span>
+    <input type="range" min="0.1" max="1" step="0.05" {value} oninput={(e) => set(+e.currentTarget.value)} onchange={done} aria-label={T('Krycie: {0}', label)} />
     <output>{Math.round(value * 100)}%</output>
   </label>
 {/snippet}
 
 {#snippet grip(ref: string, label: string)}
-  <span class="grip" title="Przeciągnij, żeby zmienić kolejność" aria-hidden="true" data-grip={label} onpointerdown={(e) => startDrag(e, ref)}>
+  <span class="grip" title={T('Przeciągnij, żeby zmienić kolejność')} aria-hidden="true" data-grip={label} onpointerdown={(e) => startDrag(e, ref)}>
     <Icon name="grip" size={14} />
   </span>
 {/snippet}
 
 {#snippet more(ref: string, label: string)}
-  <button class="ib" class:on={opened === ref} title="Ustawienia warstwy" aria-label={`Ustawienia: ${label}`} aria-expanded={opened === ref} onclick={() => toggleOpened(ref)}>
+  <button class="ib" class:on={opened === ref} title={T('Ustawienia warstwy')} aria-label={T('Ustawienia: {0}', label)} aria-expanded={opened === ref} onclick={() => toggleOpened(ref)}>
     <Icon name="sliders" size={15} />
   </button>
 {/snippet}
 
 {#snippet moving(ref: string, label: string)}
-  {@render ib('arrowUp', 'Wyżej', label, () => moveNode(ref, 1), !canMove(ref, 1))}
-  {@render ib('arrowDown', 'Niżej', label, () => moveNode(ref, -1), !canMove(ref, -1))}
-  {#if !ref.startsWith('t:')}{@render ib('folder', 'Nowa grupa z tą warstwą', label, () => newGroup(ref))}{/if}
+  {@render ib('arrowUp', T('Wyżej'), label, () => moveNode(ref, 1), !canMove(ref, 1))}
+  {@render ib('arrowDown', T('Niżej'), label, () => moveNode(ref, -1), !canMove(ref, -1))}
+  {#if !ref.startsWith('t:')}{@render ib('folder', T('Nowa grupa z tą warstwą'), label, () => newGroup(ref))}{/if}
 {/snippet}
 
 {#snippet fileRow(l: GmlLayer, ref: string)}
@@ -186,8 +187,8 @@
     {@render grip(ref, l.name)}
     <input
       type="checkbox"
-      aria-label={`Widoczna: ${l.name}`}
-      title={l.released ? 'Warstwa zwolniona z pamięci: najpierw wczytaj ją do pamięci' : undefined}
+      aria-label={T('Widoczna: {0}', l.name)}
+      title={l.released ? T('Warstwa zwolniona z pamięci: najpierw wczytaj ją do pamięci') : undefined}
       disabled={l.released}
       checked={l.visible && !l.released}
       onchange={() => {
@@ -195,17 +196,17 @@
         persistLayer(l)
       }}
     />
-    <button class="txt" title="Pokaż tabelę i właściwości warstwy" onclick={() => openGml(l)}>
+    <button class="txt" title={T('Pokaż tabelę i właściwości warstwy')} onclick={() => openGml(l)}>
       <span class="name">{l.name}{l.dirty ? ' •' : ''}</span>
       <span class="sub" class:err={!l.released && (l.status === 'error' || !!l.conflict)}>{gmlSub(l)}</span>
     </button>
     <span class="tools">
       {#if l.released}
-        {@render ib('reload', 'Wczytaj do pamięci', l.name, () => reloadLayer(l))}
+        {@render ib('reload', T('Wczytaj do pamięci'), l.name, () => reloadLayer(l))}
       {:else if l.status === 'error'}
-        {@render ib('folder', 'Wskaż plik warstwy', l.name, () => relinkLayer(l))}
+        {@render ib('folder', T('Wskaż plik warstwy'), l.name, () => relinkLayer(l))}
       {:else}
-        {@render ib('fit', 'Przybliż do', l.name, () => onzoomgml({ layer: l.id }), l.status !== 'ready')}
+        {@render ib('fit', T('Przybliż do'), l.name, () => onzoomgml({ layer: l.id }), l.status !== 'ready')}
       {/if}
       {@render more(ref, l.name)}
     </span>
@@ -217,15 +218,15 @@
         {#if !l.released && l.status !== 'error'}
           <button
             class="ib"
-            title={why ?? 'Zwolnij z pamięci: warstwa znika z mapy, zostaje na liście z ustawieniami i zmianami'}
-            aria-label={`Zwolnij z pamięci: ${l.name}`}
+            title={why ?? T('Zwolnij z pamięci: warstwa znika z mapy, zostaje na liście z ustawieniami i zmianami')}
+            aria-label={T('Zwolnij z pamięci: {0}', l.name)}
             disabled={!!why}
             onclick={() => releaseLayer(l)}
           >
             <Icon name="release" size={15} />
           </button>
         {/if}
-        {@render ib('trash', 'Usuń warstwę', l.name, () => removeLayer(l))}
+        {@render ib('trash', T('Usuń warstwę'), l.name, () => removeLayer(l))}
       </span>
       {@render opacity(l.opacity, l.name, (v) => (l.opacity = v), () => persistLayer(l))}
     </div>
@@ -236,13 +237,13 @@
   {@const st = statusText(o.id)}
   <div class="line">
     {@render grip(ref, s.label)}
-    <input type="checkbox" aria-label={`Widoczna: ${s.label}`} bind:checked={o.visible} disabled={!!whyUnavailable(s)} />
+    <input type="checkbox" aria-label={T('Widoczna: {0}', s.label)} bind:checked={o.visible} disabled={!!whyUnavailable(s)} />
     <div class="txt">
-      <button class="txt" title={hasTable(s) ? 'Pokaż tabelę obiektów w widoku' : 'Ustawienia warstwy'} onclick={() => (hasTable(s) ? openTable(`ov:${o.id}`) : toggleOpened(ref))}>
+      <button class="txt" title={hasTable(s) ? T('Pokaż tabelę obiektów w widoku') : T('Ustawienia warstwy')} onclick={() => (hasTable(s) ? openTable(`ov:${o.id}`) : toggleOpened(ref))}>
         <span class="name">
           {#if s.color}<span class="swatch" style:background={s.color}></span>{/if}{s.label}
         </span>
-        <span class="sub">{KIND_LABEL[s.kind ?? 'wms']}{s.user ? ' · dodana' : ''}</span>
+        <span class="sub">{KIND_LABEL[s.kind ?? 'wms']}{s.user ? ' ' + T('· dodana') : ''}</span>
       </button>
       {#if st}<span class="sub" class:err={st.tone === 'error'} role={st.tone === 'error' ? 'status' : undefined}>{st.text}</span>{/if}
       {#if st?.tone === 'error'}
@@ -251,13 +252,13 @@
           onclick={() => {
             netLog.service = s.label
             showNetLog()
-          }}>Szczegóły w debugerze</button
+          }}>{T('Szczegóły w debugerze')}</button
         >
       {/if}
     </div>
     <span class="tools">
       {#if (s.kind ?? 'wms') !== 'xyz'}
-        {@render ib('fit', zooming === s.id ? 'Odczytuję zasięg' : 'Przybliż do', s.label, () => zoomService(s), zooming === s.id)}
+        {@render ib('fit', zooming === s.id ? T('Odczytuję zasięg') : T('Przybliż do'), s.label, () => zoomService(s), zooming === s.id)}
       {/if}
       {@render more(ref, s.label)}
     </span>
@@ -266,16 +267,16 @@
     <div class="set">
       <span class="tools">
         {@render moving(ref, s.label)}
-        {@render ib('x', 'Usuń z mapy', s.label, () => removeOverlay(o.id))}
+        {@render ib('x', T('Usuń z mapy'), s.label, () => removeOverlay(o.id))}
       </span>
       {@render opacity(o.opacity, s.label, (v) => (o.opacity = v))}
       {#if s.user && s.kind === 'wfs'}
-        <label class="sub crs" title="Kolejność osi w zapytaniu i odpowiedzi WFS; zmień, gdy obiekty lądują w złym miejscu albo ich nie ma">
-          Osie
-          <select value={s.axis ?? 'auto'} onchange={(e) => (s.axis = e.currentTarget.value as 'auto' | 'en' | 'ne')} aria-label={`Kolejność osi: ${s.label}`}>
-            <option value="auto">automatycznie</option>
-            <option value="en">wschód, północ (X, Y w GIS)</option>
-            <option value="ne">północ, wschód (EPSG)</option>
+        <label class="sub crs" title={T('Kolejność osi w zapytaniu i odpowiedzi WFS; zmień, gdy obiekty lądują w złym miejscu albo ich nie ma')}>
+          {T('Osie')}
+          <select value={s.axis ?? 'auto'} onchange={(e) => (s.axis = e.currentTarget.value as 'auto' | 'en' | 'ne')} aria-label={T('Kolejność osi: {0}', s.label)}>
+            <option value="auto">{T('automatycznie')}</option>
+            <option value="en">{T('wschód, północ (X, Y w GIS)')}</option>
+            <option value="ne">{T('północ, wschód (EPSG)')}</option>
           </select>
         </label>
       {/if}
@@ -286,13 +287,13 @@
 {#snippet rasterRow(l: RasterLayer, ref: string)}
   <div class="line">
     {@render grip(ref, l.name)}
-    <input type="checkbox" aria-label={`Widoczny: ${l.name}`} bind:checked={l.visible} onchange={persistRaster} />
-    <button class="txt" title="Ustawienia warstwy" onclick={() => toggleOpened(ref)}>
+    <input type="checkbox" aria-label={T('Widoczny: {0}', l.name)} bind:checked={l.visible} onchange={persistRaster} />
+    <button class="txt" title={T('Ustawienia warstwy')} onclick={() => toggleOpened(ref)}>
       <span class="name">{l.name}</span>
       <span class="sub">{rasterSub(l)}</span>
     </button>
     <span class="tools">
-      {@render ib('fit', 'Przybliż do', l.name, () => fitTo(l.extent, l.crs))}
+      {@render ib('fit', T('Przybliż do'), l.name, () => fitTo(l.extent, l.crs))}
       {@render more(ref, l.name)}
     </span>
   </div>
@@ -300,12 +301,12 @@
     <div class="set">
       <span class="tools">
         {@render moving(ref, l.name)}
-        {@render ib('x', 'Usuń z mapy', l.name, () => removeRaster(l))}
+        {@render ib('x', T('Usuń z mapy'), l.name, () => removeRaster(l))}
       </span>
       {@render opacity(l.opacity, l.name, (v) => (l.opacity = v), persistRaster)}
       <label class="sub crs">
-        Układ
-        <select bind:value={l.crs} onchange={persistRaster} aria-label={`Układ: ${l.name}`}>
+        {T('Układ')}
+        <select bind:value={l.crs} onchange={persistRaster} aria-label={T('Układ: {0}', l.name)}>
           {#each PLANAR as c (c)}<option value={c}>{crsName(c)}</option>{/each}
         </select>
       </label>
@@ -315,31 +316,31 @@
 
 {#snippet pointsRow(ref: string)}
   <div class="line">
-    {@render grip(ref, 'Punkty projektu')}
-    <input type="checkbox" aria-label="Widoczna: Punkty projektu" bind:checked={ui.pointsVisible} />
-    <button class="txt" title="Pokaż tabelę punktów" onclick={() => openTable('points')}>
-      <span class="name">Punkty projektu</span>
-      <span class="sub">{project.points.length.toLocaleString('pl-PL')} pkt · ze szkicem obliczenia</span>
+    {@render grip(ref, T('Punkty projektu'))}
+    <input type="checkbox" aria-label={T('Widoczna: Punkty projektu')} bind:checked={ui.pointsVisible} />
+    <button class="txt" title={T('Pokaż tabelę punktów')} onclick={() => openTable('points')}>
+      <span class="name">{T('Punkty projektu')}</span>
+      <span class="sub">{T('{0} pkt · ze szkicem obliczenia', project.points.length.toLocaleString(LOCALE))}</span>
     </button>
-    <span class="tools">{@render more(ref, 'Punkty projektu')}</span>
+    <span class="tools">{@render more(ref, T('Punkty projektu'))}</span>
   </div>
   {#if opened === ref}
-    <div class="set"><span class="tools">{@render moving(ref, 'Punkty projektu')}</span></div>
+    <div class="set"><span class="tools">{@render moving(ref, T('Punkty projektu'))}</span></div>
   {/if}
 {/snippet}
 
 {#snippet groupRow(n: TreeNode)}
-  {@const name = n.name ?? 'Grupa'}
+  {@const name = n.name ?? T('Grupa')}
   <div class="line">
     {@render grip(n.ref, name)}
-    <button class="ib fold" class:closed={n.open === false} aria-label={`${n.open === false ? 'Rozwiń' : 'Zwiń'} grupę: ${name}`} aria-expanded={n.open !== false} onclick={() => (n.open = n.open === false)}>
+    <button class="ib fold" class:closed={n.open === false} aria-label={T('{0} grupę: {1}', n.open === false ? T('Rozwiń') : T('Zwiń'), name)} aria-expanded={n.open !== false} onclick={() => (n.open = n.open === false)}>
       <Icon name="chevronDown" size={14} />
     </button>
-    <input type="checkbox" aria-label={`Widoczna grupa: ${name}`} checked={n.visible !== false} onchange={() => (n.visible = n.visible === false)} />
+    <input type="checkbox" aria-label={T('Widoczna grupa: {0}', name)} checked={n.visible !== false} onchange={() => (n.visible = n.visible === false)} />
     {#if renaming === n.ref}
       <input
         class="rename"
-        aria-label="Nazwa grupy"
+        aria-label={T('Nazwa grupy')}
         value={name}
         use:focusAll
         onblur={(e) => rename(n, e.currentTarget.value)}
@@ -352,7 +353,7 @@
         }}
       />
     {:else}
-      <button class="txt" title="Ustawienia grupy" onclick={() => toggleOpened(n.ref)} ondblclick={() => (renaming = n.ref)}>
+      <button class="txt" title={T('Ustawienia grupy')} onclick={() => toggleOpened(n.ref)} ondblclick={() => (renaming = n.ref)}>
         <span class="name">{name}</span>
       </button>
     {/if}
@@ -362,8 +363,8 @@
     <div class="set">
       <span class="tools">
         {@render moving(n.ref, name)}
-        {@render ib('pencil', 'Zmień nazwę', name, () => (renaming = n.ref))}
-        {@render ib('x', 'Rozwiąż grupę (warstwy zostają)', name, () => ungroup(n.ref))}
+        {@render ib('pencil', T('Zmień nazwę'), name, () => (renaming = n.ref))}
+        {@render ib('x', T('Rozwiąż grupę (warstwy zostają)'), name, () => ungroup(n.ref))}
       </span>
     </div>
   {/if}
@@ -395,7 +396,7 @@
         {#if n.items && n.open !== false}
           <ul>
             {@render branch(n.items, off || n.visible === false)}
-            {#if !n.items.length}<li class="empty">Pusta. Przeciągnij tu warstwę za uchwyt.</li>{/if}
+            {#if !n.items.length}<li class="empty">{T('Pusta. Przeciągnij tu warstwę za uchwyt.')}</li>{/if}
           </ul>
         {/if}
       </li>
@@ -403,20 +404,20 @@
   {/each}
 {/snippet}
 
-<section class="layers" aria-label="Warstwy mapy">
+<section class="layers" aria-label={T('Warstwy mapy')}>
   <div class="row">
-    <button class="add" aria-label="Wczytaj warstwę z pliku" title="Wczytaj warstwę z pliku" onclick={() => importGml()}><Icon name="upload" size={15} /> Z pliku</button>
-    <button class="add" aria-label="Dodaj z katalogu" title="Dodaj z katalogu" onclick={() => (catalog.tab = 'catalog')} aria-haspopup="dialog"><Icon name="plus" size={15} /> Z katalogu</button>
-    <button class="add" aria-label="Dodaj usługę z adresu" title="Dodaj usługę z adresu" onclick={() => (catalog.tab = 'url')} aria-haspopup="dialog"><Icon name="globe" size={15} /> Z adresu</button>
-    <button class="add" aria-label="Wczytaj NMT z pliku" onclick={importRaster} title="GeoTIFF albo siatka ASCII; NMT pobierzesz też w „Pobierz dane GUGiK”"><Icon name="mountain" size={15} /> NMT z pliku</button>
-    <button class="add" onclick={() => newGroup()}><Icon name="folder" size={15} /> Nowa grupa</button>
+    <button class="add" aria-label={T('Wczytaj warstwę z pliku')} title={T('Wczytaj warstwę z pliku')} onclick={() => importGml()}><Icon name="upload" size={15} /> {T('Z pliku')}</button>
+    <button class="add" aria-label={T('Dodaj z katalogu')} title={T('Dodaj z katalogu')} onclick={() => (catalog.tab = 'catalog')} aria-haspopup="dialog"><Icon name="plus" size={15} /> {T('Z katalogu')}</button>
+    <button class="add" aria-label={T('Dodaj usługę z adresu')} title={T('Dodaj usługę z adresu')} onclick={() => (catalog.tab = 'url')} aria-haspopup="dialog"><Icon name="globe" size={15} /> {T('Z adresu')}</button>
+    <button class="add" aria-label={T('Wczytaj NMT z pliku')} onclick={importRaster} title={T('GeoTIFF albo siatka ASCII; NMT pobierzesz też w „Pobierz dane GUGiK”')}><Icon name="mountain" size={15} /> {T('NMT z pliku')}</button>
+    <button class="add" onclick={() => newGroup()}><Icon name="folder" size={15} /> {T('Nowa grupa')}</button>
   </div>
 
   <div class="bands" bind:this={bands} class:dragging={!!drag}>
     <ul class="tree">{@render branch(ui.tree, false)}</ul>
 
     <section aria-labelledby="band-base">
-      <h3 id="band-base">Podkład</h3>
+      <h3 id="band-base">{T('Podkład')}</h3>
       <select bind:value={ui.basemap} aria-labelledby="band-base">
         {#each grouped(choices.filter((s) => !s.user)) as [group, list] (group)}
           <optgroup label={group}>
@@ -424,11 +425,11 @@
           </optgroup>
         {/each}
         {#if userBase.length}
-          <optgroup label="Dodane usługi">
+          <optgroup label={T('Dodane usługi')}>
             {#each userBase as b (b.id)}<option value={b.id} disabled={!!whyUnavailable(b)}>{b.label}</option>{/each}
           </optgroup>
         {/if}
-        <option value="none">Bez podkładu</option>
+        <option value="none">{T('Bez podkładu')}</option>
       </select>
       {#if baseStatus}<p class="sub" class:err={baseStatus.tone === 'error'}>{baseStatus.text}</p>{/if}
     </section>

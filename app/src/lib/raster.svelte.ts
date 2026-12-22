@@ -1,6 +1,7 @@
 // Rastry wysokościowe (NMT, NMPT) na mapie: wczytanie GeoTIFF albo siatki ASCII do rdzenia (WASM),
 // cieniowanie rzeźby jako obraz, wysokość w punkcie i pod kursorem. W aplikacji desktopowej warstwy
 // z plików wracają po ponownym uruchomieniu (ścieżka w ustawieniach); w przeglądarce tylko w tej sesji.
+import { T } from './i18n'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { transform } from 'ol/proj'
 import { epsgOf } from './core'
@@ -92,21 +93,21 @@ export function addRaster(name: string, bytes: Uint8Array, crs = 'EPSG:2180', pa
   try {
     core = new Raster(bytes, epsgOf(crs) || 0)
   } catch (e) {
-    notify(`Nie udało się wczytać ${name}: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    notify(T('Nie udało się wczytać {0}: {1}', name, e instanceof Error ? e.message : String(e)), 'error')
     return null
   }
   const own = core.epsg() ? `EPSG:${core.epsg()}` : crs
   if (!KNOWN_CRS.includes(own)) {
     core.free()
-    notify(`${name}: układ ${own} nie jest obsługiwany (PL-2000, PL-1992, WGS 84, Web Mercator).`, 'error')
+    notify(T('{0}: układ {1} nie jest obsługiwany (PL-2000, PL-1992, WGS 84, Web Mercator).', name, own), 'error')
     return null
   }
   const layer = new RasterLayer(name, core, own, path, id)
   rasters.layers.push(layer)
   remember()
   if (!quiet) {
-    const r = layer.range.length ? `, wysokości ${layer.range[0].toFixed(2)}–${layer.range[1].toFixed(2)} m` : ''
-    notify(`${name}: ${layer.size[0]} × ${layer.size[1]} komórek ${layer.cell} m${r}.`)
+    const r = layer.range.length ? T(', wysokości {0}–{1} m', layer.range[0].toFixed(2), layer.range[1].toFixed(2)) : ''
+    notify(T('{0}: {1} × {2} komórek {3} m{4}.', name, layer.size[0], layer.size[1], layer.cell, r))
   }
   return layer
 }
@@ -140,13 +141,13 @@ const readBytes = async (path: string) => new Uint8Array(await invoke<ArrayBuffe
 export async function importRaster() {
   if (isTauri()) {
     const { open } = await import('@tauri-apps/plugin-dialog')
-    const picked = await open({ multiple: true, filters: [{ name: 'NMT (GeoTIFF, siatka ASCII)', extensions: RASTER_EXT }] })
+    const picked = await open({ multiple: true, filters: [{ name: T('NMT (GeoTIFF, siatka ASCII)'), extensions: RASTER_EXT }] })
     const paths = Array.isArray(picked) ? picked : picked ? [picked] : []
     for (const path of paths) {
       try {
         addRaster(path.split(/[\\/]/).pop() ?? path, await readBytes(path), 'EPSG:2180', path)
       } catch (e) {
-        notify(`Nie udało się odczytać ${path}: ${e instanceof Error ? e.message : String(e)}`, 'error')
+        notify(T('Nie udało się odczytać {0}: {1}', path, e instanceof Error ? e.message : String(e)), 'error')
       }
     }
     return
@@ -177,7 +178,7 @@ export async function loadRasters(saved: SavedRaster[]) {
         l.opacity = s.opacity
       }
     } catch {
-      notify(`Nie znaleziono pliku rastra ${s.path}, więc nie ma go na liście.`, 'error')
+      notify(T('Nie znaleziono pliku rastra {0}, więc nie ma go na liście.', s.path), 'error')
     }
   }
   remember()

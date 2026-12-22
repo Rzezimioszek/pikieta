@@ -1,6 +1,7 @@
 <script lang="ts">
   // Mapa z tym, co na niej leży: wyszukiwarka, narzędzia, informacje o obiektach, współrzędne kursora
   // i nagłówek wydruku. Stan programu przenosi na mapę `mapsync.svelte.ts`.
+  import { T } from './i18n'
   import { onMount } from 'svelte'
   import { epsgOf, toGeodetic, type XY } from './core'
   import { gmlSelection, mapView, viewChanged } from './gml.svelte'
@@ -85,7 +86,7 @@
     class:pan={ui.mapTool === 'pan'}
     class:picking={picker.fill !== null || ui.addByClick || gugik.drawing || !!measure.kind}
     role="application"
-    aria-label="Mapa. Strzałki przesuwają widok, plus i minus zmieniają skalę. Punkty są też w tabeli punktów."
+    aria-label={T('Mapa. Strzałki przesuwają widok, plus i minus zmieniają skalę. Punkty są też w tabeli punktów.')}
     tabindex="0"
     bind:this={mapEl}
   ></div>
@@ -94,7 +95,7 @@
       <strong>{printing.title}</strong>
       <span>{printing.date}</span>
       <span>{printing.crs}</span>
-      <span>skala {printing.scale}</span>
+      <span>{T('skala {0}', printing.scale)}</span>
       <small>{printing.layers}</small>
     </header>
   {/if}
@@ -108,15 +109,15 @@
   <div class="tl">
     <div class="tlrow">
       {#if !env.phone && !(ui.sidebar && ui.side === 'layers')}
-        <button class="layersbtn" title="Warstwy mapy w panelu bocznym: kolejność, widoczność, usługi" onclick={toggleLayersSide}>
-          <Icon name="layers" size={18} /> Warstwy
+        <button class="layersbtn" title={T('Warstwy mapy w panelu bocznym: kolejność, widoczność, usługi')} onclick={toggleLayersSide}>
+          <Icon name="layers" size={18} /> {T('Warstwy')}
         </button>
       {/if}
       <SearchBox />
       {#if env.phone}
         <div class="undo">
-          <button aria-label={history.undo ? `Cofnij: ${history.undo}` : 'Cofnij'} disabled={!history.undo || history.busy} onclick={() => stepHistory('undo')}><Icon name="undo" size={20} /></button>
-          <button aria-label={history.redo ? `Ponów: ${history.redo}` : 'Ponów'} disabled={!history.redo || history.busy} onclick={() => stepHistory('redo')}><Icon name="redo" size={20} /></button>
+          <button aria-label={history.undo ? T('Cofnij: {0}', history.undo) : T('Cofnij')} disabled={!history.undo || history.busy} onclick={() => stepHistory('undo')}><Icon name="undo" size={20} /></button>
+          <button aria-label={history.redo ? T('Ponów: {0}', history.redo) : T('Ponów')} disabled={!history.redo || history.busy} onclick={() => stepHistory('redo')}><Icon name="redo" size={20} /></button>
         </div>
       {/if}
     </div>
@@ -129,7 +130,7 @@
     <div class="pill cursor" aria-hidden="true">
       <span>X {cursor.x.toFixed(2)}</span>
       <span>Y {cursor.y.toFixed(2)}</span>
-      {#if cursorH}<span title={`Wysokość z ${cursorH.layer.name}`}>H {cursorH.h.toFixed(2)}</span>{/if}
+      {#if cursorH}<span title={T('Wysokość z {0}', cursorH.layer.name)}>H {cursorH.h.toFixed(2)}</span>{/if}
       {#if cursorGeo}
         <span class="sep"></span>
         <span>B {cursorGeo.lat.toFixed(6)}°</span>

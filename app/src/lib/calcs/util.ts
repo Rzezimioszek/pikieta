@@ -1,4 +1,5 @@
 // Wspólne pomocnicze funkcje okien obliczeń.
+import { T } from '../i18n'
 import { fmt, type XY } from '../core'
 import { findPoint, nextId, project } from '../project.svelte'
 
@@ -57,8 +58,8 @@ export function pointState(id: string, p: XY): { status: string; tone: 'ok' | 'm
   const existing = findPoint(id)
   if (!existing) return { status: 'nowy', tone: 'ok' }
   return Math.hypot(existing.x - p.x, existing.y - p.y) < 0.001
-    ? { status: 'w projekcie', tone: 'muted' }
-    : { status: 'numer zajęty', tone: 'error' }
+    ? { status: T('w projekcie'), tone: 'muted' }
+    : { status: T('numer zajęty'), tone: 'error' }
 }
 
 /** Tabela raportu; pierwsza kolumna (numer) do lewej, liczby do prawej. */

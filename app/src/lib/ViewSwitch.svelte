@@ -1,17 +1,18 @@
 <script lang="ts">
+  import { T } from './i18n'
   import { rovingKeys } from './a11y'
   import Icon from './Icon.svelte'
   import { ui, type ViewMode } from './project.svelte'
   import type { IconName } from './icons'
 
   const MODES: [ViewMode, IconName, string][] = [
-    ['map', 'map', 'Mapa'],
-    ['split', 'split', 'Mapa i obliczenie obok siebie'],
-    ['calc', 'panel', 'Obliczenie na pełnym ekranie'],
+    ['map', 'map', T('Mapa')],
+    ['split', 'split', T('Mapa i obliczenie obok siebie')],
+    ['calc', 'panel', T('Obliczenie na pełnym ekranie')],
   ]
 </script>
 
-<div class="switch" role="radiogroup" aria-label="Tryb widoku" use:rovingKeys>
+<div class="switch" role="radiogroup" aria-label={T('Tryb widoku')} use:rovingKeys>
   {#each MODES as [mode, icon, label] (mode)}
     <button
       role="radio"

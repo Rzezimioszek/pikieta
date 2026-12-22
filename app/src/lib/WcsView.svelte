@@ -1,5 +1,6 @@
 <script lang="ts">
   // Usługa WCS: wybór pokrycia i formatu, wycinek z widoku mapy albo prostokąta, zapis pliku rastrowego.
+  import { LOCALE, T } from './i18n'
   import Icon from './Icon.svelte'
   import { saveBytes, type FileType } from './files.svelte'
   import { addRaster } from './raster.svelte'
@@ -82,25 +83,25 @@
   async function run() {
     tick++
     if (!info?.crs || !extent) return
-    if (cells && cells > WARN_CELLS && !confirm(`Wycinek ma ok. ${Math.round(cells / 1e6)} mln komórek; plik może być bardzo duży. Pobrać?`)) return
+    if (cells && cells > WARN_CELLS && !confirm(T('Wycinek ma ok. {0} mln komórek; plik może być bardzo duży. Pobrać?', Math.round(cells / 1e6)))) return
     busy = true
     error = ''
-    status = 'Pobieranie…'
+    status = T('Pobieranie…')
     ctrl = new AbortController()
     try {
       const data = await fetchCoverage(coverageUrl(service.url, coverage, info, extent, format), `WCS: ${service.title}`, format, ctrl.signal)
       const ext = extensionOf(format)
       const type: FileType = { name: format, extensions: [ext], mime: format.split(';')[0] }
-      status = `Pobrano ${(data.length / 1e6).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} MB. Wybierz, gdzie zapisać plik…`
+      status = T('Pobrano {0} MB. Wybierz, gdzie zapisać plik…', (data.length / 1e6).toLocaleString(LOCALE, { maximumFractionDigits: 1 }))
       const saved = await saveBytes(`${coverage.replace(/[^\w.-]+/g, '_')}.${ext}`, data, type)
-      status = saved ? `Zapisano ${saved.split(/[\\/]/).pop()} (${info.crs}).` : 'Nie zapisano pliku.'
+      status = saved ? T('Zapisano {0} ({1}).', saved.split(/[\\/]/).pop(), info.crs) : T('Nie zapisano pliku.')
       // GeoTIFF i siatka ASCII z jednym kanałem trafiają też na mapę jako raster wysokościowy.
       if (saved && (ext === 'tif' || ext === 'asc') && addRaster(saved.split(/[\\/]/).pop() ?? saved, data, info.crs, isTauri() ? saved : undefined, true)) {
-        status += ' Wczytano na mapę (panel Warstwy).'
+        status += ' ' + T('Wczytano na mapę (panel Warstwy).')
       }
     } catch (e) {
       status = ''
-      error = ctrl?.signal.aborted ? 'Anulowano.' : e instanceof Error ? e.message : String(e)
+      error = ctrl?.signal.aborted ? T('Anulowano.') : e instanceof Error ? e.message : String(e)
     } finally {
       busy = false
       ctrl = null
@@ -110,25 +111,25 @@
 </script>
 
 <section class="wcs" aria-labelledby="wcs-title">
-  <h3 id="wcs-title">{service.title} <small>WCS · {service.coverages.length} pokryć</small></h3>
+  <h3 id="wcs-title">{service.title} <small>{T('WCS · {0} pokryć', service.coverages.length)}</small></h3>
   {#if service.coverages.length > 8}
-    <input type="search" bind:value={filter} placeholder="Filtruj pokrycia" aria-label="Filtruj pokrycia" />
+    <input type="search" bind:value={filter} placeholder={T('Filtruj pokrycia')} aria-label={T('Filtruj pokrycia')} />
   {/if}
   <label class="field">
-    <span>Pokrycie</span>
+    <span>{T('Pokrycie')}</span>
     <select bind:value={coverage} disabled={busy}>
       {#each listed as c (c.id)}<option value={c.id}>{c.title}{c.title !== c.id ? ` (${c.id})` : ''}</option>{/each}
     </select>
   </label>
   {#if infoError}
-    <p class="error" role="alert">Nie udało się odczytać opisu pokrycia: {infoError} <button class="link" onclick={showNetLog}>Debuger usług</button></p>
+    <p class="error" role="alert">{T('Nie udało się odczytać opisu pokrycia: {0}', infoError)} <button class="link" onclick={showNetLog}>{T('Debuger usług')}</button></p>
   {:else if !info}
-    <p class="hint">Odczytuję opis pokrycia…</p>
+    <p class="hint">{T('Odczytuję opis pokrycia…')}</p>
   {:else if !info.crs}
-    <p class="error">Pokrycie jest w układzie spoza obsługiwanych (PL-2000, PL-1992, WGS 84, Web Mercator); nie umiem wyciąć obszaru.</p>
+    <p class="error">{T('Pokrycie jest w układzie spoza obsługiwanych (PL-2000, PL-1992, WGS 84, Web Mercator); nie umiem wyciąć obszaru.')}</p>
   {:else}
     <p class="hint">
-      Układ {info.crs}{info.cell ? `, komórka ${info.cell.toLocaleString('pl-PL')} jedn.` : ''}, osie {info.east} i {info.north}.
+      {T('Układ {0}{1}, osie {2} i {3}.', info.crs, info.cell ? T(', komórka {0} jedn.', info.cell.toLocaleString(LOCALE)) : '', info.east, info.north)}
     </p>
     <div class="row">
       <label class="field grow">
@@ -138,27 +139,27 @@
         </select>
       </label>
       <label class="field grow">
-        <span>Obszar</span>
+        <span>{T('Obszar')}</span>
         <select bind:value={area} disabled={busy}>
-          <option value="view">Widok mapy</option>
-          <option value="rect" disabled={!gugik.rect}>Prostokąt z „Pobierz dane”{gugik.rect ? ` (${bboxArea(gugik.rect).toFixed(2)} km²)` : ' (nie narysowany)'}</option>
+          <option value="view">{T('Widok mapy')}</option>
+          <option value="rect" disabled={!gugik.rect}>{T('Prostokąt z „Pobierz dane”{0}', gugik.rect ? ` (${bboxArea(gugik.rect).toFixed(2)} km²)` : ' ' + T('(nie narysowany)'))}</option>
         </select>
       </label>
     </div>
     {#if extent}
       <p class="hint">
-        Wycinek ok. {(areaKm2 ?? 0).toLocaleString('pl-PL', { maximumFractionDigits: 2 })} km²{cells
-          ? `, ok. ${(cells / 1e6).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} mln komórek`
-          : ''}. <button class="link" onclick={() => tick++}>Odśwież</button> Pikieta nie wyświetla rastrów; plik otworzysz np. w QGIS.
+        {T('Wycinek ok. {0} km²{1}.', (areaKm2 ?? 0).toLocaleString(LOCALE, { maximumFractionDigits: 2 }), cells
+          ? T(', ok. {0} mln komórek', (cells / 1e6).toLocaleString(LOCALE, { maximumFractionDigits: 1 }))
+          : '')} <button class="link" onclick={() => tick++}>{T('Odśwież')}</button> {T('Pikieta nie wyświetla rastrów; plik otworzysz np. w QGIS.')}
       </p>
     {/if}
     <div class="row">
-      <button class="primary" onclick={run} disabled={busy || !extent}><Icon name="download" /> {busy ? 'Pobieranie…' : 'Pobierz i zapisz plik'}</button>
-      {#if busy}<button onclick={() => ctrl?.abort()}>Anuluj</button>{/if}
+      <button class="primary" onclick={run} disabled={busy || !extent}><Icon name="download" /> {busy ? T('Pobieranie…') : T('Pobierz i zapisz plik')}</button>
+      {#if busy}<button onclick={() => ctrl?.abort()}>{T('Anuluj')}</button>{/if}
     </div>
   {/if}
   {#if status}<p class="hint" role="status">{status}</p>{/if}
-  {#if error}<p class="error" role="alert">{error} <button class="link" onclick={showNetLog}>Debuger usług</button></p>{/if}
+  {#if error}<p class="error" role="alert">{error} <button class="link" onclick={showNetLog}>{T('Debuger usług')}</button></p>{/if}
 </section>
 
 <style>

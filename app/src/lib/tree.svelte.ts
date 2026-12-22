@@ -1,6 +1,7 @@
 // Drzewo warstw: jedna kolejność rysowania (od wierzchu) i grupy dla wszystkich rodzajów warstw.
 // Drzewo przechowuje tylko odnośniki; stan warstw zostaje tam, gdzie był (`gml.layers`, `ui.layers`,
 // `rasters.layers`), a kolejność tych list wynika z drzewa. Podkład leży zawsze pod wszystkim.
+import { T } from './i18n'
 import { ui } from './project.svelte'
 
 /**
@@ -161,8 +162,8 @@ export function addGroup(around?: string): string {
   const collect = (l: TreeNode[]) => l.forEach((n) => n.items && (names.add(n.name ?? ''), collect(n.items)))
   collect(ui.tree)
   let k = 1
-  while (names.has(`Grupa ${k}`)) k++
-  const group: TreeNode = { ref: newGroupRef(), name: `Grupa ${k}`, visible: true, open: true, items: [] }
+  while (names.has(T('Grupa {0}', k))) k++
+  const group: TreeNode = { ref: newGroupRef(), name: T('Grupa {0}', k), visible: true, open: true, items: [] }
   const at = around ? locate(around) : null
   if (at) group.items = [$state.snapshot(at.list[at.i]) as TreeNode]
   if (at) at.list.splice(at.i, 1, group)
@@ -188,7 +189,7 @@ export function cleanTree(v: unknown, map: (ref: string) => string | undefined =
       seen.add(ref)
       out.push({
         ref,
-        name: typeof n.name === 'string' ? n.name : 'Grupa',
+        name: typeof n.name === 'string' ? n.name : T('Grupa'),
         visible: n.visible !== false,
         open: n.open !== false,
         items: cleanTree(n.items, map, seen),

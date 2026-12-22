@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { T } from '../i18n'
   import DataTable from '../DataTable.svelte'
   import Icon from '../Icon.svelte'
   import type { DivisionData } from '../calcs'
@@ -40,7 +41,7 @@
     data.rows.map((src) => {
       if (isBlank(src)) return { src, status: '' }
       const p = findPoint(src.id)
-      return p ? { src, p, status: '' } : { src, status: 'brak punktu', tone: 'error' as const }
+      return p ? { src, p, status: '' } : { src, status: T('brak punktu'), tone: 'error' as const }
     }),
   )
   const vertices = $derived(vertexItems.filter((v) => v.p).map((v) => v.p!) as Pt[])
@@ -55,11 +56,11 @@
     if (data.split === 'equal') {
       const n = num(data.n)
       if (n === null) return []
-      if (!Number.isInteger(n) || n < 2) return 'Liczba części musi być liczbą całkowitą, co najmniej 2.'
+      if (!Number.isInteger(n) || n < 2) return T('Liczba części musi być liczbą całkowitą, co najmniej 2.')
       return area ? Array.from({ length: n - 1 }, () => area.ellipsoidal / n) : []
     }
     const list = data.parts.filter((p) => p.area.trim()).map((p) => num(p.area))
-    if (list.some((v) => v === null || v <= 0)) return 'Pola części muszą być liczbami dodatnimi.'
+    if (list.some((v) => v === null || v <= 0)) return T('Pola części muszą być liczbami dodatnimi.')
     return list as number[]
   })
 
@@ -74,7 +75,7 @@
     if (!area || typeof targets === 'string' || targets.length === 0) return null
     if (data.mode === 'parallel' && !dir) return null
     if (data.mode === 'point' && startIndex < 0) {
-      return data.start.trim() ? { error: 'Punkt początkowy musi być wierzchołkiem działki.' } : null
+      return data.start.trim() ? { error: T('Punkt początkowy musi być wierzchołkiem działki.') } : null
     }
     try {
       return { ok: divideParcel(vertices, dir, startIndex, targets.map((t) => t * k)) }
@@ -117,7 +118,7 @@
   const vertexColumns: Column<(typeof vertexItems)[number]>[] = [
     {
       key: 'id',
-      label: 'Wierzchołek',
+      label: T('Wierzchołek'),
       width: 104,
       edit: 'point',
       value: (i) => i.src.id,
@@ -128,13 +129,13 @@
     },
     { key: 'x', label: 'X', width: 116, align: 'right', value: (i) => (i.p ? fc(i.p.x) : '') },
     { key: 'y', label: 'Y', width: 116, align: 'right', value: (i) => (i.p ? fc(i.p.y) : '') },
-    { key: 'status', label: 'Uwagi', width: 110, value: (i) => i.status, tone: (i) => i.tone },
+    { key: 'status', label: T('Uwagi'), width: 110, value: (i) => i.status, tone: (i) => i.tone },
   ]
   const partItems = $derived(data.parts.map((src, i) => ({ src, i })))
   const partColumns: Column<(typeof partItems)[number]>[] = [
     {
       key: 'area',
-      label: 'Pole części [m²]',
+      label: T('Pole części [m²]'),
       width: 130,
       align: 'right',
       edit: 'number',
@@ -172,14 +173,14 @@
     addReport({
       title: `${title} (${crsLabel})`,
       params: [
-        ['Działka', vertices.map((v) => v.id).join('-')],
-        ['Pole działki', `${fm2(area!.ellipsoidal)} m² (${fha(area!.ellipsoidal)} ha), w układzie ${fm2(area!.grid)} m²`],
+        [T('Działka'), vertices.map((v) => v.id).join('-')],
+        [T('Pole działki'), T('{0} m² ({1} ha), w układzie {2} m²', fm2(area!.ellipsoidal), fha(area!.ellipsoidal), fm2(area!.grid))],
         data.mode === 'parallel'
-          ? ['Podział', `równolegle do prostej ${data.a.trim()}–${data.b.trim()}`]
-          : ['Podział', `z punktu ${data.start.trim()}`],
+          ? [T('Podział'), T('równolegle do prostej {0}–{1}', data.a.trim(), data.b.trim())]
+          : [T('Podział'), T('z punktu {0}', data.start.trim())],
       ],
       table: reportTable(
-        ['Część', 'Pole [m²]', 'Pole [ha]', 'Linia podziału'],
+        [T('Część'), T('Pole [m²]'), T('Pole [ha]'), T('Linia podziału')],
         r.areas.map((a, i) => [
           String(i + 1),
           fm2(a / k),
@@ -187,10 +188,10 @@
           r.cuts[i] ? r.cuts[i].map(label).join('–') : '(reszta)',
         ]),
       ),
-      results: points.map((i) => [`Punkt ${i.id}`, coords(i.p)] as [string, string]),
+      results: points.map((i) => [T('Punkt {0}', i.id), coords(i.p)] as [string, string]),
       notes: [
-        'Pola części ewidencyjne (na elipsoidzie GRS80); w układzie przeliczone współczynnikiem z pola działki.',
-        ...(r.outside ? ['Linia podziału przecina granicę więcej niż dwa razy: działka wklęsła, sprawdź części.'] : []),
+        T('Pola części ewidencyjne (na elipsoidzie GRS80); w układzie przeliczone współczynnikiem z pola działki.'),
+        ...(r.outside ? [T('Linia podziału przecina granicę więcej niż dwa razy: działka wklęsła, sprawdź części.')] : []),
       ],
     })
   }
@@ -199,41 +200,40 @@
 <div class="calc">
   <div class="fields">
     <label class="field">
-      Sposób podziału
+      {T('Sposób podziału')}
       <select bind:value={data.mode}>
-        <option value="parallel">równolegle do boku</option>
-        <option value="point">z punktu (wierzchołka)</option>
+        <option value="parallel">{T('równolegle do boku')}</option>
+        <option value="point">{T('z punktu (wierzchołka)')}</option>
       </select>
     </label>
     {#if data.mode === 'parallel'}
-      <PointField label="Kierunek: punkt A" bind:value={data.a} />
-      <PointField label="Kierunek: punkt B" bind:value={data.b} />
+      <PointField label={T('Kierunek: punkt A')} bind:value={data.a} />
+      <PointField label={T('Kierunek: punkt B')} bind:value={data.b} />
     {:else}
-      <PointField label="Punkt początkowy" bind:value={data.start} />
+      <PointField label={T('Punkt początkowy')} bind:value={data.start} />
     {/if}
     <label class="field">
-      Części
+      {T('Części')}
       <select bind:value={data.split}>
-        <option value="areas">o zadanych polach</option>
-        <option value="equal">równe</option>
+        <option value="areas">{T('o zadanych polach')}</option>
+        <option value="equal">{T('równe')}</option>
       </select>
     </label>
     {#if data.split === 'equal'}
-      <label class="field">Liczba części<input inputmode="numeric" bind:value={data.n} /></label>
+      <label class="field">{T('Liczba części')}<input inputmode="numeric" bind:value={data.n} /></label>
     {/if}
-    <label class="field">Numer pierwszego punktu<input placeholder={nextId()} bind:value={data.firstId} /></label>
+    <label class="field">{T('Numer pierwszego punktu')}<input placeholder={nextId()} bind:value={data.firstId} /></label>
   </div>
 
   <p class="hint">
-    {data.mode === 'parallel'
-      ? 'Części liczone od strony działki najbliższej prostej A–B (zwykle bok działki).'
-      : 'Części liczone od punktu początkowego wzdłuż granicy, w kolejności wierzchołków.'}
-    Pola zadaje się jako ewidencyjne; ostatnia część to reszta działki.
+    {T('{0} Pola zadaje się jako ewidencyjne; ostatnia część to reszta działki.', data.mode === 'parallel'
+      ? T('Części liczone od strony działki najbliższej prostej A–B (zwykle bok działki).')
+      : T('Części liczone od punktu początkowego wzdłuż granicy, w kolejności wierzchołków.'))}
   </p>
 
   <div class="tables">
-    <section aria-label="Wierzchołki działki">
-      <h3>Wierzchołki działki</h3>
+    <section aria-label={T('Wierzchołki działki')}>
+      <h3>{T('Wierzchołki działki')}</h3>
       <DataTable
         columns={vertexColumns}
         rows={vertexItems}
@@ -249,11 +249,11 @@
         }}
         maxHeight="min(35vh, 300px)"
       />
-      <button class="small" disabled={selection.size < 3} onclick={fromSelection}>Z zaznaczonych punktów</button>
+      <button class="small" disabled={selection.size < 3} onclick={fromSelection}>{T('Z zaznaczonych punktów')}</button>
     </section>
     {#if data.split === 'areas'}
-      <section aria-label="Pola części">
-        <h3>Pola części</h3>
+      <section aria-label={T('Pola części')}>
+        <h3>{T('Pola części')}</h3>
         <DataTable
           columns={partColumns}
           rows={partItems}
@@ -273,20 +273,20 @@
     {/if}
   </div>
 
-  {#if crossed}<p class="error" role="alert">Boki działki się przecinają: sprawdź kolejność wierzchołków.</p>{/if}
+  {#if crossed}<p class="error" role="alert">{T('Boki działki się przecinają: sprawdź kolejność wierzchołków.')}</p>{/if}
   {#if typeof targets === 'string'}
     <p class="error" role="alert">{targets}</p>
   {:else if outcome && 'error' in outcome}
     <p class="error" role="alert">{outcome.error}</p>
   {:else if res}
     {#if res.outside}
-      <p class="error" role="alert">Linia podziału przecina granicę więcej niż dwa razy (działka wklęsła): sprawdź części.</p>
+      <p class="error" role="alert">{T('Linia podziału przecina granicę więcej niż dwa razy (działka wklęsła): sprawdź części.')}</p>
     {/if}
     <dl class="card result">
-      <dt>Pole działki</dt>
+      <dt>{T('Pole działki')}</dt>
       <dd>{fm2(area!.ellipsoidal)} m² <span class="muted">· {fha(area!.ellipsoidal)} ha</span></dd>
       {#each res.areas as a, i (i)}
-        <dt>Część {i + 1}{res.cuts[i] ? `: ${res.cuts[i].map(label).join('–')}` : ' (reszta)'}</dt>
+        <dt>{T('Część {0}{1}', i + 1, res.cuts[i] ? `: ${res.cuts[i].map(label).join('–')}` : ' (reszta)')}</dt>
         <dd>{fm2(a / k)} m²</dd>
       {/each}
       {#each points as p (p.id)}
@@ -296,16 +296,16 @@
     </dl>
   {:else if area}
     <p class="hint">
-      {data.mode === 'parallel' ? 'Podaj kierunek A–B' : 'Podaj punkt początkowy'} i pola części.
+      {T('{0} i pola części.', data.mode === 'parallel' ? T('Podaj kierunek A–B') : T('Podaj punkt początkowy'))}
     </p>
   {:else}
-    <p class="hint">Podaj co najmniej trzy wierzchołki działki w kolejności obejścia.</p>
+    <p class="hint">{T('Podaj co najmniej trzy wierzchołki działki w kolejności obejścia.')}</p>
   {/if}
 
   <div class="actions">
-    <span class="hint">Nowe punkty: {points.filter((i) => i.tone === 'ok').length}</span>
-    <button disabled={!points.some((i) => i.tone === 'ok')} onclick={add}><Icon name="pointAdd" /> Dodaj do projektu</button>
-    <button class="primary" disabled={!res} onclick={save}><Icon name="save" /> Zapisz w raporcie</button>
+    <span class="hint">{T('Nowe punkty: {0}', points.filter((i) => i.tone === 'ok').length)}</span>
+    <button disabled={!points.some((i) => i.tone === 'ok')} onclick={add}><Icon name="pointAdd" /> {T('Dodaj do projektu')}</button>
+    <button class="primary" disabled={!res} onclick={save}><Icon name="save" /> {T('Zapisz w raporcie')}</button>
   </div>
 </div>
 

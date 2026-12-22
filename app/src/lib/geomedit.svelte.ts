@@ -1,5 +1,6 @@
 // Stan edycji geometrii GML na mapie: edytowany obiekt (wierzchołki) albo rysowanie nowego obiektu
 // na wzór zaznaczonego (ta sama klasa i atrybuty).
+import { T } from './i18n'
 import { copyFeature, featureGeometry, featureKey, featureOp, findLayer, gmlHooks, gmlSelection, setFeatureGeometry, type GmlLayer } from './gml.svelte'
 import { record } from './history.svelte'
 import { notify } from './project.svelte'
@@ -22,7 +23,7 @@ export async function startGeometryEdit(layer: GmlLayer, i: number) {
     const start = await featureGeometry(layer, i)
     Object.assign(editing, { layer: layer.id, feature: i, start, draw: null })
   } catch (e) {
-    notify(`Tej geometrii nie można edytować: ${e instanceof Error ? e.message : String(e)}`, 'error')
+    notify(T('Tej geometrii nie można edytować: {0}', e instanceof Error ? e.message : String(e)), 'error')
   }
 }
 
@@ -54,13 +55,13 @@ export async function drawn(geojson: string) {
   const id = layer.id
   const op = async (o: 'delete' | 'restore') => {
     const l = findLayer(id)
-    if (!l || l.status !== 'ready' || l.released) throw new Error('Warstwa nie jest wczytana; tej zmiany nie da się cofnąć.')
-    if ((await featureOp(l, n, o)) === null) throw new Error('Nie udało się cofnąć zmiany obiektu.')
+    if (!l || l.status !== 'ready' || l.released) throw new Error(T('Warstwa nie jest wczytana; tej zmiany nie da się cofnąć.'))
+    if ((await featureOp(l, n, o)) === null) throw new Error(T('Nie udało się cofnąć zmiany obiektu.'))
   }
-  record({ layer: id, label: `nowy obiekt (${layer.name})`, size: geojson.length + 128, undo: () => op('delete'), redo: () => op('restore') })
+  record({ layer: id, label: T('nowy obiekt ({0})', layer.name), size: geojson.length + 128, undo: () => op('delete'), redo: () => op('restore') })
   gmlSelection.clear()
   gmlSelection.add(featureKey(layer.id, n))
-  notify(`Dodano obiekt ${layer.classOf(n)} na wzór zaznaczonego (atrybuty skopiowane, popraw je w tabeli).`)
+  notify(T('Dodano obiekt {0} na wzór zaznaczonego (atrybuty skopiowane, popraw je w tabeli).', layer.classOf(n)))
 }
 
 // Cofnięcie albo ponowienie zmiany edytowanego obiektu: geometria na mapie od nowa.

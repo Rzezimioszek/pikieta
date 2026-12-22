@@ -1,5 +1,6 @@
 // WCS 2.0 (usługa danych rastrowych): opis usługi, opis pokrycia i pobranie wycinka do pliku.
 // Pikieta nie wyświetla rastrów, więc wynik (GeoTIFF, siatka ASCII) trafia tylko na dysk.
+import { T } from './i18n'
 import { transformExtent } from 'ol/proj'
 import { baseUrl } from './ogc'
 import { crsCode } from './services'
@@ -44,9 +45,9 @@ function withParams(url: string, params: Record<string, string>, extra: [string,
 
 function xml(text: string): Document {
   const doc = new DOMParser().parseFromString(text, 'text/xml')
-  if (doc.querySelector('parsererror')) throw new Error('Odpowiedź serwera nie jest poprawnym dokumentem XML.')
+  if (doc.querySelector('parsererror')) throw new Error(T('Odpowiedź serwera nie jest poprawnym dokumentem XML.'))
   const ex = all(doc, 'ExceptionText')[0]
-  if (ex) throw new Error(`Serwer zgłosił błąd: ${ex.textContent?.trim()}`)
+  if (ex) throw new Error(T('Serwer zgłosił błąd: {0}', ex.textContent?.trim()))
   return doc
 }
 
@@ -57,7 +58,7 @@ export async function probeWcs(url: string, signal?: AbortSignal): Promise<WcsSe
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   const doc = xml(res.text)
   const root = doc.documentElement
-  if (root.localName !== 'Capabilities' || !/wcs/i.test(root.namespaceURI ?? '')) throw new Error('To nie jest opis usługi WCS.')
+  if (root.localName !== 'Capabilities' || !/wcs/i.test(root.namespaceURI ?? '')) throw new Error(T('To nie jest opis usługi WCS.'))
   const coverages = all(doc, 'CoverageSummary').map((c) => {
     const box = kid(c, 'WGS84BoundingBox')
     const lo = txt(box, 'LowerCorner').split(/\s+/).map(Number)
@@ -66,10 +67,10 @@ export async function probeWcs(url: string, signal?: AbortSignal): Promise<WcsSe
     const id = txt(c, 'CoverageId') || txt(c, 'Identifier')
     return { id, title: txt(c, 'Title') || id, bbox }
   })
-  if (!coverages.length) throw new Error('Usługa WCS nie udostępnia żadnego pokrycia.')
+  if (!coverages.length) throw new Error(T('Usługa WCS nie udostępnia żadnego pokrycia.'))
   const formats = all(doc, 'formatSupported').map((f) => f.textContent?.trim() ?? '').filter(Boolean)
   const ident = all(doc, 'ServiceIdentification')[0]
-  return { url: clean, title: txt(ident, 'Title') || 'Usługa WCS', coverages, formats }
+  return { url: clean, title: txt(ident, 'Title') || T('Usługa WCS'), coverages, formats }
 }
 
 const EAST = /^(x|e|east|easting|lon|long|longitude)$/i
@@ -158,10 +159,10 @@ export function multipartData(data: Uint8Array, contentType: string, format: str
 /** Pobiera wycinek pokrycia jako bajty pliku. Rzuca wyjątek z wyjaśnieniem. */
 export async function fetchCoverage(url: string, service: string, format: string, signal?: AbortSignal): Promise<Uint8Array> {
   const res = await request(url, { kind: 'other', service, signal, binary: true })
-  if (!res.ok) throw new Error(`Usługa odpowiedziała błędem HTTP ${res.status}. Szczegóły w debugerze usług.`)
+  if (!res.ok) throw new Error(T('Usługa odpowiedziała błędem HTTP {0}. Szczegóły w debugerze usług.', res.status))
   if (/xml/i.test(res.contentType)) {
     const ex = /<(?:\w+:)?ExceptionText>([\s\S]*?)<\//.exec(res.text)?.[1]?.trim()
-    throw new Error(ex ? `Usługa zgłosiła błąd: ${ex}` : 'Usługa zwróciła XML zamiast danych. Szczegóły w debugerze usług.')
+    throw new Error(ex ? T('Usługa zgłosiła błąd: {0}', ex) : T('Usługa zwróciła XML zamiast danych. Szczegóły w debugerze usług.'))
   }
   const data = res.data ?? new Uint8Array()
   return /multipart/i.test(res.contentType) ? multipartData(data, res.contentType, format) : data

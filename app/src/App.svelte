@@ -1,6 +1,7 @@
 <script lang="ts">
   // Układ okna: wstążka, panel boczny, mapa, narzędzie i tabele (na telefonie wysuwany panel), a do tego
   // skróty klawiszowe i zapis stanu. Praca na mapie jest w `workspace.svelte.ts` i `MapPane.svelte`.
+  import { T } from './lib/i18n'
   import { onMount, untrack } from 'svelte'
   import { rovingKeys } from './lib/a11y'
   import CalcList from './lib/CalcList.svelte'
@@ -156,7 +157,7 @@
   {#each project.points.slice(0, 2000) as p (p.id)}<option value={p.id}></option>{/each}
 </datalist>
 
-<a class="skip-link" href="#workspace">Przejdź do obszaru roboczego</a>
+<a class="skip-link" href="#workspace">{T('Przejdź do obszaru roboczego')}</a>
 
 <TaskPicker />
 <ImportPreview {crsLabel} />
@@ -199,14 +200,14 @@
 
   <div class="main" class:with-sidebar={ui.sidebar && !env.phone}>
     {#if ui.sidebar && !env.phone}
-      {#if env.narrow}<button class="scrim" aria-label="Zamknij panel boczny" onclick={() => (ui.sidebar = false)}></button>{/if}
-      <aside class="sidebar surface" aria-label={ui.side === 'layers' ? 'Warstwy mapy' : 'Historia obliczeń'}>
-        <div class="sidetabs" role="tablist" aria-label="Panel boczny" use:rovingKeys>
+      {#if env.narrow}<button class="scrim" aria-label={T('Zamknij panel boczny')} onclick={() => (ui.sidebar = false)}></button>{/if}
+      <aside class="sidebar surface" aria-label={ui.side === 'layers' ? T('Warstwy mapy') : T('Historia obliczeń')}>
+        <div class="sidetabs" role="tablist" aria-label={T('Panel boczny')} use:rovingKeys>
           <button role="tab" aria-selected={ui.side === 'history'} tabindex={ui.side === 'history' ? 0 : -1} class:on={ui.side === 'history'} onclick={() => (ui.side = 'history')}>
-            <Icon name="menu" size={15} /> Historia
+            <Icon name="menu" size={15} /> {T('Historia')}
           </button>
           <button role="tab" aria-selected={ui.side === 'layers'} tabindex={ui.side === 'layers' ? 0 : -1} class:on={ui.side === 'layers'} onclick={() => (ui.side = 'layers')}>
-            <Icon name="layers" size={15} /> Warstwy
+            <Icon name="layers" size={15} /> {T('Warstwy')}
           </button>
         </div>
         {#if ui.side === 'layers'}
@@ -240,7 +241,7 @@
           role="separator"
           tabindex="0"
           aria-orientation="horizontal"
-          aria-label="Wysokość tabeli"
+          aria-label={T('Wysokość tabeli')}
           aria-valuemin={120}
           aria-valuemax={tableMax()}
           aria-valuenow={ui.tableHeight}
@@ -251,7 +252,7 @@
           <TableDock />
         </div>
       {:else}
-        <button class="reopen" onclick={() => (ui.table = true)}><Icon name="table" size={16} /> Tabela punktów ({project.points.length})</button>
+        <button class="reopen" onclick={() => (ui.table = true)}><Icon name="table" size={16} /> {T('Tabela punktów ({0})', project.points.length)}</button>
       {/if}
     </main>
   </div>
@@ -261,7 +262,7 @@
   <div class="toasts" role="status" aria-live="polite">
     {#each toasts as t (t.id)}
       <div class="toast surface" class:error={t.kind === 'error'}>
-        {#if t.kind === 'error'}<span class="sr-only">Błąd: </span>{/if}{t.text}
+        {#if t.kind === 'error'}<span class="sr-only">{T('Błąd:')} </span>{/if}{t.text}
       </div>
     {/each}
   </div>

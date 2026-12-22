@@ -1,6 +1,7 @@
 // Usługi powiatów i gmin z ewidencji zbiorów i usług danych przestrzennych (EZiUDP),
 // jak wtyczka QGIS Power EZiUDP: wyszukiwanie po TERYT, organie i zbiorze, TERYT z kliknięcia na mapie,
 // kopia całej listy na urządzeniu do pracy bez sieci.
+import { T } from './i18n'
 import { transform } from 'ol/proj'
 import { unitsAtPoint } from './gugik.svelte'
 import { request } from './net.svelte'
@@ -36,29 +37,29 @@ export interface Query {
 }
 
 export const RODZAJE: [Query['rodzaj'], string][] = [
-  ['', 'wszystkie'],
-  ['centralne', 'jednostki centralne'],
-  ['wojewodztwa', 'województwa'],
+  ['', T('wszystkie')],
+  ['centralne', T('jednostki centralne')],
+  ['wojewodztwa', T('województwa')],
   ['powiaty', 'powiaty'],
   ['gminy', 'gminy'],
 ]
 
 export const TEMATY: [string, string][] = [
-  ['1.4', 'Jednostki administracyjne'],
-  ['1.5', 'Adresy'],
-  ['1.6', 'Działki ewidencji gruntów'],
-  ['1.7', 'Sieci transportowe'],
-  ['1.8', 'Hydrografia'],
-  ['1.9', 'Obszary chronione'],
-  ['2.1', 'Ukształtowanie terenu'],
-  ['2.2', 'Użytkowanie ziemi'],
-  ['2.3', 'Ortoobrazy'],
-  ['2.4', 'Geologia'],
-  ['3.2', 'Budynki'],
-  ['3.4', 'Zagospodarowanie przestrzenne'],
-  ['3.6', 'Usługi użyteczności publicznej'],
-  ['3.11', 'Strefy ograniczone i regulacyjne'],
-  ['3.12', 'Strefy zagrożenia naturalnego'],
+  ['1.4', T('Jednostki administracyjne')],
+  ['1.5', T('Adresy')],
+  ['1.6', T('Działki ewidencji gruntów')],
+  ['1.7', T('Sieci transportowe')],
+  ['1.8', T('Hydrografia')],
+  ['1.9', T('Obszary chronione')],
+  ['2.1', T('Ukształtowanie terenu')],
+  ['2.2', T('Użytkowanie ziemi')],
+  ['2.3', T('Ortoobrazy')],
+  ['2.4', T('Geologia')],
+  ['3.2', T('Budynki')],
+  ['3.4', T('Zagospodarowanie przestrzenne')],
+  ['3.6', T('Usługi użyteczności publicznej')],
+  ['3.11', T('Strefy ograniczone i regulacyjne')],
+  ['3.12', T('Strefy zagrożenia naturalnego')],
 ]
 
 /** Zbiór w odpowiedzi API (tylko używane pola). */
@@ -105,7 +106,7 @@ export function parseList(text: string): Dataset[] {
   } catch {
     /* nie JSON: komunikat niżej */
   }
-  if (!Array.isArray(data)) throw new Error('EZiUDP odpowiedział w nieznanym formacie.')
+  if (!Array.isArray(data)) throw new Error(T('EZiUDP odpowiedział w nieznanym formacie.'))
   return data.map((d) => ({
     idiip: d.idiip ?? '',
     organ: d.organ ?? '',
@@ -207,10 +208,10 @@ export async function offlineDate(): Promise<number | null> {
 
 /** Pobiera całą listę EZiUDP (ok. 9 MB JSON, 12 tys. zbiorów) i zapisuje ją na urządzeniu. */
 export async function saveOffline(): Promise<number> {
-  const res = await request(EZIUDP, { kind: 'other', service: 'EZiUDP: cała lista' })
-  if (!res.ok) throw new Error(`EZiUDP odpowiedział błędem HTTP ${res.status}.`)
+  const res = await request(EZIUDP, { kind: 'other', service: T('EZiUDP: cała lista') })
+  if (!res.ok) throw new Error(T('EZiUDP odpowiedział błędem HTTP {0}.', res.status))
   const list = parseList(res.text)
-  if (list.length === 0) throw new Error('EZiUDP zwrócił pustą listę.')
+  if (list.length === 0) throw new Error(T('EZiUDP zwrócił pustą listę.'))
   offlineCache = { saved: Date.now(), list }
   await idbPut('all', offlineCache)
   return list.length
@@ -228,16 +229,16 @@ export interface SearchResult {
 export async function search(q: Query, signal?: AbortSignal): Promise<SearchResult> {
   let reason: string
   try {
-    const res = await request(searchUrl(q), { kind: 'other', service: 'EZiUDP: wyszukiwanie', signal })
+    const res = await request(searchUrl(q), { kind: 'other', service: T('EZiUDP: wyszukiwanie'), signal })
     if (res.ok) return { items: parseList(res.text), offline: null }
-    reason = `EZiUDP odpowiedział błędem HTTP ${res.status}.`
+    reason = T('EZiUDP odpowiedział błędem HTTP {0}.', res.status)
   } catch (e) {
     if (signal?.aborted) throw e
     reason = e instanceof Error ? e.message : String(e)
   }
   const copy = await offline()
   if (!copy) {
-    throw new Error(`${reason} Zapisz listę na urządzeniu, żeby szukać bez sieci.`)
+    throw new Error(T('{0} Zapisz listę na urządzeniu, żeby szukać bez sieci.', reason))
   }
   return { items: filterOffline(copy.list, q), offline: copy.saved, reason }
 }

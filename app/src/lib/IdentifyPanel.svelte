@@ -1,5 +1,6 @@
 <script lang="ts">
   // Informacje o obiektach nakładek w klikniętym miejscu (GetFeatureInfo, WFS, OGC API Features).
+  import { T } from './i18n'
   import Icon from './Icon.svelte'
   import { identify } from './layers.svelte'
 
@@ -12,8 +13,8 @@
 
 <section class="identify" aria-labelledby="identify-title" aria-busy={loading}>
   <header>
-    <h2 id="identify-title"><Icon name="search" size={16} /> Informacje o obiektach</h2>
-    <button class="ib" title="Zamknij" aria-label="Zamknij informacje o obiektach" onclick={onclose}><Icon name="x" size={16} /></button>
+    <h2 id="identify-title"><Icon name="search" size={16} /> {T('Informacje o obiektach')}</h2>
+    <button class="ib" title={T('Zamknij')} aria-label={T('Zamknij informacje o obiektach')} onclick={onclose}><Icon name="x" size={16} /></button>
   </header>
   {#if identify.at}
     <p class="at">X {fmt(identify.at.x)} · Y {fmt(identify.at.y)}</p>
@@ -24,7 +25,7 @@
       <section class="layer">
         <h3>{item.label}{#if item.source}<small> · {item.source}</small>{/if}</h3>
         {#if item.state === 'loading'}
-          <p class="muted">wczytywanie…</p>
+          <p class="muted">{T('wczytywanie…')}</p>
         {:else if item.state === 'error'}
           <p class="err">{item.error}</p>
         {:else}
@@ -40,16 +41,16 @@
           {/each}
           {#if item.text}<pre>{item.text}</pre>{/if}
           {#if item.html}
-            <iframe title={`Odpowiedź usługi: ${item.label}`} sandbox="" srcdoc={item.html}></iframe>
+            <iframe title={T('Odpowiedź usługi: {0}', item.label)} sandbox="" srcdoc={item.html}></iframe>
           {:else if item.htmlUrl}
-            <iframe title={`Odpowiedź usługi: ${item.label}`} sandbox="" src={item.htmlUrl}></iframe>
-            <p class="muted">Serwer nie zezwala na odczyt danych, więc pokazuję jego odpowiedź w oryginalnej postaci.</p>
+            <iframe title={T('Odpowiedź usługi: {0}', item.label)} sandbox="" src={item.htmlUrl}></iframe>
+            <p class="muted">{T('Serwer nie zezwala na odczyt danych, więc pokazuję jego odpowiedź w oryginalnej postaci.')}</p>
           {/if}
         {/if}
       </section>
     {/each}
     {#if !loading && !found.length}
-      <p class="muted">W tym miejscu nakładki nie mają obiektów. Kliknij dokładniej albo przybliż mapę.</p>
+      <p class="muted">{T('W tym miejscu nakładki nie mają obiektów. Kliknij dokładniej albo przybliż mapę.')}</p>
     {/if}
   </div>
 </section>

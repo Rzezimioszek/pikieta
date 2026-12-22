@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { T } from '../i18n'
   import DataTable from '../DataTable.svelte'
   import Icon from '../Icon.svelte'
   import type { PolarData } from '../calcs'
@@ -38,10 +39,10 @@
     data.rows.map((src, i): Item => {
       if (isBlank(src)) return { src, id: '', status: '' }
       const id = ids[i]
-      if (src.angle.trim() === '' || src.dist.trim() === '') return { src, id, status: 'niepełny', tone: 'muted' }
+      if (src.angle.trim() === '' || src.dist.trim() === '') return { src, id, status: T('niepełny'), tone: 'muted' }
       const [a, d] = [num(src.angle), num(src.dist)]
-      if (a === null || d === null) return { src, id, status: 'błędna liczba', tone: 'error' }
-      if (refAz === null) return { src, id, status: 'brak stanowiska lub nawiązania', tone: 'muted' }
+      if (a === null || d === null) return { src, id, status: T('błędna liczba'), tone: 'error' }
+      if (refAz === null) return { src, id, status: T('brak stanowiska lub nawiązania'), tone: 'muted' }
       const p = polar(st!, turn(refAz + a), d)
       return { src, id, p, ...pointState(id, p) }
     }),
@@ -64,18 +65,18 @@
   const columns: Column<Item>[] = [
     {
       key: 'id',
-      label: 'Nr nowego',
+      label: T('Nr nowego'),
       width: 96,
       edit: 'text',
       value: (i) => i.src.id,
       set: edit('id'),
       placeholder: (i) => (isBlank(i.src) ? '' : i.id),
     },
-    { key: 'angle', label: 'Kąt [g]', width: 96, align: 'right', edit: 'number', value: (i) => i.src.angle, set: edit('angle') },
-    { key: 'dist', label: 'Długość [m]', width: 104, align: 'right', edit: 'number', value: (i) => i.src.dist, set: edit('dist') },
+    { key: 'angle', label: T('Kąt [g]'), width: 96, align: 'right', edit: 'number', value: (i) => i.src.angle, set: edit('angle') },
+    { key: 'dist', label: T('Długość [m]'), width: 104, align: 'right', edit: 'number', value: (i) => i.src.dist, set: edit('dist') },
     { key: 'x', label: 'X', width: 116, align: 'right', value: (i) => (i.p ? fc(i.p.x) : '') },
     { key: 'y', label: 'Y', width: 116, align: 'right', value: (i) => (i.p ? fc(i.p.y) : '') },
-    { key: 'status', label: 'Stan', width: 130, value: (i) => i.status, tone: (i) => i.tone },
+    { key: 'status', label: T('Stan'), width: 130, value: (i) => i.status, tone: (i) => i.tone },
   ]
 
   function add() {
@@ -88,12 +89,12 @@
     addReport({
       title: `${title} (${crsLabel})`,
       params: [
-        [`Stanowisko ${st!.id}`, coords(st!)],
-        [`Nawiązanie ${ref!.id}`, coords(ref!)],
-        ['Azymut nawiązania', `${fa(refAz!)} g`],
+        [T('Stanowisko {0}', st!.id), coords(st!)],
+        [T('Nawiązanie {0}', ref!.id), coords(ref!)],
+        [T('Azymut nawiązania'), `${fa(refAz!)} g`],
       ],
       table: reportTable(
-        ['Nr', 'Kąt [g]', 'Długość [m]', 'X', 'Y'],
+        [T('Nr'), T('Kąt [g]'), T('Długość [m]'), 'X', 'Y'],
         computed.map((i) => [i.id, fa(num(i.src.angle)!), fl(num(i.src.dist)!), fc(i.p!.x), fc(i.p!.y)]),
       ),
     })
@@ -102,15 +103,15 @@
 
 <div class="calc">
   <div class="fields">
-    <PointField label="Stanowisko" bind:value={data.station} />
-    <PointField label="Nawiązanie" bind:value={data.ref} />
+    <PointField label={T('Stanowisko')} bind:value={data.station} />
+    <PointField label={T('Nawiązanie')} bind:value={data.ref} />
     <div class="field">
-      Azymut nawiązania
+      {T('Azymut nawiązania')}
       <output>{refAz === null ? '—' : `${fa(refAz)} g`}</output>
     </div>
   </div>
 
-  <p class="hint">Kąty mierzone od kierunku na nawiązanie, zgodnie z ruchem wskazówek zegara. Puste numery dostaną kolejne wolne.</p>
+  <p class="hint">{T('Kąty mierzone od kierunku na nawiązanie, zgodnie z ruchem wskazówek zegara. Puste numery dostaną kolejne wolne.')}</p>
 
   <DataTable
     {columns}
@@ -129,8 +130,8 @@
   />
 
   <div class="actions">
-    <span class="hint">Obliczone: {computed.length}, nowe: {fresh.length}</span>
-    <button disabled={fresh.length === 0} onclick={add}><Icon name="pointAdd" /> Dodaj do projektu</button>
-    <button class="primary" disabled={computed.length === 0} onclick={save}><Icon name="save" /> Zapisz w raporcie</button>
+    <span class="hint">{T('Obliczone: {0}, nowe: {1}', computed.length, fresh.length)}</span>
+    <button disabled={fresh.length === 0} onclick={add}><Icon name="pointAdd" /> {T('Dodaj do projektu')}</button>
+    <button class="primary" disabled={computed.length === 0} onclick={save}><Icon name="save" /> {T('Zapisz w raporcie')}</button>
   </div>
 </div>

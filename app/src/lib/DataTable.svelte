@@ -1,4 +1,5 @@
 <script lang="ts" generics="R">
+  import { T } from './i18n'
   import { tick } from 'svelte'
   import type { SvelteSet } from 'svelte/reactivity'
   import { env, phone, picker } from './project.svelte'
@@ -51,7 +52,7 @@
     onmove,
     canMove,
     onactivate,
-    empty = 'Brak danych.',
+    empty = T('Brak danych.'),
     tail,
     ontailcommit,
     maxHeight,
@@ -284,7 +285,7 @@
     </colgroup>
     <thead>
       <tr>
-        <th class="rn"><span class="sr-only">Lp.</span></th>
+        <th class="rn"><span class="sr-only">{T('Lp.')}</span></th>
         {#each columns as c (c.key)}
           <th
             class:right={c.align === 'right'}
@@ -322,12 +323,12 @@
           <td
             class="rn"
             class:movable
-            title={movable ? 'Przeciągnij, żeby zmienić kolejność (albo Alt+↑/↓ w komórce)' : undefined}
+            title={movable ? T('Przeciągnij, żeby zmienić kolejność (albo Alt+↑/↓ w komórce)') : undefined}
             onpointerdown={movable ? (e) => startDrag(e, it.pos) : undefined}
           >
             <span>{it.pos + 1}</span>
             {#if ondelete && (canDelete?.(it.row, it.index) ?? true)}
-              <button class="del" aria-label={`Usuń wiersz ${it.pos + 1}`} onclick={() => ondelete(it.row, it.index)}>×</button>
+              <button class="del" aria-label={T('Usuń wiersz {0}', it.pos + 1)} onclick={() => ondelete(it.row, it.index)}>×</button>
             {/if}
           </td>
           {#each columns as c, ci (c.key)}
@@ -339,7 +340,7 @@
                 <input
                   type="checkbox"
                   class="check"
-                  aria-label={`${c.label}, wiersz ${it.pos + 1}`}
+                  aria-label={T('{0}, wiersz {1}', c.label, it.pos + 1)}
                   checked={c.value(it.row) === '1'}
                   disabled={!editing}
                   onchange={(e) => c.set?.(it.row, e.currentTarget.checked ? '1' : '')}
@@ -351,7 +352,7 @@
                   data-pick={c.edit === 'point' ? '' : undefined}
                   list={c.edit === 'point' ? 'point-ids' : undefined}
                   inputmode={phone.picking ? 'none' : c.edit === 'number' ? 'decimal' : undefined}
-                  aria-label={`${c.label}, wiersz ${it.pos + 1}`}
+                  aria-label={T('{0}, wiersz {1}', c.label, it.pos + 1)}
                   value={c.value(it.row)}
                   placeholder={c.placeholder?.(it.row)}
                   oninput={live ? (e) => commit(e, c, it.row) : undefined}

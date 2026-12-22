@@ -1,5 +1,6 @@
 <script lang="ts">
   // Pole wyszukiwania nad mapą: działka, jednostka TERYT, adres albo miejscowość.
+  import { T } from './i18n'
   import Icon from './Icon.svelte'
   import { fitTo } from './layers.svelte'
   import { transform } from 'ol/proj'
@@ -18,7 +19,7 @@
     // Wklejony odnośnik do widoku mapy.
     if (/[?&]widok=/.test(query) || query.trim().startsWith('widok=')) {
       if (openViewLink(query)) {
-        notify('Otwarto widok z odnośnika.')
+        notify(T('Otwarto widok z odnośnika.'))
         query = ''
         return
       }
@@ -30,7 +31,7 @@
     open = true
     try {
       hits = await search(query, ctrl.signal)
-      if (!hits.length) error = 'Nic nie znaleziono.'
+      if (!hits.length) error = T('Nic nie znaleziono.')
       if (hits.length === 1) pick(hits[0])
     } catch (e) {
       if (!ctrl.signal.aborted) error = e instanceof Error ? e.message : String(e)
@@ -49,7 +50,7 @@
     const [y, x] = transform(h.point, 'EPSG:2180', project.crs)
     const id = nextId()
     addPoints([{ id, x, y, h: null, code: h.id }])
-    notify(`Dodano punkt ${id} (${h.title}).`)
+    notify(T('Dodano punkt {0} ({1}).', id, h.title))
   }
 
   function clear() {
@@ -59,6 +60,8 @@
     error = ''
     searchState.hit = null
   }
+
+  const KINDS = { działka: T('działka'), jednostka: T('jednostka'), adres: T('adres'), miejscowość: T('miejscowość') }
 </script>
 
 <div class="search">
@@ -72,26 +75,26 @@
     <Icon name="search" size={16} />
     <input
       bind:value={query}
-      placeholder="Działka, adres, miejscowość, TERYT"
-      aria-label="Znajdź działkę, adres albo jednostkę"
-      title="Np. 120907_4.0001.374/3, „Sułkowice 374/3”, „Kraków, Rynek Główny 1”, „Wieliczka”, 1209"
+      placeholder={T('Działka, adres, miejscowość, TERYT')}
+      aria-label={T('Znajdź działkę, adres albo jednostkę')}
+      title={T('Np. 120907_4.0001.374/3, „Sułkowice 374/3”, „Kraków, Rynek Główny 1”, „Wieliczka”, 1209')}
       onfocus={() => hits.length && (open = true)}
       onkeydown={(e) => e.key === 'Escape' && (open = false)}
     />
-    {#if query || searchState.hit}<button type="button" class="ib" aria-label="Wyczyść" onclick={clear}><Icon name="x" size={14} /></button>{/if}
+    {#if query || searchState.hit}<button type="button" class="ib" aria-label={T('Wyczyść')} onclick={clear}><Icon name="x" size={14} /></button>{/if}
   </form>
   {#if open && (busy || error || hits.length)}
-    <ul class="hits" role="listbox" aria-label="Wyniki wyszukiwania">
-      {#if busy}<li class="note">Szukam…</li>{/if}
+    <ul class="hits" role="listbox" aria-label={T('Wyniki wyszukiwania')}>
+      {#if busy}<li class="note">{T('Szukam…')}</li>{/if}
       {#if error}<li class="note err">{error}</li>{/if}
       {#each hits as h, i (i)}
         <li class:on={searchState.hit === h}>
           <button class="hit" onclick={() => pick(h)}>
             <span class="t">{h.title}</span>
-            <small>{h.kind} · {h.detail}</small>
+            <small>{KINDS[h.kind]} · {h.detail}</small>
           </button>
           {#if h.point}
-            <button class="ib" title="Dodaj jako punkt projektu" aria-label={`Dodaj punkt: ${h.title}`} onclick={() => addPoint(h)}>
+            <button class="ib" title={T('Dodaj jako punkt projektu')} aria-label={T('Dodaj punkt: {0}', h.title)} onclick={() => addPoint(h)}>
               <Icon name="pointAdd" size={15} />
             </button>
           {/if}

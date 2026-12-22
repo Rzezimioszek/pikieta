@@ -1,5 +1,6 @@
 // Stos warstw mapy: podkład, usługi, rastry i kolejność rysowania według drzewa warstw, a także obiekty
 // nakładek wektorowych (tabela, zaznaczenie, zapis) i identyfikacja pod kliknięciem.
+import { T } from './i18n'
 import Feature from 'ol/Feature'
 import type Map from 'ol/Map'
 import { buffer } from 'ol/extent'
@@ -328,7 +329,7 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
           if (hits.length || loaded) {
             info.then(
               ({ toInfo }) =>
-                done({ state: hits.length ? 'done' : 'empty', features: toInfo(hits), source: 'z mapy' }, hits),
+                done({ state: hits.length ? 'done' : 'empty', features: toInfo(hits), source: T('z mapy') }, hits),
               fail,
             )
           } else {

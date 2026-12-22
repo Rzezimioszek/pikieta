@@ -1,6 +1,7 @@
 <script lang="ts">
   // Układ telefonu: dolny pasek i panel wysuwany nad mapą (poziomo: pasek i panel z lewej).
   // Panel przeciąga się za uchwyt: połowa ekranu, cały ekran, zamknięcie.
+  import { T } from './i18n'
   import { tick, untrack, type Snippet } from 'svelte'
   import Icon from './Icon.svelte'
   import type { IconName } from './icons'
@@ -18,20 +19,20 @@
 
   type Tab = 'map' | 'table' | 'calc' | 'layers' | 'menu'
   const TABS: [Tab, IconName, string][] = [
-    ['map', 'map', 'Mapa'],
-    ['table', 'table', 'Tabele'],
-    ['calc', 'calculator', 'Oblicz'],
-    ['layers', 'layers', 'Warstwy'],
-    ['menu', 'more', 'Więcej'],
+    ['map', 'map', T('Mapa')],
+    ['table', 'table', T('Tabele')],
+    ['calc', 'calculator', T('Oblicz')],
+    ['layers', 'layers', T('Warstwy')],
+    ['menu', 'more', T('Więcej')],
   ]
 
   const TITLES: Record<Sheet, string> = {
-    table: 'Tabele',
-    calc: 'Obliczenia',
-    doc: 'Dokument',
-    layers: 'Warstwy mapy',
-    menu: 'Wszystkie polecenia',
-    info: 'Informacje o obiektach',
+    table: T('Tabele'),
+    calc: T('Obliczenia'),
+    doc: T('Dokument'),
+    layers: T('Warstwy mapy'),
+    menu: T('Wszystkie polecenia'),
+    info: T('Informacje o obiektach'),
   }
 
   /** Karta paska, do której należy panel. */
@@ -168,18 +169,18 @@
     bind:clientWidth={sheetW}
     aria-label={TITLES[phone.sheet]}
   >
-    <button class="handle" aria-label={phone.full ? 'Zmniejsz panel' : 'Powiększ panel'} aria-expanded={phone.full} onpointerdown={startDrag} onclick={(e) => e.detail === 0 && (phone.full = !phone.full)}><span></span></button>
+    <button class="handle" aria-label={phone.full ? T('Zmniejsz panel') : T('Powiększ panel')} aria-expanded={phone.full} onpointerdown={startDrag} onclick={(e) => e.detail === 0 && (phone.full = !phone.full)}><span></span></button>
     {#if pick}
       <div class="pickbar">
-        <span>Pole: <strong>{picker.label}</strong></span>
-        <button data-pick onclick={() => (phone.picking = true)}><Icon name="pin" size={16} /> Wskaż na mapie</button>
+        <span>{T('Pole:')} <strong>{picker.label}</strong></span>
+        <button data-pick onclick={() => (phone.picking = true)}><Icon name="pin" size={16} /> {T('Wskaż na mapie')}</button>
       </div>
     {/if}
     <div class="content">{@render content(phone.sheet)}</div>
   </section>
 {/if}
 
-<nav class="tabbar" bind:this={nav} style:--gap={`${gap}px`} aria-label="Główna nawigacja" bind:offsetHeight={barH} bind:offsetWidth={barW}>
+<nav class="tabbar" bind:this={nav} style:--gap={`${gap}px`} aria-label={T('Główna nawigacja')} bind:offsetHeight={barH} bind:offsetWidth={barW}>
   {#each TABS as [id, icon, label] (id)}
     <button aria-current={tab === id ? 'page' : undefined} class:on={tab === id} onclick={() => go(id)}>
       <Icon name={icon} size={22} />

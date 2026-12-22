@@ -1,5 +1,6 @@
 // Informacje o obiektach pod kliknięciem: WMS GetFeatureInfo, obiekty WFS i OGC API Features
 // (z mapy albo, gdy nic nie wczytano, zapytaniem GetFeature / items w małym zasięgu wokół kliknięcia).
+import { T } from './i18n'
 import type Feature from 'ol/Feature'
 import GeoJSON from 'ol/format/GeoJSON'
 import WMSGetFeatureInfo from 'ol/format/WMSGetFeatureInfo'
@@ -45,7 +46,7 @@ export function toInfo(features: Feature[]): InfoFeature[] {
       // Puste atrybuty tylko zaciemniają tabelę.
       .filter(([, v]) => v.trim() !== '')
     const named = props.find(([p]) => TITLE_KEYS.includes(p)) ?? props.find(([p]) => /nazw|name|numer|ident/i.test(p))
-    const title = named ? named[1] : String(f.getId() ?? `Obiekt ${i + 1}`)
+    const title = named ? named[1] : String(f.getId() ?? T('Obiekt {0}', i + 1))
     return { title, props }
   })
 }
@@ -103,10 +104,10 @@ export async function featureInfo(
   const offered = s.infoFormats ?? (await catalogFormats(s.url))
   const format = PREFERRED.find((f) => offered.includes(f)) ?? (offered.length ? offered[0] : 'text/html')
   const r = await request(url(format), { kind: 'info', service: s.label, signal })
-  if (!r.ok) throw new Error(`Serwer odpowiedział błędem HTTP ${r.status}.`)
+  if (!r.ok) throw new Error(T('Serwer odpowiedział błędem HTTP {0}.', r.status))
   const text = r.text
   if (/ServiceException/.test(text.slice(0, 500))) {
-    throw new Error(/<ServiceException[^>]*>([\s\S]*?)</.exec(text)?.[1]?.trim() || 'Serwer zgłosił błąd zapytania.')
+    throw new Error(/<ServiceException[^>]*>([\s\S]*?)</.exec(text)?.[1]?.trim() || T('Serwer zgłosił błąd zapytania.'))
   }
   const crs = requestCrs(s, mapCrs) ?? mapCrs
   let features: Feature[] = []

@@ -2,7 +2,26 @@
 // Funkcji wolno używać dopiero po rozstrzygnięciu `coreReady`.
 import { env } from './project.svelte'
 import { geoNow } from './crs'
-import init, * as w from './wasm/pikieta.js'
+import init, * as raw from './wasm/pikieta.js'
+import { coreText, lang } from './i18n'
+
+/** Rdzeń; poza wersją polską jego błędy są tłumaczone. */
+const w =
+  lang === 'pl'
+    ? raw
+    : new Proxy(raw, {
+        get(target, key) {
+          const f = target[key as keyof typeof raw] as unknown
+          if (typeof f !== 'function' || /^[A-Z]/.test(String(key))) return f
+          return (...args: unknown[]) => {
+            try {
+              return f(...args)
+            } catch (e) {
+              throw typeof e === 'string' ? coreText(e) : e instanceof Error ? new Error(coreText(e.message)) : e
+            }
+          }
+        },
+      })
 
 /** Punkt w konwencji geodezyjnej: x na północ, y na wschód. */
 export interface XY {
@@ -28,8 +47,27 @@ export function fmt(value: number, decimals: number): string {
   return env.core ? w.fmt(value, decimals) : value.toFixed(decimals)
 }
 
+/** Stałe napisy raportu składanego w Rust. */
+const REPORT_EN: [RegExp, string][] = [
+  [/<html lang="pl">/, '<html lang="en">'],
+  [/<dt>Data<\/dt>/, '<dt>Date</dt>'],
+  [/<dt>Układ współrzędnych<\/dt>/, '<dt>Coordinate system</dt>'],
+  // W tekście nazwy pól są wyrównane do najdłuższej.
+  [/^Data:/m, 'Date:'],
+  [/^Układ współrzędnych:/m, 'Coordinate system:'.padEnd(20)],
+  [/\(rysunek w raporcie HTML i PDF\)/g, '(drawing in the HTML and PDF report)'],
+  [/Rysunek w skali 1:(\d+) \(przy druku A4 w skali 100 %\)\./g, 'Drawing at scale 1:$1 (when printed on A4 at 100 %).'],
+  [/<title>Rysunek w skali/g, '<title>Drawing at scale'],
+  [/ Układ ([^<]*?), północ siatki \(oś X\) u góry\./g, ' System $1, grid north (X axis) at the top.'],
+  [/ Północ siatki \(oś X\) u góry\./g, ' Grid north (X axis) at the top.'],
+  [/ Czerwone: punkty wyznaczone\./g, ' Red: determined points.'],
+  [/aria-label="Północ"/g, 'aria-label="North"'],
+  [/aria-label="Podziałka"/g, 'aria-label="Scale bar"'],
+]
+
 export function renderReport(report: object, format: 'txt' | 'html'): string {
-  return w.render_report(JSON.stringify(report), format)
+  const out = w.render_report(JSON.stringify(report), format)
+  return lang === 'pl' ? out : REPORT_EN.reduce((t, [from, to]) => t.replace(from, to), out)
 }
 
 export { epsgOf } from './crs'
@@ -270,7 +308,7 @@ export function parsePoints(text: string, yx: boolean): { points: Pt[]; errors: 
     const h = coords[3 * i + 2]
     return { id, x: coords[3 * i], y: coords[3 * i + 1], h: Number.isNaN(h) ? null : h, code: codes[i] }
   })
-  return { points, errors }
+  return { points, errors: errors.map(coreText) }
 }
 
 export function writePoints(points: Pt[], yx: boolean, decimals: number): string {

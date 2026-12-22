@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { T } from '../i18n'
   import DataTable from '../DataTable.svelte'
   import Icon from '../Icon.svelte'
   import type { AreaAdjustData } from '../calcs'
@@ -30,7 +31,7 @@
     data.rows.map((src) => {
       if (isBlank(src)) return { src, status: '' }
       const a = num(src.area)
-      if (a === null || a < 0) return { src, status: 'błędne pole', tone: 'error' as const }
+      if (a === null || a < 0) return { src, status: T('błędne pole'), tone: 'error' as const }
       return { src, a, status: '' }
     }),
   )
@@ -42,7 +43,7 @@
 
   const outcome = $derived.by(() => {
     if (total === null || valid.length === 0 || parsed.some((p) => p.tone === 'error')) return null
-    if (total <= 0) return { error: 'Pole działki musi być dodatnie.' }
+    if (total <= 0) return { error: T('Pole działki musi być dodatnie.') }
     try {
       return { ok: distributeArea(total, valid.map((p) => p.a), unit) }
     } catch (e) {
@@ -64,7 +65,7 @@
   const columns: Column<(typeof items)[number]>[] = [
     {
       key: 'name',
-      label: 'Oznaczenie (użytek, część)',
+      label: T('Oznaczenie (użytek, część)'),
       width: 170,
       edit: 'text',
       value: (i) => i.src.name,
@@ -75,7 +76,7 @@
     },
     {
       key: 'area',
-      label: 'Pole obliczone [m²]',
+      label: T('Pole obliczone [m²]'),
       width: 140,
       align: 'right',
       edit: 'number',
@@ -85,52 +86,51 @@
         keepTrailing(data.rows, empty)
       },
     },
-    { key: 'v', label: 'Poprawka [m²]', width: 110, align: 'right', value: (i) => (i.v === undefined ? '' : fm2(i.v)) },
-    { key: 'out', label: 'Pole wyrównane [m²]', width: 150, align: 'right', value: (i) => f(i.out) },
+    { key: 'v', label: T('Poprawka [m²]'), width: 110, align: 'right', value: (i) => (i.v === undefined ? '' : fm2(i.v)) },
+    { key: 'out', label: T('Pole wyrównane [m²]'), width: 150, align: 'right', value: (i) => f(i.out) },
     { key: 'ha', label: '[ha]', width: 90, align: 'right', value: (i) => (i.out === undefined ? '' : fha(i.out)) },
-    { key: 'status', label: 'Uwagi', width: 100, value: (i) => i.status, tone: (i) => i.tone },
+    { key: 'status', label: T('Uwagi'), width: 100, value: (i) => i.status, tone: (i) => i.tone },
   ]
 
   function save() {
     addReport({
       title: `${title} (${crsLabel})`,
       params: [
-        ['Pole działki', `${fm2(total!)} m² (${fha(total!)} ha)`],
-        ['Zaokrąglenie', `${fmt(unit, dec)} m²`],
-        ...(limit !== null ? [['Odchyłka dopuszczalna', `${fm2(limit)} m²`] as [string, string]] : []),
+        [T('Pole działki'), `${fm2(total!)} m² (${fha(total!)} ha)`],
+        [T('Zaokrąglenie'), `${fmt(unit, dec)} m²`],
+        ...(limit !== null ? [[T('Odchyłka dopuszczalna'), `${fm2(limit)} m²`] as [string, string]] : []),
       ],
       table: reportTable(
-        ['Oznaczenie', 'Pole obliczone [m²]', 'Poprawka [m²]', 'Pole wyrównane [m²]', 'Pole [ha]'],
+        [T('Oznaczenie'), T('Pole obliczone [m²]'), T('Poprawka [m²]'), T('Pole wyrównane [m²]'), T('Pole [ha]')],
         items
           .filter((i) => i.out !== undefined)
           .map((i) => [i.src.name.trim() || '—', fm2(i.a!), fm2(i.v!), f(i.out), fha(i.out!)]),
       ),
       results: [
-        ['Suma pól obliczonych', `${fm2(sum)} m²`],
-        ['Odchyłka', `${fm2(deviation!)} m² (${fmt((deviation! / total!) * 100, 2)} %)`],
+        [T('Suma pól obliczonych'), `${fm2(sum)} m²`],
+        [T('Odchyłka'), `${fm2(deviation!)} m² (${fmt((deviation! / total!) * 100, 2)} %)`],
       ],
-      notes: tooBig ? ['Odchyłka przekracza dopuszczalną.'] : [],
+      notes: tooBig ? [T('Odchyłka przekracza dopuszczalną.')] : [],
     })
   }
 </script>
 
 <div class="calc">
   <div class="fields">
-    <label class="field">Pole działki [m²]<input inputmode="decimal" bind:value={data.total} /></label>
+    <label class="field">{T('Pole działki [m²]')}<input inputmode="decimal" bind:value={data.total} /></label>
     <label class="field">
-      Zaokrąglenie
+      {T('Zaokrąglenie')}
       <select bind:value={data.unit}>
-        <option value="1">1 m² (0,0001 ha)</option>
+        <option value="1">{T('1 m² (0,0001 ha)')}</option>
         <option value="0.1">0,1 m²</option>
         <option value="0.01">0,01 m²</option>
       </select>
     </label>
-    <label class="field">Odchyłka dopuszczalna [m²]<input inputmode="decimal" placeholder="bez kontroli" bind:value={data.limit} /></label>
+    <label class="field">{T('Odchyłka dopuszczalna [m²]')}<input inputmode="decimal" placeholder={T('bez kontroli')} bind:value={data.limit} /></label>
   </div>
 
   <p class="hint">
-    Odchyłka między polem działki a sumą pól części jest rozrzucana proporcjonalnie do pól; po zaokrągleniu suma
-    wyrównanych pól jest równa polu działki.
+    {T('Odchyłka między polem działki a sumą pól części jest rozrzucana proporcjonalnie do pól; po zaokrągleniu suma wyrównanych pól jest równa polu działki.')}
   </p>
 
   <DataTable
@@ -152,17 +152,17 @@
   {#if outcome && 'error' in outcome}
     <p class="error" role="alert">{outcome.error}</p>
   {:else if adjusted}
-    {#if tooBig}<p class="error" role="alert">Odchyłka {fm2(deviation!)} m² przekracza dopuszczalną {fm2(limit!)} m².</p>{/if}
+    {#if tooBig}<p class="error" role="alert">{T('Odchyłka {0} m² przekracza dopuszczalną {1} m².', fm2(deviation!), fm2(limit!))}</p>{/if}
     <dl class="card result">
-      <dt>Suma pól obliczonych</dt><dd>{fm2(sum)} m²</dd>
-      <dt>Odchyłka</dt><dd>{fm2(deviation!)} m² <span class="muted">· {fmt((deviation! / total!) * 100, 2)} %</span></dd>
-      <dt>Suma pól wyrównanych</dt><dd>{f(adjusted.reduce((s, v) => s + v, 0))} m²</dd>
+      <dt>{T('Suma pól obliczonych')}</dt><dd>{fm2(sum)} m²</dd>
+      <dt>{T('Odchyłka')}</dt><dd>{fm2(deviation!)} m² <span class="muted">· {fmt((deviation! / total!) * 100, 2)} %</span></dd>
+      <dt>{T('Suma pól wyrównanych')}</dt><dd>{f(adjusted.reduce((s, v) => s + v, 0))} m²</dd>
     </dl>
   {:else}
-    <p class="hint">Podaj pole działki i pola części.</p>
+    <p class="hint">{T('Podaj pole działki i pola części.')}</p>
   {/if}
 
   <div class="actions">
-    <button class="primary" disabled={!adjusted} onclick={save}><Icon name="save" /> Zapisz w raporcie</button>
+    <button class="primary" disabled={!adjusted} onclick={save}><Icon name="save" /> {T('Zapisz w raporcie')}</button>
   </div>
 </div>

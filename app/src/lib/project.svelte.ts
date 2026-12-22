@@ -1,4 +1,5 @@
 // Stan projektu (punkty, obliczenia, raport) i interfejsu, zapisywany w pamięci przeglądarki.
+import { coreText, LOCALE, T } from './i18n'
 import { timed } from './perf'
 import { history, record, redo, setHistoryFlush, undo } from './history.svelte'
 import { SvelteSet } from 'svelte/reactivity'
@@ -147,7 +148,7 @@ function writeRaw(key: string, text: string) {
     const quota = e instanceof DOMException && (e.name === 'QuotaExceededError' || e.code === 22)
     if (quota && key === PROJECT_KEY && !quotaWarned) {
       quotaWarned = true
-      notify('Projekt jest za duży, żeby przeglądarka go zapamiętała. Zapisz go do pliku (Ctrl+S).', 'error')
+      notify(T('Projekt jest za duży, żeby przeglądarka go zapamiętała. Zapisz go do pliku (Ctrl+S).'), 'error')
     }
   }
 }
@@ -216,11 +217,11 @@ interface Parts {
   report: string
 }
 const PART_LABEL: Record<Exclude<keyof Parts, 'calcs'>, string> = {
-  crs: 'układ współrzędnych',
-  precision: 'dokładność',
-  points: 'punkty',
-  calcsKey: 'obliczenia',
-  report: 'raport',
+  crs: T('układ współrzędnych'),
+  precision: T('dokładność'),
+  points: T('punkty'),
+  calcsKey: T('obliczenia'),
+  report: T('raport'),
 }
 
 function partsOf(prev: Parts | null): Parts {
@@ -439,7 +440,7 @@ let toastSeq = 0
 
 export function notify(text: string, kind: Toast['kind'] = 'info') {
   const id = ++toastSeq
-  toasts.push({ id, text, kind })
+  toasts.push({ id, text: coreText(text), kind })
   setTimeout(
     () => {
       const i = toasts.findIndex((t) => t.id === id)
@@ -495,13 +496,13 @@ export function addNewPoints(points: Pt[]) {
   const skipped = points.length - added.length
   addPoints(added)
   if (added.length === 0) {
-    notify('Nie dodano punktów: wszystkie numery już istnieją.', 'error')
+    notify(T('Nie dodano punktów: wszystkie numery już istnieją.'), 'error')
     return
   }
   const ids = added.map((p) => p.id)
   notify(
-    `Dodano ${ids.length === 1 ? `punkt ${ids[0]}` : `${ids.length} pkt (${ids.slice(0, 5).join(', ')}${ids.length > 5 ? '…' : ''})`}` +
-      (skipped ? `; pominięto ${skipped} istniejących.` : '.'),
+    T('Dodano {0}', ids.length === 1 ? T('punkt {0}', ids[0]) : T('{0} pkt ({1}{2})', ids.length, ids.slice(0, 5).join(', '), ids.length > 5 ? '…' : '')) +
+      (skipped ? T('; pominięto {0} istniejących.', skipped) : '.'),
   )
 }
 
@@ -515,11 +516,11 @@ export function renamePoint(from: string, to: string): boolean {
   const id = to.trim()
   if (id === from) return true
   if (id === '') {
-    notify('Numer punktu nie może być pusty.', 'error')
+    notify(T('Numer punktu nie może być pusty.'), 'error')
     return false
   }
   if (findPoint(id)) {
-    notify(`Punkt ${id} już istnieje.`, 'error')
+    notify(T('Punkt {0} już istnieje.', id), 'error')
     return false
   }
   const p = findPoint(from)
@@ -643,7 +644,7 @@ function sketchDrawing(): ReportDrawing | undefined {
 export function addReport(entry: ReportEntry) {
   const drawing = entry.drawing ?? sketchDrawing()
   project.report.push(drawing ? { ...entry, drawing } : entry)
-  notify(`Zapisano w raporcie jako pozycję ${project.report.length}.`)
+  notify(T('Zapisano w raporcie jako pozycję {0}.', project.report.length))
 }
 
 // --- Pliki ---
@@ -660,10 +661,10 @@ export function downloadText(filename: string, text: string) {
 /** Dane raportu dla rdzenia (`pikieta_report::Report`). */
 export function reportData(crsLabel: string) {
   return {
-    title: 'Raport obliczeń',
-    date: new Date().toLocaleString('pl-PL'),
+    title: T('Raport obliczeń'),
+    date: new Date().toLocaleString(LOCALE),
     crs: crsLabel,
-    notes: ['Współrzędne i długości w metrach, kąty w gradach.', 'Wyniki zaokrąglone regułą „do parzystej”.'],
+    notes: [T('Współrzędne i długości w metrach, kąty w gradach.'), T('Wyniki zaokrąglone regułą „do parzystej”.')],
     entries: project.report.map(({ noDrawing, ...e }) => (noDrawing ? { ...e, drawing: undefined } : e)),
   }
 }
@@ -672,8 +673,8 @@ export function reportData(crsLabel: string) {
 export async function stepHistory(dir: 'undo' | 'redo') {
   try {
     const label = await (dir === 'undo' ? undo() : redo())
-    if (label) notify(`${dir === 'undo' ? 'Cofnięto' : 'Ponowiono'}: ${label}.`)
-    else if (!history.busy) notify(dir === 'undo' ? 'Nie ma czego cofnąć.' : 'Nie ma czego ponowić.')
+    if (label) notify(`${dir === 'undo' ? T('Cofnięto') : T('Ponowiono')}: ${label}.`)
+    else if (!history.busy) notify(dir === 'undo' ? T('Nie ma czego cofnąć.') : T('Nie ma czego ponowić.'))
   } catch (e) {
     notify(e instanceof Error ? e.message : String(e), 'error')
   }

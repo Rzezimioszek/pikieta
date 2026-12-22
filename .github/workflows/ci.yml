@@ -49,6 +49,8 @@ jobs:
         working-directory: app
       - run: npm run check
         working-directory: app
+      - run: npm run i18n
+        working-directory: app
       - name: Testy w przeglądarce
         run: |
           npx playwright install --with-deps chromium

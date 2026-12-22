@@ -1,6 +1,7 @@
 // Warstwy wektorowe z usług WFS i OGC API Features. Obiekty są pobierane tylko dla bieżącego zasięgu
 // mapy, stronami, a po przesunięciu widoku zastępowane nowymi (pamięć nie rośnie). Gdy przeglądarka
 // ma WebGL, warstwa jest rysowana przez GPU, co pozwala pokazać dziesiątki tysięcy obiektów płynnie.
+import { LOCALE, T } from './i18n'
 import Feature from 'ol/Feature'
 import MVT from 'ol/format/MVT'
 import type Map from 'ol/Map'
@@ -80,7 +81,7 @@ function fixAxes(features: Feature[], asked: Extent) {
 
 async function fetchText(url: string, signal: AbortSignal, service: string): Promise<string> {
   const res = await request(url, { kind: 'features', service, signal })
-  if (!res.ok) throw new Error(`Serwer odpowiedział błędem HTTP ${res.status}.`)
+  if (!res.ok) throw new Error(T('Serwer odpowiedział błędem HTTP {0}.', res.status))
   return res.text
 }
 
@@ -164,7 +165,7 @@ export function wfsQuery(s: WmsService, crs: string, mapCrs: string): Query {
     if (s.outputFormat) params.OUTPUTFORMAT = s.outputFormat
     const text = await fetchText(withParams(s.url, params), signal, s.label)
     if (/ExceptionReport|ServiceException/.test(text.slice(0, 600))) {
-      const msg = /<(?:ows:)?ExceptionText>([\s\S]*?)</.exec(text)?.[1] ?? 'Serwer zgłosił błąd zapytania.'
+      const msg = /<(?:ows:)?ExceptionText>([\s\S]*?)</.exec(text)?.[1] ?? T('Serwer zgłosił błąd zapytania.')
       throw new Error(msg.trim())
     }
     const opts = { dataProjection: crs, featureProjection: crs }
@@ -191,7 +192,7 @@ export function wfsQuery(s: WmsService, crs: string, mapCrs: string): Query {
         start > 0 && !sortBy && /natural order|primary key|sort/i.test((e as Error).message) && sortKey(lastFirst)
       if (!key) throw e
       sortBy = key
-      throw new RetryError(`Stronicowanie wymaga sortowania (SORTBY=${key}).`)
+      throw new RetryError(T('Stronicowanie wymaga sortowania (SORTBY={0}).', key))
     }
     if (start === 0) lastFirst = features
     // Część serwerów czyta BBOX w kolejności osi EPSG (północ, wschód): wtedy pusta odpowiedź.
@@ -321,7 +322,7 @@ class ViewLoader {
       this.abort()
       this.source.clear(true)
       this.done = null
-      this.report({ state: 'zoom', text: 'Obiekty są pobierane dopiero po przybliżeniu (ok. 1:150 000).' })
+      this.report({ state: 'zoom', text: T('Obiekty są pobierane dopiero po przybliżeniu (ok. 1:150 000).') })
       return
     }
     // Zapas 10 % wokół widoku: drobne przesunięcia nie wymagają nowego zapytania.
@@ -361,12 +362,12 @@ class ViewLoader {
       const truncated = all.length >= this.max && (page.next !== undefined || (page.matched ?? 0) > all.length)
       this.done = truncated ? null : extent
       if (truncated) {
-        const of = page.matched ? ` z ${page.matched.toLocaleString('pl-PL')}` : ''
+        const of = page.matched ? ` z ${page.matched.toLocaleString(LOCALE)}` : ''
         this.report({
           state: 'limit',
           count: all.length,
           matched: page.matched,
-          text: `Pokazano ${countText(all.length)}${of} w widoku (limit). Przybliż, żeby zobaczyć wszystkie.`,
+          text: T('Pokazano {0}{1} w widoku (limit). Przybliż, żeby zobaczyć wszystkie.', countText(all.length), of),
         })
       } else this.report({ state: 'ok', count: all.length })
     } catch (e) {
@@ -502,12 +503,12 @@ export function mvtQuery(s: WmsService, mapCrs: string): Query {
             }
           } catch (e) {
             failed++
-            lastError = `nieczytelny kafel (${e instanceof Error ? e.message : String(e)})`
+            lastError = T('nieczytelny kafel ({0})', e instanceof Error ? e.message : String(e))
           }
         }),
       )
     }
-    if (failed && !features.length) throw new Error(`Nie udało się wczytać kafli: ${lastError}.`)
+    if (failed && !features.length) throw new Error(T('Nie udało się wczytać kafli: {0}.', lastError))
     return { features }
   }
 }

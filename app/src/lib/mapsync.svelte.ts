@@ -1,4 +1,5 @@
 // Stan programu → mapa: efekty, które przenoszą warstwy, punkty, zaznaczenia i narzędzia na `MapHandle`.
+import { T } from './i18n'
 import { untrack } from 'svelte'
 import { eziudp } from './eziudp.svelte'
 import { drawn, editing, geometryChanged } from './geomedit.svelte'
@@ -64,7 +65,7 @@ export function syncMap() {
       const n = Object.values(hits.overlays).reduce((a, v) => a + v.length, 0)
       // Bez Esc: narzędzie kończy się po zaznaczeniu, a panel z tabelą wraca.
       if (env.touch || env.phone) shapeTool.kind = null
-      notify(`Zaznaczono obszarem: ${n} obiektów nakładek${hits.gml.length ? `, ${hits.gml.length} obiektów warstw` : ''}.`)
+      notify(T('Zaznaczono obszarem: {0} obiektów nakładek{1}.', n, hits.gml.length ? T(', {0} obiektów warstw', hits.gml.length) : ''))
     })
   })
 
@@ -129,7 +130,7 @@ export function syncMap() {
     const service = id === 'none' ? null : (serviceOf(id) ?? serviceOf('orto')!)
     workspace.map?.setBasemap(service).catch((e: Error) => {
       if (ui.basemap !== id || !service) return
-      notify(`Nie udało się wczytać podkładu ${service.label}. ${e.message}`, 'error')
+      notify(T('Nie udało się wczytać podkładu {0}. {1}', service.label, e.message), 'error')
       ui.basemap = 'orto'
     })
   })

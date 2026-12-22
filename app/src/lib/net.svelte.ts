@@ -4,6 +4,7 @@
 // w aplikacji desktopowej i na Androidzie wysyła je Rust (wtyczka HTTP Tauri), więc nie obowiązuje
 // CORS; w przeglądarce zwykłe `fetch`. Obrazy i kafle ładuje OpenLayers; do dziennika trafiają
 // z jego zdarzeń (`trackImages`, `trackTiles`).
+import { T } from './i18n'
 import { isTauri } from '@tauri-apps/api/core'
 import type ImageSource from 'ol/source/Image'
 import type TileSource from 'ol/source/Tile'
@@ -11,12 +12,12 @@ import type TileSource from 'ol/source/Tile'
 export type NetKind = 'capabilities' | 'map' | 'tile' | 'features' | 'info' | 'other'
 
 export const NET_KIND_LABEL: Record<NetKind, string> = {
-  capabilities: 'Opis usługi',
-  map: 'Obraz mapy',
-  tile: 'Kafle',
-  features: 'Obiekty',
-  info: 'Informacja o obiekcie',
-  other: 'Inne',
+  capabilities: T('Opis usługi'),
+  map: T('Obraz mapy'),
+  tile: T('Kafle'),
+  features: T('Obiekty'),
+  info: T('Informacja o obiekcie'),
+  other: T('Inne'),
 }
 
 export type NetState = 'pending' | 'ok' | 'error' | 'aborted'
@@ -184,7 +185,7 @@ export async function request(url: string, o: RequestOptions): Promise<NetRespon
       ms: performance.now() - t0,
       error: e instanceof Error ? e.message : String(e),
     })
-    if (aborted) throw new NetError('Zapytanie przerwane.', true)
+    if (aborted) throw new NetError(T('Zapytanie przerwane.'), true)
     throw new NetError(entry.diagnosis!)
   }
   const contentType = res.headers.get('content-type') ?? ''
@@ -198,14 +199,14 @@ export async function request(url: string, o: RequestOptions): Promise<NetRespon
       if (textual) text = new TextDecoder().decode(data)
     } catch (e) {
       update(entry, { state: 'error', status: res.status, ms: performance.now() - t0, error: String(e) })
-      throw new NetError('Połączenie przerwane w trakcie odbierania odpowiedzi.')
+      throw new NetError(T('Połączenie przerwane w trakcie odbierania odpowiedzi.'))
     }
   } else if (o.read !== false && !/^image\//.test(contentType)) {
     try {
       text = await res.text()
     } catch (e) {
       update(entry, { state: 'error', status: res.status, ms: performance.now() - t0, error: String(e) })
-      throw new NetError('Połączenie przerwane w trakcie odbierania odpowiedzi.')
+      throw new NetError(T('Połączenie przerwane w trakcie odbierania odpowiedzi.'))
     }
   }
   const bytes = Number(res.headers.get('content-length')) || data?.length || text.length || undefined
@@ -298,54 +299,54 @@ export function serviceException(text: string): { code: string; text: string } |
 }
 
 const OGC_CODES: Record<string, string> = {
-  LayerNotDefined: 'usługa nie ma warstwy o tej nazwie (parametr LAYERS albo TYPENAMES)',
-  InvalidSRS: 'usługa nie obsługuje tego układu współrzędnych',
-  InvalidCRS: 'usługa nie obsługuje tego układu współrzędnych',
-  InvalidFormat: 'usługa nie obsługuje tego formatu (parametr FORMAT albo INFO_FORMAT)',
-  StyleNotDefined: 'usługa nie ma takiego stylu (parametr STYLES)',
-  MissingParameterValue: 'w zapytaniu brakuje wymaganego parametru',
-  InvalidParameterValue: 'parametr zapytania ma niepoprawną wartość',
-  OperationNotSupported: 'usługa nie obsługuje tej operacji',
-  VersionNegotiationFailed: 'usługa nie obsługuje tej wersji protokołu',
-  LayerNotQueryable: 'warstwa nie odpowiada na pytania o obiekty (GetFeatureInfo)',
-  InvalidPoint: 'punkt zapytania leży poza obrazem',
-  TileOutOfRange: 'kafel poza zasięgiem warstwy',
-  NoApplicableCode: 'błąd po stronie serwera',
+  LayerNotDefined: T('usługa nie ma warstwy o tej nazwie (parametr LAYERS albo TYPENAMES)'),
+  InvalidSRS: T('usługa nie obsługuje tego układu współrzędnych'),
+  InvalidCRS: T('usługa nie obsługuje tego układu współrzędnych'),
+  InvalidFormat: T('usługa nie obsługuje tego formatu (parametr FORMAT albo INFO_FORMAT)'),
+  StyleNotDefined: T('usługa nie ma takiego stylu (parametr STYLES)'),
+  MissingParameterValue: T('w zapytaniu brakuje wymaganego parametru'),
+  InvalidParameterValue: T('parametr zapytania ma niepoprawną wartość'),
+  OperationNotSupported: T('usługa nie obsługuje tej operacji'),
+  VersionNegotiationFailed: T('usługa nie obsługuje tej wersji protokołu'),
+  LayerNotQueryable: T('warstwa nie odpowiada na pytania o obiekty (GetFeatureInfo)'),
+  InvalidPoint: T('punkt zapytania leży poza obrazem'),
+  TileOutOfRange: T('kafel poza zasięgiem warstwy'),
+  NoApplicableCode: T('błąd po stronie serwera'),
 }
 
 function diagnoseImage(): string {
   return nativeHttp
-    ? 'Serwer nie zwrócił obrazu. Użyj „Sprawdź odpowiedź”, żeby zobaczyć, co odesłał.'
-    : 'Serwer nie zwrócił obrazu albo zwrócił komunikat błędu zamiast obrazu. Użyj „Sprawdź odpowiedź”, żeby go zobaczyć (w przeglądarce tylko przy usługach z CORS).'
+    ? T('Serwer nie zwrócił obrazu. Użyj „Sprawdź odpowiedź”, żeby zobaczyć, co odesłał.')
+    : T('Serwer nie zwrócił obrazu albo zwrócił komunikat błędu zamiast obrazu. Użyj „Sprawdź odpowiedź”, żeby go zobaczyć (w przeglądarce tylko przy usługach z CORS).')
 }
 
 /** Wyjaśnienie błędu słowami. */
 export function diagnose(e: NetEntry): string {
-  if (e.state === 'aborted') return 'Zapytanie przerwane, zwykle przez zmianę widoku mapy. To nie jest błąd usługi.'
+  if (e.state === 'aborted') return T('Zapytanie przerwane, zwykle przez zmianę widoku mapy. To nie jest błąd usługi.')
   if (e.status === undefined && e.error !== undefined) {
     return e.native
-      ? `Brak połączenia z serwerem: zły adres, brak sieci, serwer wyłączony albo nieufny certyfikat (${e.error}).`
-      : 'Brak odpowiedzi. Serwer jest niedostępny albo nie zezwala na odczyt z przeglądarki (brak nagłówka CORS). W aplikacji na komputer CORS nie obowiązuje.'
+      ? T('Brak połączenia z serwerem: zły adres, brak sieci, serwer wyłączony albo nieufny certyfikat ({0}).', e.error)
+      : T('Brak odpowiedzi. Serwer jest niedostępny albo nie zezwala na odczyt z przeglądarki (brak nagłówka CORS). W aplikacji na komputer CORS nie obowiązuje.')
   }
   if (e.status === undefined) return diagnoseImage()
   const ex = serviceException(e.body ?? '')
   if (ex) {
     const known = OGC_CODES[ex.code]
-    const what = known ? `${known[0].toUpperCase()}${known.slice(1)}` : 'Usługa zgłosiła błąd'
+    const what = known ? `${known[0].toUpperCase()}${known.slice(1)}` : T('Usługa zgłosiła błąd')
     return `${what}${ex.code ? ` (${ex.code})` : ''}${ex.text ? `: ${ex.text}` : '.'}`
   }
   const s = e.status
-  if (s === 401) return 'Usługa wymaga zalogowania (HTTP 401).'
-  if (s === 403) return 'Serwer odmówił dostępu (HTTP 403): usługa może wymagać klucza albo blokuje takie zapytania.'
-  if (s === 404) return 'Pod tym adresem nic nie ma (HTTP 404). Sprawdź adres usługi.'
-  if (s === 400) return 'Serwer uznał zapytanie za niepoprawne (HTTP 400). Sprawdź parametry w szczegółach.'
-  if (s === 429) return 'Za dużo zapytań naraz (HTTP 429). Odczekaj chwilę.'
-  if (s >= 500) return `Błąd po stronie serwera (HTTP ${s}). Usługa może być chwilowo niedostępna.`
-  if (s >= 300 && s < 400) return `Przekierowanie (HTTP ${s}) bez dalszego adresu.`
+  if (s === 401) return T('Usługa wymaga zalogowania (HTTP 401).')
+  if (s === 403) return T('Serwer odmówił dostępu (HTTP 403): usługa może wymagać klucza albo blokuje takie zapytania.')
+  if (s === 404) return T('Pod tym adresem nic nie ma (HTTP 404). Sprawdź adres usługi.')
+  if (s === 400) return T('Serwer uznał zapytanie za niepoprawne (HTTP 400). Sprawdź parametry w szczegółach.')
+  if (s === 429) return T('Za dużo zapytań naraz (HTTP 429). Odczekaj chwilę.')
+  if (s >= 500) return T('Błąd po stronie serwera (HTTP {0}). Usługa może być chwilowo niedostępna.', s)
+  if (s >= 300 && s < 400) return T('Przekierowanie (HTTP {0}) bez dalszego adresu.', s)
   if (/text\/html/.test(e.contentType ?? '') && e.kind !== 'info') {
-    return 'Serwer zwrócił stronę HTML zamiast odpowiedzi usługi: zły adres, przekierowanie na stronę logowania albo strona błędu.'
+    return T('Serwer zwrócił stronę HTML zamiast odpowiedzi usługi: zły adres, przekierowanie na stronę logowania albo strona błędu.')
   }
-  return `Odpowiedź z błędem (HTTP ${s}).`
+  return T('Odpowiedź z błędem (HTTP {0}).', s)
 }
 
 // --- Prywatność ---

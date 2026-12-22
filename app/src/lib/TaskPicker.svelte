@@ -1,28 +1,29 @@
 <script lang="ts">
+  import { T } from './i18n'
   import Icon from './Icon.svelte'
   import { CALC_GROUPS, CALCS, type CalcType } from './calcs'
   import { recentTypes, startCalc, taskPicker } from './project.svelte'
 
   /** Słowa, pod którymi ludzie szukają zadania, a których nie ma w nazwie ani opisie. */
   const KEYWORDS: Record<CalcType, string> = {
-    azimuth: 'kierunek odległość długość odcinka',
-    polar: 'biegunowe kąt odległość stanowisko nowe punkty',
-    offset: 'miary bieżące domiary prostopadłe rzut ortogonalna',
-    fromOffset: 'miary bieżące domiary ortogonalna',
-    distInt: 'przecięcie łuków dwie odległości',
-    angleInt: 'w przód kąty',
-    combinedInt: 'kombinowane nadliczbowe wyrównanie mnk',
-    lineInt: 'przecięcie kierunków prostych',
-    resection: 'wstecz snellius pothenot stanowisko',
-    construct: 'prostopadła równoległa okrąg łuk podział odcinka punkt ukryty mimośród',
-    traverse: 'poligon poligonowy osnowa odchyłka',
-    tachy: 'pikiety pomiar sytuacyjny wysokościowy xyh stanowisko orientacja',
-    stakeout: 'tyczenie wytyczenie realizacja elementy biegunowe',
-    transform: 'helmert afiniczna hausbrandt przeliczenie układu lokalny dopasowanie',
-    area: 'powierzchnia gauss działka hektary',
-    areaAdjust: 'użytki kontury odchyłka rozrzucenie zaokrąglenie',
-    division: 'podział działki wydzielenie nowe granice',
-    profile: 'przekrój nmt wysokości spadek niweleta teren raster',
+    azimuth: T('kierunek odległość długość odcinka'),
+    polar: T('biegunowe kąt odległość stanowisko nowe punkty'),
+    offset: T('miary bieżące domiary prostopadłe rzut ortogonalna'),
+    fromOffset: T('miary bieżące domiary ortogonalna'),
+    distInt: T('przecięcie łuków dwie odległości'),
+    angleInt: T('w przód kąty'),
+    combinedInt: T('kombinowane nadliczbowe wyrównanie mnk'),
+    lineInt: T('przecięcie kierunków prostych'),
+    resection: T('wstecz snellius pothenot stanowisko'),
+    construct: T('prostopadła równoległa okrąg łuk podział odcinka punkt ukryty mimośród'),
+    traverse: T('poligon poligonowy osnowa odchyłka'),
+    tachy: T('pikiety pomiar sytuacyjny wysokościowy xyh stanowisko orientacja'),
+    stakeout: T('tyczenie wytyczenie realizacja elementy biegunowe'),
+    transform: T('helmert afiniczna hausbrandt przeliczenie układu lokalny dopasowanie'),
+    area: T('powierzchnia gauss działka hektary'),
+    areaAdjust: T('użytki kontury odchyłka rozrzucenie zaokrąglenie'),
+    division: T('podział działki wydzielenie nowe granice'),
+    profile: T('przekrój nmt wysokości spadek niweleta teren raster'),
   }
 
   /** Porównanie bez wielkości liter i polskich znaków: „wciecie” znajduje „Wcięcie”. */
@@ -106,9 +107,9 @@
   onkeydown={(e) => (e.target as HTMLElement).matches('button.item') && move(e)}
 >
   <header>
-    <h2 id="picker-title">Nowe obliczenie</h2>
+    <h2 id="picker-title">{T('Nowe obliczenie')}</h2>
     <span class="hint">Ctrl+K</span>
-    <button class="close" aria-label="Zamknij" onclick={() => (taskPicker.open = false)}><Icon name="x" /></button>
+    <button class="close" aria-label={T('Zamknij')} onclick={() => (taskPicker.open = false)}><Icon name="x" /></button>
   </header>
 
   <label class="search">
@@ -118,16 +119,16 @@
       bind:value={query}
       oninput={() => (taskPicker.group = '')}
       onkeydown={onSearchKey}
-      placeholder="Szukaj: wcięcie, Helmert, pole…"
-      aria-label="Szukaj zadania"
+      placeholder={T('Szukaj: wcięcie, Helmert, pole…')}
+      aria-label={T('Szukaj zadania')}
       aria-describedby="picker-help"
     />
   </label>
-  <p id="picker-help" class="sr-only">Enter otwiera pierwsze pasujące zadanie, strzałka w dół przechodzi do listy.</p>
+  <p id="picker-help" class="sr-only">{T('Enter otwiera pierwsze pasujące zadanie, strzałka w dół przechodzi do listy.')}</p>
 
-  <div class="chips" role="group" aria-label="Grupa zadań">
+  <div class="chips" role="group" aria-label={T('Grupa zadań')}>
     <button class="chip" aria-pressed={!taskPicker.group && !words.length} onclick={() => ((taskPicker.group = ''), (query = ''))}>
-      Wszystkie
+      {T('Wszystkie')}
     </button>
     {#each CALC_GROUPS as g (g.label)}
       <button class="chip" aria-pressed={taskPicker.group === g.label} onclick={() => ((taskPicker.group = g.label), (query = ''))}>
@@ -139,7 +140,7 @@
   <div class="list" bind:this={list}>
     {#if recent.length}
       <section>
-        <h3>Ostatnio używane</h3>
+        <h3>{T('Ostatnio używane')}</h3>
         <div class="grid">
           {#each recent as t (t)}{@render tile(t)}{/each}
         </div>
@@ -154,7 +155,7 @@
       </section>
     {/each}
     {#if !groups.length}
-      <p class="hint">Nic nie pasuje do „{query}”. Szukaj po nazwie albo słowie z opisu, np. „wcięcie”, „Helmert”, „pole”.</p>
+      <p class="hint">{T('Nic nie pasuje do „{0}”. Szukaj po nazwie albo słowie z opisu, np. „wcięcie”, „Helmert”, „pole”.', query)}</p>
     {/if}
   </div>
 </dialog>

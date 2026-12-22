@@ -2,6 +2,7 @@
   // Okno dodawania warstw: katalog usług (GUGiK i inne instytucje oraz usługi dodane wcześniej)
   // albo nowa usługa po adresie: WMS, WMTS, WFS, OGC API Features, kafle XYZ, kanał ATOM, katalog CSW;
   // w trybie Auto wszystkie rodzaje są sprawdzane naraz (jak w Power OGC).
+  import { LOCALE, T } from './i18n'
   import { rovingKeys } from './a11y'
   import Icon from './Icon.svelte'
   import {
@@ -47,15 +48,15 @@
   const toggle = (id: string) => (isOverlay(id) ? removeOverlay(id) : addOverlay(id))
 
   function forget(s: WmsService) {
-    if (confirm(`Usunąć usługę „${s.label}” z listy dodanych na tym urządzeniu?`)) removeService(s.id)
+    if (confirm(T('Usunąć usługę „{0}” z listy dodanych na tym urządzeniu?', s.label))) removeService(s.id)
   }
 
   // --- Usługa z adresu ---
   type Mode = 'auto' | AutoKind
   const KINDS: Mode[] = ['auto', 'wms', 'wmts', 'wfs', 'wcs', 'oapif', 'oapim', 'xyz', 'mvt', 'atom', 'csw']
-  const MODE_LABEL = (k: Mode) => (k === 'auto' ? 'Auto (rozpoznaj)' : AUTO_LABEL[k])
+  const MODE_LABEL = (k: Mode) => (k === 'auto' ? T('Auto (rozpoznaj)') : AUTO_LABEL[k])
   const EXAMPLES: Record<Mode, string> = {
-    auto: 'https://… (dowolna usługa: WMS, WMTS, WFS, WCS, OGC API, ATOM, CSW)',
+    auto: T('https://… (dowolna usługa: WMS, WMTS, WFS, WCS, OGC API, ATOM, CSW)'),
     wcs: 'https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMT/GRID1/WCS/DigitalTerrainModelFormatTIFF',
     wms: 'https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WMS/AdministrativeBoundaries',
     wmts: 'https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMTS/StandardResolution',
@@ -124,7 +125,7 @@
         found = r.found
         failed = r.failed
         if (!r.found.length) {
-          error = 'Pod tym adresem nie odpowiada żadna usługa (WMS, WMTS, WFS, WCS, OGC API, ATOM, CSW). Szczegóły każdej próby w debugerze usług.'
+          error = T('Pod tym adresem nie odpowiada żadna usługa (WMS, WMTS, WFS, WCS, OGC API, ATOM, CSW). Szczegóły każdej próby w debugerze usług.')
           manualMode = true
         } else show(r.found[0])
       } else if (kind === 'atom') show({ kind, feed: await fetchAtom(url.trim()) })
@@ -132,7 +133,7 @@
       else if (kind === 'wcs') show({ kind, service: await probeWcs(url) })
       else show({ kind, probe: await probe(kind, url) })
     } catch (e) {
-      error = e instanceof ProbeError ? e.message : `Nie udało się odczytać opisu usługi: ${(e as Error).message}`
+      error = e instanceof ProbeError ? e.message : T('Nie udało się odczytać opisu usługi: {0}', (e as Error).message)
       if (kind === 'wms') manualMode = true
     } finally {
       busy = false
@@ -163,9 +164,9 @@
   }
   const statText = (s: OfferStats | 'loading' | undefined) =>
     s === 'loading'
-      ? 'liczę…'
+      ? T('liczę…')
       : s
-        ? [s.count !== undefined ? `${s.count.toLocaleString('pl-PL')} obiektów` : '', s.fields !== undefined ? `${s.fields} pól` : ''].filter(Boolean).join(' · ')
+        ? [s.count !== undefined ? T('{0} obiektów', s.count.toLocaleString(LOCALE)) : '', s.fields !== undefined ? T('{0} pól', s.fields) : ''].filter(Boolean).join(' · ')
         : ''
 
   function show(f: AutoFound) {
@@ -188,19 +189,19 @@
       loadStats(r)
       if (r.kind === 'xyz' && !r.cors) {
         error =
-          'Serwer kafli nie zezwala na odczyt z przeglądarki (brak CORS). Kafle XYZ są w układzie Web Mercator i bez tego nie da się ich przeliczyć do układu mapy.'
+          T('Serwer kafli nie zezwala na odczyt z przeglądarki (brak CORS). Kafle XYZ są w układzie Web Mercator i bez tego nie da się ich przeliczyć do układu mapy.')
       }
     }
   }
 
   const foundText = (f: AutoFound) =>
     f.kind === 'atom'
-      ? `${f.feed.entries.length} wpisów`
+      ? T('{0} wpisów', f.feed.entries.length)
       : f.kind === 'csw'
-        ? 'wyszukiwanie'
+        ? T('wyszukiwanie')
         : f.kind === 'wcs'
-          ? `${f.service.coverages.length} pokryć`
-        : `${f.probe.offers.length} warstw`
+          ? T('{0} pokryć', f.service.coverages.length)
+        : T('{0} warstw', f.probe.offers.length)
 
   /** Odnośnik z katalogu CSW: ten sam formularz z nowym adresem. */
   function openFromCatalog(u: string, k: Mode) {
@@ -220,8 +221,8 @@
     const s = draft([o])
     const crs = requestCrs(s, project.crs)
     if (!crs) return { text: whyUnavailable(s), ok: false }
-    if (crs === project.crs) return { text: 'w układzie mapy', ok: true }
-    return { text: `przeliczana z układu ${crsName(crs)}`, ok: true }
+    if (crs === project.crs) return { text: T('w układzie mapy'), ok: true }
+    return { text: T('przeliczana z układu {0}', crsName(crs)), ok: true }
   }
 
   /** Definicja usługi dla wybranych warstw (WMS: jedna warstwa z kilku nazw). */
@@ -238,7 +239,7 @@
     return {
       id: 'szkic',
       kind: r.kind,
-      group: 'Dodane usługi',
+      group: T('Dodane usługi'),
       label: name.trim() || (list.length === 1 ? list[0].title : r.title),
       url: r.url,
       layers: list.map((o) => o.name).join(','),
@@ -278,13 +279,13 @@
     try {
       base = new URL(url.trim()).toString()
     } catch {
-      error = 'To nie jest poprawny adres (np. https://…).'
+      error = T('To nie jest poprawny adres (np. https://…).')
       return
     }
     addService(
       {
         kind: 'wms',
-        group: 'Dodane usługi',
+        group: T('Dodane usługi'),
         label: name.trim() || names.join(', '),
         url: base.replace(/\?.*$/, ''),
         layers: names.join(','),
@@ -309,15 +310,15 @@
 <dialog bind:this={dialog} class="cat surface" aria-labelledby="cat-title" onclose={() => catalog.tab && close()}>
   {#if catalog.tab}
     <header>
-      <h2 id="cat-title">Dodaj warstwę</h2>
-      <button class="ib" aria-label="Zamknij" title="Zamknij" onclick={close}><Icon name="x" size={16} /></button>
+      <h2 id="cat-title">{T('Dodaj warstwę')}</h2>
+      <button class="ib" aria-label={T('Zamknij')} title={T('Zamknij')} onclick={close}><Icon name="x" size={16} /></button>
     </header>
-    <div class="tabs" role="tablist" aria-label="Źródło warstwy" use:rovingKeys>
+    <div class="tabs" role="tablist" aria-label={T('Źródło warstwy')} use:rovingKeys>
       <button role="tab" aria-selected={catalog.tab === 'catalog'} tabindex={catalog.tab === 'catalog' ? 0 : -1} onclick={() => (catalog.tab = 'catalog')}>
-        Katalog usług
+        {T('Katalog usług')}
       </button>
       <button role="tab" aria-selected={catalog.tab === 'url'} tabindex={catalog.tab === 'url' ? 0 : -1} onclick={() => (catalog.tab = 'url')}>
-        Usługa z adresu
+        {T('Usługa z adresu')}
       </button>
     </div>
 
@@ -325,10 +326,10 @@
       {#if catalog.tab === 'catalog'}
         <label class="search">
           <Icon name="search" size={16} />
-          <input placeholder="Szukaj, np. działki, osnowa, plany" aria-label="Szukaj w katalogu" bind:value={query} />
+          <input placeholder={T('Szukaj, np. działki, osnowa, plany')} aria-label={T('Szukaj w katalogu')} bind:value={query} />
         </label>
         {#if mine.length}
-          <p class="group">Dodane przez Ciebie</p>
+          <p class="group">{T('Dodane przez Ciebie')}</p>
           {#each mine as s (s.id)}
             {@const why = whyUnavailable(s)}
             <div class="item" class:off={!!why}>
@@ -339,7 +340,7 @@
                   {#if why}<small class="why">{why}</small>{/if}
                 </span>
               </label>
-              <button class="ib" title="Usuń z listy" aria-label={`Usuń z listy: ${s.label}`} onclick={() => forget(s)}>
+              <button class="ib" title={T('Usuń z listy')} aria-label={T('Usuń z listy: {0}', s.label)} onclick={() => forget(s)}>
                 <Icon name="trash" size={15} />
               </button>
             </div>
@@ -360,8 +361,8 @@
             </div>
           {/each}
         {/each}
-        {#if !groups.length && !mine.length}<p class="hint">Nic nie pasuje do „{query}”.</p>{/if}
-        <p class="hint">Część usług pokazuje treść dopiero po przybliżeniu mapy.</p>
+        {#if !groups.length && !mine.length}<p class="hint">{T('Nic nie pasuje do „{0}”.', query)}</p>{/if}
+        <p class="hint">{T('Część usług pokazuje treść dopiero po przybliżeniu mapy.')}</p>
       {:else}
         <form
           class="probe"
@@ -371,11 +372,11 @@
           }}
         >
           <label class="field">
-            <span>Adres usługi</span>
+            <span>{T('Adres usługi')}</span>
             <input type="url" bind:value={url} placeholder={EXAMPLES[kind]} required oninput={reset} />
           </label>
           <label class="field">
-            <span>Rodzaj</span>
+            <span>{T('Rodzaj')}</span>
             <select
               bind:value={kind}
               onchange={() => {
@@ -386,18 +387,16 @@
               {#each KINDS as k (k)}<option value={k}>{MODE_LABEL(k)}</option>{/each}
             </select>
           </label>
-          <button class="primary" type="submit" disabled={busy || !url.trim()}>{busy ? 'Sprawdzanie…' : 'Sprawdź usługę'}</button>
+          <button class="primary" type="submit" disabled={busy || !url.trim()}>{busy ? T('Sprawdzanie…') : T('Sprawdź usługę')}</button>
         </form>
         <p class="hint">
-          Wklej adres usługi bez parametrów albo z nimi (np. skopiowany z Geoportalu). Rodzaj rozpoznaję z adresu; zmień
-          go, jeśli się pomylę. Tryb Auto sprawdza naraz wszystkie rodzaje usług. Dla kafli XYZ adres zawiera {'{z}'}, {'{x}'}
-          i {'{y}'}.
+          {T('Wklej adres usługi bez parametrów albo z nimi (np. skopiowany z Geoportalu). Rodzaj rozpoznaję z adresu; zmień go, jeśli się pomylę. Tryb Auto sprawdza naraz wszystkie rodzaje usług. Dla kafli XYZ adres zawiera {0}, {1} i {2}.', '{z}', '{x}', '{y}')}
         </p>
 
         {#if error}<p class="error" role="alert">{error}</p>{/if}
 
         {#if found.length > 1 || (found.length && failed.length && kind === 'auto')}
-          <div class="pills" role="group" aria-label="Znalezione źródła">
+          <div class="pills" role="group" aria-label={T('Znalezione źródła')}>
             {#each found as f (f.kind)}
               <button class="pill" class:on={shown === f.kind} aria-pressed={shown === f.kind} onclick={() => show(f)}>
                 {AUTO_LABEL[f.kind]} <small>{foundText(f)}</small>
@@ -405,7 +404,7 @@
             {/each}
             {#if failed.length}
               <button class="pill off" title={failed.map((x) => `${AUTO_LABEL[x.kind]}: ${x.error}`).join('\n')} onclick={showNetLog}>
-                Bez odpowiedzi: {failed.map((x) => AUTO_LABEL[x.kind]).join(', ')}
+                {T('Bez odpowiedzi: {0}', failed.map((x) => AUTO_LABEL[x.kind]).join(', '))}
               </button>
             {/if}
           </div>
@@ -417,17 +416,16 @@
 
         {#if manualMode}
           <fieldset>
-            <legend>Warstwy wpisane ręcznie</legend>
+            <legend>{T('Warstwy wpisane ręcznie')}</legend>
             <p class="hint">
-              Bez opisu usługi nie wiem, w jakich układach działa. Obraz zostanie pobrany w układzie mapy; jeśli usługa go nie
-              obsługuje, warstwa pokaże błąd.
+              {T('Bez opisu usługi nie wiem, w jakich układach działa. Obraz zostanie pobrany w układzie mapy; jeśli usługa go nie obsługuje, warstwa pokaże błąd.')}
             </p>
             <label class="field">
-              <span>Nazwy warstw WMS (po przecinku)</span>
-              <input bind:value={manual} placeholder="np. dzialki,budynki" />
+              <span>{T('Nazwy warstw WMS (po przecinku)')}</span>
+              <input bind:value={manual} placeholder={T('np. dzialki,budynki')} />
             </label>
-            <label class="field"><span>Nazwa na liście</span><input bind:value={name} /></label>
-            <div class="actions"><button class="primary" disabled={!manual.trim()} onclick={addManual}>Dodaj jako nakładkę</button></div>
+            <label class="field"><span>{T('Nazwa na liście')}</span><input bind:value={name} /></label>
+            <div class="actions"><button class="primary" disabled={!manual.trim()} onclick={addManual}>{T('Dodaj jako nakładkę')}</button></div>
           </fieldset>
         {/if}
 
@@ -436,50 +434,50 @@
             <h3 id="found-title">{result.title} <small>{KIND_LABEL[result.kind]}</small></h3>
             {#if result.offers.length}
               {#if result.offers.length > 8}
-                <input class="filter" placeholder="Filtruj warstwy" aria-label="Filtruj warstwy" bind:value={filter} />
+                <input class="filter" placeholder={T('Filtruj warstwy')} aria-label={T('Filtruj warstwy')} bind:value={filter} />
               {/if}
-              <div class="offers" role="group" aria-label="Warstwy usługi">
+              <div class="offers" role="group" aria-label={T('Warstwy usługi')}>
                 {#each offers as o (o.name)}
                   {@const fit = fitText(o)}
                   <label class="offer" class:off={!fit.ok}>
                     <input type="checkbox" value={o.name} bind:group={picked} disabled={!fit.ok} />
                     <span>
                       <span class="t">{o.title}</span>
-                      <small>{o.name !== o.title ? `${o.name} · ` : ''}<span class:why={!fit.ok}>{fit.text}</span>{statText(stats[o.name]) ? ` · ${statText(stats[o.name])}` : ''}{o.crs.length ? ` · układy: ${o.crs.map((c) => c.replace('EPSG:', '')).join(', ')}` : ''}</small>
+                      <small>{o.name !== o.title ? `${o.name} · ` : ''}<span class:why={!fit.ok}>{fit.text}</span>{statText(stats[o.name]) ? ` · ${statText(stats[o.name])}` : ''}{o.crs.length ? ' ' + T('· układy: {0}', o.crs.map((c) => c.replace('EPSG:', '')).join(', ')) : ''}</small>
                     </span>
                   </label>
                 {/each}
               </div>
               <p class="hint">
                 {result.kind === 'wms'
-                  ? 'Zaznaczone warstwy WMS trafią na mapę jako jedna nakładka.'
+                  ? T('Zaznaczone warstwy WMS trafią na mapę jako jedna nakładka.')
                   : result.kind === 'mvt'
-                    ? 'Zaznaczone warstwy kafli trafią na mapę jako jedna nakładka; bez zaznaczenia wszystkie.'
-                    : 'Każda zaznaczona warstwa będzie osobną nakładką.'}
+                    ? T('Zaznaczone warstwy kafli trafią na mapę jako jedna nakładka; bez zaznaczenia wszystkie.')
+                    : T('Każda zaznaczona warstwa będzie osobną nakładką.')}
               </p>
             {/if}
             <div class="opts">
-              <label class="field"><span>Nazwa na liście</span><input bind:value={name} placeholder={chosen.length === 1 ? chosen[0].title : result.title} /></label>
+              <label class="field"><span>{T('Nazwa na liście')}</span><input bind:value={name} placeholder={chosen.length === 1 ? chosen[0].title : result.title} /></label>
               {#if !raster}
-                <label class="field color"><span>Kolor obiektów</span><input type="color" bind:value={color} /></label>
+                <label class="field color"><span>{T('Kolor obiektów')}</span><input type="color" bind:value={color} /></label>
               {/if}
             </div>
             {#if result.kind === 'mvt'}
               <p class="hint">
-                Kafle wektorowe są przeliczane do układu mapy i rysowane jednym kolorem (bez stylu serwera i opisów).
+                {T('Kafle wektorowe są przeliczane do układu mapy i rysowane jednym kolorem (bez stylu serwera i opisów).')}
               </p>
             {:else if !raster}
-              <p class="hint">Obiekty są pobierane dla widocznego obszaru, dopiero po przybliżeniu mapy (ok. 1:150 000), do 2000 naraz.</p>
+              <p class="hint">{T('Obiekty są pobierane dla widocznego obszaru, dopiero po przybliżeniu mapy (ok. 1:150 000), do 2000 naraz.')}</p>
             {/if}
             <div class="actions">
-              {#if raster}<button disabled={!canAdd} onclick={() => add('basemap')}>Ustaw jako podkład</button>{/if}
+              {#if raster}<button disabled={!canAdd} onclick={() => add('basemap')}>{T('Ustaw jako podkład')}</button>{/if}
               <button class="primary" disabled={!canAdd} onclick={() => add('overlay')}>
-                Dodaj jako nakładkę{chosen.length > 1 && result.kind !== 'wms' && result.kind !== 'mvt' ? ` (${chosen.length})` : ''}
+                {T('Dodaj jako nakładkę{0}', chosen.length > 1 && result.kind !== 'wms' && result.kind !== 'mvt' ? ` (${chosen.length})` : '')}
               </button>
             </div>
           </section>
         {/if}
-        <p class="hint">Dodane usługi są zapisywane na tym urządzeniu i widoczne w katalogu w grupie „Dodane przez Ciebie”.</p>
+        <p class="hint">{T('Dodane usługi są zapisywane na tym urządzeniu i widoczne w katalogu w grupie „Dodane przez Ciebie”.')}</p>
       {/if}
     </div>
   {/if}

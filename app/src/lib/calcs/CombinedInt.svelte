@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { T } from '../i18n'
   import DataTable from '../DataTable.svelte'
   import Icon from '../Icon.svelte'
   import type { CombinedIntData } from '../calcs'
@@ -33,20 +34,20 @@
     data.rows.map((src) => {
       if (isBlank(src)) return { src, obs: [] as { kind: 'angle' | 'dist'; o: IntObs }[], status: '' }
       const at = findPoint(src.at)
-      if (!at) return { src, obs: [], status: src.at.trim() ? 'brak stanowiska' : 'niepełny', tone: 'error' as const }
+      if (!at) return { src, obs: [], status: src.at.trim() ? T('brak stanowiska') : T('niepełny'), tone: 'error' as const }
       const obs: { kind: 'angle' | 'dist'; o: IntObs }[] = []
       if (src.angle.trim()) {
         const ref = findPoint(src.ref)
         const a = num(src.angle)
-        if (!ref || a === null) return { src, obs: [], status: !ref ? 'kąt bez nawiązania' : 'błędny kąt', tone: 'error' as const }
+        if (!ref || a === null) return { src, obs: [], status: !ref ? T('kąt bez nawiązania') : T('błędny kąt'), tone: 'error' as const }
         obs.push({ kind: 'angle', o: { kind: 'angle', at, ref, angle: a } })
       }
       if (src.dist.trim()) {
         const d = num(src.dist)
-        if (d === null || d <= 0) return { src, obs: [], status: 'błędna długość', tone: 'error' as const }
+        if (d === null || d <= 0) return { src, obs: [], status: T('błędna długość'), tone: 'error' as const }
         obs.push({ kind: 'dist', o: { kind: 'dist', from: at, d } })
       }
-      return { src, obs, status: obs.length ? '' : 'brak kąta i długości', tone: obs.length ? undefined : ('muted' as const) }
+      return { src, obs, status: obs.length ? '' : T('brak kąta i długości'), tone: obs.length ? undefined : ('muted' as const) }
     }),
   )
   const allObs = $derived(parsed.flatMap((p) => p.obs.map((x) => x.o)))
@@ -96,13 +97,13 @@
   }
   const opt = (v: number | undefined, d: number) => (v === undefined ? '' : fmt(v, d))
   const columns: Column<Item>[] = [
-    { key: 'at', label: 'Stanowisko', width: 100, edit: 'point', value: (i) => i.src.at, set: edit('at') },
-    { key: 'ref', label: 'Nawiązanie', width: 100, edit: 'point', value: (i) => i.src.ref, set: edit('ref') },
-    { key: 'angle', label: 'Kąt [g]', width: 100, align: 'right', edit: 'number', value: (i) => i.src.angle, set: edit('angle') },
-    { key: 'dist', label: 'Długość [m]', width: 100, align: 'right', edit: 'number', value: (i) => i.src.dist, set: edit('dist') },
-    { key: 'va', label: 'v kąta [cc]', width: 92, align: 'right', value: (i) => opt(i.vAngle, 1) },
-    { key: 'vd', label: 'v dług. [mm]', width: 96, align: 'right', value: (i) => opt(i.vDist, 1) },
-    { key: 'status', label: 'Stan', width: 120, value: (i) => i.status, tone: (i) => i.tone },
+    { key: 'at', label: T('Stanowisko'), width: 100, edit: 'point', value: (i) => i.src.at, set: edit('at') },
+    { key: 'ref', label: T('Nawiązanie'), width: 100, edit: 'point', value: (i) => i.src.ref, set: edit('ref') },
+    { key: 'angle', label: T('Kąt [g]'), width: 100, align: 'right', edit: 'number', value: (i) => i.src.angle, set: edit('angle') },
+    { key: 'dist', label: T('Długość [m]'), width: 100, align: 'right', edit: 'number', value: (i) => i.src.dist, set: edit('dist') },
+    { key: 'va', label: T('v kąta [cc]'), width: 92, align: 'right', value: (i) => opt(i.vAngle, 1) },
+    { key: 'vd', label: T('v dług. [mm]'), width: 96, align: 'right', value: (i) => opt(i.vDist, 1) },
+    { key: 'status', label: T('Stan'), width: 120, value: (i) => i.status, tone: (i) => i.tone },
   ]
 
   function add() {
@@ -126,16 +127,16 @@
     }
     addReport({
       title: `${title} (${crsLabel})`,
-      params: [['Błędy średnie pomiaru (wagi)', `kąt ${fmt(sigmaCc, 1)} cc, długość ${fmt(sigmaMm, 1)} mm`]],
-      table: reportTable(['Stanowisko', 'Nawiązanie', 'Obserwacja', 'Poprawka'], rows, 2),
+      params: [[T('Błędy średnie pomiaru (wagi)'), T('kąt {0} cc, długość {1} mm', fmt(sigmaCc, 1), fmt(sigmaMm, 1))]],
+      table: reportTable([T('Stanowisko'), T('Nawiązanie'), T('Obserwacja'), T('Poprawka')], rows, 2),
       results: [
-        [`Punkt ${id}`, coords(r.p)],
-        ...(r.m0 !== null ? [['Błąd średni jednostkowy m₀', fmt(r.m0, 2)] as [string, string]] : []),
-        ['Błędy średnie mx, my', `${fl(r.mx)} m, ${fl(r.my)} m${r.m0 === null ? ' (a priori)' : ''}`],
+        [T('Punkt {0}', id), coords(r.p)],
+        ...(r.m0 !== null ? [[T('Błąd średni jednostkowy m₀'), fmt(r.m0, 2)] as [string, string]] : []),
+        [T('Błędy średnie mx, my'), `${fl(r.mx)} m, ${fl(r.my)} m${r.m0 === null ? ' ' + T('(a priori)') : ''}`],
       ],
       notes:
         r.solutions.length > 1
-          ? [`Bez obserwacji nadliczbowych: wybrano rozwiązanie ${data.pick + 1} z ${r.solutions.length}.`]
+          ? [T('Bez obserwacji nadliczbowych: wybrano rozwiązanie {0} z {1}.', data.pick + 1, r.solutions.length)]
           : [],
     })
   }
@@ -143,12 +144,12 @@
 
 <div class="calc">
   <div class="fields">
-    <label class="field">Numer nowego punktu<input placeholder={nextId()} bind:value={data.id} /></label>
-    <label class="field">Błąd kąta [cc]<input inputmode="decimal" bind:value={data.sigmaAngle} /></label>
-    <label class="field">Błąd długości [mm]<input inputmode="decimal" bind:value={data.sigmaDist} /></label>
+    <label class="field">{T('Numer nowego punktu')}<input placeholder={nextId()} bind:value={data.id} /></label>
+    <label class="field">{T('Błąd kąta [cc]')}<input inputmode="decimal" bind:value={data.sigmaAngle} /></label>
+    <label class="field">{T('Błąd długości [mm]')}<input inputmode="decimal" bind:value={data.sigmaDist} /></label>
     {#if res && res.solutions.length > 1}
       <label class="field">
-        Rozwiązanie
+        {T('Rozwiązanie')}
         <select bind:value={data.pick}>
           {#each res.solutions as s, i (i)}<option value={i}>{i + 1}: X {fc(s.x)} Y {fc(s.y)}</option>{/each}
         </select>
@@ -157,8 +158,7 @@
   </div>
 
   <p class="hint">
-    Każdy wiersz to obserwacje z jednego punktu znanego: kąt od nawiązania do nowego punktu (zgodnie z ruchem wskazówek
-    zegara) i/lub długość do nowego punktu. Kąt i długość w jednym wierszu to pomiar biegunowy.
+    {T('Każdy wiersz to obserwacje z jednego punktu znanego: kąt od nawiązania do nowego punktu (zgodnie z ruchem wskazówek zegara) i/lub długość do nowego punktu. Kąt i długość w jednym wierszu to pomiar biegunowy.')}
   </p>
 
   <DataTable
@@ -184,20 +184,20 @@
       <dt>X</dt><dd>{fc(res.p.x)}</dd>
       <dt>Y</dt><dd>{fc(res.p.y)}</dd>
       {#if res.m0 !== null}
-        <dt>Błąd średni jednostkowy m₀</dt><dd>{fmt(res.m0, 2)}</dd>
-        <dt>Błędy średnie mx, my</dt><dd>{fl(res.mx)} / {fl(res.my)} m</dd>
+        <dt>{T('Błąd średni jednostkowy m₀')}</dt><dd>{fmt(res.m0, 2)}</dd>
+        <dt>{T('Błędy średnie mx, my')}</dt><dd>{fl(res.mx)} / {fl(res.my)} m</dd>
       {:else}
-        <dt>Błędy średnie mx, my (a priori)</dt><dd>{fl(res.mx)} / {fl(res.my)} m</dd>
-        <dt>Kontrola</dt><dd class="muted">brak obserwacji nadliczbowych</dd>
+        <dt>{T('Błędy średnie mx, my (a priori)')}</dt><dd>{fl(res.mx)} / {fl(res.my)} m</dd>
+        <dt>{T('Kontrola')}</dt><dd class="muted">{T('brak obserwacji nadliczbowych')}</dd>
       {/if}
-      <dt>Stan punktu {id}</dt><dd class="muted">{state?.status}</dd>
+      <dt>{T('Stan punktu {0}', id)}</dt><dd class="muted">{state?.status}</dd>
     </dl>
   {:else}
-    <p class="hint">Podaj co najmniej dwie obserwacje (kąty lub długości).</p>
+    <p class="hint">{T('Podaj co najmniej dwie obserwacje (kąty lub długości).')}</p>
   {/if}
 
   <div class="actions">
-    <button disabled={!res || state?.tone !== 'ok'} onclick={add}><Icon name="pointAdd" /> Dodaj do projektu</button>
-    <button class="primary" disabled={!res} onclick={save}><Icon name="save" /> Zapisz w raporcie</button>
+    <button disabled={!res || state?.tone !== 'ok'} onclick={add}><Icon name="pointAdd" /> {T('Dodaj do projektu')}</button>
+    <button class="primary" disabled={!res} onclick={save}><Icon name="save" /> {T('Zapisz w raporcie')}</button>
   </div>
 </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { LOCALE, T } from './i18n'
   import type { Component } from 'svelte'
   import { untrack } from 'svelte'
   import Icon from './Icon.svelte'
@@ -118,20 +119,20 @@
     {session
       ? calcTitle(session)
       : ui.active?.kind === 'report'
-        ? 'Raport obliczeń'
+        ? T('Raport obliczeń')
         : ui.active?.kind === 'net'
-          ? 'Debuger usług'
+          ? T('Debuger usług')
           : ui.active?.kind === 'download'
-            ? 'Pobierz dane GUGiK'
+            ? T('Pobierz dane GUGiK')
             : ui.active?.kind === 'eziudp'
-              ? 'Usługi powiatów i gmin (EZiUDP)'
+              ? T('Usługi powiatów i gmin (EZiUDP)')
           : gmlLayer
             ? gmlLayer.name
-            : 'Nowe obliczenie'}
+            : T('Nowe obliczenie')}
   </h2>
   <header>
     {#if env.phone && ui.active}
-      <button class="close back" aria-label="Wróć do listy" onclick={back}><Icon name="chevronLeft" /></button>
+      <button class="close back" aria-label={T('Wróć do listy')} onclick={back}><Icon name="chevronLeft" /></button>
     {/if}
     {#if session}
       <span class="ic"><Icon name={CALCS[session.type].icon} size={20} /></span>
@@ -139,7 +140,7 @@
         {#if renaming}
           <input
             class="rename"
-            aria-label="Nazwa obliczenia"
+            aria-label={T('Nazwa obliczenia')}
             bind:value={nameDraft}
             use:focusOnMount
             onblur={finishRename}
@@ -151,7 +152,7 @@
         {:else}
           <button
             class="title"
-            title="Kliknij, aby zmienić nazwę"
+            title={T('Kliknij, aby zmienić nazwę')}
             onclick={() => {
               nameDraft = calcTitle(session)
               renaming = true
@@ -163,57 +164,57 @@
     {:else if ui.active?.kind === 'report'}
       <span class="ic"><Icon name="report" size={20} /></span>
       <div class="titles">
-        <strong class="title">Raport obliczeń</strong>
-        <span class="sub">Pozycje: {project.report.length} · {crsLabel}</span>
+        <strong class="title">{T('Raport obliczeń')}</strong>
+        <span class="sub">{T('Pozycje: {0} · {1}', project.report.length, crsLabel)}</span>
       </div>
     {:else if ui.active?.kind === 'net'}
       <span class="ic"><Icon name="pulse" size={20} /></span>
       <div class="titles">
-        <strong class="title">Debuger usług</strong>
-        <span class="sub">Zapytania do usług sieciowych{netLog.errors ? ` · błędy: ${netLog.errors}` : ''}</span>
+        <strong class="title">{T('Debuger usług')}</strong>
+        <span class="sub">{T('Zapytania do usług sieciowych{0}', netLog.errors ? ' ' + T('· błędy: {0}', netLog.errors) : '')}</span>
       </div>
     {:else if ui.active?.kind === 'download'}
       <span class="ic"><Icon name="download" size={20} /></span>
       <div class="titles">
-        <strong class="title">Pobierz dane GUGiK</strong>
-        <span class="sub">Usługi zbiorcze WFS: EGiB, RCN, PRG</span>
+        <strong class="title">{T('Pobierz dane GUGiK')}</strong>
+        <span class="sub">{T('Usługi zbiorcze WFS: EGiB, RCN, PRG')}</span>
       </div>
     {:else if ui.active?.kind === 'eziudp'}
       <span class="ic"><Icon name="search" size={20} /></span>
       <div class="titles">
-        <strong class="title">Usługi powiatów i gmin</strong>
-        <span class="sub">Ewidencja zbiorów i usług danych przestrzennych (EZiUDP)</span>
+        <strong class="title">{T('Usługi powiatów i gmin')}</strong>
+        <span class="sub">{T('Ewidencja zbiorów i usług danych przestrzennych (EZiUDP)')}</span>
       </div>
     {:else if gmlLayer}
       <span class="ic"><Icon name="layers" size={20} /></span>
       <div class="titles">
         <strong class="title" title={gmlLayer.name}>{gmlLayer.name}</strong>
         <span class="sub">
-          {gmlLayer.isGml ? 'Warstwa GML' : 'Warstwa'} · {gmlLayer.status === 'loading' ? 'wczytywanie…' : `${gmlLayer.count.toLocaleString('pl-PL')} obiektów`}{gmlLayer.dirty ? ' · zmieniona' : ''}
+          {gmlLayer.isGml ? T('Warstwa GML') : T('Warstwa')} · {gmlLayer.status === 'loading' ? T('wczytywanie…') : T('{0} obiektów', gmlLayer.count.toLocaleString(LOCALE))}{gmlLayer.dirty ? ' ' + T('· zmieniona') : ''}
         </span>
       </div>
     {:else}
       <span class="ic"><Icon name="panel" size={20} /></span>
       <div class="titles">
-        <strong class="title">Nowe obliczenie</strong>
-        <span class="sub">Nie ma otwartego obliczenia</span>
+        <strong class="title">{T('Nowe obliczenie')}</strong>
+        <span class="sub">{T('Nie ma otwartego obliczenia')}</span>
       </div>
     {/if}
     <div class="right">
       {#if !env.phone}<ViewSwitch />{/if}
       {#if session}
-        <button class="close" title="Zamknij (zostaje w historii)" onclick={() => closeCalc(session.id)}>
+        <button class="close" title={T('Zamknij (zostaje w historii)')} onclick={() => closeCalc(session.id)}>
           <Icon name="x" />
         </button>
       {:else if ui.active?.kind === 'report' || ui.active?.kind === 'net' || ui.active?.kind === 'download' || ui.active?.kind === 'eziudp' || gmlLayer}
-        <button class="close" title="Zamknij" onclick={() => (ui.active = null)}><Icon name="x" /></button>
+        <button class="close" title={T('Zamknij')} onclick={() => (ui.active = null)}><Icon name="x" /></button>
       {/if}
     </div>
   </header>
 
   <div class="body">
     {#if !ready}
-      <p class="hint">Ładowanie rdzenia obliczeniowego…</p>
+      <p class="hint">{T('Ładowanie rdzenia obliczeniowego…')}</p>
     {:else if session && View}
       {#key session.id}
         <View data={session.data} {epsg} title={calcTitle(session)} {crsLabel} {onsketch} />

@@ -1,5 +1,6 @@
 <script lang="ts">
   // Katalog CSW: wyszukiwanie rekordów metadanych; odnośniki do usług otwierają się w tym samym oknie.
+  import { LOCALE, T } from './i18n'
   import { onMount } from 'svelte'
   import type { AutoKind } from './ogc'
   import { openExternal } from './portals.svelte'
@@ -60,7 +61,7 @@
 </script>
 
 <section class="csw" aria-labelledby="csw-title">
-  <h3 id="csw-title">{title} <small>katalog CSW</small></h3>
+  <h3 id="csw-title">{title} <small>{T('katalog CSW')}</small></h3>
   <form
     class="row"
     onsubmit={(e) => {
@@ -68,29 +69,29 @@
       run()
     }}
   >
-    <input type="search" bind:value={query} placeholder="Szukaj, np. ortofotomapa, EGiB, nazwa powiatu" aria-label="Szukaj w katalogu" />
-    <label class="check"><input type="checkbox" bind:checked={servicesOnly} /> tylko usługi</label>
-    <button class="primary" type="submit" disabled={busy}>{busy ? 'Szukanie…' : 'Szukaj'}</button>
+    <input type="search" bind:value={query} placeholder={T('Szukaj, np. ortofotomapa, EGiB, nazwa powiatu')} aria-label={T('Szukaj w katalogu')} />
+    <label class="check"><input type="checkbox" bind:checked={servicesOnly} /> {T('tylko usługi')}</label>
+    <button class="primary" type="submit" disabled={busy}>{busy ? T('Szukanie…') : T('Szukaj')}</button>
   </form>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if !busy || records.length}
     <p class="hint">
-      Znaleziono: {total.toLocaleString('pl-PL')}{records.length < total ? `, pokazano ${records.length}` : ''}.{unfiltered
-        ? ' Katalog nie filtruje po rodzaju, więc są wszystkie rekordy.'
-        : ''}
+      {T('Znaleziono: {0}{1}.{2}', total.toLocaleString(LOCALE), records.length < total ? T(', pokazano {0}', records.length) : '', unfiltered
+        ? ' ' + T('Katalog nie filtruje po rodzaju, więc są wszystkie rekordy.')
+        : '')}
     </p>
   {/if}
   <ul>
     {#each records as r, i (r.id || i)}
       <li>
-        <div class="t">{r.title || '(bez tytułu)'}</div>
+        <div class="t">{r.title || T('(bez tytułu)')}</div>
         <div class="s">{[r.organisation, r.type].filter(Boolean).join(' · ')}</div>
         {#if r.abstract}<div class="a">{r.abstract}</div>{/if}
         {#if r.links.length}
           <div class="btns">
             {#each [...r.links].sort((a, b) => Number(!!OPENABLE[b.kind]) - Number(!!OPENABLE[a.kind])).slice(0, 8) as l (l.url)}
               <button class:primary={!!OPENABLE[l.kind]} onclick={() => follow(l)} title={l.url}>
-                {l.kind === 'WWW' ? 'Strona' : l.kind} <span class="h">{host(l.url)}</span>
+                {l.kind === 'WWW' ? T('Strona') : l.kind} <span class="h">{host(l.url)}</span>
               </button>
             {/each}
           </div>
@@ -98,7 +99,7 @@
       </li>
     {/each}
   </ul>
-  {#if next}<button onclick={() => run(next)} disabled={busy}>Pokaż kolejne</button>{/if}
+  {#if next}<button onclick={() => run(next)} disabled={busy}>{T('Pokaż kolejne')}</button>{/if}
 </section>
 
 <style>

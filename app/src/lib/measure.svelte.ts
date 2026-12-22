@@ -1,10 +1,11 @@
 // Pomiar odległości i powierzchni na mapie: wartości w układzie mapy (siatka odwzorowania) i, gdy
 // układ jest obsługiwany przez rdzeń, zredukowane na elipsoidę GRS 80.
+import { LOCALE, T } from './i18n'
 import { epsgOf, lineReduction, polygonArea, type XY } from './core'
 
 export const measure = $state<{ kind: 'line' | 'area' | null }>({ kind: null })
 
-const fmt = (v: number, d = 2) => v.toLocaleString('pl-PL', { minimumFractionDigits: d, maximumFractionDigits: d })
+const fmt = (v: number, d = 2) => v.toLocaleString(LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d })
 
 /** Długość w metrach albo kilometrach. */
 function length(m: number): string {
@@ -36,13 +37,13 @@ export function measureLabel(coords: number[][], crs: string): string {
     }
   }
   if (!closed) {
-    const last = n > 2 ? `\nostatni odcinek ${length(seg(pts[n - 2], pts[n - 1]))}` : ''
-    const e = ell !== null && Math.abs(ell - grid) >= 0.005 ? `\nna elipsoidzie ${length(ell)}` : ''
+    const last = n > 2 ? '\n' + T('ostatni odcinek {0}', length(seg(pts[n - 2], pts[n - 1]))) : ''
+    const e = ell !== null && Math.abs(ell - grid) >= 0.005 ? '\n' + T('na elipsoidzie {0}', length(ell)) : ''
     return `${length(grid)}${e}${last}`
   }
   if (n < 3) return length(grid)
   const a = polygonArea(epsg, pts)
   const g = a?.grid ?? Math.abs(pts.reduce((s, p, i) => s + p.y * pts[(i + 1) % n].x - pts[(i + 1) % n].y * p.x, 0) / 2)
-  const e = a && Math.abs(a.ellipsoidal - g) >= 0.05 ? `\nna elipsoidzie ${area(Math.abs(a.ellipsoidal))}` : ''
-  return `${area(Math.abs(g))}${e}\nobwód ${length(grid)}`
+  const e = a && Math.abs(a.ellipsoidal - g) >= 0.05 ? '\n' + T('na elipsoidzie {0}', area(Math.abs(a.ellipsoidal))) : ''
+  return T('{0}{1}\nobwód {2}', area(Math.abs(g)), e, length(grid))
 }

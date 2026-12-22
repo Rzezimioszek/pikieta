@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { T } from './i18n'
   import Icon from './Icon.svelte'
   import { exportReport, printReport, reportHtml } from './files.svelte'
   import { project } from './project.svelte'
@@ -10,7 +11,7 @@
   const html = $derived(empty ? '' : reportHtml(crsLabel))
 
   function clear() {
-    if (confirm(`Usunąć cały raport (${project.report.length} pozycji)?`)) project.report = []
+    if (confirm(T('Usunąć cały raport ({0} pozycji)?', project.report.length))) project.report = []
   }
 </script>
 
@@ -20,33 +21,33 @@
       <button onclick={() => exportReport(crsLabel, 'txt')} disabled={empty}><Icon name="download" /> TXT</button>
       <button onclick={() => exportReport(crsLabel, 'html')} disabled={empty}><Icon name="download" /> HTML</button>
       <button class="primary" onclick={() => printReport(crsLabel)} disabled={empty}>
-        <Icon name="report" /> Drukuj / PDF
+        <Icon name="report" /> {T('Drukuj / PDF')}
       </button>
     </div>
-    <button onclick={clear} disabled={empty}><Icon name="trash" /> Wyczyść</button>
+    <button onclick={clear} disabled={empty}><Icon name="trash" /> {T('Wyczyść')}</button>
   </div>
 
   {#if empty}
-    <p class="hint">Raport jest pusty. Wynik trafia tu po kliknięciu „Zapisz w raporcie” w oknie obliczenia.</p>
+    <p class="hint">{T('Raport jest pusty. Wynik trafia tu po kliknięciu „Zapisz w raporcie” w oknie obliczenia.')}</p>
   {:else}
     <ol class="entries">
       {#each project.report as entry, i (i)}
         <li>
           <span>{i + 1}. {entry.title}</span>
           {#if entry.drawing}
-            <label class="drw" title="Rysunek szkicu w raporcie HTML i PDF">
+            <label class="drw" title={T('Rysunek szkicu w raporcie HTML i PDF')}>
               <input type="checkbox" checked={!entry.noDrawing} onchange={() => (entry.noDrawing = !entry.noDrawing)} />
-              rysunek
+              {T('rysunek')}
             </label>
           {/if}
-          <button class="ib" title={`Usuń pozycję ${i + 1}`} onclick={() => project.report.splice(i, 1)}>
+          <button class="ib" title={T('Usuń pozycję {0}', i + 1)} onclick={() => project.report.splice(i, 1)}>
             <Icon name="x" size={15} />
           </button>
         </li>
       {/each}
     </ol>
-    <iframe class="preview" title="Podgląd raportu" srcdoc={html} sandbox=""></iframe>
-    <p class="hint">W oknie drukowania wybierz „Zapisz jako PDF”, żeby otrzymać plik PDF.</p>
+    <iframe class="preview" title={T('Podgląd raportu')} srcdoc={html} sandbox=""></iframe>
+    <p class="hint">{T('W oknie drukowania wybierz „Zapisz jako PDF”, żeby otrzymać plik PDF.')}</p>
   {/if}
 </div>
 

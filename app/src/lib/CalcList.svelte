@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { LOCALE, T } from './i18n'
   import Icon from './Icon.svelte'
   import { CALCS, calcTitle } from './calcs'
   import {
@@ -31,10 +32,10 @@
   const history = $derived.by(() => {
     const today = startOfToday()
     const groups: [string, CalcSession[]][] = [
-      ['Dzisiaj', []],
-      ['Wczoraj', []],
-      ['Ostatnie 7 dni', []],
-      ['Starsze', []],
+      [T('Dzisiaj'), []],
+      [T('Wczoraj'), []],
+      [T('Ostatnie 7 dni'), []],
+      [T('Starsze'), []],
     ]
     for (const s of matching) {
       const g = s.updated >= today ? 0 : s.updated >= today - DAY ? 1 : s.updated >= today - 7 * DAY ? 2 : 3
@@ -48,8 +49,8 @@
   function when(t: number) {
     const d = new Date(t)
     return t >= startOfToday()
-      ? d.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })
-      : d.toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' })
+      ? d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })
+      : d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' })
   }
 
   function startRename(s: CalcSession) {
@@ -64,7 +65,7 @@
   }
 
   function remove(s: CalcSession) {
-    if (confirm(`Usunąć obliczenie „${calcTitle(s)}” z historii?`)) deleteCalc(s.id)
+    if (confirm(T('Usunąć obliczenie „{0}” z historii?', calcTitle(s)))) deleteCalc(s.id)
   }
 
   function focusOnMount(el: HTMLInputElement) {
@@ -78,7 +79,7 @@
     {#if renaming === s.id}
       <input
         class="rename"
-        aria-label="Nazwa obliczenia"
+        aria-label={T('Nazwa obliczenia')}
         bind:value={nameDraft}
         use:focusOnMount
         onblur={() => finishRename(s)}
@@ -96,10 +97,10 @@
         </span>
       </button>
       <span class="acts">
-        <button class="mini" title="Zmień nazwę" aria-label={`Zmień nazwę: ${calcTitle(s)}`} onclick={() => startRename(s)}>
+        <button class="mini" title={T('Zmień nazwę')} aria-label={T('Zmień nazwę: {0}', calcTitle(s))} onclick={() => startRename(s)}>
           <Icon name="pencil" size={14} />
         </button>
-        <button class="mini" title="Usuń z historii" aria-label={`Usuń z historii: ${calcTitle(s)}`} onclick={() => remove(s)}>
+        <button class="mini" title={T('Usuń z historii')} aria-label={T('Usuń z historii: {0}', calcTitle(s))} onclick={() => remove(s)}>
           <Icon name="trash" size={14} />
         </button>
       </span>
@@ -108,16 +109,16 @@
 {/snippet}
 
 <div class="pane">
-  <button class="primary new" onclick={() => openTaskPicker()} title="Wybierz zadanie (Ctrl+K)" aria-haspopup="dialog">
-    <Icon name="plus" /> Nowe obliczenie
+  <button class="primary new" onclick={() => openTaskPicker()} title={T('Wybierz zadanie (Ctrl+K)')} aria-haspopup="dialog">
+    <Icon name="plus" /> {T('Nowe obliczenie')}
   </button>
 
   <label class="search">
     <Icon name="search" size={16} />
-    <input placeholder="Szukaj w historii" aria-label="Szukaj w historii obliczeń" bind:value={query} />
+    <input placeholder={T('Szukaj w historii')} aria-label={T('Szukaj w historii obliczeń')} bind:value={query} />
   </label>
 
-  <nav aria-label="Historia obliczeń">
+  <nav aria-label={T('Historia obliczeń')}>
     {#each history as [label, list] (label)}
       <h2>{label}</h2>
       <ul>
@@ -125,18 +126,18 @@
       </ul>
     {/each}
     {#if project.calcs.length === 0}
-      <p class="hint pad">Tu pojawi się historia obliczeń. Zacznij od „Nowe obliczenie”{env.touch ? '' : ' (Ctrl+K)'}.</p>
+      <p class="hint pad">{T('Tu pojawi się historia obliczeń. Zacznij od „Nowe obliczenie”{0}.', env.touch ? '' : ' (Ctrl+K)')}</p>
     {:else if matching.length === 0}
-      <p class="hint pad">Nic nie pasuje do „{query}”.</p>
+      <p class="hint pad">{T('Nic nie pasuje do „{0}”.', query)}</p>
     {/if}
   </nav>
 
   <footer>
     <button class="report" class:active={ui.active?.kind === 'report'} onclick={showReport}>
-      <Icon name="report" size={16} /> Raport
+      <Icon name="report" size={16} /> {T('Raport')}
       {#if project.report.length}<span class="count">{project.report.length}</span>{/if}
     </button>
-    <span class="ver">{coreVersion ? `rdzeń ${coreVersion}` : 'ładowanie rdzenia…'}</span>
+    <span class="ver">{coreVersion ? T('rdzeń {0}', coreVersion) : T('ładowanie rdzenia…')}</span>
   </footer>
 </div>
 

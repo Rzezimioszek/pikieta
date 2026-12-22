@@ -1,6 +1,7 @@
 // Renderer WebGL2 dla warstw GML: geometria trafia na kartę graficzną raz, przy zmianie widoku
 // zmienia się tylko macierz przekształcenia. Linie (grube, przerywane, z obwódką) i symbole punktów
 // są rysowane instancjami; wypełnienia jako trójkąty z triangulacji earcut.
+import { T } from './i18n'
 import earcut from 'earcut'
 import type { FrameState } from 'ol/Map'
 import { parts, type Decoded } from './gmlbuf'
@@ -179,7 +180,7 @@ export class GmlGpu {
   constructor() {
     this.canvas.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none'
     const gl = this.canvas.getContext('webgl2', { premultipliedAlpha: true, antialias: false, alpha: true })
-    if (!gl) throw new Error('Brak WebGL2: karta graficzna lub przeglądarka nie obsługuje przyspieszenia.')
+    if (!gl) throw new Error(T('Brak WebGL2: karta graficzna lub przeglądarka nie obsługuje przyspieszenia.'))
     this.gl = gl
     this.line = compile(gl, LINE_VS, LINE_FS)
     this.point = compile(gl, POINT_VS, POINT_FS)

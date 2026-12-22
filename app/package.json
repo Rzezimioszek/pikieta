@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "test:e2e": "playwright test",
+    "i18n": "node scripts/i18n.mjs",
     "check": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json && tsc -p tsconfig.tests.json"
   },
   "devDependencies": {

@@ -1,3 +1,4 @@
+import { T } from './i18n'
 // Katalog usług WMS (GUGiK i instytucje publikujące przez geoportal.gov.pl): podkłady i nakładki.
 // Nazwy warstw, obsługiwane układy i nagłówki CORS sprawdzone w GetCapabilities usług (23.11.2026).
 
@@ -7,10 +8,10 @@ export type ServiceKind = 'wms' | 'wmts' | 'xyz' | 'wfs' | 'oapif' | 'mvt' | 'oa
 export const KIND_LABEL: Record<ServiceKind, string> = {
   wms: 'WMS',
   wmts: 'WMTS',
-  xyz: 'Kafle XYZ',
+  xyz: T('Kafle XYZ'),
   wfs: 'WFS',
   oapif: 'OGC API Features',
-  mvt: 'Kafle wektorowe',
+  mvt: T('Kafle wektorowe'),
   oapim: 'OGC API Maps',
 }
 
@@ -122,39 +123,39 @@ const PL1992 = ['EPSG:2180']
 export const BASEMAPS: WmsService[] = [
   {
     id: 'orto',
-    group: 'Ortofotomapa',
-    label: 'Ortofotomapa standardowa',
+    group: T('Ortofotomapa'),
+    label: T('Ortofotomapa standardowa'),
     url: `${GEO}/service/PZGIK/ORTO/WMS/StandardResolution`,
     layers: 'Raster',
     format: 'image/jpeg',
     cors: true,
-    attribution: `Ortofotomapa ${GUGIK}`,
+    attribution: T('Ortofotomapa {0}', GUGIK),
   },
   {
     id: 'orto-hd',
-    group: 'Ortofotomapa',
-    label: 'Ortofotomapa wysokiej rozdzielczości',
+    group: T('Ortofotomapa'),
+    label: T('Ortofotomapa wysokiej rozdzielczości'),
     url: `${GEO}/service/PZGIK/ORTO/WMS/HighResolution`,
     layers: 'Raster',
     format: 'image/jpeg',
     crs: PL1992,
     cors: true,
-    attribution: `Ortofotomapa ${GUGIK}`,
+    attribution: T('Ortofotomapa {0}', GUGIK),
   },
   {
     id: 'orto-true',
-    group: 'Ortofotomapa',
-    label: 'Ortofotomapa prawdziwa',
+    group: T('Ortofotomapa'),
+    label: T('Ortofotomapa prawdziwa'),
     url: `${GEO}/service/PZGIK/ORTO/WMS/TrueOrtho`,
     layers: 'PrawdziwaOrtofotomapa',
     format: 'image/jpeg',
     crs: PL1992,
     cors: true,
-    attribution: `Ortofotomapa prawdziwa ${GUGIK}`,
+    attribution: T('Ortofotomapa prawdziwa {0}', GUGIK),
   },
   {
     id: 'bdot10k',
-    group: 'Mapy',
+    group: T('Mapy'),
     label: 'BDOT10k',
     url: `${GEO}/service/pub/guest/kompozycja_BDOT10k_WMS/MapServer/WMSServer`,
     layers: '*',
@@ -163,8 +164,8 @@ export const BASEMAPS: WmsService[] = [
   },
   {
     id: 'bdoo',
-    group: 'Mapy',
-    label: 'BDOO (mapa ogólnogeograficzna)',
+    group: T('Mapy'),
+    label: T('BDOO (mapa ogólnogeograficzna)'),
     url: `${GEO}/service/PZGIK/BDOO/WMS/aktualne`,
     layers: '*',
     crs: PL1992,
@@ -173,42 +174,42 @@ export const BASEMAPS: WmsService[] = [
   },
   {
     id: 'topo',
-    group: 'Mapy',
-    label: 'Mapa topograficzna (skany)',
+    group: T('Mapy'),
+    label: T('Mapa topograficzna (skany)'),
     url: `${GEO}/service/img/guest/TOPO/MapServer/WMSServer`,
     layers: 'Raster',
     format: 'image/jpeg',
     cors: true,
-    attribution: `Mapa topograficzna ${GUGIK}`,
+    attribution: T('Mapa topograficzna {0}', GUGIK),
   },
   {
     id: 'osm',
-    group: 'Mapy',
+    group: T('Mapy'),
     label: 'OpenStreetMap',
     url: `${GEO}/ext/OSM/BaseMapWMS`,
     layers: 'MS',
     cors: false,
-    attribution: '© autorzy OpenStreetMap',
+    attribution: T('© autorzy OpenStreetMap'),
   },
   {
     id: 'cien',
-    group: 'Rzeźba terenu',
-    label: 'Cieniowanie NMT',
+    group: T('Rzeźba terenu'),
+    label: T('Cieniowanie NMT'),
     url: `${GEO}/service/PZGIK/NMT/GRID1/WMS/ShadedRelief`,
     layers: 'Raster',
     format: 'image/jpeg',
     cors: true,
-    attribution: `NMT ${GUGIK}`,
+    attribution: T('NMT {0}', GUGIK),
   },
   {
     id: 'hipso',
-    group: 'Rzeźba terenu',
-    label: 'Hipsometria NMT',
+    group: T('Rzeźba terenu'),
+    label: T('Hipsometria NMT'),
     url: `${GEO}/service/PZGIK/NMT/GRID1/WMS/Hypsometry`,
     layers: 'Raster',
     format: 'image/jpeg',
     cors: true,
-    attribution: `NMT ${GUGIK}`,
+    attribution: T('NMT {0}', GUGIK),
   },
 ]
 
@@ -216,8 +217,8 @@ export const BASEMAPS: WmsService[] = [
 export const OVERLAYS: WmsService[] = [
   {
     id: 'kieg',
-    group: 'Ewidencja gruntów',
-    label: 'Działki, numery, budynki (KIEG)',
+    group: T('Ewidencja gruntów'),
+    label: T('Działki, numery, budynki (KIEG)'),
     url: `${INT}/KrajowaIntegracjaEwidencjiGruntow`,
     layers: 'dzialki,numery_dzialek,budynki',
     cors: false,
@@ -225,8 +226,8 @@ export const OVERLAYS: WmsService[] = [
   },
   {
     id: 'kieg-uzytki',
-    group: 'Ewidencja gruntów',
-    label: 'Użytki i kontury klasyfikacyjne (KIEG)',
+    group: T('Ewidencja gruntów'),
+    label: T('Użytki i kontury klasyfikacyjne (KIEG)'),
     url: `${INT}/KrajowaIntegracjaEwidencjiGruntow`,
     layers: 'uzytki,kontury',
     cors: false,
@@ -234,8 +235,8 @@ export const OVERLAYS: WmsService[] = [
   },
   {
     id: 'kieg-obreby',
-    group: 'Ewidencja gruntów',
-    label: 'Granice obrębów (KIEG)',
+    group: T('Ewidencja gruntów'),
+    label: T('Granice obrębów (KIEG)'),
     url: `${INT}/KrajowaIntegracjaEwidencjiGruntow`,
     layers: 'obreby',
     cors: false,
@@ -243,8 +244,8 @@ export const OVERLAYS: WmsService[] = [
   },
   {
     id: 'kiut',
-    group: 'Uzbrojenie terenu',
-    label: 'Sieci uzbrojenia terenu (KIUT)',
+    group: T('Uzbrojenie terenu'),
+    label: T('Sieci uzbrojenia terenu (KIUT)'),
     url: `${INT}/KrajowaIntegracjaUzbrojeniaTerenu`,
     layers:
       'przewod_niezidentyfikowany,przewod_specjalny,przewod_telekomunikacyjny,przewod_cieplowniczy,przewod_gazowy,przewod_elektroenergetyczny,przewod_kanalizacyjny,przewod_wodociagowy,przewod_urzadzenia',
@@ -253,8 +254,8 @@ export const OVERLAYS: WmsService[] = [
   },
   {
     id: 'kibdot',
-    group: 'Obiekty topograficzne',
-    label: 'Obiekty topograficzne BDOT500 (KIBDOT)',
+    group: T('Obiekty topograficzne'),
+    label: T('Obiekty topograficzne BDOT500 (KIBDOT)'),
     url: `${INT}/KrajowaIntegracjaBazDanychObiektowTopograficznych`,
     layers: 'bdot',
     cors: false,
@@ -262,8 +263,8 @@ export const OVERLAYS: WmsService[] = [
   },
   {
     id: 'osnowa-szcz',
-    group: 'Osnowa geodezyjna',
-    label: 'Szczegółowa osnowa geodezyjna (KISOG)',
+    group: T('Osnowa geodezyjna'),
+    label: T('Szczegółowa osnowa geodezyjna (KISOG)'),
     url: `${INT}/KrajowaIntegracjaSzczegolowychOsnowGeodezyjnych`,
     layers: 'osnowa-XY,osnowa-H,osnowa-XYH,osnowa-',
     cors: false,
@@ -271,17 +272,17 @@ export const OVERLAYS: WmsService[] = [
   },
   {
     id: 'osnowa-poz',
-    group: 'Osnowa geodezyjna',
-    label: 'Podstawowa osnowa pozioma',
+    group: T('Osnowa geodezyjna'),
+    label: T('Podstawowa osnowa pozioma'),
     url: `${GEO}/service/PZGIK/PodstawowaOsnowaGeodezyjnaPozioma`,
     layers: 'Fundamentalna_pozioma,Bazowa_pozioma,Fudnamentalna_pozioma_etykiety,Bazowa_pozioma_etykiety',
     cors: true,
-    attribution: `Osnowa ${GUGIK}`,
+    attribution: T('Osnowa {0}', GUGIK),
   },
   {
     id: 'asg',
-    group: 'Osnowa geodezyjna',
-    label: 'Stacje ASG-EUPOS',
+    group: T('Osnowa geodezyjna'),
+    label: T('Stacje ASG-EUPOS'),
     url: `${GEO}/service/pub/guest/G2_ASG_EUPOS_WMS/MapServer/WMSServer`,
     layers: '0,1',
     cors: true,
@@ -289,8 +290,8 @@ export const OVERLAYS: WmsService[] = [
   },
   {
     id: 'prg',
-    group: 'Granice i adresy',
-    label: 'Granice administracyjne (PRG)',
+    group: T('Granice i adresy'),
+    label: T('Granice administracyjne (PRG)'),
     url: `${GEO}/service/PZGIK/PRG/WMS/AdministrativeBoundaries`,
     layers:
       'A06_Granice_obrebow_ewidencyjnych,A05_Granice_jednostek_ewidencyjnych,A04_Granice_miast,A03_Granice_gmin,A02_Granice_powiatow,A01_Granice_wojewodztw,A00_Granice_panstwa',
@@ -300,8 +301,8 @@ export const OVERLAYS: WmsService[] = [
   {
     id: 'ogc-adresy',
     kind: 'oapif',
-    group: 'Granice i adresy',
-    label: 'Punkty adresowe (OGC API, obiekty z atrybutami)',
+    group: T('Granice i adresy'),
+    label: T('Punkty adresowe (OGC API, obiekty z atrybutami)'),
     url: 'https://ogcapi.geoportal.gov.pl/res/ims/maps/prg_ad/apiFeatures',
     layers: 'PunktAdresowy',
     crs: ['EPSG:4326'],
@@ -312,8 +313,8 @@ export const OVERLAYS: WmsService[] = [
   {
     id: 'ogc-ulice',
     kind: 'oapif',
-    group: 'Granice i adresy',
-    label: 'Ulice (OGC API, obiekty z atrybutami)',
+    group: T('Granice i adresy'),
+    label: T('Ulice (OGC API, obiekty z atrybutami)'),
     url: 'https://ogcapi.geoportal.gov.pl/res/ims/maps/prg_ad/apiFeatures',
     layers: 'Ulica',
     crs: ['EPSG:4326'],
@@ -323,8 +324,8 @@ export const OVERLAYS: WmsService[] = [
   },
   {
     id: 'rcn-wms',
-    group: 'Ceny nieruchomości',
-    label: 'Transakcje: działki, budynki, lokale (RCN)',
+    group: T('Ceny nieruchomości'),
+    label: T('Transakcje: działki, budynki, lokale (RCN)'),
     url: `${GEO}/service/rcn`,
     layers: 'dzialki,budynki,lokale',
     cors: true,
@@ -332,8 +333,8 @@ export const OVERLAYS: WmsService[] = [
   },
   {
     id: 'kgesut',
-    group: 'Uzbrojenie terenu',
-    label: 'Hydranty, turbiny, wieże, stacje ładowania (K-GESUT)',
+    group: T('Uzbrojenie terenu'),
+    label: T('Hydranty, turbiny, wieże, stacje ładowania (K-GESUT)'),
     url: `${GEO}/geosrv/MapServer_KGESUT_WMS/wms`,
     layers: 'hydranty,turbiny_wiatrowe,wieze_telekomunikacyjne,stacje_ladowania',
     crs: PL1992,
@@ -342,8 +343,8 @@ export const OVERLAYS: WmsService[] = [
   },
   {
     id: 'adresy',
-    group: 'Granice i adresy',
-    label: 'Ulice i punkty adresowe (KIN)',
+    group: T('Granice i adresy'),
+    label: T('Ulice i punkty adresowe (KIN)'),
     url: `${GEO}/ext/KrajowaIntegracjaNumeracjiAdresowej`,
     layers: 'A08_Ulice,A07_Punkty_adresowe',
     cors: true,
@@ -351,8 +352,8 @@ export const OVERLAYS: WmsService[] = [
   },
   {
     id: 'kimp',
-    group: 'Planowanie przestrzenne',
-    label: 'Miejscowe plany (KIMP)',
+    group: T('Planowanie przestrzenne'),
+    label: T('Miejscowe plany (KIMP)'),
     url: `${GEO}/ext/KrajowaIntegracjaMiejscowychPlanowZagospodarowaniaPrzestrzennego`,
     layers: 'raster,wektor-str,wektor-pow,wektor-lin,wektor-lzb,wektor-pkt,plany_granice',
     crs: PL1992,
@@ -362,8 +363,8 @@ export const OVERLAYS: WmsService[] = [
   },
   {
     id: 'gdos',
-    group: 'Środowisko',
-    label: 'Formy ochrony przyrody (GDOŚ)',
+    group: T('Środowisko'),
+    label: T('Formy ochrony przyrody (GDOŚ)'),
     url: 'https://sdi.gdos.gov.pl/wms',
     layers:
       'GDOS:ObszaryChronionegoKrajobrazu,GDOS:ParkiKrajobrazowe,GDOS:ObszarySpecjalnejOchrony,GDOS:SpecjalneObszaryOchrony,GDOS:ParkiNarodowe,GDOS:Rezerwaty,GDOS:ZespolyPrzyrodniczoKrajobrazowe,GDOS:UzytkiEkologiczne,GDOS:StanowiskaDokumentacyjne,GDOS:PomnikiPrzyrody',
@@ -373,8 +374,8 @@ export const OVERLAYS: WmsService[] = [
   },
   {
     id: 'lpis',
-    group: 'Środowisko',
-    label: 'Działki referencyjne LPIS (ARiMR)',
+    group: T('Środowisko'),
+    label: T('Działki referencyjne LPIS (ARiMR)'),
     url: `${GEO}/ext/arimr_lpis`,
     layers: '02,04,06,08,10,12,14,16,18,20,22,24,26,28,30,32',
     cors: false,
@@ -382,8 +383,8 @@ export const OVERLAYS: WmsService[] = [
   },
   {
     id: 'rozn-wys',
-    group: 'Układy i siatki',
-    label: 'Różnice wysokości Kronsztad86 – EVRF2007',
+    group: T('Układy i siatki'),
+    label: T('Różnice wysokości Kronsztad86 – EVRF2007'),
     url: `${GEO}/service/RozniceWysokosci_Kronsztad86_EVRF2007`,
     layers: 'raster,punkty',
     cors: false,
@@ -392,8 +393,8 @@ export const OVERLAYS: WmsService[] = [
   },
   {
     id: 'sekcje2000',
-    group: 'Układy i siatki',
-    label: 'Sekcje mapy w układzie 2000',
+    group: T('Układy i siatki'),
+    label: T('Sekcje mapy w układzie 2000'),
     url: `${GEO}/service/PUWG2000`,
     layers: 'sekcje10000,sekcje5000,sekcje2000,sekcje1000,sekcje500',
     crs: ['EPSG:2178', 'EPSG:2180'],
@@ -402,8 +403,8 @@ export const OVERLAYS: WmsService[] = [
   },
   {
     id: 'sekcje1992',
-    group: 'Układy i siatki',
-    label: 'Sekcje mapy w układzie 1992',
+    group: T('Układy i siatki'),
+    label: T('Sekcje mapy w układzie 1992'),
     url: `${GEO}/service/PUWG1992`,
     layers: 'sekcje10000,sekcje5000',
     crs: ['EPSG:2178', 'EPSG:2180'],
@@ -412,8 +413,8 @@ export const OVERLAYS: WmsService[] = [
   },
   {
     id: 'sekcje1965',
-    group: 'Układy i siatki',
-    label: 'Sekcje mapy w układzie 1965',
+    group: T('Układy i siatki'),
+    label: T('Sekcje mapy w układzie 1965'),
     url: `${GEO}/service/PUWG1965`,
     layers: 'sekcje10000,sekcje5000,sekcje2000,sekcje1000,sekcje500',
     crs: ['EPSG:2178', 'EPSG:2180'],
@@ -422,8 +423,8 @@ export const OVERLAYS: WmsService[] = [
   },
   {
     id: 'strefy2000',
-    group: 'Układy i siatki',
-    label: 'Strefy układu 2000',
+    group: T('Układy i siatki'),
+    label: T('Strefy układu 2000'),
     url: `${GEO}/service/strefy2000`,
     layers: 'strefy2000',
     crs: ['EPSG:2178', 'EPSG:2180'],
@@ -451,10 +452,10 @@ export function requestCrs(s: WmsService, mapCrs: string): string | null {
 }
 
 const CRS_NAMES: Record<string, string> = {
-  'EPSG:2176': 'PL-2000 strefa 5',
-  'EPSG:2177': 'PL-2000 strefa 6',
-  'EPSG:2178': 'PL-2000 strefa 7',
-  'EPSG:2179': 'PL-2000 strefa 8',
+  'EPSG:2176': T('PL-2000 strefa 5'),
+  'EPSG:2177': T('PL-2000 strefa 6'),
+  'EPSG:2178': T('PL-2000 strefa 7'),
+  'EPSG:2179': T('PL-2000 strefa 8'),
   'EPSG:2180': 'PL-1992',
   'EPSG:4326': 'WGS 84',
   'EPSG:3857': 'Web Mercator',
@@ -466,11 +467,11 @@ export function unavailable(s: WmsService, mapCrs: string): string {
   if (requestCrs(s, mapCrs)) return ''
   const kind = s.kind ?? 'wms'
   if (kind === 'xyz')
-    return 'Kafle XYZ są w układzie Web Mercator, a serwer nie zezwala na ich przeliczenie (brak CORS).'
+    return T('Kafle XYZ są w układzie Web Mercator, a serwer nie zezwala na ich przeliczenie (brak CORS).')
   const list = (s.crs ?? []).filter((c) => KNOWN_CRS.includes(c))
   if (!list.length)
-    return 'Usługa nie udostępnia danych w żadnym z obsługiwanych układów (PL-2000, PL-1992, WGS 84, Web Mercator).'
-  return `Usługa działa tylko w układach: ${list.map(crsName).join(', ')}, a serwer nie zezwala na przeliczenie obrazu (brak CORS).`
+    return T('Usługa nie udostępnia danych w żadnym z obsługiwanych układów (PL-2000, PL-1992, WGS 84, Web Mercator).')
+  return T('Usługa działa tylko w układach: {0}, a serwer nie zezwala na przeliczenie obrazu (brak CORS).', list.map(crsName).join(', '))
 }
 
 /** Grupy w kolejności katalogu. */

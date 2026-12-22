@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { LOCALE, T } from './i18n'
   import DataTable from './DataTable.svelte'
   import Icon from './Icon.svelte'
   import { engine, type Cells, type Fields } from './gml-engine'
@@ -24,7 +25,7 @@
   /** Wiersz tabeli to numer obiektu; treść dochodzi z silnika dla widocznych wierszy. */
   type Row = number
 
-  const GEOM = ['brak', 'punkt', 'linia', 'wielobok', 'wieloczęściowa']
+  const GEOM = [T('brak'), T('punkt'), T('linia'), T('wielobok'), T('wieloczęściowa')]
   /** Tyle wierszy naraz pobieramy i tyle najwyżej da się zaznaczyć jednym przyciskiem. */
   const PAGE = 200
   const MAX_SELECT = 50_000
@@ -119,12 +120,12 @@
   const columns = $derived.by((): Column<Row>[] => {
     const f = fields
     return [
-      { key: '#label', label: 'Etykieta', width: 110, value: (i) => cell(i)?.[1] ?? '' },
+      { key: '#label', label: T('Etykieta'), width: 110, value: (i) => cell(i)?.[1] ?? '' },
       {
         key: '#geom',
-        label: 'Geometria',
+        label: T('Geometria'),
         width: 104,
-        value: (i) => (layer.index?.errors[i] ? 'błąd' : cell(i) ? GEOM[cell(i)![3]] : '…'),
+        value: (i) => (layer.index?.errors[i] ? T('błąd') : cell(i) ? GEOM[cell(i)![3]] : '…'),
         tone: (i) => (layer.index?.errors[i] || cell(i)?.[3] === 0 ? 'error' : 'muted'),
       },
       ...(f?.keys ?? []).map(
@@ -148,7 +149,7 @@
         }),
       ),
       ...(layer.isGml || layer.index?.saves
-        ? [{ key: '#id', label: layer.isGml ? 'gml:id' : 'Klucz', width: 160, value: (i: Row) => cell(i)?.[2] ?? '', tone: () => 'muted' as const }]
+        ? [{ key: '#id', label: layer.isGml ? 'gml:id' : T('Klucz'), width: 160, value: (i: Row) => cell(i)?.[2] ?? '', tone: () => 'muted' as const }]
         : []),
     ]
   })
@@ -156,7 +157,7 @@
   const selectedKeys = () => [...selectedHere].map((i) => featureKey(layer.id, i))
 
   function selectAll() {
-    if (rows.length > MAX_SELECT) return notify(`Najwyżej ${MAX_SELECT.toLocaleString('pl-PL')} obiektów naraz: zawęź tabelę szukaniem.`, 'error')
+    if (rows.length > MAX_SELECT) return notify(T('Najwyżej {0} obiektów naraz: zawęź tabelę szukaniem.', MAX_SELECT.toLocaleString(LOCALE)), 'error')
     for (let k = 0; k < rows.length; k++) gmlSelection.add(featureKey(layer.id, rows[k]))
   }
 
@@ -169,42 +170,42 @@
 <div class="gt">
   <div class="bar">
     <strong class="name"><Icon name="layers" /> {layer.name}</strong>
-    <select aria-label="Klasa obiektów" value={cls} onchange={(e) => (gmlTableClass[layer.id] = e.currentTarget.value)}>
+    <select aria-label={T('Klasa obiektów')} value={cls} onchange={(e) => (gmlTableClass[layer.id] = e.currentTarget.value)}>
       {#each classes as [c, n] (c)}<option value={c}>{className(c)} ({n})</option>{/each}
     </select>
     <div class="tools">
-      <button class="ib" class:on={editing} title="Tryb edycji atrybutów" aria-pressed={editing} onclick={() => (editing = !editing)}>
+      <button class="ib" class:on={editing} title={T('Tryb edycji atrybutów')} aria-pressed={editing} onclick={() => (editing = !editing)}>
         <Icon name="pencil" />
       </button>
       <span class="sep"></span>
-      <button class="ib" title="Zaznacz wszystkie widoczne" onclick={selectAll}>
+      <button class="ib" title={T('Zaznacz wszystkie widoczne')} onclick={selectAll}>
         <Icon name="selectAll" />
       </button>
-      <button class="ib" title="Odznacz wszystkie" disabled={gmlSelection.size === 0} onclick={() => gmlSelection.clear()}>
+      <button class="ib" title={T('Odznacz wszystkie')} disabled={gmlSelection.size === 0} onclick={() => gmlSelection.clear()}>
         <Icon name="deselect" />
       </button>
-      <button class="ib" title="Przybliż do zaznaczonych" disabled={gmlSelection.size === 0} onclick={() => onzoom(selectedKeys())}>
+      <button class="ib" title={T('Przybliż do zaznaczonych')} disabled={gmlSelection.size === 0} onclick={() => onzoom(selectedKeys())}>
         <Icon name="fit" />
       </button>
-      <button class="ib" class:on={onlySelected} title="Pokaż tylko zaznaczone" aria-pressed={onlySelected} onclick={() => (onlySelected = !onlySelected)}>
+      <button class="ib" class:on={onlySelected} title={T('Pokaż tylko zaznaczone')} aria-pressed={onlySelected} onclick={() => (onlySelected = !onlySelected)}>
         <Icon name="filter" />
       </button>
     </div>
     <label class="search">
       <Icon name="search" size={16} />
-      <input placeholder="Szukaj w atrybutach" aria-label="Szukaj obiektu" bind:value={filter} />
+      <input placeholder={T('Szukaj w atrybutach')} aria-label={T('Szukaj obiektu')} bind:value={filter} />
     </label>
-    <button class="ib" title="Zamknij tabelę" onclick={onclose}><Icon name="x" /></button>
+    <button class="ib" title={T('Zamknij tabelę')} onclick={onclose}><Icon name="x" /></button>
   </div>
 
   {#if layer.status === 'loading'}
-    <p class="hint pad">{layer.stage || 'Wczytywanie warstwy'}…</p>
+    <p class="hint pad">{layer.stage || T('Wczytywanie warstwy')}…</p>
   {:else if layer.status === 'error'}
     <p class="error pad">{layer.error}</p>
   {:else if error}
     <p class="error pad">{error}</p>
   {:else if loading && !found}
-    <p class="hint pad">Wczytywanie atrybutów klasy {className(cls)}…</p>
+    <p class="hint pad">{T('Wczytywanie atrybutów klasy {0}…', className(cls))}</p>
   {:else}
     {#key cls}
       <DataTable
@@ -218,16 +219,16 @@
         onrange={fill}
         selection={gmlSelection}
         onactivate={(i) => onzoom([featureKey(layer.id, i)])}
-        empty={search || onlySelected ? 'Żaden obiekt nie pasuje do filtra.' : 'Brak obiektów tej klasy.'}
+        empty={search || onlySelected ? T('Żaden obiekt nie pasuje do filtra.') : T('Brak obiektów tej klasy.')}
       />
     {/key}
   {/if}
 
   <footer>
-    <span>{className(cls)}: {(classes.find(([c]) => c === cls)?.[1] ?? 0).toLocaleString('pl-PL')}</span>
-    <span>widoczne: {rows.length.toLocaleString('pl-PL')}{loading ? '…' : ''}</span>
-    <span>zaznaczone: {gmlSelection.size}</span>
-    {#if editing}<span class="edit">{layer.isGml ? 'edytowalne są proste atrybuty tekstowe; ' : ''}zmiana trafia do pliku dopiero po zapisie</span>{/if}
+    <span>{className(cls)}: {(classes.find(([c]) => c === cls)?.[1] ?? 0).toLocaleString(LOCALE)}</span>
+    <span>{T('widoczne: {0}{1}', rows.length.toLocaleString(LOCALE), loading ? '…' : '')}</span>
+    <span>{T('zaznaczone: {0}', gmlSelection.size)}</span>
+    {#if editing}<span class="edit">{T('{0}zmiana trafia do pliku dopiero po zapisie', layer.isGml ? T('edytowalne są proste atrybuty tekstowe;') + ' ' : '')}</span>{/if}
   </footer>
 </div>
 

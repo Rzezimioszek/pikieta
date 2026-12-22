@@ -1,6 +1,7 @@
 // Silnik warstw: dokument żyje poza wątkiem interfejsu, a polecenia są te same dla każdego formatu.
 // W przeglądarce to Web Worker z WASM, w aplikacji na komputer natywny Rust (komendy Tauri).
 // Lista poleceń: `crates/pikieta-engine` (COMMANDS).
+import { coreText, T } from './i18n'
 import { Channel, invoke, isTauri } from '@tauri-apps/api/core'
 
 /** Lista po numerze obiektu; dla dużej warstwy rzadka, wypełniana wycinkami i wierszami tabeli. */
@@ -151,7 +152,7 @@ function workerTransport(): Transport {
     if (e.data.progress) return p.job?.onprogress?.(...e.data.progress)
     pending.delete(e.data.seq)
     if (e.data.ok) p.resolve(e.data.result)
-    else p.reject(new Error(e.data.error))
+    else p.reject(new Error(coreText(e.data.error ?? '')))
   }
   const send = <T>(op: string, args: unknown[], job?: Job) =>
     new Promise<T>((resolve, reject) => {
@@ -176,12 +177,12 @@ function tauriTransport(): Transport {
     const progress = new Channel<[number, number, string]>()
     progress.onmessage = (m) => job?.onprogress?.(...m)
     const cancel = () => void invoke('engine_cancel', { job: n })
-    if (job?.signal?.aborted) throw new Error('Przerwano.')
+    if (job?.signal?.aborted) throw new Error(T('Przerwano.'))
     job?.signal?.addEventListener('abort', cancel)
     try {
       return await invoke<T>(cmd, { ...args, job: n, progress })
     } catch (e) {
-      throw e instanceof Error ? e : new Error(String(e))
+      throw e instanceof Error ? e : new Error(coreText(String(e)))
     } finally {
       job?.signal?.removeEventListener('abort', cancel)
     }
@@ -219,7 +220,7 @@ const numbers = async (p: Promise<ArrayBuffer>) => new Uint32Array(await p)
 /** Plik z silnika: długość uwag, uwagi (JSON) i treść. */
 function fileOf(buf: ArrayBuffer): { bytes: Uint8Array; notes: string[] } {
   const n = new DataView(buf).getUint32(0, true)
-  return { bytes: new Uint8Array(buf, 4 + n), notes: JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) }
+  return { bytes: new Uint8Array(buf, 4 + n), notes: (JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as string[]).map(coreText) }
 }
 
 export const engine = {
@@ -230,7 +231,7 @@ export const engine = {
   async open(src: GmlSource, options: OpenOptions = {}, job?: Job): Promise<Opened> {
     const o = await transport.open(src, options, job)
     const [index, issues] = await Promise.all([call<GmlIndex>(o.id, 'index'), call<GmlIssue[]>(o.id, 'issues')])
-    return { ...o, index, issues }
+    return { ...o, index, issues: issues.map((x) => ({ ...x, message: coreText(x.message) })) }
   },
   index: (id: string) => call<GmlIndex>(id, 'index'),
   render: (id: string, epsg: number) => call<ArrayBuffer>(id, 'render', { epsg }),
