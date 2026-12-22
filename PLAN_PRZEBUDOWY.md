@@ -79,7 +79,7 @@ Próby były wyrywkowe. Pełne testy zgodności należą do etapu 1.
 terrio ma ok. 560 tys. linii i rozwija się bardzo szybko: między 9 a 19 grudnia wyszło sześć wydań, a 0.15.0 zmienia API w sposób niezgodny. Autorzy sami piszą „early development”. RustGIS używa z niego tylko części z układami współrzędnych (`terrio-crs`).
 
 Zasady, które z tego wynikają:
-- wersja przypięta dokładnie (`=0.15.0`), aktualizacja świadomie i po przejściu testów;
+- wersja przypięta dokładnie (`=0.15.0`, a z nią `flatgeobuf =6.0.1`, bo z nowszą się nie kompiluje), aktualizacja świadomie i po przejściu testów;
 - importuje ją **jeden** crate, `pikieta-data` (układy: `pikieta-geo`), a reszta kodu zna tylko nasze typy;
 - własny kod formatu usuwamy dopiero, gdy terrio przejdzie testy zgodności na naszych plikach.
 
@@ -398,16 +398,43 @@ Drugie znalezisko: od 29.11.2026 CI nie budowało wersji na komputer ani na Andr
 i w Ruście się rozjechały (`tauri build` wtedy odmawia pracy). Wersje są wyrównane i w `package.json` ograniczone do
 wydań poprawkowych (`~`). Od teraz etap kończy się dopiero, gdy całe CI jest zielone.
 
-### Etap 1
+### Etap 1 (zakończony 22.12.2026)
 
 | Zadanie | Stan |
 |---|---|
-| `pikieta-geo` na `terrio-crs` 0.5.0 | zrobione obok starego kodu, jeszcze nieużywane przez program |
-| Zgodność z `pikieta-crs` | 63 000 przeliczeń na siatce całej Polski, różnica poniżej 0,1 mm |
-| Zgodność z PROJ | 91 punktów w 18 układach (1965, UTM, Czechy, Niemcy, Francja, Wielka Brytania, Web Mercator) i 9 wysokości |
-| Wysokości bez siatki albo poza jej zasięgiem | błąd zamiast wysokości przepisanej bez zmian |
-| Rozmiar w przeglądarce | 1,9 MB po gzip ze wszystkimi układami EPSG |
+| `pikieta-geo` na `terrio-crs` 0.5.0 | zrobione; używają go wszystkie warstwy inne niż GML |
+| Zgodność układów | 63 000 przeliczeń zgodnych z `pikieta-crs` do 0,1 mm, 91 punktów z PROJ; wysokość bez siatki to błąd |
+| `pikieta-data`: typy pól, źródła, terrio 0.15.0 | zrobione |
+| `pikieta-engine`: jeden protokół dla Tauri i WASM, postęp i przerywanie | zrobione: 19 poleceń (`COMMANDS`), te same dla każdego formatu |
+| GeoPackage od pliku do mapy i tabeli | na komputerze z dysku i z zapisem w miejscu, w przeglądarce w pamięci |
+| Milion obiektów bez wczytywania całości | 1 s do otwarcia w oknie programu, 33 MB w silniku ([POMIARY.md](POMIARY.md)) |
+| Strona startowa | 736 kB, mniej niż przed przebudową (818 kB) |
 
-**Wniosek dla przeglądarki:** 1,9 MB to dwa razy więcej niż dzisiejsza strona startowa. Moduł układów musi się więc
-ładować dopiero przy pierwszym układzie spoza PL-2000, PL-1992 i UTM. Do tego czasu liczy dotychczasowy `pikieta-crs`,
-który daje te same wyniki.
+**Co zostało poza etapem 1:** projekt i cofanie są nadal po stronie interfejsu. Silnik zna warstwy, a punkty, obliczenia
+i wspólna historia przejdą do niego w etapie 3 razem z nowym plikiem projektu; wcześniej trzeba by to robić dwa razy.
+Przerwanie działa w wersji na komputer. W przeglądarce trwającego polecenia WASM nie da się zatrzymać.
+
+### Etap 2 (zakończony 22.12.2026, poza punktami niżej)
+
+| Zadanie | Stan |
+|---|---|
+| `pikieta-gml` jako sterownik | zrobione: te same polecenia, zapis bajt w bajt |
+| Pliki innych formatów bez zamiany na GML | zrobione; typy pól zachowane, doszły MapInfo (MIF, TAB) i GeoPackage w przeglądarce |
+| Renderer WebGL dla każdej warstwy z pliku | zrobione; od 50 tys. obiektów mapa dostaje tylko wycinek |
+| Jedna tabela, treść wierszy na żądanie | zrobione dla warstw z plików; szukanie i sortowanie w silniku |
+| Dziennik zmian po stałym identyfikatorze | zrobione: `gml:id`, klucz GeoPackage albo skrót treści obiektu |
+| Zapis w miejscu | GeoPackage (jedna transakcja) i GML (plik tymczasowy i podmiana), na komputerze |
+| Testy zgodności z GDAL | odczyt 12 plików i zapis 7 formatów, w obie strony |
+| Usunięcie starego kodu | ok. 2,3 tys. linii czytników (SHP, FlatGeobuf, KML, GPX, CSV, GeoPackage, zamiana DXF na GML) |
+
+**Odstępstwa od planu, z powodami:**
+- **GeoParquet i DXF czyta nadal nasz kod.** Parquet z terrio powiększa moduł przeglądarkowy o 1,7 MB, a nasz czytnik DXF
+  zna Windows-1250 i raportuje pominięte obiekty.
+- **Eksport warstw GML zostaje na naszych pisarzach.** Inaczej zapis Shapefile z EGiB na telefonie wymagałby pobrania 4 MB.
+  Warstwy innych formatów zapisuje terrio, z typami pól.
+- **Wyniki usług (GUGiK, WFS, OGC API) dalej zamieniane są na GML.** Staną się zwykłymi warstwami w etapie 3, zgodnie z planem.
+- **Pamięć dużego GML się nie zmieniła** (206 MB pliku to ok. 0,8 GB w przeglądarce). Drzewo XML jest potrzebne do zapisu
+  bajt w bajt; limit 300 MB wymaga osobnej pracy nad `pikieta-gml`.
+
+**Znalezione przy okazji:** nasze pliki FlatGeobuf miały źle wyrównane liczby i ściślejsze czytniki je odrzucały; silnik
+na komputerze przyjmował tylko ścieżkę do GML, więc według kodu nie wczytywał SHP, DXF, GeoJSON ani ZIP. Naprawione.

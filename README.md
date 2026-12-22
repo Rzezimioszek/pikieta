@@ -14,8 +14,13 @@ Projekt jest na wczesnym etapie. Interfejs ma wstążkę z obliczeniami, listę 
 | `crates/pikieta-io` | tekstowe wykazy współrzędnych | MIT OR Apache-2.0 |
 | `crates/pikieta-report` | raport obliczeń: TXT i HTML do druku | MIT OR Apache-2.0 |
 | `crates/pikieta-gml` | bezstratny odczyt i zapis GML 3.2, profil EGiB, walidacja | MIT OR Apache-2.0 |
+| `crates/pikieta-geo` | dowolne układy EPSG i wysokości (terrio-crs) | MIT OR Apache-2.0 |
+| `crates/pikieta-formats` | GeoParquet, zapis warstw GML do formatów wymiany, kontrola działek | MIT OR Apache-2.0 |
+| `crates/pikieta-data` | warstwy z plików: terrio, GeoPackage z dysku, zmiany i zapis | MIT OR Apache-2.0 |
+| `crates/pikieta-engine` | silnik warstw: jeden protokół dla komputera i przeglądarki | MIT OR Apache-2.0 |
 | `crates/pikieta-cli` | polecenie `pikieta` | MIT OR Apache-2.0 |
 | `crates/pikieta-wasm` | wiązania WebAssembly rdzenia | MIT OR Apache-2.0 |
+| `crates/pikieta-data-wasm` | moduł formatów dla przeglądarki, pobierany na żądanie | MIT OR Apache-2.0 |
 | `app` | interfejs (TypeScript, Svelte, OpenLayers) | GPL-3.0-or-later |
 | `app/src-tauri` | powłoka Tauri 2 (desktop, Android) | GPL-3.0-or-later |
 

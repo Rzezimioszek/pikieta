@@ -9,7 +9,7 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
 `[x]` z dopiskiem **(automat)** sprawdzają testy w `app/tests` przy każdej zmianie: nie trzeba ich klikać. Zakres
 jest w nawiasie; reszta punktu zostaje do sprawdzenia, jeśli jest osobno wypisana.
 
-## Zacznij tutaj: 12 rzeczy dla człowieka
+## Zacznij tutaj: 14 rzeczy dla człowieka
 
 Tylko to, czego automat nie sprawdzi. Przy każdej wystarczy „działa” albo opis, co jest źle.
 
@@ -21,8 +21,11 @@ Telefon:
 
 Komputer (`cd app && npm run tauri dev`):
 
-4. [ ] Wczytanie GML i GeoPackage przez systemowe okno wyboru pliku; warstwy wracają po ponownym uruchomieniu.
+4. [ ] Wczytanie GML, GeoPackage i Shapefile przez systemowe okno wyboru pliku; warstwy wracają po ponownym uruchomieniu.
 5. [ ] „Zapisz jako…” GeoPackage i Shapefile, potem otwarcie w QGIS.
+5a. [ ] **Na kopii pliku:** zmień atrybut i wierzchołek w GeoPackage, „Zapisz zmiany w pliku”, otwórz w QGIS.
+5b. [ ] Duży GeoPackage (np. powiat z „Pobierz dane GUGiK”, po rozpakowaniu ZIP): przesuwanie i przybliżanie jest płynne,
+    a z daleka widać uproszczony obraz całości.
 6. [ ] „Pobierz dane GUGiK”: działki obrębu `120907_4.0001` i NMT 1 m dla tego obrębu.
 7. [ ] Nakładka bez CORS (np. „Uzbrojenie terenu”) w PL-2000 i informacja o klikniętym obiekcie.
 8. [ ] Druk mapy i raportu do PDF.
@@ -61,7 +64,7 @@ Wiedza i inne programy:
   „Lista .txt”. Siatka arkuszy na mapie z godłem jako opisem.
 - [ ] **[P]** Prostokąt na mapie: „Narysuj na mapie”, przeciągnięcie, ramka zostaje, Esc anuluje rysowanie.
   W przeglądarce sprawdzone: LIDAR EVRF2007 dla prostokąta w Krakowie (35 arkuszy z 2025).
-- [ ] **[D]** Obszar „Z zaznaczonych GML (N)”: zaznacz działki na warstwie GML (Ctrl+klik), w „Prostokąt na mapie”
+- [ ] **[D]** Obszar „Z zaznaczonych obiektów (N)”: zaznacz działki na warstwie GML (Ctrl+klik), w „Prostokąt na mapie”
   przycisk ustawia prostokąt otaczający (zapas 1 m), np. do pobrania budynków dla wybranych działek.
 - [ ] **[D]** Gotowe paczki: dla działek/budynków EGiB i transakcji RCN przy jednostce TERYT przyciski
   „GeoPackage powiatu” i „GeoParquet województwa” z rozmiarem i datą (zapytanie HEAD tylko w desktopie);
@@ -208,14 +211,27 @@ Wiedza i inne programy:
 - [ ] **[P]** Rozpoznawanie układu po współrzędnych, gdy plik go nie podaje (CSV, DXF, Shapefile bez PRJ):
   PL-2000 (strefa z pierwszej cyfry Y), PL-1992; inaczej układ projektu. Sprawdzić na DXF z ośrodka i CSV z QGIS.
 
+## Warstwy na wspólnym silniku (etapy 1 i 2 przebudowy)
+
+- [x] **(automat, w oknie programu jednorazowo)** Otwarcie GML, SHP, DXF, GeoPackage z milionem obiektów i warstwy z treści;
+  zmiana komórki i „Zapisz zmiany w pliku”, wynik odczytany przez GDAL.
+- [x] **(automat)** Odczyt i zapis każdego formatu zgodny z GDAL: atrybuty, geometria, układ, polskie znaki.
+- [x] **(automat)** Typ pola pilnuje wartości; zmiany wracają po ponownym otwarciu; usunięcie obiektu w pliku projektu.
+- [ ] **[D]** „Przerwij” przy wczytywaniu bardzo dużej warstwy.
+- [ ] **[D]** Plik zmieniony w QGIS przy otwartej Pikiecie: zapis odmawia z komunikatem, a po ponownym wczytaniu
+  „Nałóż mimo to” trafia w te same obiekty.
+- [ ] **[D]** MapInfo TAB i MIF z innego programu.
+- [ ] **[P]** Otwarcie na telefonie pliku innego niż GML: pierwszy raz pobiera się ok. 4 MB, widać etap.
+- [ ] Wysokości: przesunięcie wierzchołka linii 3D w GeoPackage daje komunikat, że dostał wysokość sąsiada.
+
 ## GeoPackage (desktop)
 
 - [ ] **[D]** „Wczytaj warstwę z pliku” → plik .gpkg: okno z listą warstw (rodzaj, liczba obiektów, EPSG), wybór
-  warstw i obszaru („tylko widok mapy” przez indeks R-tree albo cała warstwa); każda warstwa jako osobna warstwa
-  Pikiety (GML w katalogu podręcznym aplikacji, wraca po ponownym uruchomieniu). Sprawdzić na paczce powiatu
+  warstw; każda jako osobna warstwa Pikiety, czytana z pliku (wyboru obszaru już nie ma, bo mapa sama pobiera
+  widoczny fragment). Sprawdzić na paczce powiatu
   z opendata (link w „Pobierz dane GUGiK” → jednostka → GeoPackage powiatu). Sprawdzone w rdzeniu na paczce 1209
   (199 MB): 1831 działek z widoku 2 × 2 km w 0,08 s, 81 136 budynków w 0,76 s, bez błędów geometrii.
-- [x] **(automat: komunikat)** **[P]** W przeglądarce .gpkg daje komunikat, że działa tylko w aplikacji na komputer.
+- [x] **(automat: jedna i dwie warstwy)** **[P]** W przeglądarce .gpkg otwiera się w całości w pamięci.
 
 ## Wyszukiwarka nad mapą
 
@@ -361,7 +377,11 @@ Sprawdzone w emulacji telefonu sztucznymi zdarzeniami dotyku, nie palcem na praw
 
 - 22.12.2026, naprawiony: „Zapisz jako…” Shapefile tworzyło uszkodzone archiwum ZIP (2 bajty za dużo w każdym
   wpisie katalogu), którego nie otwierał żaden program. Pliki SHP zapisane wcześniej trzeba zapisać jeszcze raz.
-- Drobiazg do etapu 2: nazwa zapisywanego pliku ma podwójne rozszerzenie (`dzialki.geojson.zip`).
+- 22.12.2026, naprawione: nazwa zapisywanego pliku miała podwójne rozszerzenie (`dzialki.geojson.zip`).
+- 22.12.2026, naprawiony: zapisywane pliki FlatGeobuf miały źle wyrównane liczby. GDAL je czytał, ściślejsze programy nie;
+  pliki dla innych programów niż QGIS warto zapisać jeszcze raz.
+- 22.12.2026, naprawiony (znaleziony w kodzie, nie odtwarzany w starej wersji): silnik na komputerze przyjmował tylko
+  ścieżkę do GML, więc Shapefile, DXF, GeoJSON i ZIP nie powinny się tam były wczytywać.
 
 ## Znane braki
 
