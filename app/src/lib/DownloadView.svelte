@@ -252,9 +252,9 @@
 <div class="calc download">
   {#if !nativeHttp}
     <p class="warn" role="status">
-      Wersja przeglądarkowa: większość usług GUGiK nie zezwala na pobieranie danych ze stron internetowych (brak
-      nagłówka CORS). Tu działają transakcje RCN, skorowidze LIDAR oraz adresy, granice i nazwy z OGC API GUGiK;
-      pełne pobieranie w aplikacji Pikieta na komputer.
+      Wersja przeglądarkowa: działają działki i budynki EGiB, transakcje RCN, skorowidze LIDAR oraz adresy, granice
+      i nazwy z OGC API GUGiK. Pozostałe usługi GUGiK nie zezwalają na pobieranie ze stron internetowych (brak
+      nagłówka CORS); są dostępne w aplikacji Pikieta na komputer.
     </p>
   {/if}
 

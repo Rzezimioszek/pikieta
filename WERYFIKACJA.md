@@ -21,11 +21,12 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
 
 ## Pobierz dane GUGiK (moduł 3)
 
-- [ ] **[D]** Działki EGiB dla obrębu, np. `120907_4.0001`: postęp, okno zapisu `.gml`, warstwa ze stylem EGiB
-  (opisy numerów działek).
-- [ ] **[D]** Budynki EGiB z widoku mapy; „Tylko geometria i identyfikator”: mniejszy plik, brak atrybutów.
+- [ ] **[P]** Działki EGiB dla obrębu, np. `120907_4.0001`: postęp, okno zapisu `.gml`, warstwa ze stylem EGiB
+  (opisy numerów działek). Usługa zbiorcza ma już CORS (22.12.2026): w przeglądarce pobrane 10 051 działek
+  i 3366 budynków tego obrębu; okno zapisu pliku nie było klikane.
+- [ ] **[P]** Budynki EGiB z widoku mapy; „Tylko geometria i identyfikator”: mniejszy plik, brak atrybutów.
 - [ ] **[D]** Granice PRG (np. gminy w powiecie `1209`).
-- [ ] **[D]** Lista identyfikatorów z `*`.
+- [ ] **[P]** Lista identyfikatorów z `*`.
 - [ ] **[D]** Nazwy PRNG (miejscowości, obiekty fizjograficzne): punkty z nazwą jako opisem.
 - [ ] **[D]** Skorowidze: ortofotomapa, NMT, NMPT, LIDAR; lista lat z opisu usługi, opcja „najnowszy z arkuszami
   w obszarze”, lista arkuszy z rozmiarem, „Pobierz” otwiera plik w przeglądarce systemowej, „Kopiuj adresy”,

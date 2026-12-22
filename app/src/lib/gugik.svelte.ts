@@ -2,8 +2,8 @@
 // GUGiK dla jednostki (TERYT), widoku mapy albo listy identyfikatorów. Strony odpowiedzi łączone
 // w jeden plik GML 3.2, zapisywany na dysk i wczytywany jako warstwa.
 //
-// Usługi poza RCN nie wysyłają nagłówków CORS, więc działają tylko w aplikacji desktopowej
-// i na Androidzie (zapytania wysyła Rust, `net.svelte.ts`). Granice jednostek (TERYT) z ULDK mają CORS.
+// Nagłówki CORS (pole `cors`, sprawdzone 22.12.2026) wysyłają EGiB, RCN, skorowidze LIDAR i OGC API;
+// pozostałe działają tylko w aplikacji desktopowej i na Androidzie (zapytania wysyła Rust, `net.svelte.ts`). Granice jednostek (TERYT) z ULDK mają CORS.
 import { transformExtent } from 'ol/proj'
 import { fitTo } from './layers.svelte'
 import { convert_layer } from './wasm/pikieta.js'
@@ -50,8 +50,8 @@ export interface Dataset {
 }
 
 export const DATASETS: Dataset[] = [
-  { id: 'egib-dz', label: 'Działki', group: 'EGiB (usługa zbiorcza)', url: EGIB, layer: 'ms:dzialki', geom: 'geom', idField: 'id_dzialki', sort: 'ID_DZIALKI' },
-  { id: 'egib-bu', label: 'Budynki', group: 'EGiB (usługa zbiorcza)', url: EGIB, layer: 'ms:budynki', geom: 'geom', idField: 'id_budynku', sort: 'ID_BUDYNKU' },
+  { id: 'egib-dz', label: 'Działki', group: 'EGiB (usługa zbiorcza)', url: EGIB, layer: 'ms:dzialki', geom: 'geom', idField: 'id_dzialki', cors: true, sort: 'ID_DZIALKI' },
+  { id: 'egib-bu', label: 'Budynki', group: 'EGiB (usługa zbiorcza)', url: EGIB, layer: 'ms:budynki', geom: 'geom', idField: 'id_budynku', cors: true, sort: 'ID_BUDYNKU' },
   { id: 'rcn-dz', label: 'Transakcje: działki', group: 'Rejestr cen nieruchomości (RCN)', url: RCN, layer: 'ms:dzialki', geom: 'GEOMETRIA', cors: true, sort: 'gid' },
   { id: 'rcn-bu', label: 'Transakcje: budynki', group: 'Rejestr cen nieruchomości (RCN)', url: RCN, layer: 'ms:budynki', geom: 'GEOMETRIA', cors: true, sort: 'gid' },
   { id: 'rcn-lo', label: 'Transakcje: lokale', group: 'Rejestr cen nieruchomości (RCN)', url: RCN, layer: 'ms:lokale', geom: 'GEOMETRIA', cors: true, sort: 'gid' },

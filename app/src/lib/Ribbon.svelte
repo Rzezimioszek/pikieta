@@ -401,9 +401,7 @@
             })}
             {@render big('download', 'Pobierz dane', showDownload, {
               on: ui.active?.kind === 'download',
-              title: nativeHttp
-                ? 'Działki, budynki, transakcje RCN i granice PRG z usług zbiorczych GUGiK do pliku GML'
-                : 'Pobieranie z usług GUGiK działa tylko w aplikacji na komputer (brak CORS)',
+              title: 'Działki, budynki, transakcje RCN i granice z usług GUGiK do pliku GML',
             })}
           </div>
           <span class="cap">GUGiK</span>
