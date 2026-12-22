@@ -335,15 +335,14 @@ pub fn zip(files: &[(String, Vec<u8>)]) -> Vec<u8> {
             h.extend(20u16.to_le_bytes()); // wersja
             h.extend(0x0800u16.to_le_bytes()); // nazwy w UTF-8
             h.extend(0u16.to_le_bytes()); // bez kompresji
-            h.extend([0u8; 4]); // czas i data
+            h.extend([0, 0, 0x21, 0]); // czas 0:00 i data 1980-01-01 (najwcześniejsza poprawna)
             h.extend(crc.to_le_bytes());
             h.extend((data.len() as u32).to_le_bytes());
             h.extend((data.len() as u32).to_le_bytes());
             h.extend((name.len() as u16).to_le_bytes());
             h.extend(0u16.to_le_bytes());
             if central {
-                h.extend([0u8; 8]); // komentarz, dysk, atrybuty
-                h.extend(0u32.to_le_bytes());
+                h.extend([0u8; 10]); // komentarz (2), dysk (2), atrybuty wewnętrzne (2) i zewnętrzne (4)
                 h.extend(offset.to_le_bytes());
             }
             h.extend(name.as_bytes());
@@ -679,6 +678,25 @@ mod tests {
                 attrs: vec![("numer".into(), "S1".into())],
             },
         ]
+    }
+
+    /// Długości rekordów według specyfikacji ZIP: 30 i 46 bajtów plus nazwa, na końcu 22 bajty.
+    #[test]
+    fn zip_record_sizes() {
+        let files = [
+            ("a.txt".to_string(), vec![1u8; 7]),
+            ("bb.txt".to_string(), vec![]),
+        ];
+        let z = zip(&files);
+        let local = (30 + 5 + 7) + (30 + 6);
+        let central = (46 + 5) + (46 + 6);
+        assert_eq!(z.len(), local + central + 22);
+        assert_eq!(&z[local..local + 4], b"PK\x01\x02");
+        assert_eq!(&z[local + 51..local + 55], b"PK\x01\x02");
+        // Drugi wpis wskazuje swój nagłówek lokalny.
+        let at = local + 51 + 42;
+        assert_eq!(u32::from_le_bytes(z[at..at + 4].try_into().unwrap()), 42);
+        assert_eq!(&z[42..46], b"PK\x03\x04");
     }
 
     #[test]
