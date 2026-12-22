@@ -6,6 +6,8 @@ export interface Step {
   label: string
   /** Przybliżony rozmiar w pamięci (znaki), do limitu historii. */
   size: number
+  /** Warstwa, której dotyczy krok. */
+  layer?: string
   undo(): void | Promise<void>
   redo(): void | Promise<void>
 }
@@ -63,5 +65,11 @@ export const redo = () => move(undone, done, 'redo')
 export function clearHistory() {
   done.length = 0
   undone.length = 0
+  sync()
+}
+
+/** Usuwa kroki warstwy (np. po zapisie, który nadał obiektom nowe numery). */
+export function forget(layer: string) {
+  for (const list of [done, undone]) list.splice(0, list.length, ...list.filter((s) => s.layer !== layer))
   sync()
 }

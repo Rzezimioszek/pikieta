@@ -1,0 +1,27 @@
+[package]
+name = "pikieta-data"
+description = "Warstwy wektorowe Pikiety: źródła danych, typy pól, zmiany po stałym identyfikatorze (jedyne miejsce, które zna terrio)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+pikieta-core.workspace = true
+pikieta-crs.workspace = true
+pikieta-geo.workspace = true
+pikieta-gml = { path = "../pikieta-gml" }
+pikieta-io.workspace = true
+pikieta-formats.workspace = true
+# Wersja przypięta dokładnie: biblioteka często zmienia API (PLAN_PRZEBUDOWY.md, p. 3.2).
+terrio = { version = "=0.15.0", default-features = false, features = ["flatgeobuf", "sqlite"] }
+# Nieużywane wprost: trzyma wersję, z którą terrio 0.15.0 się kompiluje (z 6.1.0 nie).
+flatgeobuf = { version = "=6.0.1", default-features = false }
+serde_json = { version = "1", features = ["preserve_order"] }
+rusqlite = { version = "0.43", features = ["bundled", "functions"], optional = true }
+
+[features]
+# GeoPackage czytany i zapisywany w miejscu (SQLite z kodu C): komputer, nie WASM.
+gpkg = ["dep:rusqlite"]
+
+[dev-dependencies]
+pikieta-data = { path = ".", features = ["gpkg"] }

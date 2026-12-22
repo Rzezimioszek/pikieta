@@ -20,18 +20,23 @@ import { Circle, Fill, Stroke, Style, Text } from 'ol/style'
 import { GmlGpu } from './glrender'
 import { timed } from './perf'
 import { forEachSpan, parts, type Decoded } from './gmlbuf'
-import type { CartoText } from './gml-engine'
+import type { ByFeature, CartoText } from './gml-engine'
 import { pickPriority, styleOf, textStyle, type ClassStyle, type Rgba } from './gmlstyle'
 
 export interface GmlLayerData {
   decoded: Decoded
   classes: string[]
-  cls: ArrayLike<number>
-  labels: ArrayLike<string>
-  variant: ArrayLike<number>
+  /** Listy w kolejności obiektów bufora (przy wycinku to nie są numery obiektów). */
+  cls: ByFeature<number>
+  labels: ByFeature<string>
+  variant: ByFeature<number>
   /** Kody znaków umownych (słownik) i numer kodu dla każdego obiektu. */
   codes: string[]
-  code: ArrayLike<number>
+  code: ByFeature<number>
+  /** Zasięg całej warstwy, gdy bufor ma tylko jej wycinek. */
+  extent?: Extent | null
+  /** Warstwa z pliku innego niż GML: styl widoczny w każdej skali. */
+  plain?: boolean
   /** Teksty kartograficzne z pliku; zastępują automatyczne etykiety opisywanych obiektów. */
   texts?: CartoText[]
 }
@@ -215,7 +220,12 @@ interface Entry {
   labels: Feature[]
   visible: boolean
   hidden: Set<string>
+  /** Miejsce obiektu w buforze wycinka; `null`: miejsce to numer. */
+  at: globalThis.Map<number, number> | null
 }
+
+const numOf = (e: Entry, k: number) => e.data.decoded.nums?.[k] ?? k
+const placeOf = (e: Entry, i: number) => (e.at ? e.at.get(i) : i)
 
 export class GmlMapLayers {
   private gpu: GmlGpu
@@ -224,6 +234,7 @@ export class GmlMapLayers {
   private labelSource = new VectorSource()
   private labelLayer: VectorLayer
   private selSource = new VectorSource()
+  private selected: string[] = []
   private labelStyles = new globalThis.Map<string, Style>()
 
   constructor(private map: Map) {
@@ -322,7 +333,7 @@ export class GmlMapLayers {
       let g = groups.get(key)
       if (!g) {
         const cls = data.classes[c]
-        groups.set(key, (g = { cls, style: styleOf(cls, data.codes?.[k] ?? '', v), list: [] }))
+        groups.set(key, (g = { cls, style: styleOf(cls, data.codes?.[k] ?? '', v, data.plain), list: [] }))
       }
       styles[i] = g.style
       if (g.style.maxRes >= 0) g.list.push(i)
@@ -336,8 +347,10 @@ export class GmlMapLayers {
       labels: [],
       visible,
       hidden: new Set(hidden),
+      at: d.nums ? new globalThis.Map([...d.nums].map((n, k) => [n, k])) : null,
     }
     this.entries.set(id, entry)
+    if (d.nums) this.setSelection(this.selected)
     this.gpuLayer.changed()
     this.buildLabels(id, entry)
   }
@@ -382,7 +395,7 @@ export class GmlMapLayers {
             label: data.labels[i],
             style: s,
             cls: data.classes[data.cls[i]],
-            key: `${id}:${i}`,
+            key: `${id}:${numOf(entry, i)}`,
             pt:
               entry.index.bbox[4 * i] === entry.index.bbox[4 * i + 2] &&
               entry.index.bbox[4 * i + 1] === entry.index.bbox[4 * i + 3],
@@ -445,12 +458,14 @@ export class GmlMapLayers {
   }
 
   setSelection(keys: Iterable<string>) {
+    this.selected = [...keys]
     this.selSource.clear(true)
     const out: Feature[] = []
-    for (const k of keys) {
+    for (const k of this.selected) {
       const [id, i] = k.split(':')
       const e = this.entries.get(id)
-      const g = e && geometryOf(e.data.decoded, Number(i))
+      const at = e && placeOf(e, Number(i))
+      const g = e && at !== undefined && at < e.data.decoded.count && geometryOf(e.data.decoded, at)
       if (g) out.push(new Feature(g))
     }
     this.selSource.addFeatures(out)
@@ -458,13 +473,18 @@ export class GmlMapLayers {
 
   /** Zasięg obiektów (kluczy) albo całej warstwy. */
   extent(target: string[] | { layer: string }): Extent | null {
-    if ('layer' in target) return this.entries.get(target.layer)?.index.extent ?? null
+    if ('layer' in target) {
+      const e = this.entries.get(target.layer)
+      return e?.data.extent ?? e?.index.extent ?? null
+    }
     let ext: Extent | null = null
     for (const k of target) {
       const [id, si] = k.split(':')
       const e = this.entries.get(id)
       if (!e) continue
-      const b = e.index.bbox.subarray(4 * Number(si), 4 * Number(si) + 4)
+      const at = placeOf(e, Number(si))
+      if (at === undefined) continue
+      const b = e.index.bbox.subarray(4 * at, 4 * at + 4)
       if (!(b[0] <= b[2])) continue
       ext = ext
         ? [Math.min(ext[0], b[0]), Math.min(ext[1], b[1]), Math.max(ext[2], b[2]), Math.max(ext[3], b[3])]
@@ -501,7 +521,7 @@ export class GmlMapLayers {
         if (!(b[o] <= b[o + 2]) || b[o] > extent[2] || b[o + 2] < extent[0] || b[o + 1] > extent[3] || b[o + 3] < extent[1]) continue
         if (e.hidden.has(e.data.classes[e.data.cls[i]])) continue
         const g = geometryOf(e.data.decoded, i)
-        if (g && test(g)) out.push(`${id}:${i}`)
+        if (g && test(g)) out.push(`${id}:${numOf(e, i)}`)
       }
     }
     return out
@@ -519,7 +539,7 @@ export class GmlMapLayers {
         if (!hits(e.data.decoded, i, x, y, tolerance)) continue
         const b = e.index.bbox.subarray(4 * i, 4 * i + 4)
         const area = (b[2] - b[0]) * (b[3] - b[1])
-        const cand = { key: `${id}:${i}`, prio: pickPriority(s, area === 0), area }
+        const cand = { key: `${id}:${numOf(e, i)}`, prio: pickPriority(s, area === 0), area }
         if (!best || cand.prio > best.prio || (cand.prio === best.prio && cand.area < best.area)) best = cand
       }
     }

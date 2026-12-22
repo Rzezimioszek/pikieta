@@ -345,7 +345,7 @@
           </button>
           {#if gmlSelection.size}
             <button type="button" onclick={fromSelection} title="Prostokąt otaczający obiekty zaznaczone na warstwach GML">
-              <Icon name="layers" size={15} /> Z zaznaczonych GML ({gmlSelection.size})
+              <Icon name="layers" size={15} /> Z zaznaczonych obiektów ({gmlSelection.size})
             </button>
           {/if}
           {#if gugik.rect && !gugik.drawing}

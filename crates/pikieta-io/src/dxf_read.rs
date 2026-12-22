@@ -1,18 +1,15 @@
-//! Odczyt DXF (ASCII, każda wersja) i zamiana na GML 3.2, który Pikieta wczytuje jak każdą warstwę
-//! GML (mapa, tabela atrybutów, identyfikacja, eksport).
+//! Odczyt DXF (ASCII, każda wersja) jako lista obiektów rysunku.
 //!
 //! Czytane obiekty sekcji ENTITIES: POINT, LINE, LWPOLYLINE i POLYLINE (łuki z `bulge` przybliżone
 //! odcinkami, zamknięte jako wieloboki), CIRCLE (wielobok), ARC, TEXT i MTEXT (punkt z tekstem),
 //! INSERT (punkt wstawienia bloku z jego nazwą; zawartość bloków nie jest rysowana). Pozostałe
 //! (HATCH, DIMENSION, SPLINE…) są pomijane i liczone w raporcie.
 //!
-//! Klasa obiektu w GML to nazwa warstwy DXF; atrybuty: `warstwa`, `typ`, `tekst`, `z` (wysokość),
-//! `kat` (obrót w stopniach). Rysunek nie zapisuje układu: przyjmowany jest układ wskazany przez
+//! Rysunek nie zapisuje układu: przyjmowany jest układ wskazany przez
 //! wywołującego, a X rysunku to wschód, Y północ.
 
 use std::collections::BTreeMap;
 use std::f64::consts::PI;
-use std::fmt::Write;
 
 /// Najwięcej obiektów z jednego rysunku.
 const MAX_ENTITIES: usize = 2_000_000;
@@ -21,7 +18,7 @@ const MAX_VERTICES: usize = 1_000_000;
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct DxfReport {
-    /// Obiekty zapisane do GML według typu DXF.
+    /// Wczytane obiekty według typu DXF.
     pub read: BTreeMap<String, usize>,
     /// Pominięte typy obiektów i ich liczba.
     pub skipped: BTreeMap<String, usize>,
@@ -33,8 +30,8 @@ pub struct DxfReport {
     pub epsg_guess: Option<u32>,
 }
 
-#[derive(Debug, Clone)]
-enum Geom {
+#[derive(Debug, Clone, PartialEq)]
+pub enum Geom {
     Point([f64; 3]),
     Line(Vec<[f64; 3]>),
     Polygon(Vec<[f64; 3]>),
@@ -42,13 +39,15 @@ enum Geom {
     Rings(Vec<Vec<[f64; 3]>>),
 }
 
-#[derive(Debug, Clone)]
-struct Entity {
-    kind: &'static str,
-    layer: String,
-    geom: Geom,
-    text: String,
-    angle: f64,
+/// Obiekt rysunku: X to wschód, Y północ, Z wysokość (0, gdy jej nie ma).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Entity {
+    pub kind: &'static str,
+    pub layer: String,
+    pub geom: Geom,
+    pub text: String,
+    /// Obrót w stopniach.
+    pub angle: f64,
 }
 
 /// Tekst pliku: UTF-8 (DXF 2007 i nowsze) albo Windows-1250 (starsze, polskie programy).
@@ -174,8 +173,8 @@ fn f(v: &str) -> f64 {
     v.trim().parse().unwrap_or(0.0)
 }
 
-/// Zamienia rysunek DXF na GML 3.2 w układzie `epsg`. Błąd, gdy to nie jest DXF tekstowy.
-pub fn dxf_to_gml(bytes: &[u8], epsg: u32) -> Result<(String, DxfReport), String> {
+/// Obiekty rysunku i raport. Błąd, gdy to nie jest DXF tekstowy.
+pub fn read(bytes: &[u8]) -> Result<(Vec<Entity>, DxfReport), String> {
     if bytes.starts_with(b"AutoCAD Binary DXF") {
         return Err(
             "Binarny DXF nie jest obsługiwany; zapisz rysunek jako DXF tekstowy (ASCII).".into(),
@@ -190,7 +189,15 @@ pub fn dxf_to_gml(bytes: &[u8], epsg: u32) -> Result<(String, DxfReport), String
         encoding,
         ..Default::default()
     };
-    let entities = read_entities(&p, &mut report)?;
+    let mut entities = read_entities(&p, &mut report)?;
+    // Linia z jednego punktu nie ma czego narysować.
+    let all = entities.len();
+    entities.retain(|e| !matches!(&e.geom, Geom::Line(v) if v.len() < 2));
+    if entities.len() < all {
+        report
+            .skipped
+            .insert("linie z jednego punktu".into(), all - entities.len());
+    }
     // Rysunek nie zapisuje układu: rozpoznanie po współrzędnych (tylko układy płaskie PL).
     let first = entities.iter().find_map(|e| match &e.geom {
         Geom::Point(p) => Some(*p),
@@ -200,13 +207,12 @@ pub fn dxf_to_gml(bytes: &[u8], epsg: u32) -> Result<(String, DxfReport), String
     report.epsg_guess = first
         .and_then(|p| pikieta_crs::guess_epsg(p[0], p[1]))
         .filter(|c| (2176..=2180).contains(c));
-    let gml = to_gml(&entities, report.epsg_guess.unwrap_or(epsg));
     report.layers = entities
         .iter()
         .map(|e| e.layer.as_str())
         .collect::<std::collections::HashSet<_>>()
         .len();
-    Ok((gml, report))
+    Ok((entities, report))
 }
 
 fn read_entities(p: &[Pair<'_>], report: &mut DxfReport) -> Result<Vec<Entity>, String> {
@@ -493,97 +499,6 @@ fn poly(verts: &[([f64; 3], f64)], closed: bool) -> Geom {
     }
 }
 
-pub(crate) fn xml_escape(s: &str) -> String {
-    s.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-}
-
-/// Nazwa warstwy jako nazwa elementu XML (litery, cyfry, `_`, `-`, `.`; nie od cyfry).
-pub(crate) fn element_name(layer: &str) -> String {
-    let mut s: String = layer
-        .chars()
-        .map(|c| {
-            if c.is_alphanumeric() || c == '_' || c == '-' || c == '.' {
-                c
-            } else {
-                '_'
-            }
-        })
-        .collect();
-    if s.is_empty() || !s.starts_with(|c: char| c.is_alphabetic() || c == '_') {
-        s.insert_str(0, "W_");
-    }
-    s
-}
-
-fn to_gml(entities: &[Entity], epsg: u32) -> String {
-    let srs = format!("urn:ogc:def:crs:EPSG::{epsg}");
-    let mut out = String::with_capacity(entities.len() * 400);
-    out.push_str(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<gml:FeatureCollection xmlns:gml=\"http://www.opengis.net/gml/3.2\" \
-         xmlns:dxf=\"urn:pikieta:dxf\" gml:id=\"dxf\">\n",
-    );
-    // GML w układach 2176–2180: kolejność osi północ, wschód.
-    let pos = |p: &[f64; 3]| format!("{} {}", p[1], p[0]);
-    for (i, e) in entities.iter().enumerate() {
-        let name = element_name(&e.layer);
-        let geom = match &e.geom {
-            Geom::Point(p) => format!("<gml:Point gml:id=\"g{i}\" srsName=\"{srs}\"><gml:pos>{}</gml:pos></gml:Point>", pos(p)),
-            Geom::Line(pts) if pts.len() >= 2 => format!(
-                "<gml:LineString gml:id=\"g{i}\" srsName=\"{srs}\"><gml:posList>{}</gml:posList></gml:LineString>",
-                pts.iter().map(pos).collect::<Vec<_>>().join(" ")
-            ),
-            Geom::Polygon(pts) => {
-                let mut ring: Vec<String> = pts.iter().map(pos).collect();
-                ring.push(pos(&pts[0]));
-                format!(
-                    "<gml:Polygon gml:id=\"g{i}\" srsName=\"{srs}\"><gml:exterior><gml:LinearRing><gml:posList>{}</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon>",
-                    ring.join(" ")
-                )
-            }
-            Geom::Rings(rings) => {
-                let ring = |pts: &Vec<[f64; 3]>| {
-                    let mut r: Vec<String> = pts.iter().map(pos).collect();
-                    r.push(pos(&pts[0]));
-                    format!("<gml:LinearRing><gml:posList>{}</gml:posList></gml:LinearRing>", r.join(" "))
-                };
-                let holes: String = rings[1..].iter().map(|r| format!("<gml:interior>{}</gml:interior>", ring(r))).collect();
-                format!(
-                    "<gml:Polygon gml:id=\"g{i}\" srsName=\"{srs}\"><gml:exterior>{}</gml:exterior>{holes}</gml:Polygon>",
-                    ring(&rings[0])
-                )
-            }
-            Geom::Line(_) => continue,
-        };
-        let z = match &e.geom {
-            Geom::Point(p) => p[2],
-            Geom::Line(v) | Geom::Polygon(v) => v.first().map_or(0.0, |p| p[2]),
-            Geom::Rings(r) => r.first().and_then(|v| v.first()).map_or(0.0, |p| p[2]),
-        };
-        let _ = write!(
-            out,
-            "<gml:featureMember><dxf:{name} gml:id=\"e{i}\"><dxf:geometria>{geom}</dxf:geometria>\
-             <dxf:warstwa>{}</dxf:warstwa><dxf:typ>{}</dxf:typ>",
-            xml_escape(&e.layer),
-            e.kind
-        );
-        if !e.text.is_empty() {
-            let _ = write!(out, "<dxf:tekst>{}</dxf:tekst>", xml_escape(&e.text));
-        }
-        if z != 0.0 {
-            let _ = write!(out, "<dxf:z>{z}</dxf:z>");
-        }
-        if e.angle != 0.0 {
-            let _ = write!(out, "<dxf:kat>{}</dxf:kat>", (e.angle * 1e4).round() / 1e4);
-        }
-        let _ = writeln!(out, "</dxf:{name}></gml:featureMember>");
-    }
-    out.push_str("</gml:FeatureCollection>\n");
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -605,45 +520,35 @@ mod tests {
         let t = w.layer("Opisy", 7);
         w.text(&t, [7500005.0, 5500005.0, 0.0], 1.0, 30.0, "Łąka 12/3");
         w.point("0", 7500001.0, 5500002.0, 201.5);
-        let (gml, rep) = dxf_to_gml(&w.finish(), 2178).unwrap();
+        let (list, rep) = read(&w.finish()).unwrap();
         assert_eq!(rep.encoding, "Windows-1250");
         assert_eq!(rep.read.get("POLYLINE"), Some(&1));
         assert_eq!(rep.read.get("TEXT"), Some(&1));
         assert_eq!(rep.layers, 3);
-        // Kolejność osi w GML: północ, wschód; pierścień zamknięty.
-        assert!(gml.contains("<gml:posList>5500000 7500000 5500000 7500010 5500010 7500010 5500000 7500000</gml:posList>"));
-        assert!(gml.contains("<dxf:DZIALKI gml:id=\"e0\">"));
-        assert!(gml.contains("<dxf:tekst>Łąka 12/3</dxf:tekst><dxf:kat>30</dxf:kat>"));
-        assert!(gml.contains("<gml:pos>5500002 7500001</gml:pos>"));
-        assert!(gml.contains("<dxf:z>201.5</dxf:z>"));
+        assert_eq!(rep.epsg_guess, Some(2178));
+        assert!(matches!(&list[0].geom, Geom::Polygon(p) if p[1] == [7500010.0, 5500000.0, 0.0]));
+        assert_eq!(list[0].layer, "DZIALKI");
+        assert_eq!((list[1].text.as_str(), list[1].angle), ("Łąka 12/3", 30.0));
+        assert_eq!(list[2].geom, Geom::Point([7500001.0, 5500002.0, 201.5]));
     }
 
     #[test]
     fn lwpolyline_with_bulge_and_skipped_types() {
         let dxf = "0\nSECTION\n2\nENTITIES\n0\nLWPOLYLINE\n8\nGranica\n90\n2\n70\n0\n10\n0\n20\n0\n42\n1\n10\n10\n20\n0\n0\nHATCH\n8\nX\n0\nMTEXT\n8\nT\n10\n1\n20\n2\n1\n{\\fArial;Ulica\\PGłówna}\n0\nENDSEC\n0\nEOF\n";
-        let (gml, rep) = dxf_to_gml(dxf.as_bytes(), 2180).unwrap();
+        let (list, rep) = read(dxf.as_bytes()).unwrap();
         assert_eq!(rep.encoding, "UTF-8");
         assert_eq!(rep.skipped.get("HATCH (bez obrysu)"), Some(&1));
         // Półokrąg (bulge 1) z 0,0 do 10,0: punkt pośredni ma |y| = 5 w środku.
-        let list = gml
-            .split("<gml:posList>")
-            .nth(1)
-            .unwrap()
-            .split('<')
-            .next()
-            .unwrap();
-        let ys: Vec<f64> = list
-            .split(' ')
-            .step_by(2)
-            .map(|v| v.parse().unwrap())
-            .collect();
-        assert!(ys.iter().any(|y| (y.abs() - 5.0).abs() < 1e-9), "{list}");
-        assert!(gml.contains("<dxf:tekst>Ulica Główna</dxf:tekst>"));
+        let Geom::Line(p) = &list[0].geom else {
+            panic!("linia")
+        };
+        assert!(p.iter().any(|q| (q[1].abs() - 5.0).abs() < 1e-9), "{p:?}");
+        assert_eq!(list[1].text, "Ulica Główna");
     }
 
     #[test]
     fn not_dxf_is_refused() {
-        assert!(dxf_to_gml(b"hello", 2180).unwrap_err().contains("DXF"));
+        assert!(read(b"hello").unwrap_err().contains("DXF"));
         assert!(clean_text("\\U+0141%%c12").starts_with("ŁØ12"));
     }
 }

@@ -290,7 +290,7 @@ export async function openProjectFile(): Promise<Pt[] | null> {
   projectFile.name = file.name
   notify(
     `Otwarto projekt ${file.name}: ${doc.points.length} pkt, ${project.calcs.length} obliczeń` +
-      (doc.gml?.length ? `, ${doc.gml.length} warstw GML.` : '.'),
+      (doc.gml?.length ? `, ${doc.gml.length} warstw.` : '.'),
   )
   return project.points
 }

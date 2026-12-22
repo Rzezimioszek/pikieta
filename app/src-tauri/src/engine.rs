@@ -1,0 +1,230 @@
+//! Silnik warstw w aplikacji na komputer: pliki czyta i zapisuje Rust, do interfejsu trafiają tylko widoki.
+//! Polecenia są w `pikieta-engine`; tu jest przekazanie ich do puli wątków, postęp i przerywanie.
+
+use pikieta_engine::{Engine, Job, Reply};
+use serde_json::Value;
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use tauri::State;
+use tauri::ipc::{Channel, Response};
+
+/// Postęp: wykonane, wszystkie (0: nieznane), nazwa etapu.
+type Progress = Channel<(u64, u64, String)>;
+
+#[derive(Default)]
+pub struct Layers {
+    engine: Arc<Engine>,
+    /// Trwające zadania, które można przerwać.
+    jobs: Arc<Mutex<HashMap<u32, Arc<AtomicBool>>>>,
+}
+
+impl Layers {
+    /// Wykonuje pracę w puli wątków. Komendy bez `async` Tauri wykonuje w wątku głównym okna.
+    async fn run<T: Send + 'static>(
+        &self,
+        job: u32,
+        progress: Progress,
+        work: impl FnOnce(&Engine, &Job) -> Result<T, String> + Send + 'static,
+    ) -> Result<T, String> {
+        let stop = Arc::new(AtomicBool::new(false));
+        self.jobs
+            .lock()
+            .map_err(|_| "blokada zadań")?
+            .insert(job, stop.clone());
+        let (engine, jobs) = (self.engine.clone(), self.jobs.clone());
+        tauri::async_runtime::spawn_blocking(move || {
+            let result = work(
+                &engine,
+                &Job {
+                    progress: &|done, total, stage| {
+                        // Zamknięte okno nie jest powodem do przerwania zapisu.
+                        let _ = progress.send((done, total, stage.to_string()));
+                    },
+                    cancelled: &stop,
+                },
+            );
+            if let Ok(mut j) = jobs.lock() {
+                j.remove(&job);
+            }
+            result
+        })
+        .await
+        .map_err(|e| e.to_string())?
+    }
+}
+
+fn response(r: Reply) -> Response {
+    match r {
+        Reply::Json(s) => Response::new(s),
+        Reply::Bytes(b) => Response::new(b),
+    }
+}
+
+/// Komendy czytają i zapisują tylko pliki warstw wskazane w oknie wyboru.
+fn check_ext(path: &str, allowed: &[&str]) -> Result<(), String> {
+    let ext = std::path::Path::new(path)
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_lowercase)
+        .unwrap_or_default();
+    if allowed.contains(&ext.as_str()) {
+        Ok(())
+    } else {
+        Err(format!("Nieobsługiwany rodzaj pliku .{ext}."))
+    }
+}
+
+fn readable(path: &str) -> Result<(), String> {
+    check_ext(path, &["gml", "xml"]).or_else(|_| check_ext(path, pikieta_data::read::EXTENSIONS))
+}
+
+#[derive(serde::Serialize)]
+pub struct Opened {
+    id: String,
+    /// Rozmiar pliku w bajtach i data zmiany (ms od 1970): odcisk źródła dla zmian w warstwie.
+    size: u64,
+    mtime: Option<f64>,
+}
+
+fn stamp(path: &str) -> (u64, Option<f64>) {
+    let Ok(m) = std::fs::metadata(path) else {
+        return (0, None);
+    };
+    let mtime = m
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as f64);
+    (m.len(), mtime)
+}
+
+#[tauri::command]
+pub async fn engine_open(
+    path: String,
+    options: Value,
+    job: u32,
+    progress: Progress,
+    state: State<'_, Layers>,
+) -> Result<Opened, String> {
+    readable(&path)?;
+    state
+        .run(job, progress, move |e, j| {
+            // Odcisk sprzed odczytu: zmiana w jego trakcie zostanie zauważona przy następnym otwarciu.
+            let (size, mtime) = stamp(&path);
+            let id = e.open_path(&path, &options, j)?;
+            Ok(Opened { id, size, mtime })
+        })
+        .await
+}
+
+/// Otwiera treść spoza dysku (archiwum ZIP, plik projektu, odpowiedź usługi): bajty plików jeden za drugim,
+/// a w nagłówku `meta` ich nazwy, rozmiary i opcje (JSON zapisany jak w adresie, bo nagłówek to ASCII).
+#[tauri::command]
+pub async fn engine_open_bytes(
+    request: tauri::ipc::Request<'_>,
+    state: State<'_, Layers>,
+) -> Result<String, String> {
+    let bad = || "Błędne żądanie otwarcia warstwy.".to_string();
+    let tauri::ipc::InvokeBody::Raw(body) = request.body() else {
+        return Err(bad());
+    };
+    let meta = request.headers().get("meta").ok_or_else(bad)?;
+    let meta = percent_decode(meta.as_bytes()).ok_or_else(bad)?;
+    let meta: Value = serde_json::from_str(&meta).map_err(|e| e.to_string())?;
+    let mut rest = body.as_slice();
+    let mut files = Vec::new();
+    for f in meta["files"].as_array().ok_or_else(bad)? {
+        let (name, size) = (
+            f[0].as_str().ok_or_else(bad)?,
+            f[1].as_u64().ok_or_else(bad)?,
+        );
+        let (head, tail) = rest.split_at_checked(size as usize).ok_or_else(bad)?;
+        files.push((name.to_string(), head.to_vec()));
+        rest = tail;
+    }
+    let options = meta["options"].clone();
+    let engine = state.engine.clone();
+    tauri::async_runtime::spawn_blocking(move || engine.open_files(files, &options, &Job::NONE))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Odwrotność `encodeURIComponent`.
+fn percent_decode(s: &[u8]) -> Option<String> {
+    let mut out = Vec::with_capacity(s.len());
+    let mut i = 0;
+    while i < s.len() {
+        if s[i] == b'%' {
+            let hex = std::str::from_utf8(s.get(i + 1..i + 3)?).ok()?;
+            out.push(u8::from_str_radix(hex, 16).ok()?);
+            i += 3;
+        } else {
+            out.push(s[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
+/// Warstwy pliku do wyboru (GeoPackage), JSON.
+#[tauri::command]
+pub async fn engine_list(path: String) -> Result<Response, String> {
+    readable(&path)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        Engine::list(&pikieta_data::Input::Path(path)).map(Response::new)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Polecenie silnika: odpowiedzią jest JSON albo bajty, zależnie od polecenia.
+#[tauri::command]
+pub async fn engine_call(
+    id: String,
+    op: String,
+    args: Value,
+    job: u32,
+    progress: Progress,
+    state: State<'_, Layers>,
+) -> Result<Response, String> {
+    if let Some(path) = args["path"].as_str() {
+        check_ext(path, &["gml", "xml"])?;
+    }
+    state
+        .run(job, progress, move |e, j| {
+            e.call(&id, &op, &args, j).map(response)
+        })
+        .await
+}
+
+#[tauri::command]
+pub fn engine_cancel(job: u32, state: State<'_, Layers>) {
+    if let Some(stop) = state.jobs.lock().ok().and_then(|j| j.get(&job).cloned()) {
+        stop.store(true, Ordering::Relaxed);
+    }
+}
+
+#[tauri::command]
+pub fn engine_close(id: String, state: State<'_, Layers>) {
+    // Zwolnienie dużego dokumentu (setki MB) poza wątkiem głównym okna.
+    let engine = state.engine.clone();
+    tauri::async_runtime::spawn_blocking(move || engine.close(&id));
+}
+
+/// Odcisk pliku po zapisie w miejscu.
+#[tauri::command]
+pub fn engine_stamp(path: String) -> Result<(u64, Option<f64>), String> {
+    readable(&path)?;
+    Ok(stamp(&path))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn header_text_decodes() {
+        let d = super::percent_decode(b"%7B%22%C5%82%22%3A1%7D-a_b");
+        assert_eq!(d.as_deref(), Some("{\"ł\":1}-a_b"));
+        assert_eq!(super::percent_decode(b"%2"), None);
+    }
+}

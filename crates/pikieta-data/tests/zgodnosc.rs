@@ -1,0 +1,337 @@
+//! Odczyt i zapis formatów porównany z GDAL: pliki i oczekiwane wyniki robi `data/zrob.sh`.
+
+use pikieta_data::model::{Ctl, Geom, Part, Value};
+use pikieta_data::{export, open, Input, Table};
+use serde_json::Value as Json;
+
+fn path(name: &str) -> String {
+    format!("{}/tests/data/pliki/{name}", env!("CARGO_MANIFEST_DIR"))
+}
+
+fn load(input: Input) -> Table {
+    open(input, &[], Some(2180), &Ctl::NONE).unwrap()
+}
+
+/// Wierzchołki wszystkich części po kolei; pierścienie domknięte.
+fn coords(g: &Geom) -> Vec<Vec<[f64; 3]>> {
+    g.parts
+        .iter()
+        .flat_map(|p| match p {
+            Part::Point(p) => vec![vec![*p]],
+            Part::Line(l) => vec![l.clone()],
+            Part::Polygon(r) => r.clone(),
+        })
+        .collect()
+}
+
+fn json_coords(v: &Json, out: &mut Vec<Vec<[f64; 3]>>) {
+    let a = v.as_array().unwrap();
+    if a[0][0].is_number() {
+        out.push(
+            a.iter()
+                .map(|p| {
+                    let c = |i: usize| p.get(i).and_then(Json::as_f64).unwrap_or(f64::NAN);
+                    [c(0), c(1), c(2)]
+                })
+                .collect(),
+        );
+    } else {
+        a.iter().for_each(|x| json_coords(x, out));
+    }
+}
+
+/// Ten sam pierścień niezależnie od początku i kierunku: suma współrzędnych bez domknięcia i pole.
+fn signature(r: &[[f64; 3]]) -> [f64; 4] {
+    let n = r.len();
+    let open = if n > 1 && r[0][..2] == r[n - 1][..2] {
+        &r[..n - 1]
+    } else {
+        r
+    };
+    let area: f64 = r
+        .windows(2)
+        .map(|w| {
+            (w[0][0] - r[0][0]) * (w[1][1] - r[0][1]) - (w[1][0] - r[0][0]) * (w[0][1] - r[0][1])
+        })
+        .sum();
+    [
+        open.iter().map(|p| p[0]).sum::<f64>() / open.len() as f64,
+        open.iter().map(|p| p[1]).sum::<f64>() / open.len() as f64,
+        open.iter()
+            .map(|p| if p[2].is_nan() { 0.0 } else { p[2] })
+            .sum::<f64>(),
+        area.abs(),
+    ]
+}
+
+fn same_value(v: &Value, j: &Json, dates: bool) -> bool {
+    match (v, j) {
+        (Value::Null, Json::Null) => true,
+        // Formaty bez pustych wartości: GDAL oddaje raz null, raz pusty tekst.
+        (Value::Null, Json::String(s)) => s.is_empty(),
+        (Value::Text(s), Json::Null) => s.is_empty(),
+        (Value::Int(a), Json::Number(b)) => b.as_f64() == Some(*a as f64),
+        (Value::Real(a), Json::Number(b)) => b.as_f64().is_some_and(|b| (a - b).abs() < 1e-9),
+        // Liczby zapisane tekstem (KML, CSV).
+        (Value::Text(a), Json::Number(b)) => a.parse().ok() == b.as_f64(),
+        (Value::Int(_) | Value::Real(_), Json::String(b)) => {
+            b.parse::<f64>().ok() == v.show().parse().ok()
+        }
+        (Value::Text(a), Json::String(b)) if dates => {
+            a.replace('/', "-").get(..10) == b.replace('/', "-").get(..10)
+        }
+        (Value::Text(a), Json::String(b)) => a == b,
+        _ => false,
+    }
+}
+
+/// Porównuje warstwę z odczytem GDAL (te same obiekty, bez względu na kolejność).
+fn compare(t: &Table, golden: &str, tol: f64) {
+    let text = std::fs::read_to_string(path(golden)).unwrap();
+    let json: Json = serde_json::from_str(&text).unwrap();
+    let mut want: Vec<&Json> = json["features"].as_array().unwrap().iter().collect();
+    assert_eq!(t.len(), want.len(), "{golden}: liczba obiektów");
+    let key = if want[0]["properties"].get("numer").is_some() {
+        "numer"
+    } else {
+        "name"
+    };
+    t.each(true, &mut |_, c, row| {
+        let fields = &t.classes()[c].fields;
+        let k = fields
+            .iter()
+            .position(|f| f.name.eq_ignore_ascii_case(key))
+            .unwrap();
+        let at = want
+            .iter()
+            .position(|w| w["properties"][key] == Json::String(row.values[k].show()))
+            .unwrap_or_else(|| panic!("{golden}: brak {}", row.values[k].show()));
+        let w = want.swap_remove(at);
+        for f in [
+            "numer", "teryt", "liczba", "pole_m2", "data", "opis", "name", "n",
+        ] {
+            let Some(j) = w["properties"].get(f) else {
+                continue;
+            };
+            let i = fields.iter().position(|x| x.name.eq_ignore_ascii_case(f));
+            let v = i.map_or(&Value::Null, |i| &row.values[i]);
+            // MapInfo nie zna pustych liczb: GDAL oddaje 0, terrio brak wartości.
+            let mif = golden.contains(".mif") && *v == Value::Null && j.as_f64() == Some(0.0);
+            assert!(
+                mif || same_value(v, j, f == "data"),
+                "{golden}: pole {f}: {v:?} i {j}"
+            );
+        }
+        let mut a = coords(row.geom.as_ref().unwrap());
+        let mut b = Vec::new();
+        json_coords(&w["geometry"]["coordinates"], &mut b);
+        assert_eq!(a.len(), b.len(), "{golden}: części");
+        let order =
+            |x: &Vec<[f64; 3]>, y: &Vec<[f64; 3]>| signature(x)[3].total_cmp(&signature(y)[3]);
+        a.sort_by(order);
+        b.sort_by(order);
+        for (x, y) in a.iter().zip(&b) {
+            for (p, q) in signature(x).iter().zip(signature(y)) {
+                assert!(
+                    (p - q).abs() <= tol * (1.0 + p.abs() * 1e-6),
+                    "{golden}: {p} i {q}"
+                );
+            }
+        }
+        Ok(())
+    })
+    .unwrap();
+}
+
+#[test]
+fn every_format_reads_like_gdal() {
+    for (f, epsg) in [
+        ("obiekty.gpkg", 2180),
+        ("obiekty.fgb", 2180),
+        ("obiekty.geojson", 2180),
+        ("wgs.geojson", 4326),
+        ("obiekty.kml", 4326),
+        ("obiekty.csv", 2180),
+        ("obiekty.mif", 2180),
+        ("obiekty.shp", 2180),
+        ("utf.shp", 2180),
+        ("linie.gpkg", 25832),
+        ("linie.shp", 25832),
+        ("linie.fgb", 25832),
+    ] {
+        let t = load(Input::Path(path(f)));
+        let crs = t.crs().unwrap();
+        assert_eq!(crs.epsg_code(), Some(epsg), "{f}: układ {}", crs.name());
+        compare(&t, &format!("{f}.gdal.json"), 1e-6);
+        eprintln!("{f}: {:?}", t.notes);
+    }
+}
+
+/// Przeglądarka: te same pliki z pamięci, Shapefile z plikami towarzyszącymi.
+#[test]
+fn bytes_read_like_paths() {
+    let file = |n: &str| (n.to_string(), std::fs::read(path(n)).unwrap());
+    for f in [
+        "obiekty.gpkg",
+        "obiekty.fgb",
+        "obiekty.geojson",
+        "obiekty.kml",
+        "obiekty.csv",
+    ] {
+        compare(
+            &load(Input::Files(vec![file(f)])),
+            &format!("{f}.gdal.json"),
+            1e-6,
+        );
+    }
+    let shp = ["obiekty.dbf", "obiekty.shp", "obiekty.shx", "obiekty.prj"].map(file);
+    compare(
+        &load(Input::Files(shp.to_vec())),
+        "obiekty.shp.gdal.json",
+        1e-6,
+    );
+    // Bez SHX i DBF też się otwiera.
+    let t = load(Input::Files(vec![file("obiekty.shp")]));
+    assert_eq!(t.len(), 3);
+    assert!(t.notes.iter().any(|n| n.contains("DBF")), "{:?}", t.notes);
+}
+
+/// Polski CSV: średniki, przecinek w liczbie, Windows-1250 i kolumna geometrii o dowolnej nazwie.
+#[test]
+fn polish_csv() {
+    let text = b"nazwa;pole;ksztalt\n\xa3\xb9ka;1,5;\"POLYGON ((637000 487000, 637100 487000, 637100 487100, 637000 487000))\"\n";
+    let t = load(Input::Files(vec![("d.csv".into(), text.to_vec())]));
+    let r = t.row(0).unwrap();
+    assert_eq!(r.values[0].show(), "Łąka");
+    assert!(r.geom.is_some(), "{:?}", t.notes);
+    assert_eq!(t.crs().unwrap().epsg_code(), Some(2180));
+    assert_eq!(t.classes()[0].fields.len(), 2);
+}
+
+#[test]
+fn gpx_keeps_points_and_tracks() {
+    let t = load(Input::Path(path("punkty.gpx")));
+    let names: Vec<&str> = t.classes().iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, ["trasy"]);
+    assert_eq!(t.len(), 2);
+    assert_eq!(t.classes()[0].fields[0].name, "name");
+}
+
+/// Zapis do każdego formatu i ponowny odczyt daje te same obiekty.
+#[test]
+fn export_round_trip() {
+    let t = load(Input::Path(path("obiekty.gpkg")));
+    for f in ["gpkg", "fgb", "geojson", "shp", "kml", "csv", "parquet"] {
+        let e = export::export(&t, f, 2180, &[], "obiekty").unwrap();
+        let ext = if f == "shp" { "shp.zip" } else { f };
+        let back = load(Input::Files(vec![(format!("obiekty.{ext}"), e.bytes)]));
+        let golden = match f {
+            "geojson" | "kml" => "wgs.geojson.gdal.json",
+            _ => "obiekty.gpkg.gdal.json",
+        };
+        compare(&back, golden, 1e-6);
+        eprintln!("{f}: {:?}", e.notes);
+    }
+    let kinds = |t: &Table| {
+        t.classes()[0]
+            .fields
+            .iter()
+            .map(|f| (f.name.clone(), f.kind))
+            .collect::<Vec<_>>()
+    };
+    // FlatGeobuf nie ma typu „data”, więc typy pól zachowuje tylko GeoPackage.
+    let e = export::export(&t, "gpkg", 2180, &[], "obiekty").unwrap();
+    let back = load(Input::Files(vec![("obiekty.gpkg".into(), e.bytes)]));
+    assert_eq!(kinds(&back), kinds(&t), "typy pól");
+}
+
+/// Zapisane pliki czyta też GDAL (gdy jest zainstalowany).
+#[test]
+fn gdal_reads_our_files() {
+    let have = std::process::Command::new("ogr2ogr")
+        .arg("--version")
+        .output()
+        .is_ok();
+    if !have {
+        eprintln!("bez GDAL: pominięte");
+        return;
+    }
+    let dir = std::env::temp_dir().join(format!("pikieta-zgodnosc-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let t = load(Input::Path(path("obiekty.gpkg")));
+    for f in ["gpkg", "fgb", "geojson", "shp", "kml", "csv", "parquet"] {
+        let e = export::export(&t, f, 2180, &[], "obiekty").unwrap();
+        let ext = if f == "shp" { "shp.zip" } else { f };
+        let file = dir.join(format!("obiekty.{ext}"));
+        std::fs::write(&file, e.bytes).unwrap();
+        let src = if f == "shp" {
+            format!("/vsizip/{}", file.display())
+        } else {
+            file.display().to_string()
+        };
+        let out = dir.join(format!("{f}.json"));
+        let mut c = std::process::Command::new("ogr2ogr");
+        c.args(["-f", "GeoJSON", "-lco", "RFC7946=NO"])
+            .arg(&out)
+            .arg(&src);
+        if f == "csv" {
+            c.args([
+                "-oo",
+                "GEOM_POSSIBLE_NAMES=WKT",
+                "-oo",
+                "KEEP_GEOM_COLUMNS=NO",
+            ]);
+        }
+        let r = c.output().unwrap();
+        let err = String::from_utf8_lossy(&r.stderr).into_owned();
+        if !r.status.success() && f == "parquet" && err.contains("Unable to open") {
+            continue; // GDAL bez sterownika Parquet
+        }
+        assert!(r.status.success(), "{f}: {err}");
+        let json: Json = serde_json::from_slice(&std::fs::read(&out).unwrap()).unwrap();
+        assert_eq!(json["features"].as_array().unwrap().len(), 3, "{f}: {err}");
+        let numbers: Vec<&str> = json["features"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|x| x["properties"]["numer"].as_str())
+            .collect();
+        assert!(numbers.contains(&"źdźbło; \"x\""), "{f}: {numbers:?} {err}");
+        eprintln!("{f}: {err}");
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Warstwę GML zapisaną naszymi pisarzami czyta terrio: te same działki, numery i położenie.
+#[test]
+fn gml_exports_read_back() {
+    let text = include_str!("../../pikieta-gml/tests/data/egib-przyklad.gml");
+    let doc = pikieta_gml::GmlDocument::parse(text).unwrap();
+    let hidden: Vec<String> = doc
+        .features
+        .iter()
+        .map(|f| f.class.clone())
+        .filter(|c| c != "EGB_DzialkaEwidencyjna")
+        .collect();
+    for f in ["geojson", "kml", "gpx", "csv", "shp", "fgb", "parquet"] {
+        let bytes = pikieta_formats::export_layer(&doc, f, 2178, &hidden, "w").unwrap();
+        let ext = if f == "shp" { "shp.zip" } else { f };
+        let mut t = load(Input::Files(vec![(format!("w.{ext}"), bytes)]));
+        assert_eq!(t.len(), 2, "{f}");
+        let e = t.extent(2178, &Ctl::NONE).unwrap().unwrap();
+        // Układ geograficzny powiększa prostokąt o zapas na krzywiznę.
+        for (a, b) in e.iter().zip([7500800.0, 5788400.0, 7501000.0, 5788500.0]) {
+            assert!((a - b).abs() < 10.0, "{f}: {e:?}");
+        }
+        let mut found = false;
+        t.each(false, &mut |_, _, r| {
+            found |= r.values.iter().any(|v| {
+                v.show()
+                    .contains(if f == "gpx" { "12/1" } else { "0101.12/1" })
+            });
+            Ok(())
+        })
+        .unwrap();
+        assert!(found, "{f}: idDzialki");
+    }
+}

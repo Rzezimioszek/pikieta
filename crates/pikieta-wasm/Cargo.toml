@@ -16,6 +16,7 @@ pikieta-io.workspace = true
 pikieta-report.workspace = true
 pikieta-raster.workspace = true
 pikieta-formats.workspace = true
+pikieta-engine = { workspace = true, features = ["wasm"] }
 pikieta-gml = { path = "../pikieta-gml" }
 serde_json = "1"
 wasm-bindgen = "0.2"

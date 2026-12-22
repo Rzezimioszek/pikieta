@@ -6,7 +6,9 @@
     applyEditsAnyway,
     boundaryPointsToProject,
     cannotRelease,
+    canSaveSource,
     className,
+    describeFeature,
     discardEdits,
     exportGml,
     exportLayerDxf,
@@ -19,6 +21,7 @@
     relinkLayer,
     releaseLayer,
     reloadLayer,
+    saveSource,
     removeLayer,
     sizeText,
     sourceText,
@@ -59,7 +62,11 @@
     attrs = []
     if (i === undefined || layer.status !== 'ready' || layer.released) return
     let stale = false
-    engine.properties(layer.doc, i).then((p) => !stale && (attrs = p))
+    Promise.all([engine.properties(layer.doc, i), describeFeature(layer, i)]).then(
+      ([p]) => !stale && (attrs = p),
+      // Obiekt usunięty w międzyczasie: panel zostaje pusty.
+      () => {},
+    )
     return () => (stale = true)
   })
 
@@ -84,7 +91,10 @@
       <button onclick={() => removeLayer(layer)}><Icon name="trash" /> Usuń</button>
     </div>
   {:else if layer.status === 'loading'}
-    <p class="hint loading">Wczytywanie i sprawdzanie pliku w tle… Interfejs działa w tym czasie.</p>
+    <p class="hint loading">{layer.stage || 'Wczytywanie i sprawdzanie pliku w tle'}… Interfejs działa w tym czasie.</p>
+    {#if layer.abort}
+      <div class="actions start"><button onclick={() => layer.abort?.abort()}><Icon name="x" /> Przerwij</button></div>
+    {/if}
   {:else if layer.status === 'error'}
     <p class="error">{layer.error}</p>
     <div class="actions start">
@@ -95,11 +105,12 @@
     {#if layer.conflict}
       <div class="conflict" role="alert">
         <p>
-          Plik zmienił się od czasu zmian w warstwie ({layer.edits.length}). Nie nałożono ich, bo mogłyby trafić w inne obiekty.
+          Plik zmienił się od czasu zmian w warstwie ({layer.edits.length}). Nie nałożono ich, bo ktoś mógł poprawić te same
+          obiekty.
         </p>
         <div class="actions start">
           <button onclick={() => discardEdits(layer)}>Odrzuć zmiany</button>
-          <button onclick={() => applyEditsAnyway(layer)} title="Nałóż zmiany na nową wersję pliku według numerów obiektów">
+          <button onclick={() => applyEditsAnyway(layer)} title="Nałóż zmiany na nową wersję pliku według stałych identyfikatorów obiektów">
             Nałóż mimo to
           </button>
         </div>
@@ -107,7 +118,12 @@
     {/if}
     <div class="actions start">
       <div class="group">
-        <button class="primary" onclick={() => exportGml(layer)}><Icon name="download" /> Eksportuj GML</button>
+        {#if canSaveSource(layer) && layer.dirty}
+          <button class="primary" onclick={() => saveSource(layer)} title={`Zapisz zmiany w pliku ${sourceText(layer)}`}>
+            <Icon name="download" /> Zapisz zmiany w pliku
+          </button>
+        {/if}
+        <button class:primary={layer.isGml && !(canSaveSource(layer) && layer.dirty)} onclick={() => exportGml(layer)}><Icon name="download" /> Eksportuj GML</button>
         <button
           onclick={() => exportLayerDxf(layer, dxfTextHeight(), ui.dxfScale || 500)}
           title={`Rysunek DXF w układzie projektu: każda klasa na osobnej warstwie, opisy dla skali 1:${ui.dxfScale || 500} (zmienisz na karcie Projekt); bez ukrytych klas`}
@@ -126,7 +142,7 @@
           }}
         >
           <option value="">Zapisz jako…</option>
-          {#each EXPORT_FORMATS.filter(([k]) => k !== 'gpkg' || engine.native) as [k, label] (k)}<option value={k}>{label}</option>{/each}
+          {#each EXPORT_FORMATS.filter(([k]) => k !== 'gpkg' || engine.native || !layer.isGml) as [k, label] (k)}<option value={k}>{label}</option>{/each}
         </select>
         <button onclick={() => onzoom({ layer: layer.id })}><Icon name="fit" /> Pokaż</button>
         {#if hasBoundary}
@@ -149,15 +165,21 @@
 
     <dl class="card result">
       <dt>Układ współrzędnych</dt>
-      <dd>{layer.epsg ? crsName(layer.epsg) : 'nierozpoznany'}</dd>
+      <dd>{layer.epsg ? crsName(layer.epsg) : (layer.index?.crs ?? 'nierozpoznany')}</dd>
       {#if layer.epsg && layer.epsg !== epsgOf(project.crs)}
         <dt></dt>
         <dd class="muted">na mapie przeliczony do układu projektu</dd>
       {/if}
       <dt>Obiekty</dt>
       <dd>{layer.count.toLocaleString('pl-PL')}</dd>
+      {#if layer.shown}
+        <dt>Na mapie</dt>
+        <dd class:muted={!layer.shown.simplified}>
+          {layer.shown.matched.toLocaleString('pl-PL')} w widoku{layer.shown.simplified ? ', małe uproszczone do punktów i prostokątów: przybliż' : ''}
+        </dd>
+      {/if}
       <dt>Stan</dt>
-      <dd class:muted={!layer.dirty}>{layer.dirty ? 'zmiany niewyeksportowane do pliku GML' : 'bez zmian'}</dd>
+      <dd class:muted={!layer.dirty}>{layer.dirty ? 'zmiany niezapisane w pliku' : 'bez zmian'}</dd>
     </dl>
 
     <section>
@@ -204,7 +226,7 @@
         </div>
         <dl class="card props">
           <dt>Klasa</dt><dd>{className(layer.classOf(selected[0]))}</dd>
-          <dt>gml:id</dt><dd>{layer.index?.id[selected[0]]}</dd>
+          {#if layer.isGml || layer.index?.saves}<dt>{layer.isGml ? 'gml:id' : 'Klucz'}</dt><dd>{layer.index?.id[selected[0]]}</dd>{/if}
           {#each attrs as [k, v] (k)}<dt>{k}</dt><dd>{v}</dd>{/each}
         </dl>
       </section>
@@ -212,11 +234,11 @@
 
     <section>
       <h3>
-        Walidacja
+        {layer.isGml ? 'Walidacja' : 'Uwagi z wczytania'}
         <span class="badges">
           {#if counts.error}<span class="b error">{counts.error} błędów</span>{/if}
           {#if counts.warning}<span class="b warning">{counts.warning} ostrzeżeń</span>{/if}
-          {#if !counts.error && !counts.warning}<span class="b ok">bez uwag</span>{/if}
+          {#if !layer.issues.length || (layer.isGml && !counts.error && !counts.warning)}<span class="b ok">bez uwag</span>{/if}
         </span>
       </h3>
       {#if layer.issues.length}
@@ -237,10 +259,10 @@
           <p class="hint">Pokazano {MAX_ISSUES} z {layer.issues.length} uwag.</p>
         {/if}
       {/if}
-      <p class="hint">
+      {#if layer.isGml}<p class="hint">
         Sprawdzane: powtórzone gml:id, odwołania xlink:href, układ współrzędnych, zamknięcie i samoprzecięcia pierścieni,
         wymagana geometria i idDzialki, położenie punktów granicznych w wierzchołkach działek.
-      </p>
+      </p>{/if}
     </section>
 
     <QualityCheck {layer} />

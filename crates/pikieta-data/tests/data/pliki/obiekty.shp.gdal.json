@@ -1,0 +1,11 @@
+{
+"type": "FeatureCollection",
+"name": "obiekty",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:EPSG::2180" } },
+"xy_coordinate_resolution": 1e-09,
+"features": [
+{ "type": "Feature", "properties": { "numer": "12/1", "teryt": "0412", "liczba": 7, "pole_m2": 1234.5, "data": "2024-02-29", "opis": "Łąka „żyzna” & <mokra>" }, "geometry": { "type": "Polygon", "coordinates": [ [ [ 637000.0, 487000.0 ], [ 637000.0, 487100.0 ], [ 637100.0, 487100.0 ], [ 637100.0, 487000.0 ], [ 637000.0, 487000.0 ] ], [ [ 637020.0, 487020.0 ], [ 637040.0, 487020.0 ], [ 637040.0, 487040.0 ], [ 637020.0, 487040.0 ], [ 637020.0, 487020.0 ] ] ] } },
+{ "type": "Feature", "properties": { "numer": "12/2", "teryt": "0412", "liczba": -3, "pole_m2": 0.25, "data": null, "opis": null }, "geometry": { "type": "MultiPolygon", "coordinates": [ [ [ [ 637200.0, 487000.0 ], [ 637300.0, 487100.0 ], [ 637300.0, 487000.0 ], [ 637200.0, 487000.0 ] ] ], [ [ [ 637400.123, 487000.456 ], [ 637500.0, 487100.0 ], [ 637500.0, 487000.0 ], [ 637400.123, 487000.456 ] ] ] ] } },
+{ "type": "Feature", "properties": { "numer": "źdźbło; \"x\"", "teryt": "3061", "liczba": null, "pole_m2": null, "data": "1999-12-31", "opis": null }, "geometry": { "type": "Polygon", "coordinates": [ [ [ 638000.0, 487000.0 ], [ 638050.0, 487100.0 ], [ 638100.0, 487000.0 ], [ 638000.0, 487000.0 ] ] ] } }
+]
+}

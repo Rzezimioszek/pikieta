@@ -1,0 +1,25 @@
+[package]
+name = "pikieta-engine"
+description = "Silnik warstw Pikiety: jeden protokół dla aplikacji na komputer i przeglądarki."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+pikieta-gml = { path = "../pikieta-gml" }
+pikieta-formats.workspace = true
+pikieta-data = { workspace = true, optional = true }
+serde_json = { version = "1", features = ["preserve_order"] }
+wasm-bindgen = { version = "0.2", optional = true }
+js-sys = { version = "0.3", optional = true }
+
+[features]
+default = ["tables"]
+# Formaty inne niż GML (terrio). Moduł startowy przeglądarki jest bez nich: ważyłyby 3,4 MB.
+tables = ["dep:pikieta-data"]
+# GeoPackage czytany z dysku i zapisywany w miejscu: komputer, nie WASM.
+gpkg = ["tables", "pikieta-data/gpkg"]
+wasm = ["dep:wasm-bindgen", "dep:js-sys"]
+
+[dev-dependencies]
+pikieta-data = { workspace = true, features = ["gpkg"] }

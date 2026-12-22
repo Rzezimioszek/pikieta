@@ -1,5 +1,5 @@
 //! Zapis obiektów do formatów wymiany: GeoJSON, KML, GPX (WGS 84), CSV z WKT i Shapefile w ZIP
-//! (układ projektu). GeoPackage zapisuje moduł `gpkg` (tylko natywnie).
+//! (układ projektu).
 
 use std::collections::BTreeMap;
 use std::fmt::Write;
@@ -8,7 +8,6 @@ use serde_json::{json, Map, Value};
 
 use crate::csv::to_wkt;
 use crate::model::{xml_escape, Feature, Geom, P};
-use crate::wkb;
 
 fn round(v: f64, d: i32) -> f64 {
     let k = 10f64.powi(d);
@@ -652,11 +651,6 @@ pub fn shapefile_zip(features: &[Feature], epsg: u32, name: &str) -> Vec<u8> {
     zip(&files)
 }
 
-/// WKB obiektu (dla GeoPackage).
-pub fn wkb_of(g: &Geom) -> Vec<u8> {
-    wkb::write(g)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -716,21 +710,8 @@ mod tests {
         for (kind, list) in groups {
             let refs: Vec<&Feature> = list.iter().collect();
             let (shp, _, dbf_bytes) = shapefile(&refs, kind);
-            let (gml, rep) = pikieta_io::shp::shp_to_gml(
-                "t",
-                &shp,
-                Some(&dbf_bytes),
-                prj(2180).as_deref(),
-                Some("UTF-8"),
-                2178,
-            )
-            .unwrap();
-            assert_eq!(rep.epsg_from_prj, Some(2180));
-            assert_eq!(rep.records, 1);
-            assert!(gml.contains(&list[0].attrs[0].1));
-            if kind == ShpKind::Polygon {
-                assert!(gml.contains("łąka; pastwisko"));
-            }
+            assert_eq!(&shp[..4], &9994i32.to_be_bytes());
+            assert!(!dbf_bytes.is_empty());
         }
     }
 
@@ -745,19 +726,13 @@ mod tests {
     }
 
     #[test]
-    fn geojson_and_kml_read_back() {
+    fn geojson_reads_back() {
         let s = sample();
         let gj = geojson(&s);
         let (back, epsg) = crate::geojson::read(&gj, "x").unwrap();
         assert_eq!(epsg, 4326);
         assert_eq!(back.len(), 2);
         assert!(back[0].attrs.contains(&("numer".into(), "1/2".into())));
-        let k = kml(&s, &["1/2".into(), "S1".into()], "test");
-        let back = crate::kml::read_kml(&k, "x").unwrap();
-        assert_eq!(back[0].class, "działki");
-        assert!(matches!(back[1].geom, Some(Geom::Point(p)) if p[2] == 210.5));
-        let g = gpx(&s, &["1/2".into(), "S1".into()]);
-        assert_eq!(crate::kml::read_gpx(&g).unwrap().len(), 2);
     }
 
     #[test]

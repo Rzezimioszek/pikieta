@@ -14,6 +14,8 @@ default-members = [
     "crates/pikieta-report",
     "crates/pikieta-raster",
     "crates/pikieta-formats",
+    "crates/pikieta-data",
+    "crates/pikieta-engine",
 ]
 
 [workspace.package]
@@ -29,6 +31,10 @@ pikieta-io = { path = "crates/pikieta-io", version = "0.1.0" }
 pikieta-report = { path = "crates/pikieta-report", version = "0.1.0" }
 pikieta-raster = { path = "crates/pikieta-raster", version = "0.1.0" }
 pikieta-formats = { path = "crates/pikieta-formats", version = "0.1.0" }
+pikieta-geo = { path = "crates/pikieta-geo", version = "0.1.0" }
+
+pikieta-data = { path = "crates/pikieta-data", version = "0.1.0" }
+pikieta-engine = { path = "crates/pikieta-engine", version = "0.1.0", default-features = false }
 
 [profile.release]
 lto = true
@@ -42,4 +48,8 @@ opt-level = 3
 [profile.dev.package.pikieta-raster]
 opt-level = 3
 [profile.dev.package.pikieta-core]
+opt-level = 3
+[profile.dev.package.pikieta-data]
+opt-level = 3
+[profile.dev.package.terrio]
 opt-level = 3

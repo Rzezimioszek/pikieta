@@ -1,25 +1,39 @@
-// Silnik GML: dokument żyje poza wątkiem interfejsu.
-// W przeglądarce to Web Worker z rdzeniem WASM, w aplikacji desktopowej natywny Rust (komendy Tauri).
-import { invoke, isTauri } from '@tauri-apps/api/core'
+// Silnik warstw: dokument żyje poza wątkiem interfejsu, a polecenia są te same dla każdego formatu.
+// W przeglądarce to Web Worker z WASM, w aplikacji na komputer natywny Rust (komendy Tauri).
+// Lista poleceń: `crates/pikieta-engine` (COMMANDS).
+import { Channel, invoke, isTauri } from '@tauri-apps/api/core'
+
+/** Lista po numerze obiektu; dla dużej warstwy rzadka, wypełniana wycinkami i wierszami tabeli. */
+export type ByFeature<T> = { [feature: number]: T }
 
 export interface GmlIndex {
   classes: string[]
   /** Indeks klasy dla każdego obiektu. */
-  cls: number[]
-  label: string[]
-  id: string[]
+  cls: ByFeature<number>
+  label: ByFeature<string>
+  /** Stały identyfikator: `gml:id`, klucz GeoPackage albo skrót treści. */
+  id: ByFeature<string>
   /** 0 brak, 1 punkt, 2 linia, 3 wielobok, 4 wieloczęściowa. */
-  geom: number[]
+  geom: ByFeature<number>
   /** Wariant stylu (bity `VARIANT_*`), np. punkt graniczny dokładny lub stabilizowany. */
-  variant: number[]
+  variant: ByFeature<number>
   /** Kody znaków umownych mapy zasadniczej (słownik) i numer kodu dla obiektu. */
   codes: string[]
-  code: number[]
+  code: ByFeature<number>
   epsg: number | null
+  /** Nazwa układu, gdy nie ma kodu EPSG. */
+  crs?: string | null
   /** Błędy geometrii: numer obiektu → opis. */
   errors: Record<string, string>
   /** Usunięte obiekty (numery zostają, obiekty bez geometrii i atrybutów). */
   deleted?: number[]
+  /** Liczba numerów obiektów i obiektów klas (GML liczy je z list). */
+  count?: number
+  counts?: number[]
+  /** Mapa dostaje tylko widoczny wycinek, a listy są rzadkie. */
+  windowed?: boolean
+  /** Zmiany można zapisać w pliku źródłowym. */
+  saves?: boolean
 }
 
 export interface GmlIssue {
@@ -44,14 +58,36 @@ export interface CartoText {
   a: number
 }
 
-export interface ClassTable {
+export type FieldKind = 'int' | 'real' | 'text' | 'bool' | 'date' | 'datetime' | 'json' | 'blob'
+export interface Fields {
   keys: string[]
+  kinds: FieldKind[]
   editable: boolean[]
-  /** Numer obiektu i wartości w kolejności `keys`. */
-  rows: [number, string[]][]
+}
+/** Wiersz tabeli: numer, etykieta, identyfikator, rodzaj geometrii, wartości w kolejności pól. */
+export type Cells = [feature: number, label: string, id: string, geom: number, values: string[]]
+
+export interface NamedFile {
+  name: string
+  file: Blob
+}
+/** Źródło warstwy: ścieżka, tekst GML albo pliki (Shapefile razem z towarzyszącymi). */
+export type GmlSource = { files: NamedFile[] } | { path: string } | { text: string }
+
+/** Warstwa w pliku z wieloma warstwami (GeoPackage). */
+export interface FileLayer {
+  table: string
+  geom_type: string
+  epsg: number
+  count: number
 }
 
-export type GmlSource = { file: Blob } | { path: string } | { text: string }
+export interface OpenOptions {
+  /** Tylko te warstwy pliku. */
+  only?: string[]
+  /** Układ przyjęty dla pliku bez opisu układu. */
+  epsg?: number
+}
 
 export interface Opened {
   id: string
@@ -85,117 +121,155 @@ export interface QualityReport {
   issues: QualityIssue[]
 }
 
-export interface GmlEngine {
-  /** Natywny Rust (Tauri): czyta i zapisuje pliki po ścieżkach. */
+/** Trwające zadanie: postęp i przerwanie. */
+export interface Job {
+  /** Wykonane, wszystkie (0: nieznane), etap. */
+  onprogress?: (done: number, total: number, stage: string) => void
+  /** Przerwanie; działa tylko w silniku natywnym. */
+  signal?: AbortSignal
+}
+
+/** Przekazanie polecenia do silnika: JSON wraca jako wartość, bajty jako `ArrayBuffer`. */
+interface Transport {
   native: boolean
-  open(src: GmlSource): Promise<Opened>
-  render(id: string, epsg: number): Promise<ArrayBuffer>
-  texts(id: string, epsg: number): Promise<CartoText[]>
-  classTable(id: string, cls: string): Promise<ClassTable>
-  properties(id: string, feature: number): Promise<[string, string, boolean][]>
-  /** Zwraca nową etykietę obiektu. */
-  setProperty(id: string, feature: number, key: string, value: string): Promise<string>
-  xml(id: string): Promise<string>
-  /** Rysunek DXF warstwy (R12, Windows-1250) w układzie `epsg`, bez klas `hidden`. */
-  dxf(id: string, epsg: number, textHeight: number, hidden: string[]): Promise<ArrayBuffer>
-  /** Warstwa w formacie wymiany (`geojson`, `kml`, `gpx`, `csv`, `shp`); `epsg` to układ projektu. */
-  exportAs(id: string, format: string, epsg: number, hidden: string[], name: string): Promise<ArrayBuffer>
-  /** Kontrola jakości wieloboków (działek) w układzie `epsg`. */
-  quality(id: string, epsg: number, hidden: string[], tolerance: number): Promise<QualityReport>
-  /** Numery obiektów stykających się z obiektami `selected`. */
-  neighbours(id: string, epsg: number, selected: number[], tolerance: number): Promise<number[]>
-  /** Geometria obiektu jako GeoJSON (wschód, północ) w układzie `epsg`. */
-  geometry(id: string, feature: number, epsg: number): Promise<string>
-  setGeometry(id: string, feature: number, geojson: string, epsg: number): Promise<void>
-  /** Usunięcie, przywrócenie albo powielenie obiektu; zwraca numer obiektu (kopii przy powieleniu). */
-  featureOp(id: string, feature: number, op: 'delete' | 'restore' | 'copy'): Promise<number>
-  /** Indeks obiektów po zmianach. */
-  index(id: string): Promise<GmlIndex>
-  /** Tylko natywnie: zapis do pliku. */
-  save(id: string, path: string): Promise<void>
+  list(src: GmlSource): Promise<FileLayer[]>
+  open(src: GmlSource, options: OpenOptions, job?: Job): Promise<Omit<Opened, 'index' | 'issues'>>
+  call(id: string, op: string, args: Record<string, unknown>, job?: Job): Promise<unknown>
   close(id: string): void
 }
 
-function workerEngine(): GmlEngine {
+function workerTransport(): Transport {
   const worker = new Worker(new URL('./gml.worker.ts', import.meta.url), { type: 'module' })
   let seq = 0
-  const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>()
-  worker.onmessage = (e: MessageEvent<{ seq: number; ok: boolean; result?: unknown; error?: string }>) => {
+  const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void; job?: Job }>()
+  type Answer = { seq: number; ok?: boolean; result?: unknown; error?: string; progress?: [number, number, string] }
+  worker.onmessage = (e: MessageEvent<Answer>) => {
     const p = pending.get(e.data.seq)
     if (!p) return
+    if (e.data.progress) return p.job?.onprogress?.(...e.data.progress)
     pending.delete(e.data.seq)
     if (e.data.ok) p.resolve(e.data.result)
     else p.reject(new Error(e.data.error))
   }
-  const call = <T>(op: string, ...args: unknown[]) =>
+  const send = <T>(op: string, args: unknown[], job?: Job) =>
     new Promise<T>((resolve, reject) => {
       const n = ++seq
-      pending.set(n, { resolve: resolve as (v: unknown) => void, reject })
+      pending.set(n, { resolve: resolve as (v: unknown) => void, reject, job })
       worker.postMessage({ seq: n, op, args })
     })
   return {
     native: false,
-    open: (src) => call('open', src),
-    render: (id, epsg) => call('render', id, epsg),
-    texts: (id, epsg) => call('texts', id, epsg),
-    classTable: (id, cls) => call('classTable', id, cls),
-    properties: (id, f) => call('properties', id, f),
-    setProperty: (id, f, k, v) => call('setProperty', id, f, k, v),
-    xml: (id) => call('xml', id),
-    // Tablice ze stanu Svelte (proxy) nie przechodzą do wątku: kopie.
-    dxf: (id, epsg, textHeight, hidden) => call('dxf', id, epsg, textHeight, [...hidden]),
-    exportAs: (id, format, epsg, hidden, name) => call('exportAs', id, format, epsg, [...hidden], name),
-    geometry: (id, f, epsg) => call('geometry', id, f, epsg),
-    setGeometry: (id, f, geojson, epsg) => call('setGeometry', id, f, geojson, epsg),
-    featureOp: (id, f, op) => call('featureOp', id, f, op),
-    index: (id) => call('index', id),
-    quality: (id, epsg, hidden, tolerance) => call('quality', id, epsg, [...hidden], tolerance),
-    neighbours: (id, epsg, selected, tolerance) => call('neighbours', id, epsg, [...selected], tolerance),
-    save: () => Promise.reject(new Error('zapis do ścieżki działa tylko w aplikacji desktopowej')),
-    close: (id) => void call('close', id),
+    list: (src) => send('list', [src]),
+    open: (src, options, job) => send('open', [src, options], job),
+    // JSON zamiast klonowania: tablice ze stanu Svelte (proxy) nie przechodzą do wątku.
+    call: (id, op, args, job) => send('call', [id, op, JSON.stringify(args)], job),
+    close: (id) => void send('close', [id]),
   }
 }
 
-function tauriEngine(): GmlEngine {
-  const json = async <T>(p: Promise<string>) => JSON.parse(await p) as T
+function tauriTransport(): Transport {
+  let seq = 0
+  const run = async <T>(cmd: string, args: Record<string, unknown>, job?: Job): Promise<T> => {
+    const n = ++seq
+    const progress = new Channel<[number, number, string]>()
+    progress.onmessage = (m) => job?.onprogress?.(...m)
+    const cancel = () => void invoke('engine_cancel', { job: n })
+    if (job?.signal?.aborted) throw new Error('Przerwano.')
+    job?.signal?.addEventListener('abort', cancel)
+    try {
+      return await invoke<T>(cmd, { ...args, job: n, progress })
+    } catch (e) {
+      throw e instanceof Error ? e : new Error(String(e))
+    } finally {
+      job?.signal?.removeEventListener('abort', cancel)
+    }
+  }
+  /** Treść spoza dysku (archiwum ZIP, projekt, usługa): pliki jeden za drugim, nazwy i rozmiary w nagłówku. */
+  const openBytes = async (src: Exclude<GmlSource, { path: string }>, options: OpenOptions) => {
+    const files = 'text' in src ? [{ name: 'warstwa.gml', file: new Blob([src.text]) }] : src.files
+    const meta = { options, files: files.map((f) => [f.name, f.file.size]) }
+    const body = new Uint8Array(await new Blob(files.map((f) => f.file)).arrayBuffer())
+    return { id: await invoke<string>('engine_open_bytes', body, { headers: { meta: encodeURIComponent(JSON.stringify(meta)) } }) }
+  }
   return {
     native: true,
-    async open(src) {
-      if (!('path' in src)) throw new Error('w aplikacji desktopowej plik GML otwiera się po ścieżce')
-      const r = await invoke<{ id: string; index: string; issues: string; size: number; mtime: number | null }>(
-        'gml_open',
-        { path: src.path },
-      )
-      return {
-        id: r.id,
-        index: JSON.parse(r.index),
-        issues: JSON.parse(r.issues),
-        size: r.size,
-        mtime: r.mtime ?? undefined,
-      }
+    list: async (src) => ('path' in src ? invoke<FileLayer[]>('engine_list', { path: src.path }) : []),
+    open: async (src, options, job) => {
+      if (!('path' in src)) return openBytes(src, options)
+      const r = await run<{ id: string; size: number; mtime: number | null }>('engine_open', { path: src.path, options }, job)
+      return { id: r.id, size: r.size, mtime: r.mtime ?? undefined }
     },
-    render: (id, epsg) => invoke<ArrayBuffer>('gml_render', { id, epsg }),
-    texts: (id, epsg) => json(invoke<string>('gml_texts', { id, epsg })),
-    classTable: (id, cls) => json(invoke<string>('gml_class_table', { id, className: cls })),
-    properties: (id, feature) => json(invoke<string>('gml_properties', { id, feature })),
-    setProperty: (id, feature, key, value) => invoke<string>('gml_set', { id, feature, key, value }),
-    xml: (id) => invoke<string>('gml_xml', { id }),
-    dxf: (id, epsg, textHeight, hidden) => invoke<ArrayBuffer>('gml_dxf', { id, epsg, textHeight, hidden }),
-    exportAs: (id, format, epsg, hidden, name) => invoke<ArrayBuffer>('gml_export', { id, format, epsg, hidden, name }),
-    geometry: (id, feature, epsg) => invoke<string>('gml_geometry', { id, feature, epsg }),
-    setGeometry: (id, feature, geojson, epsg) => invoke<void>('gml_set_geometry', { id, feature, geojson, epsg }),
-    featureOp: (id, feature, op) => invoke<number>('gml_feature_op', { id, feature, op }),
-    index: (id) => json(invoke<string>('gml_index', { id })),
-    quality: (id, epsg, hidden, tolerance) => json(invoke<string>('gml_quality', { id, epsg, hidden, tolerance })),
-    neighbours: (id, epsg, selected, tolerance) => invoke<number[]>('gml_neighbours', { id, epsg, selected, tolerance }),
-    save: (id, path) => invoke<void>('gml_save', { id, path }),
-    close: (id) => void invoke('gml_close', { id }),
+    call: (id, op, args, job) => run('engine_call', { id, op, args }, job),
+    close: (id) => void invoke('engine_close', { id }),
   }
 }
 
 /**
- * Natywny silnik na desktopie. Na Androidzie okno wyboru zwraca adresy `content://`,
+ * Natywny silnik na komputerze. Na Androidzie okno wyboru zwraca adresy `content://`,
  * których natywny odczyt pliku nie obsłuży, więc tam działa wątek roboczy z WASM.
  */
 const android = /Android/i.test(navigator.userAgent)
-export const engine: GmlEngine = isTauri() && !android ? tauriEngine() : workerEngine()
+const transport = isTauri() && !android ? tauriTransport() : workerTransport()
+
+const call = <T>(id: string, op: string, args: Record<string, unknown> = {}, job?: Job) => transport.call(id, op, args, job) as Promise<T>
+const numbers = async (p: Promise<ArrayBuffer>) => new Uint32Array(await p)
+
+/** Plik z silnika: długość uwag, uwagi (JSON) i treść. */
+function fileOf(buf: ArrayBuffer): { bytes: Uint8Array; notes: string[] } {
+  const n = new DataView(buf).getUint32(0, true)
+  return { bytes: new Uint8Array(buf, 4 + n), notes: JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) }
+}
+
+export const engine = {
+  /** Natywny Rust (Tauri): czyta i zapisuje pliki po ścieżkach. */
+  native: transport.native,
+  /** Warstwy do wyboru w pliku; pusta lista, gdy format ich nie ma. */
+  list: (src: GmlSource) => transport.list(src),
+  async open(src: GmlSource, options: OpenOptions = {}, job?: Job): Promise<Opened> {
+    const o = await transport.open(src, options, job)
+    const [index, issues] = await Promise.all([call<GmlIndex>(o.id, 'index'), call<GmlIssue[]>(o.id, 'issues')])
+    return { ...o, index, issues }
+  },
+  index: (id: string) => call<GmlIndex>(id, 'index'),
+  render: (id: string, epsg: number) => call<ArrayBuffer>(id, 'render', { epsg }),
+  /** Obiekty w prostokącie `bbox` (układ mapy) przy pikselu `res`. */
+  window: (id: string, epsg: number, bbox: number[], res: number, job?: Job) => call<ArrayBuffer>(id, 'window', { epsg, bbox, res }, job),
+  /** Zasięg warstwy albo podanych obiektów w układzie mapy. */
+  extent: (id: string, epsg: number, list?: number[]) => call<number[] | null>(id, 'extent', { epsg, list }),
+  texts: (id: string, epsg: number) => call<CartoText[]>(id, 'texts', { epsg }),
+  fields: (id: string, cls: string) => call<Fields>(id, 'fields', { class: cls }),
+  /** Numery obiektów klasy pasujących do szukania, w kolejności sortowania po polu. */
+  rows: (id: string, cls: string, q: { search?: string; sort?: string; desc?: boolean }, job?: Job) =>
+    numbers(call<ArrayBuffer>(id, 'rows', { class: cls, ...q }, job)),
+  cells: (id: string, list: number[]) => call<Cells[]>(id, 'cells', { list }),
+  properties: (id: string, feature: number) => call<[string, string, boolean][]>(id, 'properties', { feature }),
+  /** Numery obiektów o stałych identyfikatorach; `null`, gdy obiektu nie ma. */
+  find: (id: string, ids: string[]) => call<(number | null)[]>(id, 'find', { ids }),
+  /** Zwraca nową etykietę obiektu. */
+  setProperty: (id: string, feature: number, key: string, value: string) => call<string>(id, 'set', { feature, key, value }),
+  /** Geometria obiektu jako GeoJSON (wschód, północ) w układzie `epsg`. */
+  geometry: async (id: string, feature: number, epsg: number) => JSON.stringify(await call<object>(id, 'geometry', { feature, epsg })),
+  /** Zwraca uwagę dla użytkownika (np. o wysokościach nowych wierzchołków) albo pusty tekst. */
+  setGeometry: (id: string, feature: number, geojson: string, epsg: number) => call<string>(id, 'setGeometry', { feature, geojson, epsg }),
+  /** Usunięcie, przywrócenie albo powielenie obiektu; zwraca numer obiektu (kopii przy powieleniu). */
+  featureOp: (id: string, feature: number, op: 'delete' | 'restore' | 'copy') => call<number>(id, 'feature', { feature, op }),
+  /**
+   * Warstwa jako plik: `gml` (dla GML oryginał ze zmianami), `dxf` albo format wymiany; `epsg` to układ
+   * projektu, `hidden` klasy do pominięcia.
+   */
+  exportAs: async (id: string, format: string, epsg: number, hidden: string[], name: string, textHeight = 1, job?: Job) =>
+    fileOf(await call<ArrayBuffer>(id, 'export', { format, epsg, hidden, name, textHeight }, job)),
+  /** Kontrola jakości wieloboków (działek) w układzie `epsg`. */
+  quality: (id: string, epsg: number, hidden: string[], tolerance: number) => call<QualityReport>(id, 'quality', { epsg, hidden, tolerance }),
+  /** Numery obiektów stykających się z obiektami `selected`. */
+  neighbours: (id: string, epsg: number, selected: number[], tolerance: number) =>
+    call<number[]>(id, 'neighbours', { epsg, selected, tolerance }),
+  /** Tylko natywnie: zapis zmian w pliku źródłowym; GML także do pliku `path`. */
+  save: (id: string, path?: string, job?: Job) => call<null>(id, 'save', { path }, job),
+  /** Tylko natywnie: rozmiar i data zmiany pliku. */
+  async stamp(path: string): Promise<{ size: number; mtime?: number }> {
+    const [size, mtime] = await invoke<[number, number | null]>('engine_stamp', { path })
+    return { size, mtime: mtime ?? undefined }
+  },
+  close: (id: string) => transport.close(id),
+}

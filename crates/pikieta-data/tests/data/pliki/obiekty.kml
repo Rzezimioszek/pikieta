@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document id="root_doc">
+    <Schema id="obiekty.schema">
+      <SimpleField name="numer" type="string"/>
+      <SimpleField name="teryt" type="string"/>
+      <SimpleField name="liczba" type="int"/>
+      <SimpleField name="pole_m2" type="double"/>
+      <SimpleField name="data" type="string"/>
+      <SimpleField name="opis" type="string"/>
+    </Schema>
+    <Document id="obiekty">
+      <name>obiekty</name>
+      <Placemark id="obiekty.1">
+        <ExtendedData>
+          <SchemaData schemaUrl="#obiekty.schema">
+            <SimpleData name="numer">12/1</SimpleData>
+            <SimpleData name="teryt">0412</SimpleData>
+            <SimpleData name="liczba">7</SimpleData>
+            <SimpleData name="pole_m2">1234.5</SimpleData>
+            <SimpleData name="data">2024/02/29</SimpleData>
+            <SimpleData name="opis"><![CDATA[Łąka „żyzna” & <mokra>]]></SimpleData>
+          </SchemaData>
+        </ExtendedData>
+        <Polygon>
+          <outerBoundaryIs>
+            <LinearRing>
+              <coordinates>
+                21.0067041084917,52.2319774189173,0
+                21.0081678812997,52.231952516026,0
+                21.0082084546251,52.2328512932767,0
+                21.0067446522912,52.2328761969698,0
+                21.0067041084917,52.2319774189173,0
+              </coordinates>
+            </LinearRing>
+          </outerBoundaryIs>
+          <innerBoundaryIs>
+            <LinearRing>
+              <coordinates>
+                21.0070049729942,52.2321521953817,0
+                21.0070130828499,52.2323319509665,0
+                21.0073058398588,52.2323269710498,0
+                21.0072977288221,52.2321472154971,0
+                21.0070049729942,52.2321521953817,0
+              </coordinates>
+            </LinearRing>
+          </innerBoundaryIs>
+        </Polygon>
+      </Placemark>
+      <Placemark id="obiekty.2">
+        <ExtendedData>
+          <SchemaData schemaUrl="#obiekty.schema">
+            <SimpleData name="numer">12/2</SimpleData>
+            <SimpleData name="teryt">0412</SimpleData>
+            <SimpleData name="liczba">-3</SimpleData>
+            <SimpleData name="pole_m2">0.25</SimpleData>
+          </SchemaData>
+        </ExtendedData>
+        <MultiGeometry>
+          <Polygon>
+            <outerBoundaryIs>
+              <LinearRing>
+                <coordinates>
+                  21.0096316519758,52.2319275949919,0
+                  21.0110954205186,52.231902655815,0
+                  21.0111360528953,52.2328014314604,0
+                  21.0096316519758,52.2319275949919,0
+                </coordinates>
+              </LinearRing>
+            </outerBoundaryIs>
+          </Polygon>
+          <Polygon>
+            <outerBoundaryIs>
+              <LinearRing>
+                <coordinates>
+                  21.0125611727714,52.2318817662003,0
+                  21.0140229511978,52.2318527230331,0
+                  21.0140636426252,52.2327514970708,0
+                  21.0125611727714,52.2318817662003,0
+                </coordinates>
+              </LinearRing>
+            </outerBoundaryIs>
+          </Polygon>
+        </MultiGeometry>
+      </Placemark>
+      <Placemark id="obiekty.3">
+        <ExtendedData>
+          <SchemaData schemaUrl="#obiekty.schema">
+            <SimpleData name="numer"><![CDATA[źdźbło; "x"]]></SimpleData>
+            <SimpleData name="teryt">3061</SimpleData>
+            <SimpleData name="data">1999/12/31</SimpleData>
+          </SchemaData>
+        </ExtendedData>
+        <Polygon>
+          <outerBoundaryIs>
+            <LinearRing>
+              <coordinates>
+                21.0213417404529,52.2317275735836,0
+                21.0228054918727,52.2317024892665,0
+                21.0221144702449,52.2326138032975,0
+                21.0213417404529,52.2317275735836,0
+              </coordinates>
+            </LinearRing>
+          </outerBoundaryIs>
+        </Polygon>
+      </Placemark>
+    </Document>
+  </Document>
+</kml>

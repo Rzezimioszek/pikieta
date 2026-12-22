@@ -38,10 +38,14 @@
     gmlHooks,
     gmlSelection,
     gmlTableClass,
+    mapView,
     render as renderGml,
     restoreLayers,
+    viewChanged,
     type GmlLayer,
   } from './lib/gml.svelte'
+  import { engine } from './lib/gml-engine'
+  import type { GmlLayerData } from './lib/gmlmap'
   import { hasTable, identify, layerStatus, overlaySelection, serviceOf, setFitTarget, shapeTool } from './lib/layers.svelte'
   import { CRS_LIST, createMap, type MapHandle, type OverlaySpec, type Sketch } from './lib/map'
   import { currentPortal, openExternal, pin, portalUrl, type PinPick } from './lib/portals.svelte'
@@ -278,8 +282,18 @@
     if (zoom) zoomToGml([key])
   }
 
-  function zoomToGml(target: string[] | { layer: string }) {
+  async function zoomToGml(target: string[] | { layer: string }) {
     showMap()
+    // Obiekty dużej warstwy mogą leżeć poza pobranym wycinkiem: zasięg podaje silnik.
+    if (Array.isArray(target)) {
+      const layer = findLayer(target[0]?.split(':')[0] ?? '')
+      if (layer?.index?.windowed) {
+        const list = target.slice(0, 5000).map((k) => Number(k.split(':')[1]))
+        const ext = await engine.extent(layer.doc, epsgOf(project.crs), list).catch(() => null)
+        if (ext) handle?.fitExtent(ext, project.crs)
+        return
+      }
+    }
     handle?.zoomToGml(target)
   }
 
@@ -323,9 +337,27 @@
       const n = Object.values(hits.overlays).reduce((a, v) => a + v.length, 0)
       // Bez Esc: narzędzie kończy się po zaznaczeniu, a panel z tabelą wraca.
       if (env.touch || env.phone) shapeTool.kind = null
-      notify(`Zaznaczono obszarem: ${n} obiektów nakładek${hits.gml.length ? `, ${hits.gml.length} obiektów GML` : ''}.`)
+      notify(`Zaznaczono obszarem: ${n} obiektów nakładek${hits.gml.length ? `, ${hits.gml.length} obiektów warstw` : ''}.`)
     })
   })
+
+  /** Opis warstwy dla mapy: dla dużej warstwy z ostatniego wycinka, dla pozostałych z indeksu. */
+  function layerData(l: GmlLayer): GmlLayerData {
+    const [decoded, x] = [l.decoded!, l.index!]
+    const from = decoded.info ?? x
+    return {
+      decoded,
+      classes: x.classes,
+      cls: from.cls,
+      labels: from.label,
+      variant: from.variant,
+      codes: from.codes,
+      code: from.code,
+      texts: l.texts,
+      extent: l.extent,
+      plain: !l.isGml,
+    }
+  }
 
   // Geometria GML w układzie projektu: po zmianie układu silnik przelicza bufor.
   $effect(() => {
@@ -342,7 +374,7 @@
       untrack(() => {
         handle!.setGmlLayer(
           l.id,
-          { decoded: l.decoded!, classes: l.index!.classes, cls: l.index!.cls, labels: l.index!.label, variant: l.index!.variant, codes: l.index!.codes, code: l.index!.code, texts: l.texts },
+          layerData(l),
           l.visible,
           l.hidden,
         )
@@ -483,10 +515,12 @@
     const h = createMap(mapEl!, project.crs, {
       onPointer: (p) => (cursor = p),
       onClick: onMapClick,
+      onMoveEnd: viewChanged,
       onLayerStatus: (id, st) => (layerStatus[id] = st),
     })
     handle = h
     setViewSource(() => h.viewExtent())
+    mapView.get = () => ({ extent: h.viewExtent().extent, res: h.viewState().resolution })
     setSelectionSource(() => {
       const ext = h.gmlExtent([...gmlSelection])
       return ext ? { extent: ext, crs: h.viewExtent().crs } : null

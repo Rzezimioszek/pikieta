@@ -1,6 +1,6 @@
 [package]
 name = "pikieta-formats"
-description = "Formaty wymiany warstw: GeoJSON, KML, GPX, CSV z WKT (odczyt jako GML i zapis)."
+description = "Formaty wymiany warstw: zapis GeoJSON, KML, GPX, CSV, Shapefile, FlatGeobuf, GeoParquet i kontrola jakości."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -13,12 +13,3 @@ pikieta-gml = { path = "../pikieta-gml" }
 serde_json = { version = "1", features = ["preserve_order"] }
 miniz_oxide = "0.8"
 ruzstd = { version = "0.8", default-features = false, features = ["std"] }
-rusqlite = { version = "0.43", features = ["bundled"], optional = true }
-
-[features]
-# GeoPackage (SQLite z kodu C): aplikacja desktopowa i wiersz poleceń, nie WASM.
-gpkg = ["dep:rusqlite"]
-
-[[example]]
-name = "gpkg"
-required-features = ["gpkg"]

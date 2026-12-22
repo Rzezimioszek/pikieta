@@ -1,31 +1,52 @@
-// Wątek roboczy z rdzeniem WASM: wczytywanie i przetwarzanie GML bez blokowania interfejsu.
-import init, { GmlDoc } from './wasm/pikieta.js'
-import type { GmlSource } from './gml-engine'
+// Wątek roboczy przeglądarki z silnikiem warstw. Moduł startowy zna sam GML; pierwszy plik w innym formacie
+// dociąga moduł danych (terrio, ok. 4 MB), więc strona startowa go nie płaci.
+import init, { LayerEngine } from './wasm/pikieta.js'
+import type { GmlSource, OpenOptions } from './gml-engine'
 import { decodeText } from './textdecode'
 
+type Engine = Pick<LayerEngine, 'open_text' | 'open_files' | 'call' | 'close'>
+type DataEngine = import('./wasm-data/dane.js').LayerEngine
+
 let wasm: { memory: WebAssembly.Memory } | undefined
-const ready = init().then((w) => (wasm = w))
-const docs = new Map<string, GmlDoc>()
+const main = init().then((w) => {
+  wasm = w
+  return new LayerEngine()
+})
+let data: Promise<DataEngine> | undefined
+function dataEngine(report: Report): Promise<DataEngine> {
+  if (!data) {
+    report(0, 0, 'Pobieranie modułu formatów')
+    data = import('./wasm-data/dane.js').then(async (m) => {
+      await m.default()
+      return new m.LayerEngine()
+    })
+    // Bez sieci: następna próba pobiera od nowa.
+    data.catch(() => (data = undefined))
+  }
+  return data
+}
+
+type Report = (done: number, total: number, stage: string) => void
+/** Silnik i numer dokumentu w nim (oba moduły numerują po swojemu). */
+const docs = new Map<string, { engine: Engine; id: string }>()
 let next = 0
-
-/**
- * Plik trafia do rdzenia jako napis. Przekazanie bajtów (`GmlDoc.from_bytes`) było w pomiarach
- * wolniejsze (88 MB: 3,2–6 s zamiast 2,2 s), bo zmienia układ pamięci alokatora WASM.
- */
-async function textOf(src: GmlSource): Promise<string> {
-  if ('text' in src) return src.text
-  if (!('file' in src)) throw new Error('w przeglądarce plik trzeba wskazać w oknie wyboru')
-  return decodeText(await src.file.arrayBuffer())
+const add = (engine: Engine, id: string) => {
+  const key = `w${next++}`
+  docs.set(key, { engine, id })
+  return key
 }
 
-function doc(id: string): GmlDoc {
-  const d = docs.get(id)
-  if (!d) throw new Error('dokument nie jest wczytany')
-  return d
-}
+const isGml = (name: string) => /\.(gml|xml)$/i.test(name)
+const bytesOf = async (f: Blob) => new Uint8Array(await f.arrayBuffer())
 
-const ops: Record<string, (...args: never[]) => unknown> = {
-  async open(src: GmlSource) {
+const ops: Record<string, (report: Report, ...args: never[]) => unknown> = {
+  async list(report: Report, src: GmlSource) {
+    if (!('files' in src) || src.files.length !== 1 || !/\.gpkg$/i.test(src.files[0].name)) return []
+    const f = src.files[0]
+    return JSON.parse((await dataEngine(report)).list(f.name, await bytesOf(f.file)))
+  },
+  async open(report: Report, src: GmlSource, options: OpenOptions) {
+    if ('path' in src) throw new Error('w przeglądarce plik trzeba wskazać w oknie wyboru')
     // Czasy etapów wracają do wątku głównego (tu nie ma localStorage, więc `note()` nie działa).
     let t = performance.now()
     const lap = () => {
@@ -34,52 +55,40 @@ const ops: Record<string, (...args: never[]) => unknown> = {
       t = now
       return ms
     }
-    const text = await textOf(src)
-    const decode = lap()
-    const d = new GmlDoc(text)
-    const parse = lap()
-    const id = `w${next++}`
-    docs.set(id, d)
-    const index = JSON.parse(d.index_json())
-    const issues = JSON.parse(d.issues_json())
-    const indexMs = lap()
-    const wasmMB = Math.round((wasm?.memory.buffer.byteLength ?? 0) / 2 ** 20)
-    return { id, index, issues, timing: { decode, parse, index: indexMs, wasmMB } }
+    if ('text' in src || (src.files.length === 1 && isGml(src.files[0].name))) {
+      // GML trafia do rdzenia jako napis. Przekazanie bajtów było w pomiarach wolniejsze (88 MB: 3,2–6 s
+      // zamiast 2,2 s), bo zmienia układ pamięci alokatora WASM.
+      const text = 'text' in src ? src.text : decodeText(await src.files[0].file.arrayBuffer())
+      const decode = lap()
+      const engine = await main
+      const id = add(engine, engine.open_text(text))
+      const wasmMB = Math.round((wasm?.memory.buffer.byteLength ?? 0) / 2 ** 20)
+      return { id, timing: { decode, parse: lap(), wasmMB } }
+    }
+    const engine = await dataEngine(report)
+    const load = lap()
+    const files = await Promise.all(src.files.map((f) => bytesOf(f.file)))
+    const id = add(engine, engine.open_files(src.files.map((f) => f.name), files, JSON.stringify(options), report))
+    return { id, timing: { load, parse: lap() } }
   },
-  render: (id: string, epsg: number) => doc(id).render_buffer(epsg).buffer,
-  texts: (id: string, epsg: number) => JSON.parse(doc(id).texts_json(epsg)),
-  classTable: (id: string, cls: string) => JSON.parse(doc(id).class_table_json(cls)),
-  properties: (id: string, feature: number) => JSON.parse(doc(id).properties_json(feature)),
-  setProperty: (id: string, feature: number, key: string, value: string) => doc(id).set_property(feature, key, value),
-  xml: (id: string) => doc(id).to_xml(),
-  dxf: (id: string, epsg: number, textHeight: number, hidden: string[]) => doc(id).to_dxf(epsg, textHeight, hidden).buffer,
-  exportAs: (id: string, format: string, epsg: number, hidden: string[], name: string) =>
-    doc(id).export(format, epsg, hidden, name).buffer,
-  geometry: (id: string, feature: number, epsg: number) => doc(id).geometry_geojson(feature, epsg),
-  setGeometry: (id: string, feature: number, geojson: string, epsg: number) => doc(id).set_geometry(feature, geojson, epsg),
-  featureOp(id: string, feature: number, op: string) {
-    const d = doc(id)
-    if (op === 'delete') d.delete_feature(feature)
-    else if (op === 'restore') d.restore_feature(feature)
-    else return d.copy_feature(feature)
-    return feature
+  call(report: Report, id: string, op: string, args: string) {
+    const d = docs.get(id)
+    if (!d) throw new Error('dokument nie jest wczytany')
+    const r = d.engine.call(d.id, op, args, report)
+    return typeof r === 'string' ? JSON.parse(r) : (r as Uint8Array).buffer
   },
-  index: (id: string) => JSON.parse(doc(id).index_json()),
-  quality: (id: string, epsg: number, hidden: string[], tolerance: number) =>
-    JSON.parse(doc(id).quality_json(epsg, hidden, tolerance)),
-  neighbours: (id: string, epsg: number, selected: number[], tolerance: number) =>
-    [...doc(id).neighbours(epsg, new Uint32Array(selected), tolerance)],
-  close(id: string) {
-    docs.get(id)?.free()
+  close(_report: Report, id: string) {
+    const d = docs.get(id)
     docs.delete(id)
+    d?.engine.close(d.id)
   },
 }
 
 self.onmessage = async (e: MessageEvent<{ seq: number; op: string; args: never[] }>) => {
   const { seq, op, args } = e.data
   try {
-    await ready
-    const result = await ops[op](...args)
+    await main
+    const result = await ops[op]((...progress) => self.postMessage({ seq, progress }), ...args)
     const transfer = result instanceof ArrayBuffer ? [result] : []
     self.postMessage({ seq, ok: true, result }, { transfer })
   } catch (err) {

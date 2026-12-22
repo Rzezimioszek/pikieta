@@ -225,6 +225,8 @@ interface Callbacks {
   onClick(p: GeoPoint, pointId: string | null, additive: boolean, gmlKey: string | null, touch: boolean): void
   /** Stan wczytywania warstwy usługi (identyfikator usługi). */
   onLayerStatus(id: string, status: LayerStatus): void
+  /** Mapa zatrzymała się w nowym miejscu albo skali. */
+  onMoveEnd(): void
 }
 
 // OpenLayers trzyma współrzędne jako [wschód, północ].
@@ -433,6 +435,7 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
   })
   target.addEventListener('pointerleave', () => cb.onPointer(null))
   const gmlLayers = new GmlMapLayers(map)
+  map.on('moveend', () => cb.onMoveEnd())
 
   // Obiekty wskazane przy identyfikacji: wyraźny obrys nad nakładkami i GML.
   const highlightSource = new VectorSource()
@@ -765,6 +768,8 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
     },
     setViewState(center, resolution, crs) {
       const v = map.getView()
+      // Trwające przybliżanie (np. do świeżo wczytanej warstwy) zmieniłoby ustawiony widok.
+      v.cancelAnimations()
       const c = crs === crsNow() ? center : transform(center, crs, crsNow())
       if (!c.every(Number.isFinite) || !(resolution > 0)) return
       v.setCenter(c)

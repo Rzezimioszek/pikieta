@@ -6,13 +6,17 @@
 
   interface Props {
     columns: Column<R>[]
-    rows: R[]
+    rows: ArrayLike<R>
     rowKey: (row: R, index: number) => string
     /** Komórki z `edit` są polami do wpisywania. */
     editing?: boolean
     /** Zmiana trafia do danych po każdym znaku (obliczenia) zamiast po zatwierdzeniu (atrybuty). */
     live?: boolean
     sortable?: boolean
+    /** Sortowanie poza tabelą (np. w silniku): wiersze przychodzą już w kolejności. */
+    onsort?: (sort: { key: string; dir: 1 | -1 } | null) => void
+    /** Zakres rysowanych wierszy, do pobrania ich treści. */
+    onrange?: (start: number, end: number) => void
     selection?: SvelteSet<string>
     canDelete?: (row: R, index: number) => boolean
     ondelete?: (row: R, index: number) => void
@@ -39,6 +43,8 @@
     editing = false,
     live = false,
     sortable = false,
+    onsort,
+    onrange,
     selection,
     canDelete,
     ondelete,
@@ -75,22 +81,38 @@
     return collator.compare(a, b)
   }
 
-  const items = $derived.by(() => {
-    const list = rows.map((row, index) => ({ row, index, key: rowKey(row, index) }))
-    const col = sort && columns.find((c) => c.key === sort!.key)
-    if (col) list.sort((a, b) => compare(col.value(a.row), col.value(b.row)) * sort!.dir)
-    if (tail) list.push({ row: tail, index: rows.length, key: '#tail' })
-    return list
+  /** Kolejność wyświetlania: numery wierszy po sortowaniu; `null`, gdy wiersze są już w kolejności. */
+  const order = $derived.by((): number[] | null => {
+    const col = !onsort && sort && columns.find((c) => c.key === sort!.key)
+    if (!col) return null
+    const list = Array.from(rows, (row, i) => ({ i, v: col.value(row) }))
+    return list.sort((a, b) => compare(a.v, b.v) * sort!.dir).map((x) => x.i)
   })
+  /** Liczba wierszy z końcowym. Wiersze opisywane są dopiero przy rysowaniu, bo może ich być milion. */
+  const total = $derived(rows.length + (tail ? 1 : 0))
+  function item(pos: number): { row: R; index: number; key: string } {
+    if (pos === rows.length) return { row: tail!, index: rows.length, key: '#tail' }
+    const index = order ? order[pos] : pos
+    return { row: rows[index], index, key: rowKey(rows[index], index) }
+  }
+  function posOf(key: string) {
+    for (let i = 0; i < total; i++) if (item(i).key === key) return i
+    return -1
+  }
 
-  const start = $derived(Math.max(0, Math.floor(scrollTop / ROW_H) - OVERSCAN))
-  const end = $derived(Math.min(items.length, Math.ceil((scrollTop + viewport) / ROW_H) + OVERSCAN))
-  const visible = $derived(items.slice(start, end).map((it, i) => ({ ...it, pos: start + i })))
+  /** Przeglądarki obcinają bardzo wysokie elementy: powyżej tej wysokości przewijanie jest gęstsze. */
+  const MAX_HEIGHT = 30_000_000
+  const squeeze = $derived(Math.max(1, (total * ROW_H) / MAX_HEIGHT))
+  const start = $derived(Math.min(total, Math.max(0, Math.floor((scrollTop * squeeze) / ROW_H) - OVERSCAN)))
+  const end = $derived(Math.min(total, start + Math.ceil(viewport / ROW_H) + 2 * OVERSCAN))
+  const visible = $derived(Array.from({ length: end - start }, (_, i) => ({ ...item(start + i), pos: start + i })))
+  $effect(() => onrange?.(start, end))
 
   function toggleSort(key: string) {
     if (!sortable) return
     if (sort?.key !== key) sort = { key, dir: 1 }
     else sort = sort.dir === 1 ? { key, dir: -1 } : null
+    onsort?.(sort)
   }
 
   function startResize(e: PointerEvent, c: Column<R>) {
@@ -108,7 +130,7 @@
     if (e.shiftKey && anchor !== null) {
       if (!(e.ctrlKey || e.metaKey)) selection.clear()
       const [a, b] = [Math.min(anchor, pos), Math.max(anchor, pos)]
-      for (let i = a; i <= b; i++) if (items[i].key !== '#tail') selection.add(items[i].key)
+      for (let i = a; i <= b; i++) if (item(i).key !== '#tail') selection.add(item(i).key)
       return
     }
     // Na ekranie dotykowym nie ma Ctrl: dotknięcie dokłada wiersz do zaznaczenia albo go odejmuje.
@@ -128,9 +150,13 @@
 
   /** Przewija tabelę tak, żeby wiersz był widoczny. */
   export function reveal(key: string) {
-    const pos = items.findIndex((it) => it.key === key)
+    revealAt(posOf(key))
+  }
+
+  /** Jak `reveal`, gdy pozycja wiersza jest znana. */
+  export function revealAt(pos: number) {
     if (pos < 0 || !wrap) return
-    const top = pos * ROW_H
+    const top = (pos * ROW_H) / squeeze
     const header = ROW_H
     if (top < wrap.scrollTop) wrap.scrollTop = top
     else if (top + ROW_H > wrap.scrollTop + wrap.clientHeight - header) wrap.scrollTop = top + ROW_H * 2 - wrap.clientHeight
@@ -138,8 +164,8 @@
 
   async function focusCell(pos: number, ci: number) {
     await tick()
-    if (pos < 0 || pos >= items.length || !wrap) return
-    reveal(items[pos].key)
+    if (pos < 0 || pos >= total || !wrap) return
+    revealAt(pos)
     await tick()
     const el = wrap.querySelector<HTMLInputElement>(`input[data-r="${pos}"][data-c="${ci}"]`)
     el?.focus({ preventScroll: phone.picking })
@@ -148,9 +174,9 @@
 
   /** Przenosi wiersz z pozycji `from` na `to` (pozycje w kolejności wyświetlania). */
   function moveRow(from: number, to: number) {
-    if (!onmove || from === to || to < 0 || to >= items.length) return false
-    if (!(canMove?.(items[to].row, items[to].index) ?? true)) return false
-    onmove(items[from].index, items[to].index)
+    if (!onmove || from === to || to < 0 || to >= total) return false
+    if (!(canMove?.(item(to).row, item(to).index) ?? true)) return false
+    onmove(item(from).index, item(to).index)
     return true
   }
 
@@ -166,7 +192,7 @@
       if (ev.clientY < r.top + ROW_H * 1.5) wrap!.scrollTop -= ROW_H / 2
       else if (ev.clientY > r.bottom - ROW_H / 2) wrap!.scrollTop += ROW_H / 2
       const at = Math.floor((ev.clientY - body.getBoundingClientRect().top) / ROW_H)
-      drag = { from: pos, to: Math.max(0, Math.min(items.length - 1, at)) }
+      drag = { from: pos, to: Math.max(0, Math.min(total - 1, at)) }
     }
     const up = () => {
       window.removeEventListener('pointermove', move)
@@ -182,7 +208,7 @@
   async function focusTail(ci: number) {
     await tick()
     // Szkic wiersza zmienił się na pusty w jednym kroku, więc Svelte nie widzi zmiany wartości pól.
-    const pos = items.length - 1
+    const pos = total - 1
     for (const input of wrap?.querySelectorAll<HTMLInputElement>(`input[data-r="${pos}"]`) ?? []) {
       input.value = tail ? columns[Number(input.dataset.c)].value(tail) : ''
     }
@@ -208,7 +234,7 @@
     } else if (e.key === 'Enter' || e.key === 'ArrowDown') {
       e.preventDefault()
       commitNow(e.target as HTMLInputElement, c, row)
-      if (items[pos]?.key === '#tail') {
+      if (pos < total && item(pos).key === '#tail') {
         if (e.key === 'Enter' && ontailcommit?.(true)) focusTail(0)
         return
       }
@@ -277,7 +303,7 @@
       </tr>
     </thead>
     <tbody>
-      {#if start > 0}<tr class="spacer" style:height={`${start * ROW_H}px`}><td colspan={columns.length + 1}></td></tr>{/if}
+      {#if start > 0}<tr class="spacer" style:height={`${(start * ROW_H) / squeeze}px`}><td colspan={columns.length + 1}></td></tr>{/if}
       {#each visible as it (it.key)}
         {@const movable = !!onmove && !sort && (canMove?.(it.row, it.index) ?? true)}
         <tr
@@ -340,12 +366,12 @@
           {/each}
         </tr>
       {/each}
-      {#if end < items.length}
-        <tr class="spacer" style:height={`${(items.length - end) * ROW_H}px`}><td colspan={columns.length + 1}></td></tr>
+      {#if end < total}
+        <tr class="spacer" style:height={`${((total - end) * ROW_H) / squeeze}px`}><td colspan={columns.length + 1}></td></tr>
       {/if}
     </tbody>
   </table>
-  {#if items.length === 0}<p class="empty">{empty}</p>{/if}
+  {#if total === 0}<p class="empty">{empty}</p>{/if}
 </div>
 
 <style>

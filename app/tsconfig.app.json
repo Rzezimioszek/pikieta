@@ -18,5 +18,5 @@
     "moduleDetection": "force"
   },
   "include": ["src/**/*.ts", "src/**/*.js", "src/**/*.svelte"],
-  "exclude": ["src/lib/wasm/*.js"]
+  "exclude": ["src/lib/wasm/*.js", "src/lib/wasm-data/*.js"]
 }

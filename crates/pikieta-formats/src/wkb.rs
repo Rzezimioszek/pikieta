@@ -189,33 +189,6 @@ pub fn read(bytes: &[u8]) -> Option<Geom> {
     geometry(&mut Reader { b: bytes, at: 0 }, 0)
 }
 
-/// Geometria z bloba GeoPackage (nagłówek `GP`, SRID, opcjonalny zasięg, potem WKB). Zwraca też SRID.
-pub fn read_gpkg(blob: &[u8]) -> Option<(Geom, i32)> {
-    if blob.get(..2)? != b"GP" {
-        return read(blob).map(|g| (g, 0));
-    }
-    let flags = *blob.get(3)?;
-    let le = flags & 1 == 1;
-    let srid_bytes: [u8; 4] = blob.get(4..8)?.try_into().ok()?;
-    let srid = if le {
-        i32::from_le_bytes(srid_bytes)
-    } else {
-        i32::from_be_bytes(srid_bytes)
-    };
-    let envelope = match (flags >> 1) & 7 {
-        0 => 0,
-        1 => 32,
-        2 | 3 => 48,
-        4 => 64,
-        _ => return None,
-    };
-    // Pusta geometria (bit 4).
-    if flags & 0x10 != 0 {
-        return None;
-    }
-    read(blob.get(8 + envelope..)?).map(|g| (g, srid))
-}
-
 /// Geometria jako WKB (little endian, ISO: Z jako typ 1000+).
 pub fn write(g: &Geom) -> Vec<u8> {
     let z = g.vertices().iter().any(|p| p[2].is_finite());
@@ -299,19 +272,6 @@ mod tests {
             let g = parse_wkt(w).unwrap();
             assert_eq!(to_wkt(&read(&write(&g)).unwrap()), w);
         }
-    }
-
-    #[test]
-    fn gpkg_header_with_envelope() {
-        let wkb = write(&parse_wkt("POINT (1 2)").unwrap());
-        let mut blob = b"GP\x00\x03".to_vec(); // little endian, zasięg XY (32 bajty)
-        blob.extend(2180i32.to_le_bytes());
-        blob.extend([0u8; 32]);
-        blob.extend(wkb);
-        let (g, srid) = read_gpkg(&blob).unwrap();
-        assert_eq!(srid, 2180);
-        assert_eq!(to_wkt(&g), "POINT (1 2)");
-        assert!(read(&[1, 1, 0, 0, 0, 0xff, 0xff]).is_none());
     }
 
     #[test]

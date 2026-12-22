@@ -258,6 +258,9 @@ const DEFAULT: ClassStyle = {
   point: { radius: 3, stroke: BLACK, strokeWidth: 1, fill: rgb(56, 189, 248) },
 }
 
+/** Warstwa z dowolnego pliku: widoczna w każdej skali, z opisem (pole z nazwą albo numerem). */
+const PLAIN: ClassStyle = { ...DEFAULT, maxRes: Infinity, label: { color: BLACK, maxRes: 1.5, font: '11px sans-serif' } }
+
 /** Domyślny kod dla obiektów bez znaku w katalogu, zależny od bazy danych. */
 function fallbackCode(cls: string) {
   if (cls.startsWith('EGB_')) return 'EG'
@@ -354,14 +357,14 @@ function appStyle(symbol: string): ClassStyle | null {
   return null
 }
 
-export function styleOf(cls: string, code = '', variant = 0): ClassStyle {
+export function styleOf(cls: string, code = '', variant = 0, plain = false): ClassStyle {
   if (cls in SPECIAL) return SPECIAL[cls]
   if (code.startsWith('APP-')) {
     const s = appStyle(code.slice(4))
     if (s) return s
   }
   const c = code || fallbackCode(cls)
-  return c ? fromCatalog(c, variant) : DEFAULT
+  return c ? fromCatalog(c, variant) : plain ? PLAIN : DEFAULT
 }
 
 /** Pierwszeństwo przy wyborze kliknięciem: punkty przed liniami i powierzchniami, wyższe warstwy przed niższymi. */

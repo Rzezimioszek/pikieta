@@ -253,144 +253,8 @@ pub fn render_report(json: &str, format: &str) -> Result<String, JsError> {
 
 // --- GML ---
 
-/// Wczytany dokument GML; drzewo XML zostaje w pamięci WASM, do JS trafiają widoki.
-#[wasm_bindgen]
-pub struct GmlDoc(pikieta_gml::GmlDocument);
-
-#[wasm_bindgen]
-impl GmlDoc {
-    #[wasm_bindgen(constructor)]
-    pub fn new(text: &str) -> Result<GmlDoc, JsError> {
-        pikieta_gml::GmlDocument::parse(text)
-            .map(GmlDoc)
-            .map_err(|e| JsError::new(&format!("Błąd XML w {e}")))
-    }
-
-    /// Lekki indeks obiektów (JSON).
-    pub fn index_json(&self) -> String {
-        self.0.index_json()
-    }
-
-    /// Geometria do mapy jako bufor binarny, w układzie `target_epsg` (0 = bez przeliczania).
-    pub fn render_buffer(&self, target_epsg: u32) -> Vec<u8> {
-        self.0
-            .render_buffer((target_epsg != 0).then_some(target_epsg))
-    }
-
-    /// Teksty kartograficzne (PrezentacjaGraficzna) w układzie `target_epsg` (0 = bez przeliczania).
-    pub fn texts_json(&self, target_epsg: u32) -> String {
-        self.0.texts_json((target_epsg != 0).then_some(target_epsg))
-    }
-
-    /// Rysunek DXF (R12, Windows-1250) w układzie `target_epsg`; klasy z `hidden` pominięte.
-    pub fn to_dxf(&self, target_epsg: u32, text_height: f64, hidden: Vec<String>) -> Vec<u8> {
-        self.0.to_dxf(
-            (target_epsg != 0).then_some(target_epsg),
-            text_height,
-            &hidden,
-        )
-    }
-
-    pub fn class_table_json(&self, class: &str) -> String {
-        self.0.class_table_json(class)
-    }
-
-    pub fn properties_json(&self, feature: usize) -> String {
-        self.0.properties_json(feature)
-    }
-
-    pub fn issues_json(&self) -> String {
-        self.0.issues_json()
-    }
-
-    /// Zmienia atrybut; zwraca nową etykietę obiektu.
-    pub fn set_property(
-        &mut self,
-        feature: usize,
-        key: &str,
-        value: &str,
-    ) -> Result<String, JsError> {
-        self.0
-            .set_property(feature, key, value)
-            .map_err(|e| JsError::new(&e))?;
-        Ok(self.0.features[feature].label.clone())
-    }
-
-    /// Dokument jako tekst; bez zmian identyczny z wczytanym.
-    pub fn to_xml(&self) -> String {
-        self.0.to_xml()
-    }
-
-    /// Geometria obiektu jako GeoJSON (wschód, północ) w układzie `target_epsg` (0 = układ pliku).
-    pub fn geometry_geojson(&self, feature: usize, target_epsg: u32) -> Result<String, JsError> {
-        self.0
-            .geometry_geojson(feature, (target_epsg != 0).then_some(target_epsg))
-            .map_err(|e| JsError::new(&e))
-    }
-
-    /// Zastępuje geometrię obiektu geometrią GeoJSON w układzie `target_epsg`.
-    pub fn set_geometry(
-        &mut self,
-        feature: usize,
-        geojson: &str,
-        target_epsg: u32,
-    ) -> Result<(), JsError> {
-        self.0
-            .set_geometry_geojson(feature, geojson, (target_epsg != 0).then_some(target_epsg))
-            .map_err(|e| JsError::new(&e))
-    }
-
-    pub fn delete_feature(&mut self, feature: usize) -> Result<(), JsError> {
-        self.0.delete_feature(feature).map_err(|e| JsError::new(&e))
-    }
-
-    pub fn restore_feature(&mut self, feature: usize) -> Result<(), JsError> {
-        self.0
-            .restore_feature(feature)
-            .map_err(|e| JsError::new(&e))
-    }
-
-    /// Powiela obiekt; zwraca numer kopii.
-    pub fn copy_feature(&mut self, feature: usize) -> Result<usize, JsError> {
-        self.0.copy_feature(feature).map_err(|e| JsError::new(&e))
-    }
-
-    /// Warstwa jako plik w formacie `format` (`pikieta_formats::EXPORT_FORMATS`); `epsg` to układ projektu.
-    pub fn export(
-        &self,
-        format: &str,
-        epsg: u32,
-        hidden: Vec<String>,
-        name: &str,
-    ) -> Result<Vec<u8>, JsError> {
-        pikieta_formats::export_layer(&self.0, format, epsg, &hidden, name)
-            .map_err(|e| JsError::new(&e))
-    }
-
-    /// Kontrola jakości wieloboków (działek) w układzie `epsg` (JSON).
-    pub fn quality_json(
-        &self,
-        epsg: u32,
-        hidden: Vec<String>,
-        tolerance: f64,
-    ) -> Result<String, JsError> {
-        pikieta_formats::quality_layer(&self.0, epsg, &hidden, tolerance)
-            .map_err(|e| JsError::new(&e))
-    }
-
-    /// Numery obiektów stykających się z obiektami `selected`.
-    pub fn neighbours(
-        &self,
-        epsg: u32,
-        selected: Vec<u32>,
-        tolerance: f64,
-    ) -> Result<Vec<u32>, JsError> {
-        let sel: Vec<usize> = selected.into_iter().map(|i| i as usize).collect();
-        pikieta_formats::neighbours_layer(&self.0, epsg, &sel, tolerance)
-            .map(|v| v.into_iter().map(|i| i as u32).collect())
-            .map_err(|e| JsError::new(&e))
-    }
-}
+// Dokumenty warstw GML: `LayerEngine`.
+pub use pikieta_engine::wasm::*;
 
 /// Formaty eksportu warstwy jako JSON `[[kod, opis, rozszerzenie], …]`.
 #[wasm_bindgen]
@@ -895,7 +759,7 @@ pub fn points_dxf(
     )
 }
 
-/// Plik zamieniony na GML (warstwa w Pikiecie: DXF, Shapefile) z opisem tego, co wczytano.
+/// Wynik usługi zamieniony na GML z opisem tego, co wczytano.
 #[wasm_bindgen]
 pub struct Converted {
     gml: String,
@@ -914,78 +778,10 @@ impl Converted {
     }
 }
 
-/// DXF (tekstowy) → GML w układzie `epsg` (rysunek nie zapisuje układu).
+/// GeoJSON z usługi jako GML w układzie `epsg` projektu.
 #[wasm_bindgen]
-pub fn dxf_to_gml(bytes: &[u8], epsg: u32) -> Result<Converted, JsError> {
-    let (gml, r) = pikieta_io::dxf_read::dxf_to_gml(bytes, epsg).map_err(|e| JsError::new(&e))?;
-    let list = |m: &std::collections::BTreeMap<String, usize>| {
-        m.iter()
-            .map(|(k, v)| format!("{k} {v}"))
-            .collect::<Vec<_>>()
-            .join(", ")
-    };
-    let mut summary = format!(
-        "warstwy: {}, obiekty: {}",
-        r.layers,
-        if r.read.is_empty() {
-            "brak".into()
-        } else {
-            list(&r.read)
-        }
-    );
-    if !r.skipped.is_empty() {
-        summary.push_str(&format!("; pominięte: {}", list(&r.skipped)));
-    }
-    summary.push_str(&format!("; tekst {}", r.encoding));
-    summary.push_str(&match r.epsg_guess {
-        Some(c) => format!("; układ rozpoznany po współrzędnych: EPSG:{c}"),
-        None => format!("; przyjęto układ projektu EPSG:{epsg}"),
-    });
-    Ok(Converted { gml, summary })
-}
-
-/// Shapefile → GML: `dbf`, `prj`, `cpg` puste, gdy ich nie ma; `epsg` przyjęty, gdy PRJ nie wskazuje układu.
-#[wasm_bindgen]
-pub fn shp_to_gml(
-    name: &str,
-    shp: &[u8],
-    dbf: &[u8],
-    prj: &str,
-    cpg: &str,
-    epsg: u32,
-) -> Result<Converted, JsError> {
-    let opt = |s: &str| (!s.trim().is_empty()).then(|| s.to_string());
-    let (gml, r) = pikieta_io::shp::shp_to_gml(
-        name,
-        shp,
-        (!dbf.is_empty()).then_some(dbf),
-        opt(prj).as_deref(),
-        opt(cpg).as_deref(),
-        epsg,
-    )
-    .map_err(|e| JsError::new(&e))?;
-    let mut summary = format!(
-        "{} obiektów ({}), pola: {}",
-        r.records, r.shape_type, r.fields
-    );
-    if r.nulls > 0 {
-        summary.push_str(&format!(", bez geometrii: {}", r.nulls));
-    }
-    summary.push_str(&match (r.epsg_from_prj, r.epsg_guess) {
-        (Some(c), _) => format!(", układ z PRJ: EPSG:{c}"),
-        (None, Some(c)) => format!(", układ rozpoznany po współrzędnych: EPSG:{c} (brak PRJ)"),
-        (None, None) => format!(", układ przyjęty: EPSG:{epsg} (brak albo nieznany PRJ)"),
-    });
-    if r.encoding != "—" {
-        summary.push_str(&format!(", tekst {}", r.encoding));
-    }
-    Ok(Converted { gml, summary })
-}
-
-/// Warstwa z pliku GeoJSON, KML, GPX albo CSV z WKT (po rozszerzeniu `name`) jako GML w układzie `epsg`.
-#[wasm_bindgen]
-pub fn convert_layer(name: &str, bytes: &[u8], epsg: u32) -> Result<Converted, JsError> {
+pub fn geojson_to_gml(name: &str, text: &str, epsg: u32) -> Result<Converted, JsError> {
     let (gml, summary) =
-        pikieta_formats::convert(name, bytes, epsg).map_err(|e| JsError::new(&e))?;
+        pikieta_formats::geojson_to_gml(name, text, epsg).map_err(|e| JsError::new(&e))?;
     Ok(Converted { gml, summary })
 }

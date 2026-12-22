@@ -1,9 +1,8 @@
 // Stan edycji geometrii GML na mapie: edytowany obiekt (wierzchołki) albo rysowanie nowego obiektu
 // na wzór zaznaczonego (ta sama klasa i atrybuty).
-import { copyFeature, featureGeometry, featureKey, findLayer, gmlHooks, gmlSelection, persistLayer, refreshGeometry, setFeatureGeometry, type GmlLayer } from './gml.svelte'
+import { copyFeature, featureGeometry, featureKey, featureOp, findLayer, gmlHooks, gmlSelection, setFeatureGeometry, type GmlLayer } from './gml.svelte'
 import { record } from './history.svelte'
 import { notify } from './project.svelte'
-import { engine } from './gml-engine'
 
 export const editing = $state<{
   layer: string | null
@@ -56,13 +55,9 @@ export async function drawn(geojson: string) {
   const op = async (o: 'delete' | 'restore') => {
     const l = findLayer(id)
     if (!l || l.status !== 'ready' || l.released) throw new Error('Warstwa nie jest wczytana; tej zmiany nie da się cofnąć.')
-    await engine.featureOp(l.doc, n, o)
-    l.edits.push({ op: o, f: n })
-    l.dirty = true
-    persistLayer(l)
-    await refreshGeometry(l)
+    if ((await featureOp(l, n, o)) === null) throw new Error('Nie udało się cofnąć zmiany obiektu.')
   }
-  record({ label: `nowy obiekt (${layer.name})`, size: geojson.length + 128, undo: () => op('delete'), redo: () => op('restore') })
+  record({ layer: id, label: `nowy obiekt (${layer.name})`, size: geojson.length + 128, undo: () => op('delete'), redo: () => op('restore') })
   gmlSelection.clear()
   gmlSelection.add(featureKey(layer.id, n))
   notify(`Dodano obiekt ${layer.classOf(n)} na wzór zaznaczonego (atrybuty skopiowane, popraw je w tabeli).`)

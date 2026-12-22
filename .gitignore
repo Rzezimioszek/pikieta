@@ -3,6 +3,7 @@ node_modules/
 dist/
 # Wygenerowane wiązania WASM (npm run wasm)
 /app/src/lib/wasm/
+/app/src/lib/wasm-data/
 # Instrukcje programów komercyjnych (tylko lokalnie, bez publikacji)
 /inspiracje/
 __pycache__/

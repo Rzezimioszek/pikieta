@@ -12,7 +12,7 @@
   import { saveText } from './files.svelte'
   import type { Column } from './table'
   import type { Condition } from './services'
-  import { convert_layer } from './wasm/pikieta.js'
+  import { geojson_to_gml } from './wasm/pikieta.js'
 
   interface Props {
     entry: OverlayEntry
@@ -136,7 +136,7 @@
     const ids = targetIds()
     const { geojson } = map.overlayExport(entry.id, ids)
     try {
-      const r = convert_layer(`${base}.geojson`, new TextEncoder().encode(geojson), epsgOf(project.crs))
+      const r = geojson_to_gml(`${base}.geojson`, geojson, epsgOf(project.crs))
       const text = r.gml()
       r.free()
       const layer = await addLayer(`${service?.label ?? base} (${ids.length})`, { text })

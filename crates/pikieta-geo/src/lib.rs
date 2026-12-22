@@ -65,6 +65,53 @@ impl Crs {
         self.0.authority_code()
     }
 
+    /// Układ z definicji bez kodu (np. PRJ w stylu ESRI): ten sam układ z bazy EPSG, gdy parametry się
+    /// zgadzają, inaczej bez zmian.
+    pub fn identified(self) -> Self {
+        if self.code().is_some() {
+            return self;
+        }
+        if let Some(c) = self.0.to_wkt().and_then(|w| t::identify_epsg(&w)) {
+            return Crs::epsg(c).unwrap_or(self);
+        }
+        self.polish().unwrap_or(self)
+    }
+
+    /// PL-2000 albo PL-1992 zapisane bez kodu i z nazwą układu odniesienia, której baza nie zna
+    /// (`ETRF2000-PL_CS92`). Rozpoznanie po wyniku: te same współrzędne w kilku miejscach strefy.
+    fn polish(&self) -> Option<Self> {
+        if self.is_geographic() {
+            return None;
+        }
+        let wgs = Crs::epsg(4258).ok()?;
+        let own = Transform::new(&wgs, self).ok()?;
+        // Środek strefy: długość południka osiowego i punkt w bok od niego.
+        [
+            (2176, 15.0),
+            (2177, 18.0),
+            (2178, 21.0),
+            (2179, 24.0),
+            (2180, 19.0),
+        ]
+        .into_iter()
+        .find_map(|(code, lon)| {
+            let crs = Crs::epsg(code).ok()?;
+            let known = Transform::new(&wgs, &crs).ok()?;
+            let same = [(lon, 52.0), (lon + 1.0, 50.0)].into_iter().all(|(x, y)| {
+                match (own.point(x, y), known.point(x, y)) {
+                    (Ok(a), Ok(b)) => (a.0 - b.0).abs() < 0.001 && (a.1 - b.1).abs() < 0.001,
+                    _ => false,
+                }
+            });
+            same.then_some(crs)
+        })
+    }
+
+    /// Kod EPSG jako liczba.
+    pub fn epsg_code(&self) -> Option<u32> {
+        self.code()?.strip_prefix("EPSG:")?.parse().ok()
+    }
+
     pub fn name(&self) -> String {
         self.0.name().unwrap_or_else(|| self.0.label())
     }

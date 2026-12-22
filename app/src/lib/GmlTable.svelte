@@ -1,7 +1,7 @@
 <script lang="ts">
   import DataTable from './DataTable.svelte'
   import Icon from './Icon.svelte'
-  import { engine, type ClassTable } from './gml-engine'
+  import { engine, type Cells, type Fields } from './gml-engine'
   import { note } from './perf'
   import {
     className,
@@ -11,6 +11,7 @@
     setGmlProperty,
     type GmlLayer,
   } from './gml.svelte'
+  import { notify } from './project.svelte'
   import type { Column } from './table'
 
   interface Props {
@@ -20,98 +21,148 @@
   }
   let { layer, onzoom, onclose }: Props = $props()
 
-  interface Row {
-    i: number
-    values: string[]
-  }
+  /** Wiersz tabeli to numer obiektu; treść dochodzi z silnika dla widocznych wierszy. */
+  type Row = number
 
   const GEOM = ['brak', 'punkt', 'linia', 'wielobok', 'wieloczęściowa']
+  /** Tyle wierszy naraz pobieramy i tyle najwyżej da się zaznaczyć jednym przyciskiem. */
+  const PAGE = 200
+  const MAX_SELECT = 50_000
 
   let table = $state<ReturnType<typeof DataTable<Row>>>()
   let editing = $state(false)
   let filter = $state('')
   let onlySelected = $state(false)
-  let data = $state.raw<ClassTable | null>(null)
+  let fields = $state.raw<Fields | null>(null)
+  let found = $state.raw<Uint32Array | null>(null)
+  let sort = $state.raw<{ key: string; dir: 1 | -1 } | null>(null)
+  let search = $state('')
   let loading = $state(false)
   let error = $state('')
+  /** Pobrane wiersze; zwykła mapa, a odświeżenie robi `filled`. */
+  let cells = new Map<number, Cells>()
+  let asked = new Set<number>()
+  let filled = $state(0)
 
   const classes = $derived(layer.classes)
   const cls = $derived(
     classes.some(([c]) => c === gmlTableClass[layer.id]) ? gmlTableClass[layer.id] : (classes[0]?.[0] ?? ''),
   )
 
-  // Atrybuty klasy pobierane z silnika dopiero, gdy klasa jest pokazana.
+  // Szukanie po chwili bez pisania: przy milionie obiektów trwa ok. sekundy.
   $effect(() => {
-    // Najpierw geometria dla mapy (silnik wykonuje zadania po kolei), potem atrybuty tabeli.
+    const q = filter
+    const t = setTimeout(() => (search = q), layer.count > 5000 ? 300 : 60)
+    return () => clearTimeout(t)
+  })
+
+  // Inna klasa ma inne pola.
+  $effect(() => {
+    void cls
+    sort = null
+  })
+
+  // Pola i numery wierszy klasy pobierane z silnika dopiero, gdy klasa jest pokazana.
+  $effect(() => {
+    // Najpierw geometria dla mapy (silnik wykonuje zadania po kolei), potem tabela.
     const [doc, c, ready] = [layer.doc, cls, layer.status === 'ready' && layer.geomRev > 0]
+    const [q, by] = [search, sort]
     void layer.attrRev
-    data = null
+    // Zmiana geometrii i obiektów daje nowy indeks; wycinek mapy nie, więc nie odświeża tabeli.
+    void layer.index
     error = ''
     if (!ready || !c) return
     loading = true
-    let stale = false
+    const abort = new AbortController()
     const t0 = performance.now()
-    engine
-      .classTable(doc, c)
-      .then((t) => {
+    Promise.all([engine.fields(doc, c), engine.rows(doc, c, { search: q, sort: by?.key, desc: by?.dir === -1 }, { signal: abort.signal })])
+      .then(([f, r]) => {
         note(`tabela klasy ${c}`, t0)
-        if (!stale) data = t
+        if (abort.signal.aborted) return
+        cells = new Map()
+        asked = new Set()
+        filled++
+        fields = f
+        found = r
       })
-      .catch((e) => !stale && (error = String(e)))
-      .finally(() => !stale && (loading = false))
-    return () => (stale = true)
+      .catch((e) => !abort.signal.aborted && (error = e instanceof Error ? e.message : String(e)))
+      .finally(() => !abort.signal.aborted && (loading = false))
+    return () => abort.abort()
   })
 
-  const all = $derived(data ? data.rows.map(([i, values]): Row => ({ i, values })) : [])
-  const rows = $derived.by(() => {
-    const q = filter.trim().toLowerCase()
-    const labels = layer.index?.label ?? []
-    return all.filter(
-      (r) =>
-        (!onlySelected || gmlSelection.has(featureKey(layer.id, r.i))) &&
-        (q === '' || labels[r.i]?.toLowerCase().includes(q) || r.values.some((v) => v.toLowerCase().includes(q))),
-    )
+  const selectedHere = $derived.by(() => {
+    const p = `${layer.id}:`
+    return new Set([...gmlSelection].filter((k) => k.startsWith(p)).map((k) => Number(k.slice(p.length))))
   })
+  const rows = $derived<ArrayLike<Row>>(found ? (onlySelected ? found.filter((i) => selectedHere.has(i)) : found) : [])
+
+  /** Dociąga treść wierszy `start..end` strona po stronie. */
+  function fill(start: number, end: number) {
+    const [doc, own, sent] = [layer.doc, cells, asked]
+    const list: number[] = []
+    for (let k = Math.floor(start / PAGE) * PAGE; k < Math.min(rows.length, Math.ceil(end / PAGE) * PAGE); k++) if (!sent.has(rows[k])) list.push(rows[k])
+    if (!list.length) return
+    list.forEach((i) => sent.add(i))
+    engine.cells(doc, list).then(
+      (got) => {
+        if (own !== cells) return
+        for (const c of got) own.set(c[0], c)
+        layer.learn(got)
+        filled++
+      },
+      (e) => own === cells && (error = e instanceof Error ? e.message : String(e)),
+    )
+  }
+
+  const cell = (i: Row) => (void filled, cells.get(i))
 
   const columns = $derived.by((): Column<Row>[] => {
-    const idx = layer.index
-    const keys = data?.keys ?? []
+    const f = fields
     return [
-      { key: '#label', label: 'Etykieta', width: 110, value: (r) => idx?.label[r.i] ?? '' },
+      { key: '#label', label: 'Etykieta', width: 110, value: (i) => cell(i)?.[1] ?? '' },
       {
         key: '#geom',
         label: 'Geometria',
         width: 104,
-        value: (r) => (idx?.errors[r.i] ? 'błąd' : GEOM[idx?.geom[r.i] ?? 0]),
-        tone: (r) => (idx?.errors[r.i] || !idx?.geom[r.i] ? 'error' : 'muted'),
+        value: (i) => (layer.index?.errors[i] ? 'błąd' : cell(i) ? GEOM[cell(i)![3]] : '…'),
+        tone: (i) => (layer.index?.errors[i] || cell(i)?.[3] === 0 ? 'error' : 'muted'),
       },
-      ...keys.map(
+      ...(f?.keys ?? []).map(
         (k, c): Column<Row> => ({
           key: k,
           label: k,
           width: Math.min(260, Math.max(96, k.length * 8 + 24)),
-          edit: data?.editable[c] ? 'text' : undefined,
-          value: (r) => r.values[c] ?? '',
-          set: (r, v) => {
-            if (v === r.values[c]) return
-            setGmlProperty(layer, r.i, k, v).then((ok) => {
-              if (ok && data) {
-                // Wartość w tabeli bez ponownego pobierania całej klasy.
-                r.values[c] = v
-                data = { ...data }
-              }
+          align: f!.kinds[c] === 'int' || f!.kinds[c] === 'real' ? 'right' : undefined,
+          edit: f!.editable[c] ? 'text' : undefined,
+          value: (i) => cell(i)?.[4][c] ?? '',
+          set: (i, v) => {
+            const row = cells.get(i)
+            if (!row || v === row[4][c]) return
+            setGmlProperty(layer, i, k, v).then(async (ok) => {
+              // Wartość w takiej postaci, w jakiej przyjęło ją pole (np. 12,50 jako 12.5).
+              const [now] = ok ? await engine.cells(layer.doc, [i]) : [row]
+              if (now) cells.set(i, now)
+              filled++
             })
           },
         }),
       ),
-      { key: '#id', label: 'gml:id', width: 160, value: (r) => idx?.id[r.i] ?? '', tone: () => 'muted' },
+      ...(layer.isGml || layer.index?.saves
+        ? [{ key: '#id', label: layer.isGml ? 'gml:id' : 'Klucz', width: 160, value: (i: Row) => cell(i)?.[2] ?? '', tone: () => 'muted' as const }]
+        : []),
     ]
   })
 
-  const selectedKeys = () => all.map((r) => featureKey(layer.id, r.i)).filter((k) => gmlSelection.has(k))
+  const selectedKeys = () => [...selectedHere].map((i) => featureKey(layer.id, i))
+
+  function selectAll() {
+    if (rows.length > MAX_SELECT) return notify(`Najwyżej ${MAX_SELECT.toLocaleString('pl-PL')} obiektów naraz: zawęź tabelę szukaniem.`, 'error')
+    for (let k = 0; k < rows.length; k++) gmlSelection.add(featureKey(layer.id, rows[k]))
+  }
 
   export function reveal(key: string) {
-    table?.reveal(key)
+    const i = Number(key.split(':')[1])
+    for (let k = 0; k < rows.length; k++) if (rows[k] === i) return table?.revealAt(k)
   }
 </script>
 
@@ -126,7 +177,7 @@
         <Icon name="pencil" />
       </button>
       <span class="sep"></span>
-      <button class="ib" title="Zaznacz wszystkie widoczne" onclick={() => rows.forEach((r) => gmlSelection.add(featureKey(layer.id, r.i)))}>
+      <button class="ib" title="Zaznacz wszystkie widoczne" onclick={selectAll}>
         <Icon name="selectAll" />
       </button>
       <button class="ib" title="Odznacz wszystkie" disabled={gmlSelection.size === 0} onclick={() => gmlSelection.clear()}>
@@ -147,12 +198,12 @@
   </div>
 
   {#if layer.status === 'loading'}
-    <p class="hint pad">Wczytywanie warstwy…</p>
+    <p class="hint pad">{layer.stage || 'Wczytywanie warstwy'}…</p>
   {:else if layer.status === 'error'}
     <p class="error pad">{layer.error}</p>
   {:else if error}
     <p class="error pad">{error}</p>
-  {:else if loading && !data}
+  {:else if loading && !found}
     <p class="hint pad">Wczytywanie atrybutów klasy {className(cls)}…</p>
   {:else}
     {#key cls}
@@ -160,21 +211,23 @@
         bind:this={table}
         {columns}
         {rows}
-        rowKey={(r) => featureKey(layer.id, r.i)}
+        rowKey={(i) => featureKey(layer.id, i)}
         {editing}
         sortable
+        onsort={(s) => (sort = s)}
+        onrange={fill}
         selection={gmlSelection}
-        onactivate={(r) => onzoom([featureKey(layer.id, r.i)])}
-        empty={all.length ? 'Żaden obiekt nie pasuje do filtra.' : 'Brak obiektów tej klasy.'}
+        onactivate={(i) => onzoom([featureKey(layer.id, i)])}
+        empty={search || onlySelected ? 'Żaden obiekt nie pasuje do filtra.' : 'Brak obiektów tej klasy.'}
       />
     {/key}
   {/if}
 
   <footer>
-    <span>{className(cls)}: {all.length}</span>
-    <span>widoczne: {rows.length}</span>
+    <span>{className(cls)}: {(classes.find(([c]) => c === cls)?.[1] ?? 0).toLocaleString('pl-PL')}</span>
+    <span>widoczne: {rows.length.toLocaleString('pl-PL')}{loading ? '…' : ''}</span>
     <span>zaznaczone: {gmlSelection.size}</span>
-    {#if editing}<span class="edit">edytowalne są proste atrybuty tekstowe; zmiana trafia do pliku po eksporcie</span>{/if}
+    {#if editing}<span class="edit">{layer.isGml ? 'edytowalne są proste atrybuty tekstowe; ' : ''}zmiana trafia do pliku dopiero po zapisie</span>{/if}
   </footer>
 </div>
 

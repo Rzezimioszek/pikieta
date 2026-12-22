@@ -6,7 +6,6 @@
 
 pub mod dxf;
 pub mod dxf_read;
-pub mod shp;
 
 use pikieta_core::round_half_even;
 

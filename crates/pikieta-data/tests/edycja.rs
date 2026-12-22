@@ -1,0 +1,300 @@
+//! Zmiany w warstwie, zapis w miejscu do GeoPackage, wycinki mapy i pliki uszkodzone.
+
+use pikieta_data::model::{Ctl, Value};
+use pikieta_data::{open, Input, Table, Window};
+use serde_json::Value as Json;
+
+fn data(name: &str) -> String {
+    format!("{}/tests/data/pliki/{name}", env!("CARGO_MANIFEST_DIR"))
+}
+
+/// Kopia pliku testowego, usuwana na końcu testu.
+struct Copy(String);
+impl Copy {
+    fn of(name: &str) -> Self {
+        static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let to = std::env::temp_dir().join(format!("pikieta-{}-{n}-{name}", std::process::id()));
+        std::fs::copy(data(name), &to).unwrap();
+        Copy(to.display().to_string())
+    }
+    fn open(&self, table: &str) -> Table {
+        open(
+            Input::Path(self.0.clone()),
+            &[table.into()],
+            None,
+            &Ctl::NONE,
+        )
+        .unwrap()
+    }
+}
+impl Drop for Copy {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+fn get(t: &Table, n: usize, key: &str) -> Value {
+    let i = t.classes()[0]
+        .fields
+        .iter()
+        .position(|f| f.name == key)
+        .unwrap();
+    t.row(n).unwrap().values[i].clone()
+}
+
+#[test]
+fn edits_are_saved_in_place() {
+    let f = Copy::of("obiekty.gpkg");
+    let mut t = f.open("obiekty");
+    assert!(!t.is_dirty());
+    assert_eq!(t.set(0, "numer", "99/9").unwrap(), "99/9");
+    assert!(t.set(0, "liczba", "siedem").is_err());
+    t.set(1, "opis", "nowy opis").unwrap();
+    // Powrót do wartości ze źródła usuwa zmianę; brak wartości i pusty tekst to nie to samo.
+    t.set(1, "opis", "").unwrap();
+    assert_eq!(get(&t, 1, "opis"), Value::Null);
+    t.set(2, "opis", "x").unwrap();
+    t.set(2, "opis", "").unwrap();
+    assert_eq!(get(&t, 2, "opis"), Value::Text(String::new()));
+
+    // Przesunięcie jednego wierzchołka w innym układzie: reszta zostaje co do bitu.
+    let before = t.row(1).unwrap().geom.unwrap();
+    let mut g: Json = serde_json::from_str(&t.geometry(1, 2178).unwrap()).unwrap();
+    let x = g["coordinates"][0][0][1][0].as_f64().unwrap();
+    g["coordinates"][0][0][1][0] = Json::from(x + 5.0);
+    assert_eq!(t.set_geometry(1, &g.to_string(), 2178).unwrap(), "");
+    let after = t.row(1).unwrap().geom.unwrap();
+    let list = |g: &pikieta_data::model::Geom| {
+        let mut v = Vec::new();
+        g.each(&mut |p| v.push([p[0].to_bits(), p[1].to_bits()]));
+        v
+    };
+    let (a, b) = (list(&before), list(&after));
+    assert_eq!(a.iter().zip(&b).filter(|(x, y)| x != y).count(), 1);
+    assert!(after.multi, "geometria zostaje wieloczęściowa");
+
+    let copy = t.copy(1).unwrap();
+    assert_eq!((copy, t.id(copy).as_str()), (3, "nowy1"));
+    t.set(copy, "numer", "kopia").unwrap();
+    t.delete(2).unwrap();
+    assert!(t.is_dirty());
+    t.save(&Ctl::NONE).unwrap();
+    assert!(!t.is_dirty());
+
+    for t in [&t, &f.open("obiekty")] {
+        assert_eq!(t.len(), 3);
+        assert_eq!(get(t, 0, "numer"), Value::Text("99/9".into()));
+        assert_eq!(get(t, 0, "liczba"), Value::Int(7));
+        assert_eq!(list(&t.row(1).unwrap().geom.unwrap()), b);
+        assert_eq!(get(t, 2, "numer"), Value::Text("kopia".into()));
+        assert_eq!(
+            (t.id(2).as_str(), t.find("4"), t.find("3")),
+            ("4", Some(2), None)
+        );
+    }
+    // Indeks przestrzenny zmienił się razem z tabelą: GDAL szuka przez niego.
+    if let Ok(o) = std::process::Command::new("ogrinfo")
+        .args([
+            "-q",
+            "-sql",
+            "SELECT count(*) AS n FROM \"rtree_obiekty_geom\"",
+            &f.0,
+        ])
+        .output()
+    {
+        let s = String::from_utf8_lossy(&o.stdout).into_owned();
+        assert!(
+            s.contains("n (Integer) = 3"),
+            "{s}{}",
+            String::from_utf8_lossy(&o.stderr)
+        );
+    }
+}
+
+#[test]
+fn save_refuses_file_changed_by_other_program() {
+    let f = Copy::of("obiekty.gpkg");
+    let mut t = f.open("obiekty");
+    let mut other = f.open("obiekty");
+    t.set(0, "numer", "a").unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    other.set(0, "numer", "b").unwrap();
+    other.save(&Ctl::NONE).unwrap();
+    assert!(t.save(&Ctl::NONE).unwrap_err().contains("zmienił się"));
+    assert_eq!(get(&f.open("obiekty"), 0, "numer"), Value::Text("b".into()));
+}
+
+/// Przerwany zapis nie zostawia w pliku połowy zmian.
+#[test]
+fn cancelled_save_leaves_file_untouched() {
+    let f = Copy::of("obiekty.gpkg");
+    let mut t = f.open("obiekty");
+    t.set(0, "numer", "a").unwrap();
+    let ctl = Ctl {
+        progress: &|_, _, _| {},
+        cancelled: &|| true,
+    };
+    assert_eq!(t.save(&ctl).unwrap_err(), "Przerwano.");
+    assert_eq!(get(&t, 0, "numer"), Value::Text("a".into()));
+    assert_eq!(
+        get(&f.open("obiekty"), 0, "numer"),
+        Value::Text("12/1".into())
+    );
+}
+
+#[test]
+fn heights_survive_geometry_edit() {
+    let f = Copy::of("linie.gpkg");
+    let mut t = f.open("linie");
+    let mut g: Json = serde_json::from_str(&t.geometry(0, 0).unwrap()).unwrap();
+    let c = g["coordinates"].as_array_mut().unwrap();
+    c.insert(1, serde_json::json!([500050.0, 5600025.0]));
+    assert!(t
+        .set_geometry(0, &g.to_string(), 0)
+        .unwrap()
+        .contains("(1)"));
+    t.save(&Ctl::NONE).unwrap();
+    let mut z = Vec::new();
+    t.row(0).unwrap().geom.unwrap().each(&mut |p| z.push(p[2]));
+    assert_eq!(z, [101.5, 101.5, 102.25, 103.0]);
+}
+
+#[test]
+fn rows_reflect_edits() {
+    let f = Copy::of("obiekty.gpkg");
+    let mut t = f.open("obiekty");
+    let rows =
+        |t: &Table, q: &str, s: Option<&str>, d| t.rows("obiekty", q, s, d, &Ctl::NONE).unwrap();
+    assert_eq!(rows(&t, "", None, false), [0, 1, 2]);
+    assert_eq!(
+        rows(&t, "", Some("liczba"), false),
+        [1, 0, 2],
+        "brak wartości na końcu"
+    );
+    assert_eq!(rows(&t, "", Some("liczba"), true), [0, 1, 2]);
+    assert_eq!(rows(&t, "ŹDŹB", None, false), [2]);
+    t.set(0, "liczba", "-10").unwrap();
+    let c = t.copy(1).unwrap() as u32;
+    t.set(c as usize, "liczba", "-5").unwrap();
+    assert_eq!(rows(&t, "", Some("liczba"), false), [0, c, 1, 2]);
+    assert_eq!(rows(&t, "-10", None, false), [0]);
+    t.delete(1).unwrap();
+    assert_eq!(rows(&t, "", Some("liczba"), true), [c, 0, 2]);
+}
+
+/// Numery i geometria wycinka; duże obiekty w całości, małe jako prostokąty.
+#[test]
+fn window_returns_only_visible() {
+    let f = Copy::of("obiekty.gpkg");
+    let mut t = f.open("obiekty");
+    let w = Window {
+        bbox: [637150.0, 486900.0, 637600.0, 487200.0],
+        res: 1.0,
+    };
+    let b = t.window(2180, w, &Ctl::NONE).unwrap();
+    let u = |i: usize| u32::from_le_bytes(b[i..i + 4].try_into().unwrap()) as usize;
+    let (count, ops, coords, flags) = (u(0), u(4), u(8), u(12));
+    assert_eq!((count, flags), (1, 1));
+    let at = 16 + coords * 8 + ops * 4;
+    assert_eq!(u(at), 1);
+    let info: Json = serde_json::from_slice(&b[at + 4..]).unwrap();
+    assert_eq!(info["label"], serde_json::json!(["12/2"]));
+    assert_eq!(info["matched"], 1);
+    let e = t.extent(2180, &Ctl::NONE).unwrap().unwrap();
+    assert!(
+        (e[0] - 637000.0).abs() < 1.0 && (e[2] - 638100.0).abs() < 1.0,
+        "{e:?}"
+    );
+}
+
+/// Warstwa z daleka: uproszczony rysunek pokrywa cały zasięg, a nie tylko początek pliku.
+#[test]
+fn far_window_covers_whole_extent() {
+    let mut text = String::from("wkt;n\n");
+    for i in 0..300 {
+        for j in 0..300 {
+            let (x, y) = (600_000 + i * 10, 400_000 + j * 10);
+            text += &format!(
+                "\"POLYGON (({x} {y}, {} {y}, {} {}, {x} {y}))\";{i}\n",
+                x + 8,
+                x + 8,
+                y + 8
+            );
+        }
+    }
+    let files = vec![("siatka.csv".to_string(), text.into_bytes())];
+    let mut t = open(Input::Files(files), &[], Some(2180), &Ctl::NONE).unwrap();
+    assert!(t.windowed());
+    let w = Window {
+        bbox: [599_000.0, 399_000.0, 604_000.0, 404_000.0],
+        res: 10.0,
+    };
+    let b = t.window(2180, w, &Ctl::NONE).unwrap();
+    let u = |i: usize| u32::from_le_bytes(b[i..i + 4].try_into().unwrap()) as usize;
+    assert!(u(0) > 10_000 && u(0) <= 50_000, "{}", u(0));
+    let xs: Vec<f64> = (0..u(8) / 2)
+        .map(|k| f64::from_le_bytes(b[16 + k * 16..24 + k * 16].try_into().unwrap()))
+        .collect();
+    let (min, max) = xs
+        .iter()
+        .fold((f64::MAX, f64::MIN), |a, x| (a.0.min(*x), a.1.max(*x)));
+    assert!(min < 600_050.0 && max > 602_950.0, "{min} {max}");
+}
+
+/// Ucięte i przekłamane pliki dają błąd albo część danych, nigdy przerwanie programu.
+#[test]
+fn damaged_files_do_not_panic() {
+    let mut seed = 7u64;
+    let mut next = || {
+        seed = seed
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        (seed >> 33) as usize
+    };
+    for name in [
+        "obiekty.gpkg",
+        "obiekty.fgb",
+        "obiekty.geojson",
+        "obiekty.kml",
+        "obiekty.csv",
+        "obiekty.shp",
+        "punkty.gpx",
+    ] {
+        let good = std::fs::read(data(name)).unwrap();
+        let side: Vec<(String, Vec<u8>)> = if name.ends_with(".shp") {
+            ["dbf", "shx"]
+                .map(|e| {
+                    (
+                        format!("obiekty.{e}"),
+                        std::fs::read(data(&format!("obiekty.{e}"))).unwrap(),
+                    )
+                })
+                .to_vec()
+        } else {
+            Vec::new()
+        };
+        for k in 0..60 {
+            let mut bad = good.clone();
+            if k % 2 == 0 {
+                bad.truncate(next() % good.len());
+            }
+            for _ in 0..k {
+                if !bad.is_empty() {
+                    let i = next() % bad.len();
+                    bad[i] = next() as u8;
+                }
+            }
+            let mut files = side.clone();
+            files.push((name.to_string(), bad));
+            let r = std::panic::catch_unwind(|| {
+                if let Ok(mut t) = open(Input::Files(files), &[], Some(2180), &Ctl::NONE) {
+                    let _ = t.index_json();
+                    let _ = t.render(2180);
+                    let _ = t.extent(2180, &Ctl::NONE);
+                }
+            });
+            assert!(r.is_ok(), "{name}, próba {k}");
+        }
+    }
+}

@@ -189,7 +189,7 @@
       <div class="titles">
         <strong class="title" title={gmlLayer.name}>{gmlLayer.name}</strong>
         <span class="sub">
-          Warstwa GML · {gmlLayer.status === 'loading' ? 'wczytywanie…' : `${gmlLayer.count.toLocaleString('pl-PL')} obiektów`}{gmlLayer.dirty ? ' · zmieniona' : ''}
+          {gmlLayer.isGml ? 'Warstwa GML' : 'Warstwa'} · {gmlLayer.status === 'loading' ? 'wczytywanie…' : `${gmlLayer.count.toLocaleString('pl-PL')} obiektów`}{gmlLayer.dirty ? ' · zmieniona' : ''}
         </span>
       </div>
     {:else}

@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 
 /// Kod rodzaju geometrii w indeksie.
-fn geom_code(g: Option<&Geometry>) -> u8 {
+pub fn geom_code(g: Option<&Geometry>) -> u8 {
     match g {
         None => 0,
         Some(Geometry::Point(_)) => 1,

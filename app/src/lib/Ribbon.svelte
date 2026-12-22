@@ -118,7 +118,7 @@
 
   function newProject() {
     const n = project.points.length + project.calcs.length + project.report.length + gml.layers.length
-    if (n && !confirm('Zacząć nowy projekt? Punkty, obliczenia, raport i warstwy GML zostaną usunięte.')) return
+    if (n && !confirm('Zacząć nowy projekt? Punkty, obliczenia, raport i warstwy zostaną usunięte.')) return
     replaceLayers([])
     project.points = []
     project.calcs = []
@@ -241,7 +241,7 @@
             {@render big('download', 'Warstwa GML', () => dxfLayer && exportLayerDxf(dxfLayer, dxfTextHeight(), ui.dxfScale || 500), {
               title: dxfLayer
                 ? `Warstwa ${dxfLayer.name} jako DXF (klasy na osobnych warstwach)`
-                : 'Otwórz warstwę GML (panel Warstwy), żeby zapisać ją jako DXF',
+                : 'Otwórz warstwę (panel Warstwy), żeby zapisać ją jako DXF',
               disabled: !dxfLayer,
             })}
             <label class="stack">

@@ -1,0 +1,10 @@
+{
+"type": "FeatureCollection",
+"name": "linie",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:EPSG::25832" } },
+"xy_coordinate_resolution": 1e-09,
+"features": [
+{ "type": "Feature", "properties": { "name": "Weg", "n": 2 }, "geometry": { "type": "LineString", "coordinates": [ [ 500000.0, 5600100.0, 1.0 ], [ 500100.0, 5600150.0, 2.0 ] ] } },
+{ "type": "Feature", "properties": { "name": "Straße", "n": 1 }, "geometry": { "type": "LineString", "coordinates": [ [ 500000.0, 5600000.0, 101.5 ], [ 500100.0, 5600050.0, 102.25 ], [ 500200.0, 5600000.0, 103.0 ] ] } }
+]
+}

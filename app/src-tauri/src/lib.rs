@@ -1,5 +1,4 @@
-mod formats;
-mod gml;
+mod engine;
 mod raster;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -12,28 +11,16 @@ pub fn run() {
         .plugin(tauri_plugin_http::init())
         // Otwieranie adresów portali w przeglądarce systemowej.
         .plugin(tauri_plugin_opener::init())
-        .manage(gml::Docs::default())
+        .manage(engine::Layers::default())
         .invoke_handler(tauri::generate_handler![
-            gml::gml_open,
-            gml::gml_render,
-            gml::gml_texts,
-            gml::gml_class_table,
-            gml::gml_properties,
-            gml::gml_set,
-            gml::gml_save,
-            gml::gml_xml,
-            gml::gml_close,
-            gml::gml_dxf,
-            gml::gml_export,
-            gml::gml_geometry,
-            gml::gml_set_geometry,
-            gml::gml_feature_op,
-            gml::gml_index,
-            gml::gml_quality,
-            gml::gml_neighbours,
+            engine::engine_open,
+            engine::engine_open_bytes,
+            engine::engine_list,
+            engine::engine_call,
+            engine::engine_cancel,
+            engine::engine_close,
+            engine::engine_stamp,
             raster::raster_read,
-            formats::gpkg_layers,
-            formats::gpkg_convert,
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {

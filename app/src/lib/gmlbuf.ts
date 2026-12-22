@@ -1,4 +1,19 @@
-// Dekoder bufora geometrii z rdzenia (`GmlDocument::render_buffer`).
+// Dekoder bufora geometrii z rdzenia (`GmlDocument::render_buffer`, `Table::render` i `Table::window`).
+
+/** Opis obiektów wycinka: listy w kolejności obiektów bufora. */
+export interface WindowInfo {
+  /** Obiekty w prostokącie, narysowane dokładnie i uproszczone do prostokątów (albo pominięte pod nimi). */
+  matched: number
+  detail: number
+  simplified: number
+  cls: number[]
+  label: string[]
+  id: string[]
+  geom: number[]
+  variant: number[]
+  codes: string[]
+  code: number[]
+}
 
 export interface Decoded {
   count: number
@@ -7,6 +22,9 @@ export interface Decoded {
   ops: Uint32Array
   /** Początek opisu każdego obiektu w `ops`. */
   start: Uint32Array
+  /** Tylko wycinek: numery obiektów (bufor ma ich część) i ich opis. */
+  nums?: Uint32Array
+  info?: WindowInfo
 }
 
 export function decode(buf: ArrayBuffer): Decoded {
@@ -24,7 +42,11 @@ export function decode(buf: ArrayBuffer): Decoded {
       at += kind === 1 ? 2 : kind === 2 ? 3 : 2 + 2 * ops[at + 1]
     }
   }
-  return { count, coords, ops, start }
+  if (!head[3]) return { count, coords, ops, start }
+  const end = 16 + nCoords * 8 + nOps * 4
+  const nums = new Uint32Array(buf, end, count)
+  const info = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, end + count * 4))) as WindowInfo
+  return { count, coords, ops, start, nums, info }
 }
 
 export type Part =

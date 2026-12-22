@@ -1,15 +1,15 @@
-// Warstwy GML. Dokument żyje w silniku (Web Worker z WASM albo natywny Rust w Tauri),
-// tu jest tylko lekki indeks, uwagi walidacji i bufor geometrii dla mapy.
+// Warstwy wektorowe z plików: GML i pozostałe formaty. Dokument żyje w silniku (Web Worker z WASM albo
+// natywny Rust w Tauri), tu jest lekki indeks, uwagi, dziennik zmian i bufor geometrii dla mapy.
 import { SvelteSet } from 'svelte/reactivity'
 import { epsgOf, type Pt, type XY } from './core'
-import { engine, type CartoText, type GmlIndex, type GmlIssue, type GmlSource } from './gml-engine'
+import { engine, type CartoText, type FileLayer, type GmlIndex, type GmlIssue, type GmlSource, type Job, type NamedFile } from './gml-engine'
 import { decode, parts, vertices, type Decoded } from './gmlbuf'
 import { decodeText } from './textdecode'
-import { saveBytes, saveText, type FileType } from './files.svelte'
+import { saveBytes, type FileType, saveText } from './files.svelte'
 import { note, perfLog } from './perf'
-import { record } from './history.svelte'
+import { forget, record } from './history.svelte'
 import { addPoints, findPoint, notify, project, ui } from './project.svelte'
-import { convert_layer, dxf_to_gml, points_to_gml, shp_to_gml } from './wasm/pikieta.js'
+import { points_to_gml } from './wasm/pikieta.js'
 import { unzipBytes } from './sheets'
 import { invoke } from '@tauri-apps/api/core'
 
@@ -17,29 +17,57 @@ export type { GmlIssue } from './gml-engine'
 
 export const GML: FileType = { name: 'GML', extensions: ['gml', 'xml'], mime: 'application/gml+xml' }
 
-/** Skąd warstwa się wczytuje po ponownym uruchomieniu. */
-type Origin = { path: string } | { stored: true }
+/**
+ * Skąd warstwa się wczytuje po ponownym uruchomieniu: plik na dysku albo kopia w programie. `file` to nazwa
+ * pliku w kopii (bez niej GML), `table` warstwa pliku, `epsg` układ przyjęty dla pliku bez opisu układu.
+ */
+type Origin = ({ path: string } | { stored: true; file?: string }) & { table?: string; epsg?: number }
 
-/** Edycja atrybutu, odtwarzana po ponownym wczytaniu źródła. */
-type AttrEdit = [feature: number, key: string, value: string]
+/**
+ * Zmiany w warstwie, odtwarzane po kolei po ponownym wczytaniu źródła. Każda ma stały identyfikator obiektu
+ * (`id`); numer służy tylko zmianom zapisanym przez starsze wersje i obiektom powielonym wcześniejszą zmianą.
+ */
+type AttrEdit = [feature: number, key: string, value: string, id?: string]
 /** Nowa geometria obiektu (GeoJSON w układzie `epsg`, wschód, północ). */
-type GeomEdit = { g: number; geo: string; epsg: number }
-/** Usunięcie, przywrócenie albo powielenie obiektu. */
-type OpEdit = { op: 'delete' | 'restore' | 'copy'; f: number }
-/** Zmiana dokumentu, odtwarzana po kolei po ponownym wczytaniu źródła. */
+type GeomEdit = { g: number; geo: string; epsg: number; id?: string }
+/** Usunięcie, przywrócenie albo powielenie obiektu (`n`: numer kopii). */
+type OpEdit = { op: 'delete' | 'restore' | 'copy'; f: number; id?: string; n?: number }
 type Edit = AttrEdit | GeomEdit | OpEdit
 
-/** Nakłada zmianę na dokument w silniku; zwraca nową etykietę przy zmianie atrybutu. */
-async function replayEdit(doc: string, e: Edit): Promise<string | null> {
-  if (Array.isArray(e)) return engine.setProperty(doc, e[0], e[1], e[2])
-  if ('g' in e) await engine.setGeometry(doc, e.g, e.geo, e.epsg)
-  else await engine.featureOp(doc, e.f, e.op)
-  return null
+const editFeature = (e: Edit) => (Array.isArray(e) ? e[0] : 'g' in e ? e.g : e.f)
+const editId = (e: Edit) => (Array.isArray(e) ? e[3] : e.id)
+
+/** Nakłada zmiany po kolei. Zwraca liczbę zmian, których obiektu nie ma już w źródle albo których nie przyjął silnik. */
+async function replay(doc: string, edits: Edit[]): Promise<number> {
+  const ids = [...new Set(edits.map(editId).filter((x) => x !== undefined))]
+  const found = new Map((await engine.find(doc, ids)).map((n, i) => [ids[i], n]))
+  /** Numery kopii: dawny → obecny. */
+  const copies = new Map<number, number>()
+  let failed = 0
+  for (const e of edits) {
+    const [old, id] = [editFeature(e), editId(e)]
+    const n = copies.get(old) ?? (id === undefined ? old : found.get(id))
+    if (n === null || n === undefined) {
+      failed++
+      continue
+    }
+    try {
+      if (Array.isArray(e)) await engine.setProperty(doc, n, e[1], e[2])
+      else if ('g' in e) await engine.setGeometry(doc, n, e.geo, e.epsg)
+      else {
+        const r = await engine.featureOp(doc, n, e.op)
+        if (e.op === 'copy' && e.n !== undefined) copies.set(e.n, r)
+      }
+    } catch {
+      failed++
+    }
+  }
+  return failed
 }
 
 /**
  * Odcisk źródła: rozmiar i data zmiany pliku z chwili, gdy powstały zmiany atrybutów.
- * Edycje są zapisane po numerze obiektu, więc na innej wersji pliku trafiłyby w inne obiekty.
+ * Na zmienionym pliku zmiany trzeba nałożyć świadomie: ktoś mógł poprawić te same obiekty.
  */
 export interface SourceMark {
   size: number
@@ -52,6 +80,12 @@ const sameSource = (a: SourceMark, b: SourceMark) =>
 export class GmlLayer {
   readonly id: string
   name = $state('')
+  /** Etap wczytywania z procentem, np. „Klucze obiektów 40%”. */
+  stage = $state('')
+  /** Przerywa wczytywanie (tylko aplikacja na komputer). */
+  abort: AbortController | null = null
+  /** Opis ostatniego wycinka mapy dużej warstwy. */
+  shown = $state.raw<{ matched: number; simplified: number } | null>(null)
   visible = $state(true)
   hidden = $state<string[]>([])
   /** Zmiany atrybutów niewyeksportowane do pliku GML (same zmiany są zapisane w programie). */
@@ -82,6 +116,10 @@ export class GmlLayer {
   renderedEpsg = 0
   /** Trwające przeliczenie (dokument i układ): drugie wywołanie czeka na nie zamiast liczyć od nowa. */
   rendering: { doc: string; epsg: number; done: Promise<void> } | null = null
+  /** Zasięg dużej warstwy w układzie mapy (mniejsze mają go z bufora). */
+  extent: number[] | null = null
+  /** Prostokąt i piksel ostatniego wycinka. */
+  window: { bbox: number[]; res: number } | null = null
   /** Przybliżyć mapę do warstwy po pierwszym narysowaniu (świeżo wczytana). */
   zoomOnLoad = false
 
@@ -91,15 +129,22 @@ export class GmlLayer {
     this.origin = origin
   }
 
+  /** Warstwa GML: ma identyfikatory `gml:id`, walidację i zapis oryginału bajt w bajt. */
+  get isGml() {
+    return 'path' in this.origin ? /\.(gml|xml)$/i.test(this.origin.path) : !this.origin.file
+  }
+
   get count() {
-    return this.index?.cls.length ?? 0
+    if (this.index?.counts) return this.index.counts.reduce((a, b) => a + b, 0)
+    return (this.index?.cls as number[] | undefined)?.length ?? 0
   }
 
   get classes(): [string, number][] {
     const idx = this.index
     if (!idx) return []
+    if (idx.counts) return idx.classes.map((c, i): [string, number] => [c, idx.counts![i]]).filter(([, n]) => n > 0)
     const n = new Array(idx.classes.length).fill(0)
-    for (const c of idx.cls) n[c]++
+    for (const c of idx.cls as number[]) n[c]++
     for (const i of idx.deleted ?? []) n[idx.cls[i]]--
     return idx.classes
       .map((c, i): [string, number] => [c, n[i]])
@@ -111,8 +156,35 @@ export class GmlLayer {
   }
 
   classOf(i: number) {
-    return this.index ? this.index.classes[this.index.cls[i]] : ''
+    return this.index?.classes[this.index.classes.length === 1 ? 0 : this.index.cls[i]] ?? ''
   }
+
+  /** Dopisuje opis obiektów do rzadkich list dużej warstwy (wycinek mapy, wiersze tabeli). */
+  learn(list: Iterable<readonly [i: number, label: string, id: string, geom: number, cls?: number | string[]]>) {
+    const x = this.index
+    if (!x?.windowed) return
+    for (const [i, label, id, geom, cls] of list) {
+      x.label[i] = label
+      x.id[i] = id
+      x.geom[i] = geom
+      // Wiersze tabeli mają w tym miejscu wartości pól, a nie numer klasy.
+      if (typeof cls === 'number') x.cls[i] = cls
+    }
+  }
+}
+
+/** Stały identyfikator obiektu do dziennika zmian. */
+async function idOf(layer: GmlLayer, i: number): Promise<string | undefined> {
+  const known = layer.index?.id[i]
+  if (known) return known
+  const cells = await engine.cells(layer.doc, [i])
+  layer.learn(cells)
+  return cells[0]?.[2]
+}
+
+/** Opis obiektu dużej warstwy, zanim interfejs o niego zapyta. */
+export async function describeFeature(layer: GmlLayer, i: number) {
+  if (layer.index?.windowed && layer.index.geom[i] === undefined) layer.learn(await engine.cells(layer.doc, [i]))
 }
 
 const ORDER = [
@@ -226,24 +298,39 @@ export function persistLayer(l: GmlLayer) {
   return tx('gml', (s) => s.put(meta))
 }
 
-/** Kopia pliku zapisana w programie; `copyOk` mówi, czy zapis się udał. */
-async function storeCopy(layer: GmlLayer, blob: Blob) {
-  layer.copyOk = (await tx('gmlsrc', (s) => s.put(blob, layer.id))) !== undefined
+/** Kopia plików zapisana w programie; `copyOk` mówi, czy zapis się udał. */
+async function storeCopy(layer: GmlLayer, copy: Blob | NamedFile[]) {
+  layer.copyOk = (await tx('gmlsrc', (s) => s.put(copy, layer.id))) !== undefined
 }
 
-const storedCopy = (id: string) => tx<Blob>('gmlsrc', (s) => s.get(id) as IDBRequest<Blob>)
+const storedCopy = (id: string) => tx<Blob | NamedFile[]>('gmlsrc', (s) => s.get(id) as IDBRequest<Blob | NamedFile[]>)
+const copySize = (c: Blob | NamedFile[]) => (Array.isArray(c) ? c.reduce((n, f) => n + f.file.size, 0) : c.size)
 
 // --- Wczytywanie ---
 
 /** Odcisk źródła: rozmiar i data zmiany pliku (z silnika natywnego albo z pliku w przeglądarce). */
 function markOf(src: GmlSource, opened: { size?: number; mtime?: number }): SourceMark | undefined {
   if (opened.size !== undefined) return { size: opened.size, mtime: opened.mtime }
-  if ('file' in src) return { size: src.file.size, mtime: src.file instanceof File ? src.file.lastModified : undefined }
-  return undefined
+  if (!('files' in src)) return undefined
+  const [f] = src.files
+  return { size: src.files.reduce((n, x) => n + x.file.size, 0), mtime: f.file instanceof File ? f.file.lastModified : undefined }
+}
+
+/** Listy dużej warstwy: wypełniane w miarę oglądania. */
+const sparse = () => ({ cls: {}, label: {}, id: {}, geom: {}, variant: {}, code: {} })
+
+/** Zadanie wczytywania: postęp do panelu warstwy i możliwość przerwania. */
+function jobOf(layer: GmlLayer): Job {
+  layer.stage = ''
+  layer.abort = engine.native ? new AbortController() : null
+  return {
+    signal: layer.abort?.signal,
+    onprogress: (done, total, stage) => (layer.stage = total ? `${stage} ${Math.round((100 * done) / total)}%` : stage),
+  }
 }
 
 /**
- * Otwiera źródło w silniku i nakłada zapisane zmiany atrybutów, gdy źródło się nie zmieniło.
+ * Otwiera źródło w silniku i nakłada zapisane zmiany, gdy źródło się nie zmieniło.
  * `replaced`: nowe źródło wskazane przez użytkownika (zmiany nakładane tylko przy zgodnym odcisku).
  */
 async function load(layer: GmlLayer, src: GmlSource, replaced = false) {
@@ -251,11 +338,12 @@ async function load(layer: GmlLayer, src: GmlSource, replaced = false) {
   layer.conflict = null
   try {
     const t0 = performance.now()
-    const opened = await engine.open(src)
-    note('wczytanie i parsowanie GML (silnik)', t0)
-    if (opened.timing) perfLog(`etapy wczytania GML w wątku [ms, MB]: ${JSON.stringify(opened.timing)}`)
+    const { table, epsg } = layer.origin
+    const opened = await engine.open(src, { only: table ? [table] : undefined, epsg: epsg ?? epsgOf(project.crs) }, jobOf(layer))
+    note('wczytanie i parsowanie warstwy (silnik)', t0)
+    if (opened.timing) perfLog(`etapy wczytania warstwy w wątku [ms, MB]: ${JSON.stringify(opened.timing)}`)
     layer.doc = opened.id
-    const index = opened.index
+    let index = opened.index
     const mark = markOf(src, opened)
     const old = layer.source
     // Plik w programie się nie zmienia; plik na dysku i nowo wskazany plik trzeba sprawdzić.
@@ -266,38 +354,42 @@ async function load(layer: GmlLayer, src: GmlSource, replaced = false) {
       (replaced ? !old || !mark || !sameSource(old, mark) : !!old && !!mark && !sameSource(old, mark))
     if (changed) layer.conflict = mark ?? { size: 0 }
     else {
-      let structural = false
-      for (const e of layer.edits) {
-        const label = await replayEdit(opened.id, e)
-        if (Array.isArray(e)) index.label[e[0]] = label!
-        else structural = true
+      if (layer.edits.length) {
+        const failed = await replay(opened.id, layer.edits)
+        if (failed) notify(`${layer.name}: nie udało się odtworzyć zmian: ${failed} z ${layer.edits.length}.`, 'error')
+        index = await engine.index(opened.id)
       }
-      // Zmiany geometrii i obiektów: indeks od nowa (z zachowaniem etykiet po zmianach atrybutów).
-      if (structural) Object.assign(index, await engine.index(opened.id))
       // Odcisk zostaje ten, na którym powstały zmiany; bez zmian (albo bez odcisku) bierzemy nowy.
       if (mark && (!layer.edits.length || !old)) layer.source = mark
     }
+    if (index.windowed) Object.assign(index, sparse())
     layer.index = index
     layer.issues = opened.issues
     layer.status = 'ready'
     if (changed)
       notify(
         `Plik ${layer.name} zmienił się od czasu zmian w warstwie (${layer.edits.length}). ` +
-          'Nie nałożono ich, bo mogłyby trafić w inne obiekty. Wybierz w widoku warstwy, co z nimi zrobić.',
+          'Nie nałożono ich, bo ktoś mógł poprawić te same obiekty. Wybierz w widoku warstwy, co z nimi zrobić.',
         'error',
       )
     await render(layer)
   } catch (e) {
     layer.status = 'error'
     layer.error = e instanceof Error ? e.message : String(e)
+  } finally {
+    layer.stage = ''
+    layer.abort = null
   }
 }
+
+/** Źródło z kopii w programie: sam plik to GML, a pliki innych formatów mają nazwy. */
+const storedSource = (copy: Blob | NamedFile[]): GmlSource => ({ files: Array.isArray(copy) ? copy : [{ name: 'warstwa.gml', file: copy }] })
 
 /** Źródło warstwy do ponownego wczytania: plik na dysku albo kopia w programie. */
 async function sourceOf(layer: GmlLayer): Promise<GmlSource | null> {
   if ('path' in layer.origin) return { path: layer.origin.path }
-  const blob = await storedCopy(layer.id)
-  return blob ? { file: blob } : null
+  const copy = await storedCopy(layer.id)
+  return copy ? storedSource(copy) : null
 }
 
 const NO_SOURCE = 'Brak zapisanego źródła warstwy. Wskaż plik albo usuń warstwę.'
@@ -305,6 +397,7 @@ const NO_SOURCE = 'Brak zapisanego źródła warstwy. Wskaż plik albo usuń war
 /** Geometria w układzie projektu; po zmianie układu wywoływana ponownie. */
 export async function render(layer: GmlLayer) {
   if (layer.status !== 'ready' || layer.released || !layer.doc) return
+  if (layer.index?.windowed) return renderWindow(layer)
   const epsg = epsgOf(project.crs)
   if (layer.decoded && layer.renderedEpsg === epsg) return
   const doc = layer.doc
@@ -329,27 +422,92 @@ export async function render(layer: GmlLayer) {
   }
 }
 
+/** Widok mapy (ustawia App): zasięg i piksel w układzie projektu. */
+export const mapView: { get: (() => { extent: number[]; res: number }) | null } = { get: null }
+
+/** Wycinek pobierany z zapasem, żeby małe przesunięcie nie wymagało nowego. */
+const MARGIN = 0.4
+/** Trwające i następne pobranie wycinka każdej warstwy: najwyżej jedno naraz, liczy się ostatni widok. */
+const windows = new Map<string, { again: boolean; abort: AbortController }>()
+
+/** Czy ostatni wycinek wystarcza na widok (obejmuje go i ma podobną dokładność). */
+function covers(w: { bbox: number[]; res: number } | null, v: { extent: number[]; res: number }) {
+  if (!w) return false
+  const [a, b] = [w.bbox, v.extent]
+  return a[0] <= b[0] && a[1] <= b[1] && a[2] >= b[2] && a[3] >= b[3] && v.res <= w.res * 1.01 && v.res >= w.res / 1.6
+}
+
+/** Geometria widocznej części dużej warstwy. */
+async function renderWindow(layer: GmlLayer) {
+  const epsg = epsgOf(project.crs)
+  if (!layer.extent || layer.renderedEpsg !== epsg) {
+    layer.extent = await engine.extent(layer.doc, epsg)
+    layer.renderedEpsg = epsg
+    layer.window = null
+  }
+  // Świeżo wczytana warstwa: mapa przybliży się do niej, więc pierwszy wycinek jest dla całego zasięgu.
+  const e = layer.extent
+  const v = layer.zoomOnLoad && e ? { extent: e, res: Math.max(e[2] - e[0], e[3] - e[1]) / 800 } : mapView.get?.()
+  if (!v || (layer.decoded && covers(layer.window, v))) return
+  const busy = windows.get(layer.id)
+  if (busy) {
+    busy.again = true
+    busy.abort.abort()
+    return
+  }
+  const doc = layer.doc
+  const run = { again: false, abort: new AbortController() }
+  windows.set(layer.id, run)
+  try {
+    const [dx, dy] = [(v.extent[2] - v.extent[0]) * MARGIN, (v.extent[3] - v.extent[1]) * MARGIN]
+    const bbox = [v.extent[0] - dx, v.extent[1] - dy, v.extent[2] + dx, v.extent[3] + dy]
+    const t0 = performance.now()
+    const d = decode(await engine.window(doc, epsg, bbox, v.res, { signal: run.abort.signal }))
+    note(`wycinek warstwy (${d.count} obiektów)`, t0)
+    if (layer.doc !== doc || epsgOf(project.crs) !== epsg) return
+    const info = d.info!
+    layer.learn(info.id.flatMap((id, k) => (id ? [[d.nums![k], info.label[k], id, info.geom[k], info.cls[k]] as const] : [])))
+    layer.decoded = d
+    layer.window = { bbox, res: v.res }
+    layer.shown = { matched: info.matched, simplified: info.simplified }
+    layer.geomRev++
+  } catch (err) {
+    // Przerwane przez nowszy widok; inny błąd trafia do panelu warstwy.
+    if (!run.abort.signal.aborted) notify(`${layer.name}: ${err instanceof Error ? err.message : String(err)}`, 'error')
+  } finally {
+    windows.delete(layer.id)
+  }
+  if (run.again && layer.doc) await renderWindow(layer)
+}
+
+/** Po przesunięciu mapy: nowe wycinki dużych warstw. */
+export function viewChanged() {
+  for (const l of gml.layers) if (l.index?.windowed && l.visible && l.status === 'ready' && !l.released && !l.zoomOnLoad) renderWindow(l)
+}
+
 const newId = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
 
 /** Wybrany plik: ścieżka w Tauri, plik w przeglądarce. */
 type Picked = { name: string; src: GmlSource }
 
-const LAYER_EXT = ['gml', 'xml', 'dxf', 'shp', 'zip', 'geojson', 'json', 'kml', 'kmz', 'gpx', 'csv', 'gpkg', 'fgb', 'parquet']
-/** Formaty zamieniane na GML przez rdzeń (`pikieta-formats`). */
-const CONVERTED = ['geojson', 'json', 'kml', 'gpx', 'csv', 'fgb', 'parquet', 'geoparquet']
+/** Formaty czytane przez `pikieta-data` (moduł danych). */
+const DATA_EXT = ['geojson', 'json', 'kml', 'kmz', 'gpx', 'csv', 'shp', 'fgb', 'gpkg', 'parquet', 'geoparquet', 'dxf', 'mif', 'tab']
+/** Pliki towarzyszące Shapefile i MapInfo: w przeglądarce wybiera się je razem z głównym. */
+const SIDE_EXT = ['dbf', 'prj', 'cpg', 'shx', 'mid', 'dat', 'map', 'id']
+const LAYER_EXT = ['gml', 'xml', ...DATA_EXT, 'zip']
 
-/** Okno wyboru plików warstw (GML, DXF, Shapefile, ZIP); w przeglądarce także pliki towarzyszące SHP. */
+/** Okno wyboru plików warstw; w przeglądarce także pliki towarzyszące. */
 async function pickSources(): Promise<Picked[]> {
   if (engine.native) {
     const { open } = await import('@tauri-apps/plugin-dialog')
     const paths = await open({
       multiple: true,
       filters: [
-        { name: 'Warstwy (GML, DXF, Shapefile, GeoPackage, GeoParquet, FlatGeobuf, GeoJSON, KML, GPX, CSV z WKT, ZIP)', extensions: LAYER_EXT },
+        { name: 'Warstwy (GML, GeoPackage, Shapefile, DXF, GeoJSON, KML, GPX, FlatGeobuf, GeoParquet, MapInfo, CSV z WKT, ZIP)', extensions: LAYER_EXT },
         { name: GML.name, extensions: GML.extensions },
+        { name: 'GeoPackage', extensions: ['gpkg'] },
+        { name: 'Shapefile', extensions: ['shp', 'zip'] },
         { name: 'Rysunek DXF', extensions: ['dxf'] },
-        { name: 'Shapefile', extensions: ['shp'] },
-        { name: 'Archiwum ZIP z Shapefile', extensions: ['zip'] },
       ],
     })
     const list = Array.isArray(paths) ? paths : paths ? [paths] : []
@@ -359,8 +517,8 @@ async function pickSources(): Promise<Picked[]> {
     const input = document.createElement('input')
     input.type = 'file'
     input.multiple = true
-    input.accept = '.gml,.xml,.dxf,.shp,.dbf,.prj,.cpg,.shx,.zip,.geojson,.json,.kml,.kmz,.gpx,.csv,.fgb,.parquet'
-    input.onchange = () => resolve([...(input.files ?? [])].map((f) => ({ name: f.name, src: { file: f } })))
+    input.accept = [...LAYER_EXT, ...SIDE_EXT].map((e) => `.${e}`).join(',')
+    input.onchange = () => resolve([...(input.files ?? [])].map((f) => ({ name: f.name, src: { files: [{ name: f.name, file: f }] } })))
     input.oncancel = () => resolve([])
     input.click()
   })
@@ -369,218 +527,107 @@ async function pickSources(): Promise<Picked[]> {
 function summary(l: GmlLayer) {
   const errors = l.issues.filter((i) => i.severity === 'error').length
   const warnings = l.issues.filter((i) => i.severity === 'warning').length
+  const notes = l.isGml ? [] : l.issues.map((i) => i.message)
   return (
-    `${l.name}: ${l.count} obiektów` +
-    (errors || warnings ? `, błędy: ${errors}, ostrzeżenia: ${warnings}.` : ', bez błędów.')
+    `${l.name}: ${l.count.toLocaleString('pl-PL')} obiektów` +
+    (errors || warnings ? `, błędy: ${errors}, ostrzeżenia: ${warnings}.` : l.isGml ? ', bez błędów.' : notes.length ? `. ${notes.join('. ')}.` : '.')
   )
-}
-
-/** Bajty wybranego pliku (desktop: polecenie rdzenia, które dopuszcza tylko pliki warstw i rastrów). */
-async function bytesOf(src: GmlSource): Promise<Uint8Array> {
-  if ('path' in src) return new Uint8Array(await invoke<ArrayBuffer>('raster_read', { path: src.path }))
-  if ('file' in src) return new Uint8Array(await src.file.arrayBuffer())
-  return new TextEncoder().encode(src.text)
 }
 
 const ext = (name: string) => name.split('.').pop()?.toLowerCase() ?? ''
 const stem = (name: string) => name.replace(/\.[^.\\/]+$/, '')
+/** Nazwa warstwy bez rozszerzenia formatu (do nazw zapisywanych plików). */
+const baseName = (name: string) => (LAYER_EXT.includes(ext(name)) ? stem(name) : name)
 
-/** Wczytuje pliki GML, rysunki DXF i Shapefile (także w ZIP) jako nowe warstwy (w tle). */
+/** Wczytuje pliki warstw (także z archiwum ZIP) jako nowe warstwy, w tle. */
 export async function importGml(): Promise<GmlLayer | null> {
   const picked = await pickSources()
+  if (picked.length && picked.every((p) => SIDE_EXT.includes(ext(p.name)))) {
+    notify('Wybierz też główny plik .shp, .tab albo .mif (pozostałe tylko go uzupełniają).', 'error')
+    return null
+  }
+  return importFiles(picked)
+}
+
+async function importFiles(picked: Picked[]): Promise<GmlLayer | null> {
   let last: GmlLayer | null = null
-  // Pliki towarzyszące SHP (przeglądarka): według nazwy bez rozszerzenia.
-  const side = new Map(picked.filter((p) => ['dbf', 'prj', 'cpg'].includes(ext(p.name))).map((p) => [stem(p.name).toLowerCase() + '.' + ext(p.name), p.src]))
   for (const p of picked) {
     const e = ext(p.name)
-    if (e === 'dxf') last = (await importDxf(p.name, p.src)) ?? last
-    else if (e === 'shp') last = (await importShp(p.name, p.src, side)) ?? last
-    else if (e === 'zip') last = (await importZip(p.name, p.src)) ?? last
-    else if (e === 'kmz') last = (await importKmz(p.name, p.src)) ?? last
-    else if (e === 'gpkg') await openGpkg(p.name, p.src)
-    else if (CONVERTED.includes(e)) last = (await importConvertedFile(p.name, p.src)) ?? last
+    if (SIDE_EXT.includes(e)) continue
+    if (e === 'zip') last = (await importZip(p.name, p.src)) ?? last
+    else if (e === 'gpkg') last = (await openGpkg(p.name, p.src)) ?? last
     else if (e === 'gml' || e === 'xml') last = (await addLayer(p.name, p.src)) ?? last
-    else if (!['dbf', 'prj', 'cpg', 'shx'].includes(e)) notify(`${p.name}: nieobsługiwany rodzaj pliku.`, 'error')
-  }
-  if (picked.length && picked.every((p) => ['dbf', 'prj', 'cpg', 'shx'].includes(ext(p.name)))) {
-    notify('Wybierz też plik .shp (pliki .dbf, .prj, .cpg tylko go uzupełniają).', 'error')
+    else if (DATA_EXT.includes(e)) last = (await addLayer(p.name, withSides(p, picked))) ?? last
+    else notify(`${p.name}: nieobsługiwany rodzaj pliku.`, 'error')
   }
   return last
 }
 
-/** Warstwa z GML przygotowanego przez rdzeń z innego formatu (DXF, Shapefile). */
-async function addConverted(name: string, convert: () => { gml(): string; summary(): string; free(): void }, note: string) {
-  let gmlText: string
-  let summary: string
-  try {
-    const r = convert()
-    gmlText = r.gml()
-    summary = r.summary()
-    r.free()
-  } catch (e) {
-    notify(`${name}: ${e instanceof Error ? e.message : String(e)}`, 'error')
-    return null
-  }
-  const layer = await addLayer(name, { text: gmlText })
-  if (layer) notify(`${name} (${note}): ${summary}.`)
-  return layer
+/** Plik razem z towarzyszącymi o tej samej nazwie (na dysku rdzeń znajduje je sam). */
+function withSides(p: Picked, all: Picked[]): GmlSource {
+  if (!('files' in p.src)) return p.src
+  const base = stem(p.name).toLowerCase()
+  const sides = all.filter((x) => SIDE_EXT.includes(ext(x.name)) && stem(x.name).toLowerCase() === base)
+  return { files: [p, ...sides].flatMap((x) => ('files' in x.src ? x.src.files : [])) }
 }
 
-/**
- * Shapefile jako warstwa: rdzeń czyta SHP z DBF (atrybuty), PRJ (układ) i CPG (kodowanie).
- * W desktopie pliki towarzyszące są obok pliku .shp; w przeglądarce wybiera się je razem z nim.
- */
-async function importShp(name: string, src: GmlSource, side: Map<string, GmlSource>): Promise<GmlLayer | null> {
-  const base = stem(name)
-  const sibling = async (e: string): Promise<Uint8Array | null> => {
-    try {
-      if ('path' in src) return await bytesOf({ path: `${stem(src.path)}.${e}` })
-      const s = side.get(`${base.toLowerCase()}.${e}`)
-      return s ? await bytesOf(s) : null
-    } catch {
-      return null
-    }
-  }
-  let shp: Uint8Array
-  try {
-    shp = await bytesOf(src)
-  } catch (e) {
-    notify(`Nie udało się odczytać ${name}: ${e instanceof Error ? e.message : String(e)}`, 'error')
-    return null
-  }
-  const [dbf, prj, cpg] = await Promise.all([sibling('dbf'), sibling('prj'), sibling('cpg')])
-  const text = (b: Uint8Array | null) => (b ? new TextDecoder().decode(b) : '')
-  if (!dbf) notify(`${name}: brak pliku ${base}.dbf, warstwa bez atrybutów.`, 'error')
-  return addConverted(`${base}.shp`, () => shp_to_gml(base, shp, dbf ?? new Uint8Array(), text(prj), text(cpg), epsgOf(project.crs)), 'Shapefile')
-}
-
-// --- GeoPackage (tylko desktop: SQLite w rdzeniu natywnym) ---
-
-export interface GpkgLayer {
-  table: string
-  geom_type: string
-  epsg: number
-  count: number
-  extent: [number, number, number, number] | null
-}
+// --- GeoPackage: wybór warstw pliku ---
 
 /** Okno wyboru warstw GeoPackage (otwarte, gdy nie `null`). */
-export const gpkgDraft = $state<{ draft: { name: string; path: string; layers: GpkgLayer[] } | null }>({ draft: null })
+export const gpkgDraft = new (class {
+  draft = $state.raw<{ name: string; src: GmlSource; layers: FileLayer[] } | null>(null)
+})()
 
-async function openGpkg(name: string, src: GmlSource) {
-  if (!engine.native || !('path' in src)) {
-    notify(`${name}: GeoPackage wczytuje tylko aplikacja na komputer (baza SQLite).`, 'error')
-    return
-  }
+async function openGpkg(name: string, src: GmlSource): Promise<GmlLayer | null> {
+  // Z archiwum na komputerze: wszystkie warstwy naraz, jako klasy jednej warstwy.
+  if (engine.native && !('path' in src)) return addLayer(name, src)
   try {
-    const layers = await invoke<GpkgLayer[]>('gpkg_layers', { path: src.path })
-    if (!layers.length) return notify(`${name}: w pliku nie ma warstw z geometrią.`, 'error')
-    gpkgDraft.draft = { name, path: src.path, layers }
+    if (!engine.native) notify(`${name}: czytam plik…`)
+    const layers = (await engine.list(src)).filter((l) => l.count > 0)
+    if (!layers.length) notify(`${name}: w pliku nie ma warstw z geometrią.`, 'error')
+    else if (layers.length === 1) return await addLayer(name, src, layers[0].table)
+    else gpkgDraft.draft = { name, src, layers }
   } catch (e) {
     notify(`${name}: ${e instanceof Error ? e.message : String(e)}`, 'error')
   }
+  return null
 }
 
-/**
- * Wybrane warstwy GeoPackage jako warstwy Pikiety: rdzeń zapisuje GML w katalogu podręcznym
- * aplikacji. `bbox` (w układzie warstwy) zawęża odczyt do obszaru, np. widoku mapy.
- */
-export async function importGpkgLayers(path: string, name: string, picked: { layer: GpkgLayer; bbox: number[] | null }[]) {
+/** Wybrane warstwy GeoPackage, każda jako osobna warstwa Pikiety. */
+export async function importGpkgLayers(name: string, src: GmlSource, tables: string[]) {
   gpkgDraft.draft = null
-  for (const { layer, bbox } of picked) {
-    try {
-      notify(`${name}: wczytuję ${layer.table}…`)
-      const r = await invoke<{ path: string; summary: string }>('gpkg_convert', { path, table: layer.table, bbox, epsg: epsgOf(project.crs) })
-      const added = await addLayer(`${name.replace(/\.gpkg$/i, '')}: ${layer.table}`, { path: r.path })
-      if (added) notify(`${layer.table} (GeoPackage): ${r.summary}.`)
-    } catch (e) {
-      notify(`${layer.table}: ${e instanceof Error ? e.message : String(e)}`, 'error')
-    }
-  }
+  for (const t of tables) await addLayer(`${stem(name)}: ${t}`, src, t)
 }
 
-/** GeoJSON, KML, GPX, CSV z WKT: rdzeń zamienia plik na GML w układzie projektu. */
-async function importConvertedFile(name: string, src: GmlSource, bytes?: Uint8Array): Promise<GmlLayer | null> {
-  let data: Uint8Array
-  try {
-    data = bytes ?? (await bytesOf(src))
-  } catch (e) {
-    notify(`Nie udało się odczytać ${name}: ${e instanceof Error ? e.message : String(e)}`, 'error')
-    return null
-  }
-  return addConverted(name, () => convert_layer(name, data, epsgOf(project.crs)), name.split('.').pop()!.toUpperCase())
-}
-
-/** KMZ: archiwum z dokumentem KML (zwykle `doc.kml`). */
-async function importKmz(name: string, src: GmlSource): Promise<GmlLayer | null> {
-  try {
-    const files = await unzipBytes(await bytesOf(src), (n) => /\.kml$/i.test(n))
-    const [kml] = [...files].sort(([a], [b]) => Number(b === 'doc.kml') - Number(a === 'doc.kml'))
-    if (!kml) throw new Error('w archiwum KMZ nie ma pliku KML')
-    return importConvertedFile(name.replace(/\.kmz$/i, '.kml'), src, kml[1])
-  } catch (e) {
-    notify(`${name}: ${e instanceof Error ? e.message : String(e)}`, 'error')
-    return null
-  }
-}
-
-/** Archiwum ZIP: każdy Shapefile (z plikami towarzyszącymi) i każdy GML w nim jako osobna warstwa. */
+/** Archiwum ZIP: każdy plik warstwy w nim (z towarzyszącymi) jako osobna warstwa. */
 async function importZip(name: string, src: GmlSource): Promise<GmlLayer | null> {
-  let files: Map<string, Uint8Array>
   try {
-    files = await unzipBytes(await bytesOf(src), (n) => /\.(shp|dbf|prj|cpg|gml|dxf|geojson|json|kml|gpx|csv|fgb|parquet)$/i.test(n))
+    const bytes =
+      'path' in src ? new Uint8Array(await invoke<ArrayBuffer>('raster_read', { path: src.path })) : new Uint8Array(await (src as { files: NamedFile[] }).files[0].file.arrayBuffer())
+    const files = await unzipBytes(bytes, (n) => [...LAYER_EXT, ...SIDE_EXT].includes(ext(n)) && ext(n) !== 'zip' && !n.startsWith('__MACOSX/'))
+    const list = [...files].map(([n, b]): Picked => {
+      const short = n.split('/').pop() ?? n
+      return { name: short, src: { files: [{ name: short, file: new Blob([b as BlobPart]) }] } }
+    })
+    if (list.every((p) => SIDE_EXT.includes(ext(p.name)))) throw new Error(`w archiwum nie ma plików warstw (${LAYER_EXT.filter((e) => e !== 'zip').join(', ')})`)
+    return await importFiles(list)
   } catch (e) {
     notify(`${name}: ${e instanceof Error ? e.message : String(e)}`, 'error')
     return null
   }
-  const side = new Map([...files].filter(([n]) => /\.(dbf|prj|cpg)$/i.test(n)).map(([n, b]) => [n.toLowerCase(), { file: new Blob([b as BlobPart]) } as GmlSource]))
-  let last: GmlLayer | null = null
-  let any = false
-  for (const [n, b] of files) {
-    const short = n.split('/').pop() ?? n
-    const e = ext(n)
-    if (e === 'shp') {
-      any = true
-      const s = new Map([...side].filter(([k]) => k.startsWith(stem(n).toLowerCase() + '.')).map(([k, v]) => [k.split('/').pop()!, v]))
-      last = (await importShp(short, { file: new Blob([b as BlobPart]) }, s)) ?? last
-    } else if (e === 'dxf') {
-      any = true
-      last = (await importDxf(short, { file: new Blob([b as BlobPart]) })) ?? last
-    } else if (e === 'gml') {
-      any = true
-      last = (await addLayer(short, { file: new Blob([b as BlobPart]) })) ?? last
-    } else if (CONVERTED.includes(e)) {
-      any = true
-      last = (await importConvertedFile(short, { file: new Blob([b as BlobPart]) }, b)) ?? last
-    }
-  }
-  if (!any) notify(`${name}: w archiwum nie ma plików warstw (.shp, .gml, .dxf, .geojson, .kml, .gpx, .csv, .fgb, .parquet).`, 'error')
-  return last
 }
 
-/**
- * Rysunek DXF jako warstwa: rdzeń zamienia go na GML (klasa to warstwa DXF). DXF nie zapisuje
- * układu, więc przyjmowany jest układ projektu.
- */
-export async function importDxf(name: string, src: GmlSource): Promise<GmlLayer | null> {
-  let bytes: Uint8Array
-  try {
-    bytes = await bytesOf(src)
-  } catch (e) {
-    notify(`Nie udało się odczytać ${name}: ${e instanceof Error ? e.message : String(e)}`, 'error')
-    return null
-  }
-  return addConverted(name, () => dxf_to_gml(bytes, epsgOf(project.crs)), 'DXF')
-}
-
-export async function addLayer(name: string, src: GmlSource): Promise<GmlLayer | null> {
-  const origin: Origin = 'path' in src ? { path: src.path } : { stored: true }
+/** Dodaje warstwę ze źródła; `table` wybiera warstwę pliku. */
+export async function addLayer(name: string, src: GmlSource, table?: string): Promise<GmlLayer | null> {
+  const epsg = epsgOf(project.crs)
+  const file = 'files' in src && !['gml', 'xml'].includes(ext(src.files[0].name)) ? src.files[0].name : undefined
+  const origin: Origin = 'path' in src ? { path: src.path, table, epsg } : { stored: true, file, table, epsg }
   const layer = new GmlLayer(newId(), name, origin)
   layer.zoomOnLoad = true
   gml.layers.push(layer)
   ui.active = { kind: 'gml', id: layer.id }
   ui.tableTab = layer.id
-  if ('file' in src) storeCopy(layer, src.file)
+  if ('files' in src) storeCopy(layer, file ? src.files : src.files[0].file)
   if ('text' in src) storeCopy(layer, new Blob([src.text], { type: 'application/gml+xml' }))
   persistLayer(layer)
   await load(layer, src)
@@ -624,9 +671,9 @@ export async function restoreLayers() {
   }
   // Rozmiar kopii zwolnionych warstw (bez odcisku) i sprawdzenie, że kopia wciąż jest.
   for (const layer of gml.layers.filter((l) => l.released && !('path' in l.origin))) {
-    const blob = await storedCopy(layer.id)
-    layer.copyOk = !!blob
-    if (blob && !layer.source) layer.source = { size: blob.size }
+    const copy = await storedCopy(layer.id)
+    layer.copyOk = !!copy
+    if (copy && !layer.source) layer.source = { size: copySize(copy) }
   }
 }
 
@@ -639,6 +686,9 @@ function unload(layer: GmlLayer) {
   layer.decoded = null
   layer.texts = []
   layer.renderedEpsg = 0
+  layer.extent = null
+  layer.window = null
+  layer.shown = null
   layer.conflict = null
   for (const k of [...gmlSelection]) if (k.startsWith(`${layer.id}:`)) gmlSelection.delete(k)
   delete gmlTableClass[layer.id]
@@ -659,12 +709,12 @@ export async function releaseLayer(layer: GmlLayer) {
   const why = cannotRelease(layer)
   if (why) return notify(why, 'error')
   if (!('path' in layer.origin)) {
-    const blob = await storedCopy(layer.id)
-    if (!blob) {
+    const copy = await storedCopy(layer.id)
+    if (!copy) {
       layer.copyOk = false
       return notify(cannotRelease(layer)!, 'error')
     }
-    layer.source ??= { size: blob.size }
+    layer.source ??= { size: copySize(copy) }
   }
   // Najpierw trwały zapis stanu, potem zwolnienie: po błędzie zapisu warstwa zostaje wczytana.
   layer.released = true
@@ -694,17 +744,24 @@ export async function reloadLayer(layer: GmlLayer) {
 
 /** Nowe źródło warstwy (plik przeniesiony albo usunięty); zmiany nakładane tylko na ten sam plik. */
 export async function relinkLayer(layer: GmlLayer) {
-  const picked = (await pickSources()).find((p) => /\.(gml|xml)$/i.test(p.name))
-  if (!picked) return
+  const all = await pickSources()
+  const wanted = layer.isGml ? ['gml', 'xml'] : DATA_EXT
+  const main = all.find((p) => wanted.includes(ext(p.name)))
+  if (!main) {
+    if (all.length) notify(`Wskaż plik w formacie: ${wanted.join(', ')}.`, 'error')
+    return
+  }
+  const src = withSides(main, all)
   unload(layer)
   layer.released = false
-  if ('path' in picked.src) layer.origin = { path: picked.src.path }
-  else if ('file' in picked.src) {
-    layer.origin = { stored: true }
-    await storeCopy(layer, picked.src.file)
+  const { table, epsg } = layer.origin
+  if ('path' in src) layer.origin = { path: src.path, table, epsg }
+  else if ('files' in src) {
+    layer.origin = { stored: true, file: layer.isGml ? undefined : main.name, table, epsg }
+    await storeCopy(layer, layer.isGml ? src.files[0].file : src.files)
   }
   persistLayer(layer)
-  await load(layer, picked.src, true)
+  await load(layer, src, true)
   if (layer.status === 'error') notify(`${layer.name}: ${layer.error}`, 'error')
   else {
     layer.zoomOnLoad = true
@@ -723,31 +780,18 @@ export function discardEdits(layer: GmlLayer) {
   notify(`Porzucono zmiany warstwy ${layer.name}.`)
 }
 
-/** Nakłada zmiany atrybutów na zmieniony plik (na odpowiedzialność użytkownika). */
+/** Nakłada zmiany na zmieniony plik: po stałych identyfikatorach obiektów. */
 export async function applyEditsAnyway(layer: GmlLayer) {
-  const idx = layer.index
-  if (!layer.conflict || !idx) return
-  let failed = 0
-  let structural = false
-  for (const e of layer.edits) {
-    try {
-      const label = await replayEdit(layer.doc, e)
-      if (Array.isArray(e) && idx.label[e[0]] !== label) {
-        idx.label[e[0]] = label!
-        gmlHooks.label?.(layer.id, e[0], label!)
-      } else if (!Array.isArray(e)) structural = true
-    } catch {
-      failed++
-    }
-  }
-  layer.index = structural ? await engine.index(layer.doc) : { ...idx }
-  if (structural) await refreshGeometry(layer)
+  if (!layer.conflict || !layer.index) return
+  const failed = await replay(layer.doc, layer.edits)
+  await refreshGeometry(layer)
+  layer.attrRev++
   layer.source = layer.conflict.size ? layer.conflict : layer.source
   layer.conflict = null
   persistLayer(layer)
   notify(
     failed
-      ? `Nałożono zmiany; ${failed} nie pasowało do obiektów nowej wersji pliku.`
+      ? `Nałożono zmiany; ${failed} z ${layer.edits.length} nie pasowało do obiektów nowej wersji pliku.`
       : `Nałożono zmiany warstwy ${layer.name}.`,
     failed ? 'error' : 'info',
   )
@@ -755,26 +799,62 @@ export async function applyEditsAnyway(layer: GmlLayer) {
 
 const samePath = (a: string, b: string) => a.replace(/\\/g, '/').toLowerCase() === b.replace(/\\/g, '/').toLowerCase()
 
-export async function exportGml(layer: GmlLayer) {
-  const suggested = layer.name.toLowerCase().endsWith('.gml') ? layer.name : `${layer.name}.gml`
+/** Zapis przeszedł do pliku źródłowego: dziennik zmian jest pusty, odcisk nowy. */
+async function savedInPlace(layer: GmlLayer, path: string) {
+  layer.edits = []
+  layer.dirty = false
+  layer.source = await engine.stamp(path).catch(() => undefined)
+}
+
+/** Czy zmiany można zapisać w pliku, z którego jest warstwa. */
+export const canSaveSource = (layer: GmlLayer) =>
+  engine.native && 'path' in layer.origin && layer.status === 'ready' && !layer.conflict && (layer.isGml || !!layer.index?.saves)
+
+/** Zapisuje zmiany w pliku źródłowym (GML bajt w bajt poza zmianami, GeoPackage w jednej transakcji). */
+export async function saveSource(layer: GmlLayer) {
+  if (!canSaveSource(layer) || !('path' in layer.origin)) return
+  const path = layer.origin.path
   try {
-    if (engine.native) {
+    if (layer.isGml) {
+      const now = await engine.stamp(path)
+      if (layer.source && !sameSource(layer.source, now)) throw new Error('plik zmienił się na dysku od wczytania. Wczytaj warstwę ponownie, żeby nałożyć na niego zmiany')
+      await engine.save(layer.doc, path)
+      await savedInPlace(layer, path)
+    } else {
+      await engine.save(layer.doc)
+      await savedInPlace(layer, path)
+      // Po zapisie obiekty mają nowe numery: zaznaczenie i kroki cofania wskazywałyby inne.
+      for (const k of [...gmlSelection]) if (k.startsWith(`${layer.id}:`)) gmlSelection.delete(k)
+      forget(layer.id)
+      await refreshGeometry(layer)
+      layer.attrRev++
+    }
+    persistLayer(layer)
+    notify(`Zapisano zmiany w pliku ${path.split(/[\\/]/).pop()}.`)
+  } catch (e) {
+    notify(`Nie zapisano zmian: ${e instanceof Error ? e.message : String(e)}`, 'error')
+  }
+}
+
+export async function exportGml(layer: GmlLayer) {
+  const suggested = `${baseName(layer.name)}.gml`
+  try {
+    if (engine.native && layer.isGml) {
       const { save } = await import('@tauri-apps/plugin-dialog')
       const path = await save({ defaultPath: suggested, filters: [{ name: GML.name, extensions: GML.extensions }] })
       if (!path) return
       await engine.save(layer.doc, path)
       notify(`Zapisano ${path.split(/[\\/]/).pop()}.`)
       // Zapis do pliku źródłowego: zmiany są już w pliku, a odcisk trzeba wziąć od nowa.
-      if ('path' in layer.origin && samePath(layer.origin.path, path)) {
-        layer.edits = []
-        layer.source = undefined
-      }
+      if ('path' in layer.origin && samePath(layer.origin.path, path)) await savedInPlace(layer, path)
     } else {
-      const name = await saveText(suggested, await engine.xml(layer.doc), GML)
+      const { bytes, notes } = await engine.exportAs(layer.doc, 'gml', epsgOf(project.crs), [], baseName(layer.name))
+      const name = await saveBytes(suggested, bytes, GML)
       if (!name) return
-      notify(`Zapisano ${name}.`)
+      notify([`Zapisano ${name}.`, ...notes].join(' '))
     }
-    layer.dirty = false
+    // Dla innych formatów GML to kopia, a nie zapis zmian w źródle.
+    if (layer.isGml) layer.dirty = false
     persistLayer(layer)
   } catch (e) {
     notify(`Nie udało się zapisać: ${e instanceof Error ? e.message : String(e)}`, 'error')
@@ -785,7 +865,7 @@ export function removeLayer(layer: GmlLayer, ask = true) {
   if (
     ask &&
     layer.dirty &&
-    !confirm(`Warstwa ${layer.name} ma zmiany niewyeksportowane do pliku GML. Usunąć ją mimo to?`)
+    !confirm(`Warstwa ${layer.name} ma zmiany niezapisane w pliku. Usunąć ją mimo to?`)
   )
     return
   unload(layer)
@@ -816,7 +896,7 @@ export async function setGmlProperty(layer: GmlLayer, feature: number, key: stri
     notify(e instanceof Error ? e.message : String(e), 'error')
     return false
   }
-  layer.edits.push([feature, key, value])
+  layer.edits.push([feature, key, value, await idOf(layer, feature)])
   layer.dirty = true
   persistLayer(layer)
   if (recordStep && old !== undefined && old !== value) {
@@ -828,7 +908,7 @@ export async function setGmlProperty(layer: GmlLayer, feature: number, key: stri
       if (!(await setGmlProperty(l, feature, key, v, false))) throw new Error(`Nie udało się zmienić atrybutu ${key}.`)
       l.attrRev++
     }
-    record({ label: `atrybut ${key} (${layer.name})`, size: key.length + value.length + old.length + 64, undo: () => apply(old!), redo: () => apply(value) })
+    record({ layer: id, label: `atrybut ${key} (${layer.name})`, size: key.length + value.length + old.length + 64, undo: () => apply(old!), redo: () => apply(value) })
   }
   return true
 }
@@ -846,7 +926,20 @@ export interface ProjectLayer {
   /** Zwolniona z pamięci: po otwarciu projektu zostaje na liście bez wczytywania. */
   released?: boolean
   source?: SourceMark
+  /** Formaty inne niż GML: pliki źródła (base64), warstwa pliku i układ przyjęty przy wczytaniu. */
+  files?: { name: string; data: string }[]
+  table?: string
+  epsg?: number
 }
+
+const toBase64 = (b: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve((r.result as string).split(',')[1] ?? '')
+    r.onerror = () => reject(r.error)
+    r.readAsDataURL(b)
+  })
+const fromBase64 = (s: string) => new Blob([Uint8Array.from(atob(s), (c) => c.charCodeAt(0))])
 
 const MAX_PROJECT_TEXT = 30_000_000
 
@@ -856,13 +949,26 @@ export async function layersForProject(): Promise<ProjectLayer[]> {
   const tooBig = (l: GmlLayer) =>
     notify(`${l.name} jest za duży, żeby zapisać go w pliku projektu; wczytaj go osobno.`, 'error')
   for (const l of gml.layers) {
-    const base = { name: l.name, visible: l.visible, hidden: [...l.hidden], dirty: l.dirty }
+    const base = { name: l.name, visible: l.visible, hidden: [...l.hidden], dirty: l.dirty, table: l.origin.table, epsg: l.isGml ? undefined : l.origin.epsg }
     if ('path' in l.origin)
       out.push({ ...base, path: l.origin.path, edits: l.edits, released: l.released || undefined, source: l.source })
-    else if (l.released) {
+    else if (!l.isGml) {
+      // Pliki źródła i dziennik zmian: po otwarciu projektu zmiany odtwarzają się na oryginale.
+      const copy = await storedCopy(l.id)
+      if (!copy || !Array.isArray(copy)) {
+        notify(`${l.name}: brak kopii pliku w programie, warstwa nie trafi do pliku projektu.`, 'error')
+        continue
+      }
+      if (copySize(copy) * 1.34 > MAX_PROJECT_TEXT) {
+        tooBig(l)
+        continue
+      }
+      const files = await Promise.all(copy.map(async (f) => ({ name: f.name, data: await toBase64(f.file) })))
+      out.push({ ...base, files, edits: l.edits, released: l.released || undefined, source: l.source })
+    } else if (l.released) {
       // Zwolniona: oryginał z kopii w programie i osobno zmiany atrybutów (silnik nie ma dokumentu).
       const blob = await storedCopy(l.id)
-      if (!blob) {
+      if (!blob || Array.isArray(blob)) {
         notify(`${l.name}: brak kopii pliku w programie, warstwa nie trafi do pliku projektu.`, 'error')
         continue
       }
@@ -872,7 +978,7 @@ export async function layersForProject(): Promise<ProjectLayer[]> {
       }
       out.push({ ...base, text: decodeText(await blob.arrayBuffer()), edits: l.edits, released: true })
     } else if (l.status === 'ready') {
-      const text = await engine.xml(l.doc)
+      const text = new TextDecoder().decode((await engine.exportAs(l.doc, 'gml', 0, [], l.name)).bytes)
       if (text.length <= MAX_PROJECT_TEXT) out.push({ ...base, text })
       else tooBig(l)
     }
@@ -884,9 +990,12 @@ export async function layersForProject(): Promise<ProjectLayer[]> {
 export function replaceLayers(list: ProjectLayer[]) {
   for (const l of [...gml.layers]) removeLayer(l, false)
   for (const rec of list) {
-    const src: GmlSource | null = rec.path ? { path: rec.path } : rec.text !== undefined ? { text: rec.text } : null
+    const { table, epsg } = rec
+    const files = rec.files?.map((f) => ({ name: f.name, file: fromBase64(f.data) }))
+    const src: GmlSource | null = rec.path ? { path: rec.path } : files?.length ? { files } : rec.text !== undefined ? { text: rec.text } : null
     if (!src) continue
-    const layer = new GmlLayer(newId(), rec.name, rec.path ? { path: rec.path } : { stored: true })
+    const origin: Origin = rec.path ? { path: rec.path, table, epsg } : { stored: true, file: files?.[0].name, table, epsg }
+    const layer = new GmlLayer(newId(), rec.name, origin)
     layer.visible = rec.visible ?? true
     layer.hidden = rec.hidden ?? []
     layer.dirty = rec.dirty ?? false
@@ -894,8 +1003,8 @@ export function replaceLayers(list: ProjectLayer[]) {
     layer.released = !!rec.released
     layer.source = rec.source
     gml.layers.push(layer)
-    const copy = rec.text !== undefined ? new Blob([rec.text]) : null
-    if (copy && rec.released) layer.source = { size: copy.size }
+    const copy = files ?? (rec.text !== undefined ? new Blob([rec.text]) : null)
+    if (copy && rec.released) layer.source = { size: copySize(copy) }
     const stored = copy ? storeCopy(layer, copy) : Promise.resolve()
     persistLayer(layer)
     if (!layer.released) load(layer, src)
@@ -917,10 +1026,10 @@ export function featureXY(layer: GmlLayer, i: number): XY[] {
 export function boundaryPointsToProject(layer: GmlLayer) {
   const idx = layer.index
   const d = layer.decoded
-  if (!idx || !d) return
+  if (!idx || !d || idx.windowed) return
   const ci = idx.classes.indexOf('EGB_PunktGraniczny')
   const pts: Pt[] = []
-  for (let i = 0; i < idx.cls.length; i++) {
+  for (let i = 0; i < layer.count; i++) {
     if (idx.cls[i] !== ci) continue
     const p = parts(d, i)[0]
     if (p?.t !== 'point') continue
@@ -952,9 +1061,9 @@ export async function exportPointsGml() {
 export async function exportLayerDxf(layer: GmlLayer, textHeight: number, scale: number) {
   if (layer.released || layer.status !== 'ready') return notify('Warstwa nie jest wczytana do pamięci.', 'error')
   try {
-    const buf = await engine.dxf(layer.doc, epsgOf(project.crs), textHeight, layer.hidden)
-    const name = layer.name.replace(/\.(gml|xml)$/i, '') + '.dxf'
-    const saved = await saveBytes(name, new Uint8Array(buf), { name: 'Rysunek DXF', extensions: ['dxf'], mime: 'application/dxf' })
+    const base = baseName(layer.name)
+    const { bytes } = await engine.exportAs(layer.doc, 'dxf', epsgOf(project.crs), layer.hidden, base, textHeight)
+    const saved = await saveBytes(`${base}.dxf`, bytes, { name: 'Rysunek DXF', extensions: ['dxf'], mime: 'application/dxf' })
     if (saved) {
       const hidden = layer.hidden.length ? `; pominięte ukryte klasy: ${layer.hidden.length}` : ''
       notify(`Zapisano ${layer.name} do ${saved.split(/[\\/]/).pop()} (klasy na osobnych warstwach, opisy dla skali 1:${scale}${hidden}).`)
@@ -973,7 +1082,7 @@ export const EXPORT_FORMATS: [string, string, string][] = [
   ['shp', 'Shapefile w ZIP (układ projektu)', 'zip'],
   ['fgb', 'FlatGeobuf (układ projektu)', 'fgb'],
   ['parquet', 'GeoParquet (układ projektu)', 'parquet'],
-  ['gpkg', 'GeoPackage (układ projektu, aplikacja desktopowa)', 'gpkg'],
+  ['gpkg', 'GeoPackage (układ projektu)', 'gpkg'],
 ]
 
 /** Zapis warstwy w formacie wymiany (bez ukrytych klas). */
@@ -981,11 +1090,12 @@ export async function exportLayerAs(layer: GmlLayer, format: string) {
   if (layer.released || layer.status !== 'ready') return notify('Warstwa nie jest wczytana do pamięci.', 'error')
   const f = EXPORT_FORMATS.find(([k]) => k === format)
   if (!f) return
-  const base = layer.name.replace(/\.(gml|xml)$/i, '')
+  const base = baseName(layer.name)
   try {
-    const buf = await engine.exportAs(layer.doc, format, epsgOf(project.crs), layer.hidden, base)
-    const saved = await saveBytes(`${base}.${f[2]}`, new Uint8Array(buf), { name: f[1], extensions: [f[2]], mime: 'application/octet-stream' })
-    if (saved) notify(`Zapisano ${layer.name} jako ${f[1]}: ${saved.split(/[\\/]/).pop()}.`)
+    const { bytes, notes } = await engine.exportAs(layer.doc, format, epsgOf(project.crs), layer.hidden, base)
+    const saved = await saveBytes(`${base}.${f[2]}`, bytes, { name: f[1], extensions: [f[2]], mime: 'application/octet-stream' })
+    // Czego format nie pomieścił, widać od razu, a nie po otwarciu pliku u odbiorcy.
+    if (saved) notify([`Zapisano ${layer.name} jako ${f[1]}: ${saved.split(/[\\/]/).pop()}.`, ...notes.map((n) => `${n}.`)].join(' '), notes.length ? 'error' : 'info')
   } catch (e) {
     notify(`Nie udało się zapisać: ${e instanceof Error ? e.message : String(e)}`, 'error')
   }
@@ -995,7 +1105,13 @@ export async function exportLayerAs(layer: GmlLayer, format: string) {
 
 /** Po zmianie geometrii albo obiektów: indeks i bufor mapy od nowa. */
 export async function refreshGeometry(layer: GmlLayer) {
-  layer.index = await engine.index(layer.doc)
+  const old = layer.index
+  const index = await engine.index(layer.doc)
+  if (index.windowed && old?.windowed) Object.assign(index, { cls: old.cls, label: old.label, id: old.id, geom: old.geom, variant: old.variant, code: old.code })
+  // Puste listy z silnika są tablicami; rzadkie potrzebują obiektów.
+  else if (index.windowed) Object.assign(index, sparse())
+  layer.index = index
+  layer.window = null
   layer.decoded = null
   layer.rendering = null
   layer.renderedEpsg = 0
@@ -1024,31 +1140,35 @@ export function featureGeometry(layer: GmlLayer, i: number): Promise<string> {
 export async function setFeatureGeometry(layer: GmlLayer, i: number, geojson: string, recordStep = true): Promise<boolean> {
   const epsg = epsgOf(project.crs)
   let old: string | null = null
+  let id: string | undefined
   try {
     if (recordStep) old = await engine.geometry(layer.doc, i, epsg).catch(() => null)
-    await engine.setGeometry(layer.doc, i, geojson, epsg)
+    id = await idOf(layer, i)
+    const hint = await engine.setGeometry(layer.doc, i, geojson, epsg)
+    if (hint) notify(hint)
   } catch (e) {
     notify(`Nie udało się zmienić geometrii: ${e instanceof Error ? e.message : String(e)}`, 'error')
     return false
   }
-  logEdit(layer, { g: i, geo: geojson, epsg })
+  logEdit(layer, { g: i, geo: geojson, epsg, id })
   await refreshGeometry(layer)
   if (!recordStep) gmlHooks.geometry?.(layer.id, i, geojson)
   if (recordStep && old !== null && old !== geojson) {
-    const id = layer.id
+    const layerId = layer.id
     const was = old
     const apply = async (g: string) => {
-      if (!(await setFeatureGeometry(live(id, layer.name), i, g, false))) throw new Error('Nie udało się zmienić geometrii.')
+      if (!(await setFeatureGeometry(live(layerId, layer.name), i, g, false))) throw new Error('Nie udało się zmienić geometrii.')
     }
-    record({ label: `geometria ${layer.index?.label[i] ?? ''} (${layer.name})`, size: was.length + geojson.length + 64, undo: () => apply(was), redo: () => apply(geojson) })
+    record({ layer: layerId, label: `geometria ${layer.index?.label[i] ?? ''} (${layer.name})`, size: was.length + geojson.length + 64, undo: () => apply(was), redo: () => apply(geojson) })
   }
   return true
 }
 
-async function featureOp(layer: GmlLayer, i: number, op: OpEdit['op']): Promise<number | null> {
+export async function featureOp(layer: GmlLayer, i: number, op: OpEdit['op']): Promise<number | null> {
   try {
+    const id = await idOf(layer, i)
     const n = await engine.featureOp(layer.doc, i, op)
-    logEdit(layer, { op, f: i })
+    logEdit(layer, { op, f: i, id, n: op === 'copy' ? n : undefined })
     await refreshGeometry(layer)
     return n
   } catch (e) {
@@ -1068,7 +1188,7 @@ export async function deleteFeatures(layer: GmlLayer, list: number[]) {
     const l = live(id, layer.name)
     for (const i of done) if ((await featureOp(l, i, op)) === null) throw new Error('Nie udało się cofnąć zmiany obiektów.')
   }
-  record({ label: `usunięcie ${done.length} obiektów (${layer.name})`, size: 64 * done.length, undo: () => each('restore'), redo: () => each('delete') })
+  record({ layer: id, label: `usunięcie ${done.length} obiektów (${layer.name})`, size: 64 * done.length, undo: () => each('restore'), redo: () => each('delete') })
   notify(`Usunięto ${done.length} obiektów z warstwy ${layer.name} (Ctrl+Z cofa).`)
 }
 
@@ -1078,6 +1198,7 @@ export async function copyFeature(layer: GmlLayer, i: number, recordStep = true)
   if (n === null || !recordStep) return n
   const id = layer.id
   record({
+    layer: id,
     label: `nowy obiekt (${layer.name})`,
     size: 128,
     undo: async () => void (await featureOp(live(id, layer.name), n, 'delete')),

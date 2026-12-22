@@ -24,6 +24,7 @@ for (const [name, attr] of [
   ['dzialki.fgb', '999999_9.0101.12/1'],
   ['dzialki.csv', '999999_9.0101.12/1'],
   ['dzialki-shp.zip', '999999_9.0101.12/1'],
+  ['dzialki.gpkg', '999999_9.0101.12/1'],
   ['dzialki.dxf', ''],
 ]) {
   test(`wczytanie ${name}: obiekty, atrybuty i współrzędne`, async ({ app }) => {
@@ -46,10 +47,19 @@ test('wczytanie GPX: punkty', async ({ app }) => {
   expect(Object.values(await app.classes()).reduce((a, b) => a + b, 0)).toBe(6)
 })
 
-test('GeoPackage w przeglądarce: wyjaśnienie zamiast wczytania', async ({ app }) => {
+test('GeoPackage z kilkoma warstwami: wybór w oknie', async ({ app, page }) => {
   await app.open()
-  await app.loadLayer('dzialki.gpkg')
-  await app.toast(/komputer/)
+  await app.loadLayer('dwie-warstwy.gpkg')
+  const dlg = page.getByRole('dialog')
+  await expect(dlg.getByRole('button', { name: 'Wczytaj (0)' })).toBeDisabled()
+  await dlg.getByLabel(/srodki/).check()
+  await dlg.getByRole('button', { name: 'Wczytaj (1)' }).click()
+  await expect(page.locator('strong.title')).toHaveText('dwie-warstwy: srodki')
+  expect(await app.classes()).toEqual({ srodki: 2 })
+  // Wybrana warstwa wraca po przeładowaniu, druga nie.
+  await app.reload()
+  await app.openLayer('dwie-warstwy: srodki')
+  expect(await app.classes()).toEqual({ srodki: 2 })
 })
 
 for (const name of ['uszkodzony.gml', 'uszkodzony.fgb', 'uszkodzony.geojson']) {
@@ -68,7 +78,7 @@ test('eksport warstwy do każdego formatu i ponowne wczytanie', async ({ app, pa
   await app.classes()
   const saveAs = page.getByLabel('Zapisz jako')
   const formats = await saveAs.locator('option').evaluateAll((o) => o.map((x) => (x as HTMLOptionElement).value).filter(Boolean))
-  expect(formats).toEqual(['geojson', 'kml', 'gpx', 'csv', 'shp', 'fgb', 'parquet'])
+  expect(formats).toEqual(['geojson', 'kml', 'gpx', 'csv', 'shp', 'fgb', 'parquet', 'gpkg'])
   for (const f of formats) {
     const { name, bytes } = await app.save(() => saveAs.selectOption(f))
     expect(bytes.length, f).toBeGreaterThan(100)
@@ -82,6 +92,8 @@ test('eksport warstwy do każdego formatu i ponowne wczytanie', async ({ app, pa
     await expect(layers.first()).toBeVisible()
     const n = Object.values(await app.classes()).reduce((a, b) => a + b, 0)
     expect(n, `obiekty po ponownym wczytaniu ${f}`).toBe(2)
+    // Nazwa bez dwóch rozszerzeń (dawniej dzialki.geojson.zip).
+    expect(name).toBe(`dzialki.${f === 'shp' ? 'zip' : f}`)
     if (f !== 'gpx') {
       const gml = (await exportGml(app)).bytes.toString('utf8')
       expect(gml, f).toContain('999999_9.0101.12/2')

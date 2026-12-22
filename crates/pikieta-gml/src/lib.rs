@@ -7,7 +7,7 @@
 
 mod edit;
 pub mod geometry;
-mod view;
+pub mod view;
 pub mod xml;
 
 use geometry::{Geometry, GmlNames, P};
@@ -697,10 +697,11 @@ fn child_text(el: &Element, name: &str) -> String {
         .unwrap_or_default()
 }
 
-struct Described {
-    label: String,
-    variant: u8,
-    code: String,
+/// Etykieta, wariant stylu i kod znaku umownego obiektu.
+pub struct Described {
+    pub label: String,
+    pub variant: u8,
+    pub code: String,
 }
 
 /// Etykieta, wariant stylu i kod znaku umownego obiektu według katalogu znaków mapy zasadniczej
@@ -710,7 +711,26 @@ struct Described {
 const PRNG_CLASSES: [&str; 5] = ["M1_", "M2_", "O1_", "O2_", "O3_"];
 
 fn describe(class: &str, el: &Element) -> Described {
-    let t = |n: &str| child_text(el, n);
+    describe_with(
+        class,
+        &|n| child_text(el, n),
+        &|| {
+            el.elements()
+                .map(|c| (c.local_name().to_string(), c.text().trim().to_string()))
+                .collect()
+        },
+        el.child("plan").is_some(),
+    )
+}
+
+/// Jak [`describe`], dla obiektu z dowolnego źródła: `t` daje wartość pola (pustą, gdy go nie ma),
+/// `fields` wszystkie pola po kolei, `plan` mówi, że to wydzielenie planu (APP).
+pub fn describe_with(
+    class: &str,
+    t: &dyn Fn(&str) -> String,
+    fields: &dyn Fn() -> Vec<(String, String)>,
+    plan: bool,
+) -> Described {
     let id_label = || {
         LABEL_KEYS
             .iter()
@@ -721,12 +741,11 @@ fn describe(class: &str, el: &Element) -> Described {
             // Pola z innych programów (np. DBF z Shapefile: `NUMER_DZIA`, `NAZWA`): po początku nazwy,
             // najpierw numer (działki, punktu), potem nazwa.
             .or_else(|| {
+                let list = fields();
                 ["numer", "nr_", "nazwa", "name"].iter().find_map(|p| {
-                    el.elements().find_map(|c| {
-                        let v = c.text().trim().to_string();
-                        (c.local_name().to_ascii_lowercase().starts_with(p) && !v.is_empty())
-                            .then_some(v)
-                    })
+                    list.iter()
+                        .find(|(k, v)| k.to_ascii_lowercase().starts_with(p) && !v.is_empty())
+                        .map(|(_, v)| v.clone())
                 })
             })
             .unwrap_or_default()
@@ -804,7 +823,7 @@ fn describe(class: &str, el: &Element) -> Described {
             }
             match gesut_network(c) {
                 Some(net) if c.starts_with("GES_Przewod") => {
-                    conduit_label(net, &t, planned, variant)
+                    conduit_label(net, t, planned, variant)
                 }
                 Some(net) if planned => format!("proj. {}", net.to_ascii_lowercase()),
                 _ => id_label(),
@@ -815,10 +834,10 @@ fn describe(class: &str, el: &Element) -> Described {
     // Planowanie przestrzenne (APP): zasięg aktu i wydzielenia z symbolem (strefy, obszary).
     let code = if class == "AktPlanowaniaPrzestrzennego" {
         "APP-AKT".to_string()
-    } else if el.child("plan").is_some() && !t("symbol").is_empty() {
+    } else if plan && !t("symbol").is_empty() {
         format!("APP-{}", t("symbol"))
     } else {
-        symbol_code(class, &t)
+        symbol_code(class, t)
     };
     Described {
         label,

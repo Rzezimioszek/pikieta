@@ -68,7 +68,7 @@
 
   function gmlSub(l: GmlLayer) {
     if (l.released) return `zwolniona z pamięci${l.source ? ` · ${sizeText(l.source.size)}` : ''}`
-    if (l.status === 'loading') return 'wczytywanie…'
+    if (l.status === 'loading') return `${l.stage || 'wczytywanie'}…`
     if (l.conflict) return 'plik się zmienił · zmiany nie nałożone'
     if (l.status === 'error') return l.error || 'błąd wczytywania'
     const size = l.source ? ` · ${sizeText(l.source.size)}` : ''
@@ -94,7 +94,7 @@
     </section>
 
     <section aria-labelledby="band-gml">
-      <h3 id="band-gml">Warstwy GML</h3>
+      <h3 id="band-gml">Warstwy z plików</h3>
       {#if gmlTop.length}
         <ul>
           {#each gmlTop as l, i (l.id)}

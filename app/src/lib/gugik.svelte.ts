@@ -6,7 +6,7 @@
 // pozostałe działają tylko w aplikacji desktopowej i na Androidzie (zapytania wysyła Rust, `net.svelte.ts`). Granice jednostek (TERYT) z ULDK mają CORS.
 import { transformExtent } from 'ol/proj'
 import { fitTo } from './layers.svelte'
-import { convert_layer } from './wasm/pikieta.js'
+import { geojson_to_gml } from './wasm/pikieta.js'
 import { nativeHttp, request, serviceException } from './net.svelte'
 
 export { nativeHttp }
@@ -411,7 +411,7 @@ async function downloadOgc(ds: Dataset, area: Area, onProgress: (p: Progress) =>
   const seen = new Set<string | number>()
   const unique = features.filter((f) => f.id === undefined || (!seen.has(f.id) && (seen.add(f.id), true)))
   const json = JSON.stringify({ type: 'FeatureCollection', features: unique })
-  const r = convert_layer(`${ds.layer}.geojson`, new TextEncoder().encode(json), epsg)
+  const r = geojson_to_gml(`${ds.layer}.geojson`, json, epsg)
   const gml = r.gml()
   r.free()
   return { gml, count: unique.length, truncated: (first.numberMatched ?? 0) > MAX_FEATURES }
