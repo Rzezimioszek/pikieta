@@ -8,6 +8,7 @@ import Draw, { createBox } from 'ol/interaction/Draw'
 import type Interaction from 'ol/interaction/Interaction'
 import Modify from 'ol/interaction/Modify'
 import Snap from 'ol/interaction/Snap'
+import { altKeyOnly, singleClick } from 'ol/events/condition'
 import PointerInteraction from 'ol/interaction/Pointer'
 import { LineString, MultiPoint, Point, Polygon, type Geometry } from 'ol/geom'
 import type SimpleGeometry from 'ol/geom/SimpleGeometry'
@@ -170,6 +171,19 @@ export interface MapHandle {
   setDrawTool(kind: 'Point' | 'LineString' | 'Polygon' | null, onDone: (geojson: string) => void): void
   /** Rastry wysokościowe (obraz cieniowania) od spodu; leżą nad podkładem, pod nakładkami. */
   setRasters(list: RasterSpec[]): void
+  /**
+   * Obszar mapy zasłonięty panelami (piksele: góra, prawo, dół, lewo): środek i przybliżanie liczone
+   * są dla widocznej części.
+   */
+  setPadding(padding: [number, number, number, number]): void
+  /** Przesuwa mapę, gdy miejsce jest zasłonięte (margines z `setPadding`) albo poza widokiem. */
+  ensureVisible(p: GeoPoint): void
+  /** Kończy rysowanie bez dwukliku; `false`, gdy wierzchołków jest za mało. */
+  finishDrawing(): boolean
+  /** Usuwa ostatni narysowany wierzchołek. */
+  undoVertex(): void
+  /** Edycja geometrii: dotknięcie wierzchołka usuwa go (zamiast Alt+klik). */
+  setVertexRemoval(on: boolean): void
   /** Zasięg widoku `[minE, minN, maxE, maxN]` i układ mapy. */
   viewExtent(): { extent: number[]; crs: string }
   /** Dopasowuje mapę do nowego rozmiaru kontenera i czeka na narysowanie (najwyżej `timeout` ms). */
@@ -478,6 +492,16 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
       style: (f) => markStyle[f.get('error') ? 'true' : 'false'],
     }),
   )
+  /** Trwające rysowanie (pomiar, zaznaczanie obszarem, nowy obiekt) i jego szkic. */
+  let drawing: { tool: Draw; sketch: Feature | null } | null = null
+  const track = (tool: Draw) => {
+    const d: { tool: Draw; sketch: Feature | null } = { tool, sketch: null }
+    drawing = d
+    tool.on('drawstart', (e) => (d.sketch = e.feature))
+    tool.on(['drawend', 'drawabort'], () => (d.sketch = null))
+  }
+  let removeVertex = false
+  let viewPadding: [number, number, number, number] = [0, 0, 0, 0]
   let shapeTool: Draw | null = null
   // Edycja geometrii: obiekt na osobnej warstwie z wierzchołkami, przyciąganie do punktów i GML.
   const editSource = new VectorSource()
@@ -552,6 +576,7 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
           projection: code,
           center: transform(old.getCenter()!, from, code),
           resolution: old.getResolution(),
+          padding: viewPadding,
         }),
       )
       applyBasemap().catch((e: Error) => {
@@ -692,6 +717,35 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
         map.render()
       })
     },
+    setPadding(padding) {
+      viewPadding = padding
+      map.getView().padding = padding
+    },
+    ensureVisible(p) {
+      const c = toOl(p)
+      const px = map.getPixelFromCoordinate(c)
+      const size = map.getSize()
+      if (!px || !size) return
+      const [t, r, b, l] = viewPadding
+      const m = 24
+      if (px[0] >= l + m && px[0] <= size[0] - r - m && px[1] >= t + m && px[1] <= size[1] - b - m) return
+      map.getView().animate({ center: c, duration: 250 })
+    },
+    finishDrawing() {
+      const g = drawing?.sketch?.getGeometry()
+      if (!drawing || !g) return false
+      // Szkic ma dodatkowy wierzchołek pod kursorem, a pierścień także powtórzony pierwszy.
+      const n = g instanceof Polygon ? g.getCoordinates()[0].length - 2 : g instanceof LineString ? g.getCoordinates().length - 1 : 9
+      if (n < (g instanceof Polygon ? 3 : 2)) return false
+      drawing.tool.finishDrawing()
+      return true
+    },
+    undoVertex() {
+      drawing?.tool.removeLastPoint()
+    },
+    setVertexRemoval(on) {
+      removeVertex = on
+    },
     viewState() {
       const v = map.getView()
       return { center: v.getCenter() ?? [0, 0], resolution: v.getResolution() ?? 1, crs: crsNow() }
@@ -709,7 +763,12 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
       const f = new Feature(geojson.readGeometry(text) ?? undefined)
       editSource.addFeature(f)
       fillSnap()
-      const modify = new Modify({ source: editSource, pixelTolerance: 10 })
+      const modify = new Modify({
+        source: editSource,
+        pixelTolerance: 10,
+        deleteCondition: (e) => singleClick(e) && (removeVertex || altKeyOnly(e)),
+        insertVertexCondition: () => !removeVertex,
+      })
       modify.on('modifyend', () => {
         const g = f.getGeometry()
         if (g) onChange(geojson.writeGeometry(g, { decimals: 4 }))
@@ -723,6 +782,7 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
       if (!kind) return
       fillSnap()
       const draw = new Draw({ source: editSource, type: kind })
+      track(draw)
       draw.on('drawend', (e) => {
         const g = e.feature.getGeometry()
         if (g) onDone(geojson.writeGeometry(g, { decimals: 4 }))
@@ -789,6 +849,7 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
       })
       map.addInteraction(draw)
       measureTool = draw
+      track(draw)
     },
     viewExtent() {
       return { extent: map.getView().calculateExtent(map.getSize()), crs: crsNow() }
@@ -955,6 +1016,7 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
       })
       map.addInteraction(draw)
       shapeTool = draw
+      track(draw)
     },
     showSearch(wkt) {
       searchSource.clear()

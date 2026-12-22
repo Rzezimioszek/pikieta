@@ -32,7 +32,7 @@
   import Traverse from './calcs/Traverse.svelte'
   import type { XY } from './core'
   import type { Sketch } from './map'
-  import { closeCalc, findCalc, picker, project, ui } from './project.svelte'
+  import { closeCalc, env, findCalc, openSheet, picker, project, ui } from './project.svelte'
 
   interface Props {
     ready: boolean
@@ -71,6 +71,9 @@
 
   const session = $derived(ui.active?.kind === 'calc' ? findCalc(ui.active.id) : undefined)
   const View = $derived(session ? VIEWS[session.type] : null)
+
+  /** Telefon: powrót do listy, z której otwarto dokument. */
+  const back = () => openSheet(ui.active?.kind === 'gml' ? 'layers' : ui.active?.kind === 'calc' || ui.active?.kind === 'report' ? 'calc' : 'menu')
 
   let renaming = $state(false)
   let nameDraft = $state('')
@@ -127,6 +130,9 @@
             : 'Nowe obliczenie'}
   </h2>
   <header>
+    {#if env.phone && ui.active}
+      <button class="close back" aria-label="Wróć do listy" onclick={back}><Icon name="chevronLeft" /></button>
+    {/if}
     {#if session}
       <span class="ic"><Icon name={CALCS[session.type].icon} size={20} /></span>
       <div class="titles">
@@ -194,7 +200,7 @@
       </div>
     {/if}
     <div class="right">
-      <ViewSwitch />
+      {#if !env.phone}<ViewSwitch />{/if}
       {#if session}
         <button class="close" title="Zamknij (zostaje w historii)" onclick={() => closeCalc(session.id)}>
           <Icon name="x" />
@@ -305,5 +311,25 @@
     padding: 16px;
     container-type: inline-size;
     scrollbar-width: thin;
+  }
+  /* W wysuwanym panelu telefonu ramkę daje sam panel. */
+  :global(.phone) .tool {
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  :global(.phone) header {
+    gap: 10px;
+    padding: 0 12px 10px;
+  }
+  :global(.phone) .ic {
+    display: none;
+  }
+  :global(.phone) .close {
+    width: 42px;
+    height: 42px;
+  }
+  :global(.phone) .body {
+    padding: 14px;
   }
 </style>

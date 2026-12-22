@@ -5,6 +5,7 @@
   import type { Pt } from './core'
   import { fc, num } from './calcs/util'
   import {
+    env,
     addPoints,
     findPoint,
     nextId,
@@ -249,14 +250,14 @@
     <span>Punkty: {project.points.length}</span>
     <span>widoczne: {rows.length}</span>
     <span>zaznaczone: {selection.size}</span>
-    {#if editing}<span class="edit">nowy punkt wpisz w ostatnim wierszu; Enter zatwierdza</span>{/if}
+    {#if editing && !env.phone}<span class="edit">nowy punkt wpisz w ostatnim wierszu; Enter zatwierdza</span>{/if}
   </footer>
 </div>
 
 <style>
   .pt {
     display: grid;
-    grid-template-rows: auto auto 1fr auto;
+    grid-template-rows: auto 1fr auto;
     gap: 8px;
     height: 100%;
     min-height: 0;
@@ -326,5 +327,28 @@
     .name {
       display: none;
     }
+  }
+  /* Telefon: narzędzia i szukanie w osobnych wierszach, zamyka się panel, a nie tabelę. */
+  :global(.phone) .bar {
+    flex-wrap: wrap;
+  }
+  :global(.phone) .bar > .name,
+  :global(.phone) .bar > .ib {
+    display: none;
+  }
+  :global(.phone) .tools {
+    display: flex;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  :global(.phone) .search {
+    max-width: none;
+    min-height: 42px;
+  }
+  :global(.phone) footer {
+    overflow-x: auto;
+    white-space: nowrap;
+    scrollbar-width: none;
   }
 </style>

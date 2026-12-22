@@ -25,6 +25,7 @@
   import CrsChange from './CrsChange.svelte'
   import { history } from './history.svelte'
   import {
+    env,
     notify,
     openTaskPicker,
     project,
@@ -77,6 +78,11 @@
     ['net', 'Usługi sieciowe'],
   ]
 
+  /** Na telefonie obliczenia mają własną kartę paska, więc nie powtarzają się w menu. */
+  const tabs = $derived(env.phone ? TABS.filter(([id]) => id !== 'calc') : TABS)
+  const tab = $derived(env.phone && ui.ribbonTab === 'calc' ? 'project' : ui.ribbonTab)
+  const collapsed = $derived(ui.ribbonCollapsed && !env.phone)
+
   function togglePin() {
     pin.active = !pin.active
     if (pin.active) {
@@ -96,10 +102,10 @@
   }
 
   function pickTab(t: RibbonTab) {
-    if (ui.ribbonTab === t && !ui.ribbonCollapsed) ui.ribbonCollapsed = true
+    if (!env.phone && ui.ribbonTab === t && !ui.ribbonCollapsed) ui.ribbonCollapsed = true
     else {
       ui.ribbonTab = t
-      ui.ribbonCollapsed = false
+      if (!env.phone) ui.ribbonCollapsed = false
     }
   }
 
@@ -152,7 +158,7 @@
   </button>
 {/snippet}
 
-<header class="ribbon surface" class:collapsed={ui.ribbonCollapsed}>
+<header class="ribbon surface" class:collapsed>
   <div class="strip">
     <button class="burger" title="Panel boczny: historia obliczeń i warstwy" aria-label="Panel boczny" aria-pressed={ui.sidebar} onclick={() => (ui.sidebar = !ui.sidebar)}>
       <Icon name="menu" />
@@ -165,14 +171,14 @@
       <Icon name="redo" />
     </button>
     <div class="tabs" role="tablist" aria-label="Wstążka" use:rovingKeys>
-      {#each TABS as [id, label] (id)}
+      {#each tabs as [id, label] (id)}
         <button
           role="tab"
           id="ribbon-tab-{id}"
-          aria-selected={ui.ribbonTab === id}
-          aria-controls={ui.ribbonCollapsed ? undefined : 'ribbon-panel'}
-          tabindex={ui.ribbonTab === id ? 0 : -1}
-          class:on={ui.ribbonTab === id && !ui.ribbonCollapsed} onclick={() => pickTab(id)}>
+          aria-selected={tab === id}
+          aria-controls={collapsed ? undefined : 'ribbon-panel'}
+          tabindex={tab === id ? 0 : -1}
+          class:on={tab === id && !collapsed} onclick={() => pickTab(id)}>
           {label}
         </button>
       {/each}
@@ -188,9 +194,9 @@
     </button>
   </div>
 
-  {#if !ui.ribbonCollapsed}
-    <div class="body" id="ribbon-panel" role="tabpanel" aria-labelledby="ribbon-tab-{ui.ribbonTab}">
-      {#if ui.ribbonTab === 'project'}
+  {#if !collapsed}
+    <div class="body" id="ribbon-panel" role="tabpanel" aria-labelledby="ribbon-tab-{tab}">
+      {#if tab === 'project'}
         <div class="group">
           <div class="btns">
             {@render big('file', 'Nowy', newProject, { title: 'Nowy projekt' })}
@@ -280,7 +286,7 @@
           </div>
           <span class="cap">Miejsca po przecinku (zaokrąglanie do parzystej)</span>
         </div>
-      {:else if ui.ribbonTab === 'calc'}
+      {:else if tab === 'calc'}
         <div class="group">
           <div class="btns">
             {@render big('plus', 'Nowe obliczenie', () => openTaskPicker(), { title: 'Okno wyboru zadania (Ctrl+K)' })}
@@ -307,7 +313,7 @@
             <span class="cap">Ostatnio używane</span>
           </div>
         {/if}
-      {:else if ui.ribbonTab === 'map'}
+      {:else if tab === 'map'}
         <div class="group">
           <div class="btns">
             <label class="stack wide">
@@ -375,7 +381,7 @@
           </div>
           <span class="cap">Widok</span>
         </div>
-      {:else if ui.ribbonTab === 'net'}
+      {:else if tab === 'net'}
         <div class="group">
           <div class="btns">
             {@render big('plus', 'Z katalogu', () => (catalog.tab = 'catalog'), {
@@ -484,6 +490,7 @@
     scrollbar-width: none;
   }
   .tabs button {
+    flex: none;
     padding: 6px 14px;
     /* Przezroczysta ramka, żeby aktywna karta nie przesuwała sąsiednich. */
     border: 1px solid transparent;
@@ -580,13 +587,72 @@
   .stack.wide select {
     min-width: 210px;
   }
-  @media (max-width: 700px) {
-    .crs,
-    .brand {
-      display: none;
-    }
-    .big {
-      min-width: 56px;
-    }
+  /* Menu telefonu: te same polecenia jako siatka przewijana w pionie, z nazwą grupy nad nią. */
+  :global(.phone) .ribbon {
+    grid-template-rows: auto minmax(0, 1fr);
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  :global(.phone) :is(.burger, .brand, .crs, .fold) {
+    display: none;
+  }
+  :global(.phone) .strip {
+    padding: 0 12px 8px;
+  }
+  :global(.phone) .tabs {
+    flex: 1;
+  }
+  :global(.phone) .tabs button {
+    flex: 1;
+    min-height: 42px;
+    padding: 6px;
+  }
+  :global(.phone) .body {
+    flex-direction: column;
+    gap: 14px;
+    margin: 0;
+    padding: 12px 14px 20px;
+    overflow: hidden auto;
+  }
+  :global(.phone) .group {
+    grid-template-rows: auto auto;
+    justify-items: stretch;
+    gap: 6px;
+    padding: 0;
+    border: none;
+  }
+  :global(.phone) .cap {
+    order: -1;
+    font-size: 0.76rem;
+    font-weight: 650;
+    white-space: normal;
+  }
+  :global(.phone) .btns {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(98px, 1fr));
+    gap: 8px;
+    align-items: stretch;
+  }
+  :global(.phone) .big {
+    align-content: center;
+    min-height: 68px;
+    border: 1px solid var(--field-edge);
+    background: var(--field-bg);
+    font-size: 0.8rem;
+    white-space: normal;
+  }
+  :global(.phone) .big.on {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  :global(.phone) .stack {
+    align-content: center;
+    padding: 0;
+    font-size: 0.76rem;
+  }
+  :global(.phone) .stack.wide {
+    grid-column: 1 / -1;
   }
 </style>

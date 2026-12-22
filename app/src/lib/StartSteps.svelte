@@ -3,7 +3,7 @@
   import Icon from './Icon.svelte'
   import type { XY } from './core'
   import { importPoints } from './files.svelte'
-  import { openTaskPicker, project, showReport, ui } from './project.svelte'
+  import { env, openTaskPicker, project, showReport, ui } from './project.svelte'
 
   let { onzoom }: { onzoom: (points: XY[]) => void } = $props()
 
@@ -29,7 +29,7 @@
         {#if done[0]}
           W projekcie: {project.points.length} pkt.
         {:else}
-          Wczytaj wykaz współrzędnych (TXT), wpisz punkty w tabeli pod mapą albo dodaj je kliknięciem na mapie.
+          Wczytaj wykaz współrzędnych (TXT), wpisz punkty w tabeli{env.phone ? ' (karta Tabele)' : ' pod mapą'} albo dodaj je {env.touch ? 'dotknięciem mapy' : 'kliknięciem na mapie'}.
         {/if}
       </p>
       <div class="acts">
@@ -44,7 +44,7 @@
     <span class="no" aria-hidden="true">{done[1] ? '✓' : '2'}</span>
     <div class="txt">
       <h3>Obliczenie <span class="sr-only">{done[1] ? '(zrobione)' : ''}</span></h3>
-      <p>Wybierz zadanie, np. tachimetrię albo transformację. Okno wyboru otwiera też Ctrl+K.</p>
+      <p>Wybierz zadanie, np. tachimetrię albo transformację.{env.touch ? '' : ' Okno wyboru otwiera też Ctrl+K.'}</p>
       <div class="acts">
         <button class:primary={next === 1} onclick={() => openTaskPicker()} aria-haspopup="dialog">
           <Icon name="plus" size={16} /> Wybierz zadanie

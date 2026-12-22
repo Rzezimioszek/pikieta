@@ -1,7 +1,7 @@
 <script lang="ts" generics="R">
   import { tick } from 'svelte'
   import type { SvelteSet } from 'svelte/reactivity'
-  import { picker } from './project.svelte'
+  import { env, phone, picker } from './project.svelte'
   import type { Column } from './table'
 
   interface Props {
@@ -51,7 +51,8 @@
     maxHeight,
   }: Props = $props()
 
-  const ROW_H = 30
+  /** Wiersz wyższy na ekranie dotykowym, żeby dało się w niego trafić palcem. */
+  const ROW_H = $derived(env.phone || env.touch ? 42 : 30)
   const OVERSCAN = 8
 
   let wrap = $state<HTMLDivElement>()
@@ -62,8 +63,10 @@
   let anchor: number | null = null
   let drag = $state<{ from: number; to: number } | null>(null)
 
-  const width = (c: Column<R>) => widths[c.key] ?? c.width
-  const totalWidth = $derived(52 + columns.reduce((s, c) => s + width(c), 0))
+  /** Na telefonie węższe kolumny: numer i obie współrzędne mają się zmieścić bez przewijania. */
+  const width = (c: Column<R>) => widths[c.key] ?? (env.phone ? Math.max(68, Math.round(c.width * 0.78)) : c.width)
+  const RN_W = $derived(env.phone ? 38 : 52)
+  const totalWidth = $derived(RN_W + columns.reduce((s, c) => s + width(c), 0))
 
   const collator = new Intl.Collator('pl', { numeric: true, sensitivity: 'base' })
   function compare(a: string, b: string) {
@@ -108,7 +111,8 @@
       for (let i = a; i <= b; i++) if (items[i].key !== '#tail') selection.add(items[i].key)
       return
     }
-    if (e.ctrlKey || e.metaKey) {
+    // Na ekranie dotykowym nie ma Ctrl: dotknięcie dokłada wiersz do zaznaczenia albo go odejmuje.
+    if (e.ctrlKey || e.metaKey || env.touch || env.phone) {
       if (!selection.delete(key)) selection.add(key)
     } else {
       selection.clear()
@@ -138,7 +142,7 @@
     reveal(items[pos].key)
     await tick()
     const el = wrap.querySelector<HTMLInputElement>(`input[data-r="${pos}"][data-c="${ci}"]`)
-    el?.focus()
+    el?.focus({ preventScroll: phone.picking })
     el?.select()
   }
 
@@ -222,7 +226,10 @@
     picker.label = c.label
     picker.fill = (id) => {
       c.set?.(row, id)
-      focusCell(pos + 1, ci)
+      // Telefon: panel jest schowany, więc kolejne pole punktu w wierszu trzeba wybrać samemu.
+      const next = phone.picking ? columns.findIndex((x, k) => k > ci && x.edit === 'point') : -1
+      if (next > 0) focusCell(pos, next)
+      else focusCell(pos + 1, phone.picking ? columns.findIndex((x) => x.edit === 'point') : ci)
     }
   }
 
@@ -238,6 +245,7 @@
 
 <div
   class="wrap"
+  style:--row-h={`${ROW_H}px`}
   style:max-height={maxHeight}
   bind:this={wrap}
   bind:clientHeight={viewport}
@@ -245,7 +253,7 @@
 >
   <table style:width={`${totalWidth}px`}>
     <colgroup>
-      <col style:width="52px" />
+      <col style:width={`${RN_W}px`} />
       {#each columns as c (c.key)}<col style:width={`${width(c)}px`} />{/each}
     </colgroup>
     <thead>
@@ -316,7 +324,7 @@
                   data-c={ci}
                   data-pick={c.edit === 'point' ? '' : undefined}
                   list={c.edit === 'point' ? 'point-ids' : undefined}
-                  inputmode={c.edit === 'number' ? 'decimal' : undefined}
+                  inputmode={phone.picking ? 'none' : c.edit === 'number' ? 'decimal' : undefined}
                   aria-label={`${c.label}, wiersz ${it.pos + 1}`}
                   value={c.value(it.row)}
                   placeholder={c.placeholder?.(it.row)}
@@ -362,7 +370,7 @@
     position: sticky;
     top: 0;
     z-index: 2;
-    height: 30px;
+    height: var(--row-h);
     padding: 0;
     background: var(--table-head);
     border-bottom: 1px solid var(--field-edge);
@@ -386,7 +394,7 @@
     font-weight: 600;
     color: inherit;
     text-align: inherit;
-    line-height: 30px;
+    line-height: var(--row-h);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -408,7 +416,7 @@
     z-index: 3;
   }
   td {
-    height: 30px;
+    height: var(--row-h);
     padding: 0 10px;
     border-bottom: 1px solid var(--grid-line);
     border-right: 1px solid var(--grid-line);
@@ -500,7 +508,7 @@
   }
   td input {
     width: 100%;
-    height: 29px;
+    height: calc(var(--row-h) - 1px);
     padding: 0 10px;
     border: none;
     border-radius: 0;

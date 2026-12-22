@@ -1,0 +1,301 @@
+<script lang="ts">
+  // Układ telefonu: dolny pasek i panel wysuwany nad mapą (poziomo: pasek i panel z lewej).
+  // Panel przeciąga się za uchwyt: połowa ekranu, cały ekran, zamknięcie.
+  import { untrack, type Snippet } from 'svelte'
+  import Icon from './Icon.svelte'
+  import type { IconName } from './icons'
+  import { currentMode, mapBusy } from './modes.svelte'
+  import { env, openSheet, phone, picker, ui, type Sheet } from './project.svelte'
+
+  interface Props {
+    /** Zawartość panelu dla danej karty. */
+    content: Snippet<[Sheet]>
+    /** Zasłonięta część mapy: góra, prawo, dół, lewo. */
+    oncover: (padding: [number, number, number, number]) => void
+    onclosed: (sheet: Sheet) => void
+  }
+  let { content, oncover, onclosed }: Props = $props()
+
+  type Tab = 'map' | 'table' | 'calc' | 'layers' | 'menu'
+  const TABS: [Tab, IconName, string][] = [
+    ['map', 'map', 'Mapa'],
+    ['table', 'table', 'Tabele'],
+    ['calc', 'calculator', 'Oblicz'],
+    ['layers', 'layers', 'Warstwy'],
+    ['menu', 'more', 'Więcej'],
+  ]
+
+  const TITLES: Record<Sheet, string> = {
+    table: 'Tabele',
+    calc: 'Obliczenia',
+    doc: 'Dokument',
+    layers: 'Warstwy mapy',
+    menu: 'Wszystkie polecenia',
+    info: 'Informacje o obiektach',
+  }
+
+  /** Karta paska, do której należy panel. */
+  const tab = $derived.by((): Tab => {
+    if (phone.sheet === null || phone.sheet === 'info') return 'map'
+    if (phone.sheet !== 'doc') return phone.sheet
+    const k = ui.active?.kind
+    return k === 'gml' ? 'layers' : k === 'calc' || k === 'report' ? 'calc' : 'menu'
+  })
+
+  const busy = $derived(mapBusy())
+  const pick = $derived(picker.fill && !phone.picking ? currentMode() : null)
+
+  /** Wyszukiwarka u góry mapy. */
+  const TOP = 56
+  let barH = $state(56)
+  let barW = $state(0)
+  let sheetW = $state(0)
+  let winH = $state(window.innerHeight)
+  /** Wysokość w trakcie przeciągania. */
+  let dragH = $state<number | null>(null)
+
+  const room = $derived(winH - barH)
+  const half = $derived(Math.round(room * 0.55))
+  const height = $derived(dragH ?? (phone.full ? room : half))
+
+  $effect(() => {
+    const open = phone.sheet !== null && !busy
+    // Przy pełnym panelu mapy nie widać: środek liczony jak przy połowie, żeby nie skakał.
+    if (env.landscape) oncover([TOP, 0, 0, barW + (open ? sheetW : 0)])
+    else oncover([TOP, 0, barH + (open ? half : 0), 0])
+  })
+
+  // Panel zamknięty albo zamieniony na inny.
+  let last: Sheet | null = null
+  $effect(() => {
+    const s = phone.sheet
+    untrack(() => {
+      if (last && last !== s) onclosed(last)
+      last = s
+    })
+  })
+
+  $effect(() => {
+    if (!picker.fill) phone.picking = false
+  })
+
+  function go(t: Tab) {
+    if (t === 'map') return openSheet(null)
+    if (t === 'calc') {
+      // Pierwsze dotknięcie: otwarte obliczenie; drugie: lista.
+      const open = ui.active?.kind === 'calc' || ui.active?.kind === 'report'
+      return openSheet(open && tab !== 'calc' ? 'doc' : tab === 'calc' && phone.sheet === 'calc' ? null : 'calc')
+    }
+    openSheet(phone.sheet === t ? null : t)
+  }
+
+  function startDrag(e: PointerEvent) {
+    if (env.landscape) return
+    const [y0, h0, t0] = [e.clientY, height, e.timeStamp]
+    const el = e.currentTarget as HTMLElement
+    el.setPointerCapture(e.pointerId)
+    let moved = 0
+    const move = (ev: PointerEvent) => {
+      moved = ev.clientY - y0
+      dragH = Math.max(40, Math.min(room, h0 - moved))
+    }
+    const up = (ev: PointerEvent) => {
+      el.removeEventListener('pointermove', move)
+      el.removeEventListener('pointerup', up)
+      el.removeEventListener('pointercancel', up)
+      const h = dragH ?? h0
+      dragH = null
+      if (ev.type === 'pointercancel') return
+      // Dotknięcie uchwytu przełącza połowę i całość; szybki ruch decyduje kierunkiem.
+      if (Math.abs(moved) < 6) return void (phone.full = !phone.full)
+      const speed = moved / Math.max(1, ev.timeStamp - t0)
+      if (speed < -0.5) phone.full = true
+      else if (speed > 0.5) phone.full && h > half ? (phone.full = false) : openSheet(null)
+      else if (h > (half + room) / 2) phone.full = true
+      else if (h > half * 0.6) phone.full = false
+      else openSheet(null)
+    }
+    el.addEventListener('pointermove', move)
+    el.addEventListener('pointerup', up)
+    el.addEventListener('pointercancel', up)
+  }
+</script>
+
+<svelte:window bind:innerHeight={winH} />
+
+{#if phone.sheet}
+  <section
+    class="sheet"
+    class:tucked={busy}
+    class:dragging={dragH !== null}
+    style:--h={`${height}px`}
+    style:--bar={`${barH}px`}
+    style:--barw={`${barW}px`}
+    bind:clientWidth={sheetW}
+    aria-label={TITLES[phone.sheet]}
+  >
+    <button class="handle" aria-label={phone.full ? 'Zmniejsz panel' : 'Powiększ panel'} aria-expanded={phone.full} onpointerdown={startDrag} onclick={(e) => e.detail === 0 && (phone.full = !phone.full)}><span></span></button>
+    {#if pick}
+      <div class="pickbar">
+        <span>Pole: <strong>{picker.label}</strong></span>
+        <button data-pick onclick={() => (phone.picking = true)}><Icon name="pin" size={16} /> Wskaż na mapie</button>
+      </div>
+    {/if}
+    <div class="content">{@render content(phone.sheet)}</div>
+  </section>
+{/if}
+
+<nav class="tabbar" aria-label="Główna nawigacja" bind:offsetHeight={barH} bind:offsetWidth={barW}>
+  {#each TABS as [id, icon, label] (id)}
+    <button aria-current={tab === id ? 'page' : undefined} class:on={tab === id} onclick={() => go(id)}>
+      <Icon name={icon} size={22} />
+      <span>{label}</span>
+    </button>
+  {/each}
+</nav>
+
+<style>
+  .sheet {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: var(--bar);
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    height: var(--h);
+    border-radius: 20px 20px 0 0;
+    border-top: 1px solid var(--field-edge);
+    background: var(--surface);
+    box-shadow: 0 -6px 24px rgb(15 23 42 / 0.22);
+    transition:
+      height 0.22s ease,
+      transform 0.22s ease;
+  }
+  .sheet.dragging {
+    transition: none;
+  }
+  /* Tryb na mapie: panel schowany, ale pola zostają, bo wskazany punkt trafia do kolejnych. */
+  .sheet.tucked {
+    transform: translateY(calc(100% + var(--bar)));
+    pointer-events: none;
+  }
+  .handle {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 26px;
+    padding: 0;
+    border: none;
+    border-radius: 20px 20px 0 0;
+    background: none !important;
+    touch-action: none;
+    cursor: grab;
+  }
+  .handle span {
+    width: 44px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--control-edge);
+  }
+  .pickbar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 0 12px 8px;
+    padding: 6px 6px 6px 12px;
+    border-radius: 14px;
+    border: 1px solid var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+    font-size: 0.86rem;
+  }
+  .content {
+    flex: 1;
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 25;
+    display: flex;
+    padding: 0 max(4px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px, env(safe-area-inset-left));
+    border-top: 1px solid var(--field-edge);
+    background: var(--surface);
+  }
+  .tabbar button {
+    flex: 1;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 2px;
+    height: 56px;
+    padding: 0;
+    border: none;
+    border-radius: 12px;
+    background: none;
+    color: var(--ink-soft);
+    font-size: 0.7rem;
+    font-weight: 600;
+  }
+  .tabbar button.on {
+    color: var(--accent);
+  }
+
+  /* Klawiatura ekranowa skraca okno: pasek znika, panel zajmuje to, co zostało. */
+  @media (max-height: 480px) and (max-width: 559px) {
+    .tabbar {
+      display: none;
+    }
+    .sheet {
+      bottom: 0;
+      height: 100%;
+      border-radius: 0;
+      transition: none;
+    }
+    .handle {
+      height: 14px;
+    }
+  }
+
+  /* Telefon poziomo: pasek pionowy i panel z lewej, mapa zostaje na całą wysokość. */
+  :global(.landscape) .tabbar {
+    top: 0;
+    right: auto;
+    flex-direction: column;
+    justify-content: space-evenly;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left);
+    border-top: none;
+    border-right: 1px solid var(--field-edge);
+  }
+  :global(.landscape) .tabbar button {
+    flex: 1;
+    width: 64px;
+    height: auto;
+  }
+  :global(.landscape) .sheet {
+    top: 0;
+    bottom: 0;
+    left: var(--barw);
+    right: auto;
+    width: min(420px, 52vw);
+    height: auto;
+    padding-top: 6px;
+    border-radius: 0;
+    border-top: none;
+    border-right: 1px solid var(--field-edge);
+  }
+  :global(.landscape) .sheet.tucked {
+    transform: translateX(calc(-100% - var(--barw)));
+  }
+  :global(.landscape) .handle {
+    display: none;
+  }
+</style>

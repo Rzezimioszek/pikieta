@@ -315,6 +315,7 @@ if ((savedUi as { layersPanel?: boolean }).layersPanel) savedUi.side = 'layers'
 delete (savedUi as { layersPanel?: boolean }).layersPanel
 /** Otwiera panel boczny na karcie warstw albo go zamyka, gdy już ją pokazuje. */
 export function toggleLayersSide() {
+  if (env.phone) return openSheet(phone.sheet === 'layers' ? null : 'layers')
   if (ui.sidebar && ui.side === 'layers') ui.sidebar = false
   else {
     ui.side = 'layers'
@@ -338,7 +339,58 @@ export function saveUi() {
 }
 
 /** Stan zależny od urządzenia, nie zapisywany. */
-export const env = $state({ narrow: false, core: false })
+export const env = $state({
+  narrow: false,
+  core: false,
+  /** Telefon: mapa na cały ekran, dolny pasek i wysuwany panel zamiast wstążki i paneli obok siebie. */
+  phone: false,
+  /** Telefon trzymany poziomo: panel z lewej strony zamiast od dołu. */
+  landscape: false,
+  /** Ekran obsługiwany palcem: przyciski zamiast klawiszy (Esc, Shift, Alt) i dwukliku. */
+  touch: false,
+})
+
+/**
+ * Rozpoznanie urządzenia z cech ekranu (nie z nazwy przeglądarki), na bieżąco: obrót telefonu albo
+ * zmiana szerokości okna przełącza układ. Telefon poziomo jest szeroki, więc decyduje mała wysokość
+ * i dotyk; sama orientacja nie wystarcza, bo klawiatura ekranowa skraca okno trzymane pionowo.
+ */
+function watchDevice() {
+  const on = (query: string, set: (v: boolean) => void) => {
+    const m = window.matchMedia(query)
+    set(m.matches)
+    m.addEventListener('change', () => set(m.matches))
+  }
+  const root = document.documentElement.classList
+  on('(max-width: 900px)', (v) => (env.narrow = v))
+  on('(max-width: 700px), (pointer: coarse) and (max-height: 500px)', (v) => {
+    env.phone = v
+    root.toggle('phone', v)
+  })
+  on('(pointer: coarse) and (max-height: 500px) and (min-width: 560px)', (v) => {
+    env.landscape = v
+    root.toggle('landscape', v)
+  })
+  on('(pointer: coarse)', (v) => {
+    env.touch = v
+    root.toggle('touch', v)
+  })
+}
+watchDevice()
+
+/** Panel wysuwany na telefonie: tabele, lista obliczeń, otwarty dokument, warstwy, menu, informacje. */
+export type Sheet = 'table' | 'calc' | 'doc' | 'layers' | 'menu' | 'info'
+export const phone = $state<{ sheet: Sheet | null; full: boolean; picking: boolean }>({
+  sheet: null,
+  /** Panel na cały ekran (inaczej połowa, żeby było widać mapę). */
+  full: false,
+  /** Pole punktu czeka na wskazanie na mapie: panel jest schowany. */
+  picking: false,
+})
+export function openSheet(sheet: Sheet | null) {
+  phone.sheet = sheet
+  if (!sheet) phone.full = false
+}
 
 /** Numery zaznaczonych punktów, wspólne dla tabeli i mapy. */
 export const selection = new SvelteSet<string>()
@@ -480,7 +532,8 @@ export function findCalc(id: string): CalcSession | undefined {
 
 function show(doc: ActiveDoc) {
   ui.active = doc
-  if (env.narrow) {
+  if (env.phone) openSheet('doc')
+  else if (env.narrow) {
     if (ui.view === 'map') ui.view = 'split'
     ui.sidebar = false
   }

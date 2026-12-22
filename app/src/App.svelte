@@ -14,9 +14,13 @@
   import OverlayTable from './lib/OverlayTable.svelte'
   import { quality, qualityMarks } from './lib/quality.svelte'
   import { measure, measureLabel } from './lib/measure.svelte'
-  import { drawn, editing, geometryChanged, stopEditing } from './lib/geomedit.svelte'
+  import { drawn, editing, geometryChanged } from './lib/geomedit.svelte'
   import { printing, setPrintMap } from './lib/print.svelte'
   import { openViewLink, setViewTarget } from './lib/viewlink.svelte'
+  import ModeBar from './lib/ModeBar.svelte'
+  import PhoneShell from './lib/PhoneShell.svelte'
+  import { stopModes } from './lib/modes.svelte'
+  import { history } from './lib/history.svelte'
   import PointTable from './lib/PointTable.svelte'
   import Ribbon from './lib/Ribbon.svelte'
   import TaskPicker from './lib/TaskPicker.svelte'
@@ -48,7 +52,9 @@
     env,
     nextId,
     notify,
+    openSheet,
     openTaskPicker,
+    phone,
     picker,
     project,
     flushProjectSave,
@@ -61,6 +67,7 @@
     ui,
     stepHistory,
     toggleLayersSide,
+    type Sheet,
   } from './lib/project.svelte'
 
   let mapEl = $state<HTMLDivElement>()
@@ -90,8 +97,38 @@
     if (n) notify(reproject ? `Przeliczono ${n} pkt do układu ${crsLabel}.` : `Zmieniono układ na ${crsLabel} bez przeliczania ${n} pkt.`)
   }
 
-  function zoomTo(points: XY[]) {
+  /** Część mapy zasłonięta przez panel i pasek telefonu. */
+  let cover = $state.raw<[number, number, number, number]>([0, 0, 0, 0])
+  /** Dotknięte miejsce, które otwierany panel mógłby zasłonić. */
+  let tapped: XY | null = null
+  $effect(() => {
+    handle?.setPadding(env.phone ? cover : [0, 0, 0, 0])
+    if (tapped && phone.sheet) {
+      handle?.ensureVisible(tapped)
+      tapped = null
+    }
+  })
+  // Na telefonie wynik identyfikacji to osobny panel, a zamknięty dokument wraca do listy obliczeń.
+  $effect(() => {
+    if (!env.phone) return
+    if (identify.items.length) untrack(() => openSheet('info'))
+    else if (untrack(() => phone.sheet) === 'info') openSheet(null)
+  })
+  $effect(() => {
+    if (env.phone && phone.sheet === 'doc' && !ui.active) openSheet('calc')
+  })
+
+  const closeTable = () => (env.phone ? openSheet(null) : (ui.table = false))
+
+  /** Odsłania mapę przed przybliżeniem: panel na cały ekran wraca do połowy, menu się zamyka. */
+  function showMap() {
     if (ui.view === 'calc') ui.view = 'split'
+    if (phone.sheet === 'menu') openSheet(null)
+    phone.full = false
+  }
+
+  function zoomTo(points: XY[]) {
+    showMap()
     handle?.zoomTo(points)
   }
 
@@ -131,6 +168,7 @@
 
   function onMapClick(p: XY, pointId: string | null, additive: boolean, gmlKey: string | null) {
     if (pin.active || eziudp.picking || Date.now() - pinPickedAt < 800) return
+    tapped = phone.sheet ? null : p
     if (pointId !== null) {
       if (picker.fill) return picker.fill(pointId)
       untilFrame('zaznaczenie punktu')
@@ -186,14 +224,18 @@
     if (!layer?.index) return
     ui.tableTab = layer.id
     gmlTableClass[layer.id] = layer.classOf(Number(index))
-    if (ui.active?.kind !== 'calc') ui.active = { kind: 'gml', id: layer.id }
+    // Telefon: obiekt otwiera widok warstwy z jego atrybutami, chyba że widać właśnie obliczenie.
+    if (ui.active?.kind !== 'calc' || (env.phone && phone.sheet !== 'doc')) {
+      ui.active = { kind: 'gml', id: layer.id }
+      if (env.phone && phone.sheet !== 'table') openSheet('doc')
+    }
     if (zoom) zoomToGml([key])
     // Tabela klasy wczytuje się asynchronicznie; przewijamy, gdy już jest.
     setTimeout(() => gmlTable?.reveal(key), 300)
   }
 
   function zoomToGml(target: string[] | { layer: string }) {
-    if (ui.view === 'calc') ui.view = 'split'
+    showMap()
     handle?.zoomToGml(target)
   }
 
@@ -233,6 +275,8 @@
       if (!additive) gmlSelection.clear()
       for (const k of hits.gml) gmlSelection.add(k)
       const n = Object.values(hits.overlays).reduce((a, v) => a + v.length, 0)
+      // Bez Esc: narzędzie kończy się po zaznaczeniu, a panel z tabelą wraca.
+      if (env.touch || env.phone) shapeTool.kind = null
       notify(`Zaznaczono obszarem: ${n} obiektów nakładek${hits.gml.length ? `, ${hits.gml.length} obiektów GML` : ''}.`)
     })
   })
@@ -356,11 +400,7 @@
       restoreRasters()
     })
 
-    const narrow = window.matchMedia('(max-width: 900px)')
-    const sync = () => (env.narrow = narrow.matches)
-    sync()
-    if (env.narrow) ui.sidebar = false
-    narrow.addEventListener('change', sync)
+    if (env.narrow && !env.phone) ui.sidebar = false
 
     // Zapis odroczony: przy zamknięciu albo ukryciu strony zapisujemy od razu.
     const flushHidden = () => document.visibilityState === 'hidden' && flushProjectSave()
@@ -369,7 +409,8 @@
 
     // Pole czeka na punkt z mapy tylko, dopóki ostatnio aktywne było pole punktu.
     const onFocus = (e: FocusEvent) => {
-      if (!(e.target as HTMLElement).closest?.('[data-pick]')) picker.fill = null
+      // Mapa przyjmuje fokus przy kliknięciu, a właśnie na niej wskazuje się punkt.
+      if (!(e.target as HTMLElement).closest?.('[data-pick], .map')) picker.fill = null
     }
     const onKey = (e: KeyboardEvent) => {
       const ctrl = e.ctrlKey || e.metaKey
@@ -387,13 +428,7 @@
         e.preventDefault()
         openProjectFile().then((pts) => pts?.length && zoomTo(pts))
       } else if (e.key === 'Escape') {
-        picker.fill = null
-        ui.addByClick = false
-        pin.active = false
-        eziudp.picking = false
-        gugik.drawing = false
-        measure.kind = null
-        if (editing.layer) stopEditing()
+        stopModes()
       }
     }
     document.addEventListener('focusin', onFocus)
@@ -411,7 +446,7 @@
       return ext ? { extent: ext, crs: h.viewExtent().crs } : null
     })
     setFitTarget((ext, crs) => {
-      if (ui.view === 'calc') ui.view = 'split'
+      showMap()
       if (env.narrow) ui.sidebar = false
       h.fitExtent(ext, crs)
     })
@@ -419,7 +454,7 @@
     setPrintMap(h)
     setViewTarget(
       (c, r, crs) => {
-        if (ui.view === 'calc') ui.view = 'split'
+        showMap()
         h.setViewState(c, r, crs)
       },
       () => h.viewState(),
@@ -428,14 +463,13 @@
     if (new URLSearchParams(location.search).has('widok')) {
       const q = location.search
       setTimeout(() => openViewLink(q), 50)
-      history.replaceState(null, '', location.pathname + location.hash)
+      window.history.replaceState(null, '', location.pathname + location.hash)
     }
 
     return () => {
       setFitTarget(null)
       setPrintMap(null)
       h.destroy()
-      narrow.removeEventListener('change', sync)
       window.removeEventListener('pagehide', flushProjectSave)
       document.removeEventListener('visibilitychange', flushHidden)
       document.removeEventListener('focusin', onFocus)
@@ -455,11 +489,73 @@
 <LayerCatalog />
 <GpkgDialog />
 
-<div class="app">
-  <Ribbon {crsLabel} onzoom={zoomTo} onchangecrs={changeCrs} />
+{#snippet tables()}
+          {#if gml.layers.length || tableOverlays.length}
+            <div class="docktabs" role="tablist" aria-label="Tabele" use:rovingKeys>
+              <button role="tab" aria-selected={!tableLayer && !tableOverlay} tabindex={tableLayer || tableOverlay ? -1 : 0} class:on={!tableLayer && !tableOverlay} onclick={() => (ui.tableTab = 'points')}>
+                <Icon name="table" size={15} /> Punkty
+              </button>
+              {#each gml.layers.filter((l) => !l.released) as l (l.id)}
+                <button role="tab" aria-selected={tableLayer === l} tabindex={tableLayer === l ? 0 : -1} class:on={tableLayer === l} onclick={() => (ui.tableTab = l.id)}>
+                  <Icon name="layers" size={15} /> {l.name}
+                </button>
+              {/each}
+              {#each tableOverlays as l (l.id)}
+                <button role="tab" aria-selected={tableOverlay === l} tabindex={tableOverlay === l ? 0 : -1} class:on={tableOverlay === l} onclick={() => (ui.tableTab = `ov:${l.id}`)}>
+                  <Icon name="globe" size={15} /> {serviceOf(l.id)?.label ?? l.id}
+                </button>
+              {/each}
+            </div>
+          {/if}
+          {#if tableOverlay}
+            {#key tableOverlay.id}
+              <OverlayTable entry={tableOverlay} map={handle} onclose={closeTable} />
+            {/key}
+          {:else if tableLayer}
+            {#key tableLayer.id}
+              <GmlTable bind:this={gmlTable} layer={tableLayer} onzoom={zoomToGml} onclose={closeTable} />
+            {/key}
+          {:else}
+            <PointTable bind:this={pointTable} onzoom={zoomTo} onclose={closeTable} />
+          {/if}
+{/snippet}
 
-  <div class="main" class:with-sidebar={ui.sidebar}>
-    {#if ui.sidebar}
+{#snippet docPane()}
+          <ToolPanel
+            ready={!!coreVersion}
+            {epsg}
+            {crsLabel}
+            onsketch={(s) => {
+              sketch = s
+              setReportSketch(s, crsLabel)
+            }}
+            onzoomgml={zoomToGml}
+            onfocusgml={focusGml}
+            onzoom={zoomTo}
+          />
+{/snippet}
+
+{#snippet sheet(kind: Sheet)}
+  {#if kind === 'table'}
+    <div class="tabledock">{@render tables()}</div>
+  {:else if kind === 'layers'}
+    <div class="sheetpad"><LayersPanel onzoomgml={zoomToGml} /></div>
+  {:else if kind === 'calc' && project.calcs.length}
+    <div class="sheetpad"><CalcList {coreVersion} /></div>
+  {:else if kind === 'menu'}
+    <Ribbon {crsLabel} onzoom={zoomTo} onchangecrs={changeCrs} />
+  {:else if kind === 'info'}
+    <IdentifyPanel onclose={() => openSheet(null)} />
+  {:else}
+    {@render docPane()}
+  {/if}
+{/snippet}
+
+<div class="app" class:phone={env.phone} style:--cover-bottom={`${cover[2]}px`} style:--cover-left={`${cover[3]}px`}>
+  {#if !env.phone}<Ribbon {crsLabel} onzoom={zoomTo} onchangecrs={changeCrs} />{/if}
+
+  <div class="main" class:with-sidebar={ui.sidebar && !env.phone}>
+    {#if ui.sidebar && !env.phone}
       {#if env.narrow}<button class="scrim" aria-label="Zamknij panel boczny" onclick={() => (ui.sidebar = false)}></button>{/if}
       <aside class="sidebar surface" aria-label={ui.side === 'layers' ? 'Warstwy mapy' : 'Historia obliczeń'}>
         <div class="sidetabs" role="tablist" aria-label="Panel boczny" use:rovingKeys>
@@ -482,10 +578,10 @@
       id="workspace"
       tabindex="-1"
       class="workspace"
-      class:with-table={ui.table}
+      class:with-table={ui.table && !env.phone}
       style:--table-h={`${ui.tableHeight}px`}
     >
-      <div class="top view-{ui.view}" class:has-tool={toolVisible}>
+      <div class="top view-{env.phone ? 'map' : ui.view}" class:has-tool={toolVisible && !env.phone}>
         <div class="mapcard surface">
           <div
             class="map"
@@ -505,46 +601,32 @@
             </header>
           {/if}
 
-          {#if !toolVisible}<div class="corner"><ViewSwitch /></div>{/if}
+          {#if !toolVisible && !env.phone}<div class="corner"><ViewSwitch /></div>{/if}
 
-          {#if identify.items.length}
+          {#if identify.items.length && !env.phone}
             <div class="tr" class:below={!toolVisible}><IdentifyPanel onclose={closeIdentify} /></div>
           {/if}
 
           <div class="tl">
             <div class="tlrow">
-              {#if !(ui.sidebar && ui.side === 'layers')}
+              {#if !env.phone && !(ui.sidebar && ui.side === 'layers')}
                 <button class="layersbtn" title="Warstwy mapy w panelu bocznym: kolejność, widoczność, usługi" onclick={toggleLayersSide}>
                   <Icon name="layers" size={18} /> Warstwy
                 </button>
               {/if}
               <SearchBox />
+              {#if env.phone}
+                <div class="undo">
+                  <button aria-label={history.undo ? `Cofnij: ${history.undo}` : 'Cofnij'} disabled={!history.undo || history.busy} onclick={() => stepHistory('undo')}><Icon name="undo" size={20} /></button>
+                  <button aria-label={history.redo ? `Ponów: ${history.redo}` : 'Ponów'} disabled={!history.redo || history.busy} onclick={() => stepHistory('redo')}><Icon name="redo" size={20} /></button>
+                </div>
+              {/if}
             </div>
           </div>
 
-          {#if picker.fill}
-            <div class="pill hintpill" role="status">
-              Kliknij punkt na mapie: <strong>{picker.label}</strong> <kbd>Esc</kbd>
-            </div>
-          {:else if ui.addByClick}
-            <div class="pill hintpill" role="status">Kliknij na mapie, żeby dodać punkt {nextId()} <kbd>Esc</kbd></div>
-          {:else if editing.draw}
-            <div class="pill hintpill" role="status">
-              Narysuj nowy obiekt {editing.draw === 'Point' ? '(kliknij)' : '(dwuklik kończy)'}; przyciąganie do punktów i wierzchołków <kbd>Esc</kbd>
-            </div>
-          {:else if editing.start}
-            <div class="pill hintpill" role="status">
-              Edycja geometrii: przeciągnij wierzchołek albo krawędź (nowy wierzchołek), Alt+klik usuwa; Ctrl+Z cofa <kbd>Esc</kbd>
-            </div>
-          {:else if measure.kind}
-            <div class="pill hintpill" role="status">
-              Klikaj wierzchołki {measure.kind === 'area' ? 'wieloboku' : 'łamanej'}, dwuklik kończy, Shift dokłada pomiar <kbd>Esc</kbd>
-            </div>
-          {:else if gugik.drawing}
-            <div class="pill hintpill" role="status">Przeciągnij po mapie, żeby zaznaczyć obszar pobierania <kbd>Esc</kbd></div>
-          {/if}
+          <ModeBar map={handle} />
 
-          {#if cursor}
+          {#if cursor && !env.phone}
             <div class="pill cursor" aria-hidden="true">
               <span>X {cursor.x.toFixed(2)}</span>
               <span>Y {cursor.y.toFixed(2)}</span>
@@ -558,23 +640,14 @@
           {/if}
         </div>
 
-        {#if toolVisible}
-          <ToolPanel
-            ready={!!coreVersion}
-            {epsg}
-            {crsLabel}
-            onsketch={(s) => {
-              sketch = s
-              setReportSketch(s, crsLabel)
-            }}
-            onzoomgml={zoomToGml}
-            onfocusgml={focusGml}
-            onzoom={zoomTo}
-          />
+        {#if toolVisible && !env.phone}
+          {@render docPane()}
         {/if}
       </div>
 
-      {#if ui.table}
+      {#if env.phone}
+        <!-- Tabele są w wysuwanym panelu. -->
+      {:else if ui.table}
         <div
           class="splitter"
           role="separator"
@@ -588,40 +661,15 @@
           onkeydown={resizeTableByKey}
         ></div>
         <div class="tabledock surface">
-          {#if gml.layers.length || tableOverlays.length}
-            <div class="docktabs" role="tablist" aria-label="Tabele" use:rovingKeys>
-              <button role="tab" aria-selected={!tableLayer && !tableOverlay} tabindex={tableLayer || tableOverlay ? -1 : 0} class:on={!tableLayer && !tableOverlay} onclick={() => (ui.tableTab = 'points')}>
-                <Icon name="table" size={15} /> Punkty
-              </button>
-              {#each gml.layers.filter((l) => !l.released) as l (l.id)}
-                <button role="tab" aria-selected={tableLayer === l} tabindex={tableLayer === l ? 0 : -1} class:on={tableLayer === l} onclick={() => (ui.tableTab = l.id)}>
-                  <Icon name="layers" size={15} /> {l.name}
-                </button>
-              {/each}
-              {#each tableOverlays as l (l.id)}
-                <button role="tab" aria-selected={tableOverlay === l} tabindex={tableOverlay === l ? 0 : -1} class:on={tableOverlay === l} onclick={() => (ui.tableTab = `ov:${l.id}`)}>
-                  <Icon name="globe" size={15} /> {serviceOf(l.id)?.label ?? l.id}
-                </button>
-              {/each}
-            </div>
-          {/if}
-          {#if tableOverlay}
-            {#key tableOverlay.id}
-              <OverlayTable entry={tableOverlay} map={handle} onclose={() => (ui.table = false)} />
-            {/key}
-          {:else if tableLayer}
-            {#key tableLayer.id}
-              <GmlTable bind:this={gmlTable} layer={tableLayer} onzoom={zoomToGml} onclose={() => (ui.table = false)} />
-            {/key}
-          {:else}
-            <PointTable bind:this={pointTable} onzoom={zoomTo} onclose={() => (ui.table = false)} />
-          {/if}
+          {@render tables()}
         </div>
       {:else}
         <button class="reopen" onclick={() => (ui.table = true)}><Icon name="table" size={16} /> Tabela punktów ({project.points.length})</button>
       {/if}
     </main>
   </div>
+
+  {#if env.phone}<PhoneShell content={sheet} oncover={(p) => (cover = p)} onclosed={(s) => s === 'info' && closeIdentify()} />{/if}
 
   <div class="toasts" role="status" aria-live="polite">
     {#each toasts as t (t.id)}
@@ -812,18 +860,6 @@
     bottom: 10px;
     font-variant-numeric: tabular-nums;
   }
-  .hintpill {
-    top: 10px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: color-mix(in srgb, var(--accent) 30%, var(--glass-bg));
-  }
-  kbd {
-    padding: 0 5px;
-    border-radius: 5px;
-    border: 1px solid var(--field-edge);
-    font-size: 0.7rem;
-  }
   .sep {
     width: 1px;
     height: 14px;
@@ -860,6 +896,7 @@
     scrollbar-width: none;
   }
   .docktabs button {
+    flex: none;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -1006,9 +1043,75 @@
       gap: 2px 8px;
       border-radius: 14px;
     }
-    .hintpill {
-      top: auto;
-      bottom: 52px;
-    }
+  }
+
+  /* Telefon: mapa na cały ekran, reszta w wysuwanym panelu (PhoneShell). */
+  .app.phone {
+    display: block;
+    padding: 0;
+  }
+  .phone .mapcard {
+    position: fixed;
+    inset: 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .phone .tl {
+    top: calc(8px + env(safe-area-inset-top));
+    left: calc(8px + env(safe-area-inset-left));
+    bottom: auto;
+    width: calc(100% - 16px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  }
+  .phone .tlrow > :global(.search) {
+    flex: 1;
+    width: auto;
+  }
+  .undo {
+    display: flex;
+    border-radius: 13px;
+    border: 1px solid var(--glass-edge);
+    background: var(--menu-bg);
+    box-shadow: 0 6px 18px var(--glass-shadow);
+  }
+  .undo button {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 44px;
+    padding: 0;
+    border: none;
+    background: none;
+  }
+  .phone .map :global(.ol-zoom) {
+    display: none;
+  }
+  .phone .map :global(.ol-scale-bar) {
+    left: calc(12px + var(--cover-left));
+    bottom: calc(12px + var(--cover-bottom));
+  }
+  /* Pasek trybu zajmuje dół mapy. */
+  .mapcard:has(> :global(.modebar.touch)) .map :global(.ol-scale-bar) {
+    visibility: hidden;
+  }
+  .phone .map :global(.ol-attribution) {
+    bottom: calc(8px + var(--cover-bottom));
+  }
+  .phone .toasts {
+    top: calc(62px + env(safe-area-inset-top));
+    bottom: auto;
+  }
+  .sheetpad {
+    display: grid;
+    min-height: 0;
+    padding: 0 14px 10px;
+  }
+  .phone .tabledock,
+  .tabledock:not(.surface) {
+    padding: 0 10px 10px;
+  }
+  :global(.landscape) .tl {
+    left: calc(8px + var(--cover-left));
+    width: min(420px, calc(100% - 16px - var(--cover-left)));
   }
 </style>

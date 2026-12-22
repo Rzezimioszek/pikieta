@@ -2,6 +2,7 @@
   import Icon from './Icon.svelte'
   import { CALCS, calcTitle } from './calcs'
   import {
+    env,
     deleteCalc,
     openCalc,
     openTaskPicker,
@@ -124,7 +125,7 @@
       </ul>
     {/each}
     {#if project.calcs.length === 0}
-      <p class="hint pad">Tu pojawi się historia obliczeń. Zacznij od „Nowe obliczenie” (Ctrl+K).</p>
+      <p class="hint pad">Tu pojawi się historia obliczeń. Zacznij od „Nowe obliczenie”{env.touch ? '' : ' (Ctrl+K)'}.</p>
     {:else if matching.length === 0}
       <p class="hint pad">Nic nie pasuje do „{query}”.</p>
     {/if}

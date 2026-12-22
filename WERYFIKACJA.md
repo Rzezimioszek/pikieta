@@ -293,6 +293,24 @@ Oznaczenia: **[D]** tylko w desktopie (zapytania przez Rust, bez CORS), **[P]** 
   elementu geometrii nie da się edytować. Po każdej zmianie bufor mapy liczony jest od nowa (przy bardzo
   dużych plikach zmiana może trwać ok. sekundy).
 
+## Układ na telefon
+
+Sprawdzone tylko w emulacji telefonu w przeglądarce (375×812, 320×640, 740×360), klikaniem, nie na prawdziwym urządzeniu.
+
+- [ ] **[P]** Telefon pionowo (Android Chrome, iPhone Safari): mapa na cały ekran, dolny pasek (Mapa, Tabele,
+  Oblicz, Warstwy, Więcej), panel przeciągany za uchwyt (połowa, cały ekran, w dół zamyka). Układ wybiera się sam.
+- [ ] **[P]** Obrót telefonu: pasek i panel z lewej; po obrocie z powrotem mapa zostaje w tym samym miejscu.
+- [ ] **[P]** Klawiatura ekranowa: na Androidzie pasek znika, a panel zajmuje resztę ekranu; na iPhonie pole
+  nie może chować się pod klawiaturą, a strona powiększać po wejściu w pole.
+- [ ] **[P]** Pole punktu w obliczeniu → „Wskaż na mapie”: panel się chowa, kolejne dotknięte punkty trafiają do
+  kolejnych pól, „Gotowe” wraca do obliczenia.
+- [ ] **[P]** Pomiar, zaznaczanie obszarem, nowy obiekt GML: „Cofnij punkt” i „Zakończ” zamiast dwukliku i Esc.
+  Edycja geometrii: przeciąganie wierzchołka palcem, „Usuwaj wierzchołki” zamiast Alt+klik.
+- [ ] **[P]** Dotknięcie działki GML albo obiektu nakładki: panel z atrybutami, mapa odsłania dotknięte miejsce.
+- [ ] **[P]** Tabele: dotknięcie wiersza dokłada go do zaznaczenia (bez Ctrl), dwa dotknięcia przybliżają.
+- [ ] **[P]** Komputer: wskazywanie punktu na mapie dla aktywnego pola obliczenia. Nie działało (kliknięcie mapy
+  kasowało czekające pole), poprawione przy okazji; po poprawce sprawdzone tylko w układzie telefonu.
+
 ## Znane braki
 
 - ULDK nie ma zapytania o jednostkę ewidencyjną: dla kodu `120907_4` zwraca całą gminę (`120907_3`), więc

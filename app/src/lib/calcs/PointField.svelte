@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte'
   import { coords } from './util'
-  import { findPoint, picker } from '../project.svelte'
+  import { findPoint, phone, picker } from '../project.svelte'
 
   interface Props {
     label: string
@@ -21,7 +21,9 @@
       await tick()
       const all = [...(input?.closest('.calc')?.querySelectorAll<HTMLInputElement>('input[data-pick]') ?? [])]
       const next = all[all.indexOf(input!) + 1]
-      next?.focus()
+      // Wskazywanie na mapie telefonu: kolejne pole bez klawiatury i przewijania, po ostatnim koniec.
+      if (next) next.focus({ preventScroll: phone.picking })
+      else if (phone.picking) picker.fill = null
     }
   }
 </script>
@@ -32,6 +34,7 @@
     bind:this={input}
     bind:value
     data-pick
+    inputmode={phone.picking ? 'none' : undefined}
     list="point-ids"
     placeholder="nr punktu"
     autocomplete="off"

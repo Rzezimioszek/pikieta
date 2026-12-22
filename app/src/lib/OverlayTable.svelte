@@ -241,11 +241,15 @@
 
 <style>
   .ot {
-    display: grid;
-    grid-template-rows: auto auto 1fr auto;
+    /* Pasek warunków bywa ukryty: tabela ma wypełniać resztę niezależnie od liczby wierszy. */
+    display: flex;
+    flex-direction: column;
     gap: 8px;
     height: 100%;
     min-height: 0;
+  }
+  .ot > :global(.wrap) {
+    flex: 1;
   }
   .bar {
     display: flex;
@@ -361,5 +365,28 @@
     .name {
       display: none;
     }
+  }
+  /* Telefon: narzędzia i szukanie w osobnych wierszach, zamyka się panel, a nie tabelę. */
+  :global(.phone) .bar {
+    flex-wrap: wrap;
+  }
+  :global(.phone) .bar > .name,
+  :global(.phone) .bar > .ib {
+    display: none;
+  }
+  :global(.phone) .tools {
+    display: flex;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  :global(.phone) .search {
+    max-width: none;
+    min-height: 42px;
+  }
+  :global(.phone) footer {
+    overflow-x: auto;
+    white-space: nowrap;
+    scrollbar-width: none;
   }
 </style>

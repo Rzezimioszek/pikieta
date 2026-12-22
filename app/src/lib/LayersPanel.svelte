@@ -26,7 +26,7 @@
     zoomToService,
     fitTo,
   } from './layers.svelte'
-  import { notify, project, showNetLog, ui } from './project.svelte'
+  import { env, notify, openSheet, project, showNetLog, ui } from './project.svelte'
   import { crsName, KNOWN_CRS, type WmsService } from './services'
   import { importRaster, moveRaster, persistRaster, rasters, removeRaster, type RasterLayer } from './raster.svelte'
   import { netLog } from './net.svelte'
@@ -44,6 +44,7 @@
   function openGml(l: GmlLayer) {
     ui.active = { kind: 'gml', id: l.id }
     ui.tableTab = l.id
+    if (env.phone) openSheet('doc')
   }
 
   const rastersTop = $derived([...rasters.layers].reverse())
@@ -506,5 +507,16 @@
     font-size: 0.78rem;
     text-decoration: underline;
     cursor: pointer;
+  }
+  /* Telefon: przyciski warstwy pod nazwą, żeby jej nie ściskały. */
+  :global(.phone) .bands > section > ul > li {
+    flex-wrap: wrap;
+  }
+  :global(.phone) .bands > section > ul > li > .txt {
+    flex-basis: calc(100% - 40px);
+  }
+  :global(.phone) .tools {
+    flex-basis: 100%;
+    justify-content: flex-end;
   }
 </style>

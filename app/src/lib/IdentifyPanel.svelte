@@ -165,4 +165,11 @@
     margin: 0;
     color: var(--danger);
   }
+  :global(.phone) .identify {
+    width: 100%;
+    padding: 0 14px 12px;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
 </style>

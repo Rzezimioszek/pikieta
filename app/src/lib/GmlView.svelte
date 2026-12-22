@@ -177,7 +177,7 @@
     </section>
 
     {#if selected.length}
-      <section>
+      <section class="picked">
         <h3>Zaznaczony obiekt{selected.length > 1 ? ` (1 z ${selected.length})` : ''}</h3>
         <div class="actions start edit">
           {#if editing.layer === layer.id && editing.start && editing.feature === selected[0]}
@@ -282,6 +282,10 @@
   }
   .conflict p {
     margin: 0 0 8px;
+  }
+  /* Telefon: po dotknięciu obiektu jego atrybuty od razu na górze panelu. */
+  :global(.phone) .picked {
+    order: -1;
   }
   .edit {
     margin-bottom: 8px;
