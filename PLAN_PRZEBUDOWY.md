@@ -394,6 +394,10 @@ Etapy 4, 5, 6 i 8 są po trzecim niezależne, więc ich kolejność można zmien
 
 Testy znalazły pierwszy błąd od razu: eksport do Shapefile tworzył uszkodzone archiwum. Naprawione.
 
+Drugie znalezisko: od 29.11.2026 CI nie budowało wersji na komputer ani na Androida, bo wersje pakietów Tauri w npm
+i w Ruście się rozjechały (`tauri build` wtedy odmawia pracy). Wersje są wyrównane i w `package.json` ograniczone do
+wydań poprawkowych (`~`). Od teraz etap kończy się dopiero, gdy całe CI jest zielone.
+
 ### Etap 1
 
 | Zadanie | Stan |
