@@ -1,0 +1,14 @@
+[package]
+name = "pikieta-geo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Układy współrzędnych i wysokości Pikiety (jedyne miejsce, które zna terrio-crs)"
+
+[dependencies]
+# Wersja przypięta dokładnie: biblioteka często zmienia API (PLAN_PRZEBUDOWY.md, p. 3.2).
+terrio-crs = { version = "=0.5.0", default-features = false }
+
+[dev-dependencies]
+pikieta-core.workspace = true
+pikieta-crs.workspace = true

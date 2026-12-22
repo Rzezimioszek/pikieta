@@ -393,3 +393,17 @@ Etapy 4, 5, 6 i 8 są po trzecim niezależne, więc ich kolejność można zmien
 | Przejście 12 punktów przez autora | czeka |
 
 Testy znalazły pierwszy błąd od razu: eksport do Shapefile tworzył uszkodzone archiwum. Naprawione.
+
+### Etap 1
+
+| Zadanie | Stan |
+|---|---|
+| `pikieta-geo` na `terrio-crs` 0.5.0 | zrobione obok starego kodu, jeszcze nieużywane przez program |
+| Zgodność z `pikieta-crs` | 63 000 przeliczeń na siatce całej Polski, różnica poniżej 0,1 mm |
+| Zgodność z PROJ | 91 punktów w 18 układach (1965, UTM, Czechy, Niemcy, Francja, Wielka Brytania, Web Mercator) i 9 wysokości |
+| Wysokości bez siatki albo poza jej zasięgiem | błąd zamiast wysokości przepisanej bez zmian |
+| Rozmiar w przeglądarce | 1,9 MB po gzip ze wszystkimi układami EPSG |
+
+**Wniosek dla przeglądarki:** 1,9 MB to dwa razy więcej niż dzisiejsza strona startowa. Moduł układów musi się więc
+ładować dopiero przy pierwszym układzie spoza PL-2000, PL-1992 i UTM. Do tego czasu liczy dotychczasowy `pikieta-crs`,
+który daje te same wyniki.

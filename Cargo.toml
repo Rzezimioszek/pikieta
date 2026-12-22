@@ -7,6 +7,7 @@ default-members = [
     "crates/pikieta-core",
     "crates/pikieta-calc",
     "crates/pikieta-crs",
+    "crates/pikieta-geo",
     "crates/pikieta-gml",
     "crates/pikieta-cli",
     "crates/pikieta-io",

@@ -1,0 +1,206 @@
+//! Układy współrzędnych i wysokości. Jedyne miejsce w Pikiecie, które zna `terrio-crs`: reszta kodu używa
+//! typów stąd, więc zmiana biblioteki dotyczy tylko tego pliku.
+//!
+//! Kolejność współrzędnych jest wszędzie taka sama: wschód (długość), północ (szerokość), bez względu na
+//! kolejność osi w definicji układu. Geodezyjne X (północ), Y (wschód) należą do interfejsu.
+
+use std::fmt;
+use terrio_crs as t;
+
+/// Błąd układu albo przeliczenia, z opisem dla użytkownika.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Error {
+    /// Nieznany układ.
+    UnknownCrs(String),
+    /// Nie da się przeliczyć (np. punkt poza zakresem odwzorowania).
+    Transform(String),
+    /// Brakuje siatek (nazwy plików z PROJ CDN), a bez nich wysokości byłyby błędne.
+    MissingGrid(Vec<String>),
+    /// Przeliczenie wysokości byłoby tylko przepisaniem liczb: brak siatki, której nazwy biblioteka nie
+    /// podaje, punkt poza siatką albo brak przeliczenia między tymi układami.
+    HeightNotConverted,
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Error::UnknownCrs(s) => write!(f, "Nieznany układ współrzędnych: {s}"),
+            Error::Transform(s) => write!(f, "Nie udało się przeliczyć współrzędnych: {s}"),
+            Error::MissingGrid(g) => {
+                write!(f, "Brak siatek do przeliczenia wysokości: {}", g.join(", "))
+            }
+            Error::HeightNotConverted => {
+                write!(
+                    f,
+                    "Nie da się przeliczyć wysokości: brak siatki geoidy, punkt jest poza jej zasięgiem albo nie ma przeliczenia między tymi układami"
+                )
+            }
+        }
+    }
+}
+impl std::error::Error for Error {}
+
+/// Układ współrzędnych: EPSG, WKT, PROJJSON albo napis PROJ.
+#[derive(Clone)]
+pub struct Crs(t::SpatialRef);
+
+impl Crs {
+    /// Układ z zapisu, np. `EPSG:2180`, `EPSG:2180+9651` (z wysokościami) albo WKT. Nie czyta plików,
+    /// więc napis z obcych danych jest bezpieczny.
+    pub fn parse(text: &str) -> Result<Self, Error> {
+        match t::SpatialRef::parse_literal(text.trim()) {
+            Ok(s) if !s.is_unknown() => Ok(Crs(s)),
+            _ => Err(Error::UnknownCrs(text.chars().take(80).collect())),
+        }
+    }
+
+    pub fn epsg(code: u32) -> Result<Self, Error> {
+        t::SpatialRef::from_epsg(code)
+            .map(Crs)
+            .map_err(|_| Error::UnknownCrs(format!("EPSG:{code}")))
+    }
+
+    /// Kod, np. `EPSG:2180`; `None` dla układu opisanego tylko parametrami.
+    pub fn code(&self) -> Option<String> {
+        self.0.authority_code()
+    }
+
+    pub fn name(&self) -> String {
+        self.0.name().unwrap_or_else(|| self.0.label())
+    }
+
+    pub fn is_geographic(&self) -> bool {
+        self.0.is_geographic()
+    }
+
+    pub fn has_height(&self) -> bool {
+        self.0.has_height()
+    }
+
+    /// Definicja podaje najpierw północ (jak PL-2000 i PL-1992): dla interfejsu i formatów, które
+    /// trzymają się kolejności z definicji (GML).
+    pub fn north_first(&self) -> bool {
+        self.0.has_north_east_axis_order()
+    }
+
+    pub fn metres_per_unit(&self) -> f64 {
+        self.0.metres_per_unit()
+    }
+}
+
+/// Pozycja listy układów do wyboru.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CrsInfo {
+    pub code: String,
+    pub name: String,
+}
+
+/// Układy pasujące do wszystkich słów (nazwa albo początek kodu), bez wycofanych.
+pub fn search(text: &str, limit: usize) -> Vec<CrsInfo> {
+    let query = t::CrsQuery {
+        authorities: vec!["EPSG".into()],
+        text: Some(text.to_string()),
+        ..Default::default()
+    };
+    t::list_crs(&query)
+        .into_iter()
+        .take(limit)
+        .map(|e| CrsInfo {
+            code: e.authority_code(),
+            name: e.name.to_string(),
+        })
+        .collect()
+}
+
+/// Jak dokładne jest przeliczenie w danym miejscu.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Quality {
+    /// Dokładność w metrach z bazy EPSG; `None`, gdy baza jej nie podaje.
+    pub accuracy: Option<f64>,
+    /// Baza nie zna przeliczenia między tymi układami odniesienia: przyjęto, że się pokrywają.
+    pub approximate: bool,
+    /// Nazwa użytego przeliczenia; pusta, gdy układy mają ten sam układ odniesienia.
+    pub operation: String,
+}
+
+/// Przeliczenie między układami.
+pub struct Transform {
+    inner: t::Transformer,
+    heights: bool,
+}
+
+impl Transform {
+    pub fn new(from: &Crs, to: &Crs) -> Result<Self, Error> {
+        Ok(Transform {
+            inner: t::Transformer::new(&from.0, &to.0)
+                .map_err(|e| Error::Transform(e.to_string()))?,
+            heights: from.has_height() && to.has_height(),
+        })
+    }
+
+    /// Punkt (wschód, północ).
+    pub fn point(&self, x: f64, y: f64) -> Result<(f64, f64), Error> {
+        let p = self
+            .inner
+            .transform(x, y)
+            .map_err(|e| Error::Transform(e.to_string()))?;
+        if p.0.is_finite() && p.1.is_finite() {
+            Ok(p)
+        } else {
+            Err(Error::Transform("punkt poza zakresem układu".into()))
+        }
+    }
+
+    /// Wiele punktów w miejscu. Punkty, których nie da się przeliczyć, dostają NaN; zwraca ich liczbę.
+    pub fn points(&self, xy: &mut [(f64, f64)]) -> Result<usize, Error> {
+        self.inner
+            .transform_slice_or_nan(xy)
+            .map_err(|e| Error::Transform(e.to_string()))
+    }
+
+    /// Punkt z wysokością. Brak siatki geoidy jest błędem: biblioteka zwróciłaby wtedy wysokość bez
+    /// zmian, czyli wynik błędny nawet o kilkadziesiąt metrów, z samym ostrzeżeniem.
+    pub fn point_h(&self, x: f64, y: f64, h: f64) -> Result<(f64, f64, f64), Error> {
+        let fail = |e: t::Error| Error::Transform(e.to_string());
+        if self.heights {
+            let missing: Vec<String> = self
+                .inner
+                .best_operation_grids_at(x, y, h)
+                .map_err(fail)?
+                .into_iter()
+                .filter(|g| !g.available && !g.optional)
+                .map(|g| g.name)
+                .collect();
+            if !missing.is_empty() {
+                return Err(Error::MissingGrid(missing));
+            }
+            if self.quality_at(x, y, h)?.approximate {
+                return Err(Error::HeightNotConverted);
+            }
+        }
+        self.inner.transform_3d(x, y, h).map_err(fail)
+    }
+
+    pub fn quality_at(&self, x: f64, y: f64, h: f64) -> Result<Quality, Error> {
+        let op = self
+            .inner
+            .operation_at(x, y, h)
+            .map_err(|e| Error::Transform(e.to_string()))?;
+        Ok(match op {
+            None => Quality {
+                accuracy: Some(0.0),
+                ..Default::default()
+            },
+            Some(o) => Quality {
+                accuracy: o.accuracy,
+                approximate: o.ballpark,
+                operation: o.name,
+            },
+        })
+    }
+}
+
+/// Udostępnia siatkę przeliczeń z bajtów, pod nazwą z PROJ CDN.
+pub fn register_grid(name: &str, bytes: Vec<u8>) {
+    t::register_grid(name, bytes);
+}
