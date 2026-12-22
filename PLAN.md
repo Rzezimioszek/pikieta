@@ -357,6 +357,7 @@ Następne według briefu: „Zapisz wynik”, wklejanie obserwacji w tachimetrii
 - narzędzia mapy (22.12.2026): `ui.mapTool` = `pan`/`select`/`info` (domyślnie `info`, zapisywane) i `MapTools.svelte`; `selectAt` w `App.svelte`, `MapHandle.pickOverlay`. Poprawione gesty: OpenLayers domyślnie przesuwa mapę dopiero z fokusem (`onFocusOnly`), a `ol.css` ma `touch-action: pan-x pan-y`, więc przeglądarka przejmowała gest i `pointercancel` wyglądał jak kliknięcie (GFI przy przesuwaniu). Teraz `onFocusOnly: false`, `touch-action: none`, próg ruchu 5 px na dotyku i pomijanie kliknięcia po `pointercancel`.
 - usługa zbiorcza EGiB w przeglądarce (22.12.2026): GUGiK dodał nagłówek CORS, więc działki i budynki mają `cors: true`. Bez CORS nadal: PRG i PRNG (WFS) oraz skorowidze orto, NMT i NMPT; WCS nie sprawdzano ponownie.
 - EZiUDP przez API (22.12.2026): `eziudp/api.php` (JSON, `Access-Control-Allow-Origin: *`) zamiast czytania tabeli HTML z `index.php`, więc wyszukiwanie i kopia listy działają też w przeglądarce. Te same parametry i zbiory (12 025, porównane z HTML); adresy usług mają w API przedrostek rodzaju (`WMS=…`), a `service` i `request` dopisuje `serviceLink`.
+- dół strony pod paskiem Chrome (22.12.2026): bez `viewport-fit=cover`; `PhoneShell` liczy `gap` (układ minus `visualViewport` albo `100svh`, do 160 px, większa różnica to klawiatura) i podnosi o niego dolny pasek, panel i skalę.
 
 ## Eksport wyników (wątek na później)
 

@@ -301,6 +301,8 @@ Sprawdzone tylko w emulacji telefonu w przeglądarce (375×812, 320×640, 740×3
 
 - [ ] **[P]** Telefon pionowo (Android Chrome, iPhone Safari): mapa na cały ekran, dolny pasek (Mapa, Tabele,
   Oblicz, Warstwy, Więcej), panel przeciągany za uchwyt (połowa, cały ekran, w dół zamyka). Układ wybiera się sam.
+- [ ] **[P]** Chrome na Androidzie z paskiem przeglądarki na dole: dolny pasek aplikacji, skala mapy i panele są nad
+  nim, a nie pod nim (zgłoszone 22.12.2026; poprawione, sprawdzone tylko przez udawanie zasłoniętego dołu).
 - [ ] **[P]** Obrót telefonu: pasek i panel z lewej; po obrocie z powrotem mapa zostaje w tym samym miejscu.
 - [ ] **[P]** Klawiatura ekranowa: na Androidzie pasek znika, a panel zajmuje resztę ekranu; na iPhonie pole
   nie może chować się pod klawiaturą, a strona powiększać po wejściu w pole.

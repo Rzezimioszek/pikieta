@@ -1,7 +1,7 @@
 <script lang="ts">
   // Układ telefonu: dolny pasek i panel wysuwany nad mapą (poziomo: pasek i panel z lewej).
   // Panel przeciąga się za uchwyt: połowa ekranu, cały ekran, zamknięcie.
-  import { untrack, type Snippet } from 'svelte'
+  import { tick, untrack, type Snippet } from 'svelte'
   import Icon from './Icon.svelte'
   import type { IconName } from './icons'
   import { currentMode, mapBusy } from './modes.svelte'
@@ -50,7 +50,39 @@
   let barH = $state(56)
   let barW = $state(0)
   let sheetW = $state(0)
+  /** Wysokość obszaru, od którego liczone są elementy `fixed`, i najmniejsza wysokość okna (z paskami przeglądarki). */
   let winH = $state(window.innerHeight)
+  let smallH = $state(0)
+  /** Dolna krawędź tego, co naprawdę widać (0: nieznana). */
+  let seen = $state(0)
+  /**
+   * Dół strony zasłonięty paskiem przeglądarki: Chrome na Androidzie potrafi rysować stronę pod swoim dolnym
+   * paskiem. Większa różnica to klawiatura ekranowa, a nie pasek.
+   */
+  const gap = $derived.by(() => {
+    const bottom = Math.min(seen || winH, smallH || winH)
+    const g = Math.round(winH - bottom)
+    return g > 0 && g <= 160 ? g : 0
+  })
+  $effect(() => {
+    const v = window.visualViewport
+    if (!v) return
+    // Przy powiększeniu strony widok jest mniejszy z innego powodu.
+    const read = () => (seen = v.scale > 1.01 ? 0 : v.offsetTop + v.height)
+    read()
+    v.addEventListener('resize', read)
+    v.addEventListener('scroll', read)
+    return () => {
+      v.removeEventListener('resize', read)
+      v.removeEventListener('scroll', read)
+    }
+  })
+  let nav = $state<HTMLElement>()
+  // `bind:offsetHeight` nie zauważa zmiany samego odstępu (padding), więc po niej mierzymy sami.
+  $effect(() => {
+    void gap
+    tick().then(() => nav && (barH = nav.offsetHeight))
+  })
   /** Wysokość w trakcie przeciągania. */
   let dragH = $state<number | null>(null)
 
@@ -61,7 +93,7 @@
   $effect(() => {
     const open = phone.sheet !== null && !busy
     // Przy pełnym panelu mapy nie widać: środek liczony jak przy połowie, żeby nie skakał.
-    if (env.landscape) oncover([TOP, 0, 0, barW + (open ? sheetW : 0)])
+    if (env.landscape) oncover([TOP, 0, gap, barW + (open ? sheetW : 0)])
     else oncover([TOP, 0, barH + (open ? half : 0), 0])
   })
 
@@ -121,7 +153,8 @@
   }
 </script>
 
-<svelte:window bind:innerHeight={winH} />
+<div class="probe full" bind:clientHeight={winH} aria-hidden="true"></div>
+<div class="probe small" bind:clientHeight={smallH} aria-hidden="true"></div>
 
 {#if phone.sheet}
   <section
@@ -130,6 +163,7 @@
     class:dragging={dragH !== null}
     style:--h={`${height}px`}
     style:--bar={`${barH}px`}
+    style:--gap={`${gap}px`}
     style:--barw={`${barW}px`}
     bind:clientWidth={sheetW}
     aria-label={TITLES[phone.sheet]}
@@ -145,7 +179,7 @@
   </section>
 {/if}
 
-<nav class="tabbar" aria-label="Główna nawigacja" bind:offsetHeight={barH} bind:offsetWidth={barW}>
+<nav class="tabbar" bind:this={nav} style:--gap={`${gap}px`} aria-label="Główna nawigacja" bind:offsetHeight={barH} bind:offsetWidth={barW}>
   {#each TABS as [id, icon, label] (id)}
     <button aria-current={tab === id ? 'page' : undefined} class:on={tab === id} onclick={() => go(id)}>
       <Icon name={icon} size={22} />
@@ -155,6 +189,20 @@
 </nav>
 
 <style>
+  .probe {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .probe.full {
+    bottom: 0;
+  }
+  .probe.small {
+    height: 100svh;
+  }
   .sheet {
     position: fixed;
     left: 0;
@@ -226,7 +274,7 @@
     bottom: 0;
     z-index: 25;
     display: flex;
-    padding: 0 max(4px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px, env(safe-area-inset-left));
+    padding: 0 max(4px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + var(--gap)) max(4px, env(safe-area-inset-left));
     border-top: 1px solid var(--field-edge);
     background: var(--surface);
   }
@@ -255,8 +303,8 @@
       display: none;
     }
     .sheet {
-      bottom: 0;
-      height: 100%;
+      bottom: var(--gap);
+      height: calc(100% - var(--gap));
       border-radius: 0;
       transition: none;
     }
@@ -271,7 +319,7 @@
     right: auto;
     flex-direction: column;
     justify-content: space-evenly;
-    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left);
+    padding: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + var(--gap)) env(safe-area-inset-left);
     border-top: none;
     border-right: 1px solid var(--field-edge);
   }
@@ -287,7 +335,7 @@
     right: auto;
     width: min(420px, 52vw);
     height: auto;
-    padding-top: 6px;
+    padding: 6px 0 var(--gap);
     border-radius: 0;
     border-top: none;
     border-right: 1px solid var(--field-edge);
