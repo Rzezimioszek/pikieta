@@ -1,0 +1,388 @@
+# Pikieta 2: plan przebudowy na uniwersalny GIS
+
+Stan na 22.12.2026. Dokument zawiera przegląd dzisiejszej aplikacji, wyniki prób z biblioteką terrio i plan prac. Po akceptacji zastąpi w [PLAN.md](PLAN.md) sekcje „Decyzje”, „Architektura” i „Etapy”. Historia zmian zostaje w PLAN.md.
+
+## 1. W skrócie
+
+**Cel.** Pikieta przestaje być kalkulatorem z mapą, a staje się programem GIS: otwiera dowolne dane w dowolnym układzie, stylizuje je, edytuje, analizuje i drukuje. Polskie dane, usługi i obliczenia geodezyjne zostają jako jej najmocniejsza część, ale przestają być założeniem wbudowanym w każdy moduł.
+
+**Główna przeszkoda.** Dziś każdy plik wektorowy jest zamieniany na tekst GML i trzymany w pamięci jako drzewo XML. Punkty projektu, warstwy GML, nakładki z usług i rastry to cztery osobne światy, każdy z własną tabelą, stylem i zaznaczaniem. Na tym nie da się zbudować ogólnego GIS-u. Przebudowa zaczyna się więc od wspólnego modelu warstwy, a nie od nowych funkcji.
+
+**Rozwiązania.**
+
+| Temat | Propozycja |
+|---|---|
+| Sposób | Przebudowa etapami w tym samym repozytorium. Po każdym etapie aplikacja działa i ma wszystkie dotychczasowe funkcje. |
+| terrio | Główny silnik danych, układów i analiz, na komputerze i w przeglądarce. Ukryty za własną warstwą pośrednią. |
+| GDAL | Dodatek tylko w wersji na komputer: formaty, których terrio nie czyta, oraz wzorzec w testach. W osobnym procesie. |
+| Własny kod, który zostaje | `pikieta-gml` (bezstratna edycja EGiB, GESUT, BDOT500, APP), `pikieta-calc`, `pikieta-report`, renderer WebGL |
+| Interfejs | Svelte i OpenLayers zostają, zmienia się układ i logika warstw |
+| Polska | Moduł `pikieta-pl`: usługi, katalogi, profile GML, układy domyślne |
+
+**Czego nie obiecuję.** Dorównania QGIS. RustGIS ma ok. 1,4 mln linii Rusta, Pikieta ok. 18 tys. linii Rusta i 21 tys. linii interfejsu. Realny cel to dobry GIS do codziennej pracy z najlepszą obsługą polskich danych.
+
+## 2. Przegląd obecnej aplikacji
+
+### 2.1. Co jest i w jakim jest stanie
+
+| Część | Rozmiar | Ocena | Los |
+|---|---|---|---|
+| `pikieta-calc` | 2,6 tys. linii, 42 testy | dobra, niezależna od reszty | zostaje bez zmian |
+| `pikieta-gml` | 4,3 tys., 38 testów | najcenniejsza: zapis bajt w bajt, profile EGiB, GESUT, BDOT500, APP | zostaje jako sterownik jednego formatu, a nie model wszystkiego |
+| `pikieta-report`, `pikieta-cli` (z MCP) | 1,5 tys. | dobre | zostają, CLI podłączone do rejestru poleceń |
+| `pikieta-crs` | 0,5 tys. | dokładna, ale zna 8 układów | zostaje do redukcji geodezyjnych, przeliczenia przejmuje terrio |
+| `pikieta-formats`, `pikieta-io`, `pikieta-raster` | 8,6 tys. | działają, ale powielają terrio | ok. 5 tys. linii do usunięcia po testach zgodności |
+| Interfejs | 21 tys. | dopracowany, ale bez testów automatycznych | przebudowa stopniowa |
+
+### 2.2. Problemy, które blokują uniwersalny GIS
+
+1. **GML jako format wewnętrzny.** Shapefile, GeoPackage, GeoJSON i DXF są zamieniane na tekst GML (`convert_layer`). Skutki: plik 206 MB zajmuje ok. 1,1 GB pamięci, gubią się typy pól, a edycja GeoPackage nie wraca do pliku źródłowego.
+2. **Cztery rodzaje warstw.** Punkty, GML, nakładki i rastry mają osobny kod w `App.svelte`, `map.ts`, tabelach i panelu warstw. Każda nowa funkcja powstaje kilka razy.
+3. **Układy na sztywno.** Projekt może być tylko w PL-2000 albo PL-1992 (`CRS_LIST` w `map.ts`). Kody tych układów występują w ponad 30 plikach. Przeliczenia robią dwa silniki naraz: własny w Ruście i proj4 w przeglądarce.
+4. **Style tylko dla polskich profili.** `gmlstyle.ts` zna znaki mapy zasadniczej. Użytkownik nie może ustawić koloru warstwy ani klasyfikacji po atrybucie.
+5. **Stan w `localStorage`.** Limit ok. 5 MB, czyli 60–70 tys. punktów. Warstwy w przeglądarce nie trafiają do pliku projektu powyżej 30 MB.
+6. **Edycje zapisane po numerze obiektu.** Zmiana pliku źródłowego unieważnia zmiany. Dziś chroni przed tym tylko porównanie rozmiaru i daty pliku.
+7. **Brak wspólnego rejestru poleceń.** Akcje są rozrzucone po komponentach, więc wstążka, Ctrl+K, CLI i MCP mają osobne listy.
+8. **Tylko język polski.** Teksty są wpisane w kod komponentów.
+
+### 2.3. Ryzyko, które trzeba spłacić przed startem
+
+- [WERYFIKACJA.md](WERYFIKACJA.md) ma **96 punktów i żadnego odhaczonego**.
+- Interfejs **nie ma ani jednego testu automatycznego**.
+
+„Zachować istniejące funkcje” można sprawdzić tylko wtedy, gdy wiadomo, że dziś działają. Bez tego po przebudowie nie da się odróżnić nowego błędu od starego. Dlatego etap 0 to testy, a nie nowy kod.
+
+## 3. terrio i GDAL: co sprawdziłem
+
+„terr.io” to [terrio](https://github.com/opengeos/terrio) (licencja MIT), biblioteka tych samych autorów co [RustGIS](https://github.com/opengeos/RustGIS) (Apache-2.0). Jest napisana w czystym Ruście i działa też w WebAssembly. Zbudowałem ją i porównałem z GDAL 3.12 na plikach z `test_gml/`.
+
+### 3.1. Wyniki prób
+
+| Próba | Wynik | Wniosek |
+|---|---|---|
+| Przeliczenia PL-2000, PL-1992 i układ 1965 (EPSG:3120) | zgodne z GDAL do ostatniej wypisanej cyfry (5 przeliczeń, 3 porównane) | zastąpi proj4 i rozszerzy listę układów |
+| Wysokości elipsoidalne na KRON86 i EVRF2007 (3 punkty) | zgodne z PROJ do 0,1 mm, po pobraniu siatek | gotowe rozwiązanie dla wysokości |
+| Te same wysokości **bez siatek** | wynik bez zmian i tylko ostrzeżenie; GDAL nie ostrzega wcale | Pikieta musi to traktować jako błąd |
+| Odczyt GML 206 MB | 6,4 s i 146 MB pamięci | mało pamięci, ale wolniej niż nasz czytnik (3,7 s i ok. 1,1 GB) |
+| GML 206 MB do GeoPackage | terrio 6,4 s, GDAL 43,8 s; w obu 9899 działek | dobry silnik konwersji |
+| Atrybuty EGiB po konwersji | terrio **gubi pola zagnieżdżone** (`lokalnyId`, klasoużytek z powierzchnią), GDAL je zachowuje | `pikieta-gml` musi zostać |
+| `PrezentacjaGraficzna` w BDOT500 | GDAL widzi punkt, terrio podaje warstwę bez geometrii | jak wyżej |
+| Działki do FlatGeobuf i GeoParquet, bufor 5 m | poniżej 0,2 s | nadaje się do analiz na bieżąco |
+| Rozmiar WASM (gzip) | dzisiejsza Pikieta 0,46 MB; terrio z podstawowymi formatami 3,6 MB; z Parquet, CAD, XLSX i LAS 6,8 MB | ładować na żądanie, nie przy starcie |
+| Budowa bez ich pliku `Cargo.lock` | **nie kompiluje się** na WASM (rozjazd wersji `flatgeobuf`) | wersje zamrożone |
+| Czas pełnej budowy narzędzia terrio | 7 min na 12 wątkach | osobna pamięć podręczna w CI |
+
+Próby były wyrywkowe. Pełne testy zgodności należą do etapu 1.
+
+### 3.2. Dojrzałość terrio
+
+terrio ma ok. 560 tys. linii i rozwija się bardzo szybko: między 9 a 19 grudnia wyszło sześć wydań, a 0.15.0 zmienia API w sposób niezgodny. Autorzy sami piszą „early development”. RustGIS używa z niego tylko części z układami współrzędnych (`terrio-crs`).
+
+Zasady, które z tego wynikają:
+- wersja przypięta dokładnie (`=0.15.0`), aktualizacja świadomie i po przejściu testów;
+- importuje ją **jeden** crate, `pikieta-data` (układy: `pikieta-geo`), a reszta kodu zna tylko nasze typy;
+- własny kod formatu usuwamy dopiero, gdy terrio przejdzie testy zgodności na naszych plikach.
+
+### 3.3. Do czego GDAL
+
+terrio czyta i zapisuje większość codziennych formatów: GeoPackage, Shapefile, FlatGeobuf, GeoParquet, GeoJSON, KML, GPX, DXF, DWG, MapInfo, CSV, XLSX, GeoTIFF i COG, JPEG 2000, netCDF, GRIB, LAS/LAZ i COPC. Na jego liście formatów brakuje tych, które GDAL ma:
+
+| Format | Znaczenie w Polsce |
+|---|---|
+| Esri File Geodatabase (`.gdb`) | dane z urzędów i instytucji pracujących na ArcGIS |
+| MicroStation DGN | starsze mapy i projekty |
+| PostGIS, SQL Server | bazy w firmach i urzędach |
+| PDF z georeferencją, S-57, SXF, NITF, HDF4 | rzadkie |
+
+ECW i MrSID wymagają zamkniętych bibliotek producentów. Nie ma ich nawet w GDAL zainstalowanym na tym komputerze, więc ich nie obiecujemy.
+
+**Jak podłączyć GDAL.**
+
+| Sposób | Za | Przeciw |
+|---|---|---|
+| Biblioteka wbudowana w program | wszystko w jednym pliku | ciężka budowa na trzy systemy, błąd w GDAL wywraca program |
+| **Osobny proces pomocniczy (wybrany)** | błąd nie zamyka Pikiety, GDAL jest opcjonalny, program startuje bez niego | dane przechodzą przez plik tymczasowy |
+| GDAL w przeglądarce (gdal3.js) | formaty w wersji webowej | 42 MB po rozpakowaniu, ostatnie stabilne wydanie z lutego 2024, brak dostępu do baz |
+
+Wdrożenie w dwóch krokach:
+1. Pikieta wykrywa GDAL zainstalowany w systemie i przez jego programy zamienia plik na GeoPackage albo COG. Tak samo robi RustGIS.
+2. Własny program pomocniczy z dołączonym GDAL, jako opcjonalny składnik instalatora. Dopiero gdy okaże się potrzebny.
+
+W przeglądarce i na Androidzie GDAL nie będzie. Program ma to mówić wprost: „Ten format otworzysz w wersji na komputer”.
+
+## 4. Wybór kierunku
+
+| | A. Moduł polski do RustGIS | B. Przebudowa Pikiety na terrio | C. Od zera |
+|---|---|---|---|
+| Funkcje GIS | od razu ogromne | przybywają etapami | po długim czasie |
+| Interfejs | obcy (egui), nasz Svelte do kosza | zostaje, w tym układ na telefon | do napisania |
+| Istniejące funkcje | większość do napisania od nowa | zostają cały czas | do odtworzenia |
+| Niezależność | zależność od cudzego, szybko zmiennego projektu | zależność za warstwą pośrednią | pełna |
+
+**Rekomendacja: B.** Wymaganie „zachować istniejące funkcje” w praktyce wyklucza A i C.
+
+Uczciwie: jeśli najważniejsza jest liczba narzędzi GIS, a nie własna aplikacja, wariant A da ją szybciej. Warto wtedy przenieść do wtyczki RustGIS usługi GUGiK i profile EGiB. Wariant B tego nie zamyka, bo moduł `pikieta-pl` powstanie bez zależności od interfejsu.
+
+Z RustGIS bierzemy wzorce: rejestr poleceń, zasadę „nic po cichu” z kodami strat i traktowanie plików jako niezaufanych. Jego crate'ów nie ma na crates.io, więc nie opieramy się na nich jako na bibliotekach.
+
+## 5. Architektura docelowa
+
+```
+Interfejs (Svelte + OpenLayers + renderer WebGL)
+        │  jeden protokół: polecenia, zapytania o dane, postęp zadań
+        ▼
+pikieta-engine   projekt, warstwy, polecenia, cofanie, zadania w tle
+        │
+        ├── pikieta-tools    narzędzia analizy (rejestr, parametry, wyniki)
+        ├── pikieta-style    style, klasyfikacje, etykiety, QML/SLD
+        ├── pikieta-calc     obliczenia geodezyjne        (bez zmian)
+        ├── pikieta-report   raporty i wydruki
+        ├── pikieta-pl       GUGiK, EZiUDP, TERYT, ULDK, profile GML
+        ▼
+pikieta-data     warstwa jako źródło danych; sterowniki:
+        ├── terrio           większość formatów, także w WASM
+        ├── pikieta-gml      GML z polskimi profilami, bezstratnie
+        └── gdal             osobny proces, tylko komputer
+pikieta-geo      układy współrzędnych i wysokości (terrio-crs)
+```
+
+Silnik działa w dwóch miejscach z tym samym protokołem: na komputerze jako natywny proces Tauri, w przeglądarce i na Androidzie w wątku roboczym jako WASM. Interfejs nie wie, z którym rozmawia. Dziś tak działa już `gml-engine.ts`, więc wzorzec jest sprawdzony i trzeba go uogólnić.
+
+### 5.1. Warstwa
+
+Jeden typ warstwy dla wszystkiego: wektor, raster, usługa, chmura punktów, grupa. Każda ma źródło, układ, styl, zakres skal, filtr i widoczność.
+
+Źródło wektorowe odpowiada na te same pytania bez względu na format:
+- schemat pól z typami;
+- obiekty dla zasięgu i skali, w porcjach;
+- wiersze tabeli od–do, z sortowaniem i filtrem;
+- jeden obiekt po stałym identyfikatorze;
+- co potrafi: edycję atrybutów, geometrii, dodawanie pól, zapis w miejscu.
+
+Do mapy idą bufory binarne w układzie projektu, tak jak dziś dla GML. Do tabeli tylko widoczne wiersze.
+
+### 5.2. Edycja
+
+- Każda warstwa ma dziennik zmian z identyfikatorem obiektu: `gml:id`, klucz GeoPackage albo skrót treści, gdy źródło nie ma klucza.
+- Oryginał nie zmienia się do polecenia „Zapisz”.
+- Zapis w miejscu: GeoPackage i GML (bezstratnie). Pozostałe formaty: „Zapisz jako”.
+- Zapis przez plik tymczasowy i podmianę, żeby awaria nie zniszczyła źródła.
+
+### 5.3. Projekt
+
+- Plik `.pikieta` w wersji 2: warstwy ze ścieżkami względnymi, style, układ, obliczenia, raport, wydruki.
+- Projekty w wersji 1 otwierają się i są zamieniane. Test na prawdziwych plikach.
+- Punkty projektu stają się zwykłą warstwą z rolą „punkty geodezyjne”. Obliczenia dalej biorą punkty po numerze.
+- Stan w przeglądarce przechodzi z `localStorage` do pamięci plikowej przeglądarki (OPFS) i IndexedDB.
+
+### 5.4. Układy współrzędnych
+
+- Układ projektu dowolny, z wyszukiwarką po nazwie, kodzie i obszarze.
+- Każda warstwa we własnym układzie, przeliczana w locie.
+- Jeden silnik przeliczeń w Ruście i w przeglądarce, bez proj4.
+- W kodzie zawsze kolejność wschód–północ. Kolejność X (północ), Y (wschód) dopiero w interfejsie, zależnie od układu.
+- Wysokości z siatkami PL-geoid. Pochodzą z GUGiK, licencja CC BY 4.0, razem ok. 2,4 MB: dołączone do programu z podaniem źródła.
+- Brak siatki albo dokładność gorsza niż oczekiwana to **widoczny błąd**, nie ostrzeżenie w dzienniku.
+- Układ 1965: przeliczenie z parametrów EPSG ma dokładność rzędu metra. Do pracy geodezyjnej potrzebne są wzory GUGiK, osobne zadanie.
+
+### 5.5. Mapa
+
+OpenLayers zostaje, bo rysuje w dowolnym układzie. MapLibre odpada: działa w odwzorowaniu Mercatora, a u nas mapa musi być w PL-2000.
+
+Nasz renderer WebGL2 (dziś tylko GML) staje się rendererem wszystkich warstw wektorowych. Rastry: odczyt okien z COG i GeoTIFF przez terrio, bez wczytywania całego pliku.
+
+### 5.6. Zasady dla całego kodu
+
+1. **Wszystko jest poleceniem.** Jedna definicja: nazwa, parametry, kiedy dostępne, wykonanie. Korzystają z niej wstążka, Ctrl+K, CLI i MCP.
+2. **Nic po cichu.** Pominięte pole, zamieniony łuk albo ucięty tekst dają komunikat z liczbą i miejscem.
+3. **Pliki są niezaufane.** Limity pamięci i liczby obiektów, testy uszkodzonych plików.
+4. **Długie operacje w tle**, z postępem i przerwaniem.
+5. **`pikieta-pl` można wyłączyć**, a reszta programu dalej działa. To test, czy uniwersalność jest prawdziwa.
+
+## 6. Interfejs
+
+Układ jak w QGIS, z zachowaniem dzisiejszego wyglądu:
+
+| Miejsce | Zawartość |
+|---|---|
+| Lewa strona | drzewo warstw z grupami i przeciąganiem; druga karta: przeglądarka danych (pliki, usługi, katalogi) |
+| Środek | mapa |
+| Prawa strona | właściwości warstwy, styl, narzędzie albo obliczenie |
+| Dół | tabele atrybutów, pasek stanu z układem, skalą i zadaniami w tle |
+| Wstążka | Projekt, Mapa, Dane, Edycja, Analiza, Geodezja, Polska, Wydruk |
+
+- **Obliczenia** zostają w całości na karcie „Geodezja”, z historią i raportem.
+- **Telefon** zachowuje dzisiejszy układ: dolny pasek, wysuwany panel i narzędzia mapy.
+- **Start:** pusta mapa i trzy wejścia: otwórz dane, dodaj usługę, nowe obliczenie.
+- **Języki:** teksty przeniesione do słowników, polski i angielski.
+
+## 7. Co się stanie z istniejącymi funkcjami
+
+Żadna funkcja nie znika. Własna implementacja jest usuwana dopiero po teście zgodności.
+
+| Dziś | Po przebudowie | Etap |
+|---|---|---|
+| 18 rodzajów obliczeń, historia, raport | bez zmian, karta „Geodezja” | 0 (testy) |
+| Punkty: tabela, TXT, XLSX, ODS, DXF | warstwa punktów geodezyjnych | 3 |
+| GML EGiB, GESUT, BDOT500, APP: style, walidacja, edycja, zapis bajt w bajt | sterownik `pikieta-gml` | 2 |
+| SHP, GPKG, FGB, GeoParquet, GeoJSON, KML, GPX, CSV, DXF | terrio, bez zamiany na GML | 2 |
+| Eksport warstw | terrio; DXF ze znakami mapy zasadniczej zostaje własny | 2 |
+| WMS, WMTS, WFS, OGC API, XYZ, kafle wektorowe, WCS, CSW, ATOM | te same moduły, wynik jako zwykła warstwa | 3 |
+| Tabela nakładek, filtr, zaznaczanie obszarem | jedna tabela dla wszystkich warstw | 3 |
+| Narzędzia Przesuń, Zaznacz, Atrybuty | bez zmian | 3 |
+| Rastry wysokościowe, cieniowanie, profil, H z NMT | terrio, więcej formatów i większe pliki | 5 |
+| Kontrola działek, sąsiedzi | narzędzia w „Analiza” i „Polska” | 6 |
+| Pobierz dane GUGiK, EZiUDP, ULDK, TERYT, portale | `pikieta-pl` | 3 i 7 |
+| Pomiar, druk A4, odnośnik do widoku | pomiar bez zmian, druk rozbudowany | 7 |
+| Cofanie | rozszerzone na wszystkie polecenia | 1 |
+| CLI i MCP | z rejestru poleceń, więcej narzędzi | 6 |
+| Debuger usług | bez zmian | 3 |
+
+## 8. Etapy
+
+Rozmiar jest względny: S, M, L, XL. Nie podaję tygodni, bo zależą od tego, ile czasu dasz na sprawdzanie. Dla porównania skali: dotychczasowa Pikieta powstała między 15.11 a 22.12.2026 w 78 zmianach (commitach).
+
+### Etap 0. Zabezpieczenie (M)
+
+**Po co:** żeby było wiadomo, że niczego nie zepsuliśmy.
+
+- Wspólne przejście 96 punktów z WERYFIKACJA.md: Ty te, które wymagają oka, urządzenia albo okien systemu, automat resztę.
+- Testy interfejsu w przeglądarce (Playwright): wczytanie każdego formatu, każde obliczenie, edycja, cofanie, projekt, telefon.
+- Wyniki wzorcowe: wszystkie obliczenia i przeliczenia zapisane jako dane do porównania.
+- Zestaw plików testowych: polskie i zagraniczne, także uszkodzone.
+- Pomiar wyjściowy: czasy, pamięć, rozmiar strony.
+
+**Gotowe, gdy:** testy przechodzą w CI, a znane błędy są spisane.
+
+### Etap 1. Fundament (L)
+
+- `pikieta-geo` na `terrio-crs`: dowolny EPSG, wysokości, siatki. Testy względem `pikieta-crs` i PROJ.
+- `pikieta-data`: typ warstwy, schemat, porcje obiektów, sterownik terrio.
+- `pikieta-engine`: projekt, polecenia, cofanie, zadania z postępem.
+- Jeden protokół dla Tauri i wątku WASM. Moduł danych ładowany na żądanie.
+- Próba na jednej ścieżce od początku do końca: GeoPackage otwarty, narysowany, z tabelą. W przeglądarce i na komputerze.
+
+**Gotowe, gdy:** GeoPackage z milionem obiektów otwiera się na komputerze bez wczytywania całości, a strona startowa urosła o nie więcej niż 10%.
+
+**Punkt decyzji:** jeśli terrio nie sprosta, wymieniamy sterownik, a nie architekturę.
+
+### Etap 2. Wspólne dane wektorowe (XL)
+
+- `pikieta-gml` jako sterownik: ten sam schemat i identyfikatory, dalej zapis bajt w bajt.
+- Wszystkie formaty przez `pikieta-data`, koniec z zamianą na GML.
+- Renderer WebGL dla każdej warstwy wektorowej, etykiety w tle.
+- Dziennik zmian po stałym identyfikatorze, zapis w miejscu do GeoPackage i GML.
+- Testy zgodności każdego formatu: stary kod, terrio, GDAL. Potem usunięcie ok. 5 tys. linii.
+
+**Gotowe, gdy:** wszystkie testy z etapu 0 przechodzą na nowym silniku.
+
+### Etap 3. Jeden projekt i nowy interfejs (XL)
+
+- Drzewo warstw z grupami; wszystkie rodzaje warstw w jednym panelu i jednej tabeli.
+- Punkty projektu jako warstwa. Usługi jako warstwy.
+- Dowolny układ projektu, przeliczanie w locie, wyszukiwarka układów.
+- Plik projektu w wersji 2 i zamiana starych projektów.
+- Rozbicie `App.svelte` i `map.ts` na mniejsze części, teksty w słownikach.
+- `pikieta-pl` wydzielone i możliwe do wyłączenia.
+
+**Gotowe, gdy:** projekt w Niemczech (EPSG:25832) z lokalnym GeoPackage i WMS działa tak samo wygodnie jak polski, a stare projekty otwierają się bez strat.
+
+### Etap 4. Style i etykiety (L)
+
+- Styl: jeden symbol, kategorie, przedziały, reguły.
+- Etykiety z pola albo wyrażenia, otoczka, kolizje, zakres skal.
+- Wyrażenia: filtr, etykiety, kalkulator pól. Jeden język wszędzie.
+- Znaki mapy zasadniczej jako gotowe style `pikieta-pl`.
+- Wczytywanie prostych stylów QGIS (QML) i SLD, z listą tego, czego nie odtworzono.
+
+**Gotowe, gdy:** mapa tematyczna gmin powstaje bez pisania kodu.
+
+### Etap 5. Rastry i chmury punktów (L)
+
+- COG i GeoTIFF oknami, także z adresu. Style: kanały, rozciągnięcie, palety, cieniowanie.
+- Przeliczanie układu, przycinanie, mozaika, kalkulator rastra.
+- Teren: spadki, ekspozycja, warstwice, profil. NMT z GUGiK.
+- LAS i LAZ: podgląd, filtr klas, model terenu z chmury.
+
+**Gotowe, gdy:** raster 10 GB przesuwa się płynnie na komputerze bez wczytania do pamięci.
+
+### Etap 6. Analiza (L)
+
+- Rejestr narzędzi z formularzem tworzonym z opisu parametrów, historią i ponowieniem.
+- Pierwszy zestaw, na operacjach terrio:
+  - wektor: bufor, przycięcie, część wspólna, suma, różnica, rozpuszczenie, złączenie atrybutowe i przestrzenne, naprawa geometrii, uproszczenie, otoczka, centroidy, rozbicie;
+  - raster: statystyki strefowe, próbkowanie, wektoryzacja, rasteryzacja, warstwice;
+  - zapytania SQL do warstw, tylko do odczytu.
+- Te same narzędzia w CLI i MCP.
+- Wyniki porównywane z GDAL i QGIS na danych wzorcowych.
+
+**Gotowe, gdy:** typowe zadanie, np. „działki w strefie 50 m od gazociągu z powierzchnią”, da się wykonać bez QGIS.
+
+### Etap 7. Wydruk i Polska (L)
+
+- Kompozycja wydruku: arkusz, mapa w skali, legenda, siatka, tabelka, PDF, seria arkuszy.
+- Raport z obliczeń jako element wydruku.
+- `pikieta-pl`: wzory GUGiK dla układu 1965, gotowe zestawy danych dla jednostki, szablony wydruków.
+
+### Etap 8. GDAL i wydanie (M)
+
+- Wykrywanie GDAL i import przez osobny proces: File Geodatabase, DGN.
+- PostGIS tylko do odczytu, jeśli będzie potrzebny. Hasła w systemowym magazynie haseł.
+- Instalatory, dokumentacja po polsku i angielsku, przykładowe projekty.
+
+### Później
+
+Modele przetwarzania (łańcuchy narzędzi), wtyczki WASM, praca w terenie z GNSS, edycja topologiczna, wyrównanie sieci MNK i pozostałe zadania z PLAN.md (etapy 4b, 5 i 7).
+
+### Zależności
+
+```
+0 ─► 1 ─► 2 ─► 3 ─┬─► 4 ─► 7
+                  ├─► 5
+                  ├─► 6
+                  └─► 8
+```
+
+Etapy 4, 5, 6 i 8 są po trzecim niezależne, więc ich kolejność można zmienić według potrzeb.
+
+## 9. Czego nie robimy
+
+- Wtyczek QGIS w Pythonie. Technicznie niemożliwe bez całego QGIS.
+- Pełnego odtwarzania projektów QGIS. Style proste tak, reszta nie.
+- Mapy 3D i globusa.
+- Baz danych w przeglądarce.
+- Pogoni za liczbą narzędzi. Lepiej 25 pewnych niż 1000 niesprawdzonych.
+
+## 10. Ryzyka
+
+| Ryzyko | Skutek | Zabezpieczenie |
+|---|---|---|
+| terrio zmienia API albo ma błąd | praca przy każdej aktualizacji | wersja przypięta, jeden crate importujący, testy względem GDAL |
+| Przebudowa bez końca | długo nic nowego dla użytkownika | każdy etap kończy się działającym wydaniem na `main` |
+| Zepsucie obliczeń | utrata zaufania geodetów | wyniki wzorcowe z etapu 0, `pikieta-calc` bez zmian |
+| Zaległa weryfikacja rośnie | nie wiadomo, co działa | nowy etap dopiero po sprawdzeniu poprzedniego |
+| Ciężka strona | wolny start na telefonie | silnik danych na żądanie, limit rozmiaru w CI |
+| Limit pamięci w przeglądarce (4 GB na moduł WASM) | duże pliki nie wejdą | odczyt porcjami, jasny komunikat, wersja na komputer |
+| Ogólność kosztem Polski | tracimy to, co wyróżnia | `pikieta-pl` rozwijane w każdym etapie |
+
+## 11. Decyzje do podjęcia
+
+| # | Pytanie | Rekomendacja |
+|---|---|---|
+| 1 | Kierunek A czy B? | B: przebudowa Pikiety |
+| 2 | Kto przechodzi 96 punktów weryfikacji? | Wspólnie w etapie 0, bez pomijania |
+| 3 | Czy angielski jest potrzebny? | Tak, słowniki od etapu 3, bo później będzie drożej |
+| 4 | Czy przeglądarka ma mieć wszystko? | Nie: pełny zakres na komputerze, w przeglądarce bez GDAL, baz i największych plików |
+| 5 | Co po etapie 3 najpierw? | Style (4), bo bez nich nie ma wrażenia GIS-u |
+
+## 12. Pierwsze zadania
+
+Do wykonania po akceptacji, każde jako osobna zmiana:
+
+1. Playwright w CI i pierwszy test: start, wczytanie wykazu, obliczenie, raport.
+2. Testy wczytania i eksportu każdego formatu na małych plikach.
+3. Wyniki wzorcowe 18 obliczeń.
+4. Testy projektu: zapis, odczyt, cofanie, przeładowanie strony.
+5. Podział WERYFIKACJA.md na „sprawdza automat” i „sprawdza człowiek”.
+6. Pomiar wyjściowy zapisany w repozytorium.
+7. `pikieta-geo` obok obecnego kodu, z testem zgodności na siatce punktów w całej Polsce.

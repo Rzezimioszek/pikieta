@@ -1,5 +1,7 @@
 # Plan projektu Pikieta
 
+> **Planowana przebudowa:** kierunek „uniwersalny GIS” jest opisany w [PLAN_PRZEBUDOWY.md](PLAN_PRZEBUDOWY.md) (22.12.2026, do akceptacji).
+
 Kalkulator geodezyjny z mapą w Ruście: połączenie zadań obliczeniowych w stylu WinKalk i C-Geo z lekką przeglądarką mapową. Wczytuje i eksportuje GML. Działa na Windows, Linux, Androidzie i w przeglądarce. Open source.
 
 ## Decyzje
