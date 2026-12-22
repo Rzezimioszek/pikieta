@@ -1,7 +1,7 @@
 <script lang="ts">
   // Podpowiedź trybu na mapie; na ekranie dotykowym z przyciskami zamiast klawiszy i dwukliku.
   import Icon from './Icon.svelte'
-  import type { MapHandle } from './map'
+  import type { MapHandle } from './mapapi'
   import { currentMode, mapBusy, stopModes } from './modes.svelte'
   import { env, notify } from './project.svelte'
 

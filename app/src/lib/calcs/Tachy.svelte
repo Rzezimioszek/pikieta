@@ -3,7 +3,7 @@
   import Icon from '../Icon.svelte'
   import type { TachyData } from '../calcs'
   import { azimuthDistance, fmt, lineReduction, tachyOrientation, tachyShot, type XY } from '../core'
-  import type { Sketch } from '../map'
+  import type { Sketch } from '../mapapi'
   import { addNewPoints, addReport, findPoint } from '../project.svelte'
   import type { Column } from '../table'
   import PointField from './PointField.svelte'

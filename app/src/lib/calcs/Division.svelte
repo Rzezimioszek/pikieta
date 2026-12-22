@@ -3,7 +3,7 @@
   import Icon from '../Icon.svelte'
   import type { DivisionData } from '../calcs'
   import { divideParcel, polygonArea, type Pt, type XY } from '../core'
-  import type { Sketch } from '../map'
+  import type { Sketch } from '../mapapi'
   import { addNewPoints, addReport, findPoint, nextId, project, selection } from '../project.svelte'
   import type { Column } from '../table'
   import PointField from './PointField.svelte'

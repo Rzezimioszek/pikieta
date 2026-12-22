@@ -6,7 +6,7 @@ import { CALCS, type CalcType } from './calcs'
 import type { Pt } from './core'
 import type { SavedRaster } from './raster.svelte'
 import type { TreeNode } from './tree.svelte'
-import type { BasemapId, Sketch } from './map'
+import type { BasemapId, Sketch } from './mapapi'
 import { findService, type Condition, type WmsService } from './services'
 
 /** Pozycja raportu; układ odpowiada `pikieta_report::Entry`. */

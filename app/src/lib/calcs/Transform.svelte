@@ -3,7 +3,7 @@
   import Icon from '../Icon.svelte'
   import type { TransformData } from '../calcs'
   import { fmt, planeTransform, type XY } from '../core'
-  import type { Sketch } from '../map'
+  import type { Sketch } from '../mapapi'
   import { addNewPoints, addReport, findPoint, project, selection } from '../project.svelte'
   import type { Column } from '../table'
   import { coords, fa, fc, fl, isBlank, keepTrailing, moveRow, num, pointState, reportTable } from './util'

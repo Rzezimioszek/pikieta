@@ -3,7 +3,7 @@
   import Icon from '../Icon.svelte'
   import type { TraverseData } from '../calcs'
   import { fmt, lineReduction, traverse, type Pt, type TraverseOut, type XY } from '../core'
-  import type { Sketch } from '../map'
+  import type { Sketch } from '../mapapi'
   import { addNewPoints, addReport, findPoint } from '../project.svelte'
   import type { Column } from '../table'
   import PointField from './PointField.svelte'

@@ -1,0 +1,227 @@
+// Praca na mapie: kliknięcia, zaznaczanie, identyfikacja i przybliżanie, a także zmiana układu projektu.
+// Mapa jest jedna, więc jej uchwyt i tabele (do przewijania) są stanem modułu.
+import { crsLabel } from './crs'
+import { epsgOf, transformXY, type XY } from './core'
+import { eziudp, unitsAt } from './eziudp.svelte'
+import { featureKey, findLayer, gmlSelection, gmlTableClass, type GmlLayer } from './gml.svelte'
+import { engine } from './gml-engine'
+import { hasTable, identify, overlaySelection, serviceOf } from './layers.svelte'
+import type { MapHandle, Sketch } from './mapapi'
+import { untilFrame } from './perf'
+import { currentPortal, openExternal, pin, portalUrl, type PinPick } from './portals.svelte'
+import { addPoints, env, nextId, notify, openSheet, phone, picker, project, selection, ui } from './project.svelte'
+import { isAbove } from './tree.svelte'
+
+class Workspace {
+  map = $state.raw<MapHandle>()
+  /** Szkic otwartego obliczenia. */
+  sketch = $state.raw<Sketch>({ paths: [] })
+  /** Dotknięte miejsce, które otwierany panel mógłby zasłonić. */
+  tapped: XY | null = null
+}
+export const workspace = new Workspace()
+
+/** Otwarte tabele: przewijanie do obiektu wskazanego na mapie. */
+export const tables: { points?: { reveal(id: string): void }; gml?: { reveal(key: string): void } } = {}
+
+/** Nakładki z tabelą atrybutów (karty `ov:<id>`). */
+export const tableOverlays = () => ui.layers.filter((l) => hasTable(serviceOf(l.id)))
+
+/** Zmiana układu projektu: z przeliczeniem punktów (zostają w tym samym miejscu w terenie) albo bez
+ *  (liczby bez zmian, np. gdy punkty wczytano w złym układzie). */
+export function changeCrs(code: string, reproject: boolean) {
+  const [from, to] = [epsgOf(project.crs), epsgOf(code)]
+  const n = project.points.length
+  if (reproject && n) {
+    if (!env.core) return notify('Rdzeń jeszcze się wczytuje. Spróbuj za chwilę.', 'error')
+    // Wszystkie albo żaden: punkt pozostawiony bez przeliczenia trafiłby po cichu w inne miejsce.
+    const moved = project.points.map((p) => transformXY(from, to, p))
+    const bad = project.points.filter((_, i) => !moved[i])
+    if (bad.length)
+      return notify(`Nie zmieniono układu: ${bad.length} pkt nie da się przeliczyć (np. ${bad[0].id}), bo leżą poza jego zasięgiem.`, 'error')
+    project.points = project.points.map((p, i) => ({ ...p, ...moved[i]! }))
+  }
+  project.crs = code
+  if (n) notify(reproject ? `Przeliczono ${n} pkt do układu ${crsLabel(code)}.` : `Zmieniono układ na ${crsLabel(code)} bez przeliczania ${n} pkt.`)
+}
+
+/** Odsłania mapę przed przybliżeniem: panel na cały ekran wraca do połowy, menu się zamyka. */
+export function showMap() {
+  if (ui.view === 'calc') ui.view = 'split'
+  if (phone.sheet === 'menu') openSheet(null)
+  phone.full = false
+}
+
+export function zoomTo(points: XY[]) {
+  showMap()
+  workspace.map?.zoomTo(points)
+}
+
+/** Kliknięcie kończące wskazanie w portalu nie jest zwykłym kliknięciem na mapie. */
+let pinPickedAt = 0
+
+export function onPinPick(pick: PinPick) {
+  const portal = currentPortal()
+  const url = portalUrl(portal, pick)
+  pin.lastUrl = url
+  pin.active = false
+  pinPickedAt = Date.now()
+  openExternal(url).then(
+    () => notify(`Otwieram miejsce w: ${portal.name}.`),
+    (e: Error) => notify(`Nie udało się otworzyć adresu: ${e.message}`, 'error'),
+  )
+}
+
+/** EZiUDP: jednostki we wskazanym miejscu i wyszukiwanie dla jednostki pasującej do rodzaju. */
+export function onUnitPick(pick: PinPick) {
+  eziudp.picking = false
+  pinPickedAt = Date.now()
+  unitsAt(pick.p0, pick.crs).then(
+    (place) => {
+      eziudp.place = place
+      const r = eziudp.query.rodzaj
+      eziudp.query.teryt = r === 'wojewodztwa' ? place.wojewodztwo : r === 'gminy' ? place.gmina.teryt : place.powiat
+      notify(`Gmina ${place.gmina.name} (${place.gmina.teryt}), powiat ${place.powiat}. Kliknij „Szukaj”.`)
+    },
+    (e: Error) => notify(`Nie udało się ustalić jednostki: ${e.message}`, 'error'),
+  )
+}
+
+export function onMapClick(p: XY, pointId: string | null, additive: boolean, gmlKey: string | null, touch: boolean) {
+  if (pin.active || eziudp.picking || Date.now() - pinPickedAt < 800) return
+  workspace.tapped = null
+  if (picker.fill && pointId !== null) return picker.fill(pointId)
+  // Telefon, wskazywanie punktu: chybione dotknięcie niczego nie zaznacza ani nie otwiera.
+  if (picker.fill && phone.picking) return
+  if (!ui.addByClick) {
+    if (ui.mapTool === 'pan') return
+    if (ui.mapTool === 'select') return selectAt(p, pointId, additive, gmlKey, touch)
+  }
+  workspace.tapped = phone.sheet ? null : p
+  if (pointId !== null) {
+    untilFrame('zaznaczenie punktu')
+    if (!additive) selection.clear()
+    if (!selection.delete(pointId) || !additive) selection.add(pointId)
+    ui.tableTab = 'points'
+    tables.points?.reveal(pointId)
+    return
+  }
+  if (ui.addByClick) {
+    const id = nextId()
+    addPoints([{ id, x: p.x, y: p.y, h: null, code: '' }])
+    selection.clear()
+    selection.add(id)
+    ui.tableTab = 'points'
+    tables.points?.reveal(id)
+    return
+  }
+  if (!additive) {
+    selection.clear()
+    gmlSelection.clear()
+  }
+  if (gmlKey) {
+    if (!gmlSelection.delete(gmlKey) || !additive) gmlSelection.add(gmlKey)
+    showGmlFeature(gmlKey, false)
+    closeIdentify()
+  } else if (!additive) runIdentify(p)
+}
+
+/**
+ * Narzędzie „Zaznacz”: punkt, obiekt GML albo nakładki, bez otwierania paneli. Palcem kolejne dotknięcia
+ * dokładają i odejmują obiekty (nie ma Ctrl), a dotknięcie pustego miejsca nic nie zmienia.
+ */
+function selectAt(p: XY, pointId: string | null, additive: boolean, gmlKey: string | null, touch: boolean) {
+  const add = additive || touch
+  let over = pointId === null ? workspace.map?.pickOverlay(p, touch) : null
+  // Pod kursorem obiekt z pliku i z usługi: wybiera się ten, który leży wyżej w drzewie.
+  if (over && gmlKey) {
+    if (isAbove(`s:${over.layer}`, `g:${gmlKey.split(':')[0]}`)) gmlKey = null
+    else over = null
+  }
+  if (!add) clearSelection()
+  const toggle = (set: { has(k: string): boolean; add(k: string): unknown; delete(k: string): boolean }, k: string) => {
+    if (!set.delete(k)) set.add(k)
+    return set.has(k)
+  }
+  if (pointId !== null) {
+    ui.tableTab = 'points'
+    if (toggle(selection, pointId)) tables.points?.reveal(pointId)
+  } else if (gmlKey) {
+    if (toggle(gmlSelection, gmlKey)) revealGml(gmlKey)
+  } else if (over) {
+    if (tableOverlays().some((l) => l.id === over.layer)) ui.tableTab = `ov:${over.layer}`
+    toggle(overlaySelection(over.layer), over.id)
+  }
+}
+
+export function clearSelection() {
+  selection.clear()
+  gmlSelection.clear()
+  for (const l of tableOverlays()) overlaySelection(l.id).clear()
+}
+
+/** Informacje o obiektach nakładek w klikniętym miejscu (GetFeatureInfo, WFS, OGC API). */
+function runIdentify(p: XY) {
+  const map = workspace.map
+  if (!map) return
+  identify.items = []
+  identify.at = p
+  const n = map.identify(p, (item) => {
+    const i = identify.items.findIndex((x) => x.id === item.id)
+    if (i < 0) identify.items.push(item)
+    else identify.items[i] = item
+  })
+  if (!n) closeIdentify()
+}
+
+export function closeIdentify() {
+  identify.items = []
+  identify.at = null
+  workspace.map?.clearIdentify()
+}
+
+/** Obiekt GML w tabeli: karta warstwy, właściwa klasa i wiersz. */
+function revealGml(key: string) {
+  const [layerId, index] = key.split(':')
+  const layer = findLayer(layerId)
+  if (!layer?.index) return
+  ui.tableTab = layer.id
+  gmlTableClass[layer.id] = layer.classOf(Number(index))
+  // Tabela klasy wczytuje się asynchronicznie; przewijamy, gdy już jest.
+  setTimeout(() => tables.gml?.reveal(key), 300)
+}
+
+/** Pokazuje obiekt GML w tabeli i w panelu warstwy. */
+function showGmlFeature(key: string, zoom: boolean) {
+  const layer = findLayer(key.split(':')[0])
+  if (!layer?.index) return
+  revealGml(key)
+  // Telefon: obiekt otwiera widok warstwy z jego atrybutami, chyba że widać właśnie obliczenie.
+  if (ui.active?.kind !== 'calc' || (env.phone && phone.sheet !== 'doc')) {
+    ui.active = { kind: 'gml', id: layer.id }
+    if (env.phone && phone.sheet !== 'table') openSheet('doc')
+  }
+  if (zoom) zoomToGml([key])
+}
+
+export async function zoomToGml(target: string[] | { layer: string }) {
+  showMap()
+  // Obiekty dużej warstwy mogą leżeć poza pobranym wycinkiem: zasięg podaje silnik.
+  if (Array.isArray(target)) {
+    const layer = findLayer(target[0]?.split(':')[0] ?? '')
+    if (layer?.index?.windowed) {
+      const list = target.slice(0, 5000).map((k) => Number(k.split(':')[1]))
+      const ext = await engine.extent(layer.doc, epsgOf(project.crs), list).catch(() => null)
+      if (ext) workspace.map?.fitExtent(ext, project.crs)
+      return
+    }
+  }
+  workspace.map?.zoomToGml(target)
+}
+
+export function focusGml(layer: GmlLayer, feature: number) {
+  const key = featureKey(layer.id, feature)
+  gmlSelection.clear()
+  gmlSelection.add(key)
+  showGmlFeature(key, true)
+}

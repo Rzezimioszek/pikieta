@@ -3,7 +3,7 @@
   import Icon from '../Icon.svelte'
   import type { StakeoutData } from '../calcs'
   import { gridToTerrain, lineReduction, stakeout, type Pt } from '../core'
-  import type { Sketch } from '../map'
+  import type { Sketch } from '../mapapi'
   import { addReport, findPoint, project, selection } from '../project.svelte'
   import type { Column } from '../table'
   import PointField from './PointField.svelte'

@@ -3,7 +3,7 @@
   import Icon from '../Icon.svelte'
   import type { AzimuthData } from '../calcs'
   import { azimuthDistance, fmt, lineReduction, type Pt } from '../core'
-  import type { Sketch } from '../map'
+  import type { Sketch } from '../mapapi'
   import { addReport, findPoint } from '../project.svelte'
   import type { Column } from '../table'
   import { fa, fl, isBlank, keepTrailing, moveRow, reportTable } from './util'

@@ -31,7 +31,7 @@
   import Tachy from './calcs/Tachy.svelte'
   import Traverse from './calcs/Traverse.svelte'
   import type { XY } from './core'
-  import type { Sketch } from './map'
+  import type { Sketch } from './mapapi'
   import { closeCalc, env, findCalc, openSheet, picker, project, ui } from './project.svelte'
 
   interface Props {

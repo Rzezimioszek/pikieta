@@ -1,0 +1,388 @@
+// Stos warstw mapy: podkład, usługi, rastry i kolejność rysowania według drzewa warstw, a także obiekty
+// nakładek wektorowych (tabela, zaznaczenie, zapis) i identyfikacja pod kliknięciem.
+import Feature from 'ol/Feature'
+import type Map from 'ol/Map'
+import { buffer } from 'ol/extent'
+import type { Geometry } from 'ol/geom'
+import GeoJSON from 'ol/format/GeoJSON'
+import WKT from 'ol/format/WKT'
+import type BaseLayer from 'ol/layer/Base'
+import ImageLayer from 'ol/layer/Image'
+import VectorLayer from 'ol/layer/Vector'
+import ImageSource from 'ol/source/Image'
+import ImageWMS from 'ol/source/ImageWMS'
+import VectorSource from 'ol/source/Vector'
+import { Circle, Fill, Stroke, Style } from 'ol/style'
+import { getUid } from 'ol/util'
+import type { GmlMapLayers, GmlRun } from './gmlmap'
+import type { IdentifyItem } from './identify'
+import { toOl, type Callbacks, type MapHandle, type OverlaySpec, type StackItem } from './mapapi'
+import { buildLayer, VECTOR_MAX_RES, type LayerStatus } from './maplayers'
+import type { WmsService } from './services'
+
+type Methods =
+  | 'setBasemap'
+  | 'setOverlays'
+  | 'setStack'
+  | 'setRasters'
+  | 'overlayRows'
+  | 'setOverlaySelection'
+  | 'pickOverlay'
+  | 'zoomToOverlay'
+  | 'overlayExport'
+  | 'identify'
+  | 'clearIdentify'
+
+export interface MapStack {
+  methods: Pick<MapHandle, Methods>
+  /** Po zmianie układu mapy: podkład i usługi budowane od nowa. */
+  rebuild(): void
+  /** Obiekty widocznych nakładek wektorowych spełniające warunek, według nakładki. */
+  hits(test: (g: Geometry) => boolean): Record<string, string[]>
+  dispose(): void
+}
+
+export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLayers, cb: Callbacks): MapStack {
+  // Kolejność rysowania: podkład 0, warstwy z drzewa od 1 do 10 (bez względu na ich liczbę), etykiety
+  // i zaznaczenia 20–24, szkic 30, punkty 31 (niżej, gdy w drzewie coś leży nad nimi).
+  let stack: StackItem[] = []
+  let basemap: { layer: BaseLayer; service: WmsService } | null = null
+  let wantedBase: WmsService | null = null
+  let overlaySpecs: OverlaySpec[] = []
+  interface Slot {
+    layer: BaseLayer | null
+    key: string
+    /** Odłącza wczytywanie obiektów dla widoku (warstwy wektorowe). */
+    detach?: () => void
+  }
+  const dropSlot = (slot: Slot) => {
+    slot.detach?.()
+    if (slot.layer) map.removeLayer(slot.layer)
+  }
+  const overlays = new globalThis.Map<string, Slot>()
+  const crsNow = () => map.getView().getProjection().getCode()
+  /** Klucz źródła: zmiana układu albo definicji usługi wymaga zbudowania warstwy od nowa. */
+  const keyOf = (s: WmsService) => [crsNow(), s.kind ?? 'wms', s.url, s.layers, s.color ?? '', s.axis ?? 'auto', JSON.stringify(s.where ?? [])].join('|')
+  const status = (id: string) => (st: LayerStatus) => cb.onLayerStatus(id, st)
+  const zAt = (i: number) => 1 + (9 * i) / Math.max(1, stack.length)
+  const zOf = (ref: string) => zAt(Math.max(0, stack.findIndex((s) => s.ref === ref)))
+
+  async function applyBasemap() {
+    const s = wantedBase
+    if (!s) {
+      if (basemap) map.removeLayer(basemap.layer)
+      basemap = null
+      return
+    }
+    const layer = await buildLayer(s, crsNow(), true, status(s.id))
+    if (wantedBase !== s) return
+    layer.setZIndex(0)
+    if (basemap) map.removeLayer(basemap.layer)
+    map.addLayer(layer)
+    basemap = { layer, service: s }
+  }
+
+  function applyOverlays() {
+    const ids = new Set(overlaySpecs.map((o) => o.service.id))
+    for (const [id, slot] of overlays) {
+      if (!ids.has(id)) {
+        dropSlot(slot)
+        overlays.delete(id)
+      }
+    }
+    overlaySpecs.forEach((o) => {
+      const id = o.service.id
+      const key = keyOf(o.service)
+      let slot = overlays.get(id)
+      if (!slot || slot.key !== key) {
+        if (slot) dropSlot(slot)
+        const fresh: Slot = { layer: null, key }
+        slot = fresh
+        overlays.set(id, fresh)
+        buildLayer(o.service, crsNow(), false, status(id)).then(
+          (layer) => {
+            if (overlays.get(id) !== fresh) return
+            fresh.layer = layer
+            // Stan mógł się zmienić w czasie pobierania opisu usługi.
+            const at = overlaySpecs.findIndex((x) => x.service.id === id)
+            const spec = overlaySpecs[at] ?? o
+            layer.setZIndex(zOf(`s:${id}`))
+            layer.setVisible(spec.visible)
+            layer.setOpacity(spec.opacity)
+            map.addLayer(layer)
+            const attach = layer.get('attach') as ((m: Map) => () => void) | undefined
+            fresh.detach = attach?.(map)
+          },
+          (e: Error) => cb.onLayerStatus(id, { state: 'error', text: e.message }),
+        )
+      }
+      slot.layer?.setZIndex(zOf(`s:${id}`))
+      slot.layer?.setVisible(o.visible)
+      slot.layer?.setOpacity(o.opacity)
+    })
+  }
+  const rasterLayers = new globalThis.Map<string, { layer: ImageLayer<ImageSource>; canvas: HTMLCanvasElement; crs: string }>()
+
+  // Obiekty wskazane przy identyfikacji: wyraźny obrys nad nakładkami i GML.
+  const highlightSource = new VectorSource()
+  map.addLayer(
+    new VectorLayer({
+      source: highlightSource,
+      zIndex: 22,
+      style: new Style({
+        stroke: new Stroke({ color: '#22d3ee', width: 3.5 }),
+        fill: new Fill({ color: 'rgba(34, 211, 238, 0.18)' }),
+        image: new Circle({ radius: 8, stroke: new Stroke({ color: '#22d3ee', width: 3 }) }),
+      }),
+    }),
+  )
+  // Obiekty nakładek zaznaczone w tabeli albo obszarem (pomarańczowe).
+  const overlaySelSource = new VectorSource()
+  map.addLayer(
+    new VectorLayer({
+      source: overlaySelSource,
+      zIndex: 23,
+      style: new Style({
+        stroke: new Stroke({ color: '#f97316', width: 3 }),
+        fill: new Fill({ color: 'rgba(249, 115, 22, 0.22)' }),
+        image: new Circle({ radius: 7, fill: new Fill({ color: '#f97316' }), stroke: new Stroke({ color: '#111', width: 2 }) }),
+      }),
+    }),
+  )
+  const overlaySel = new globalThis.Map<string, Set<string>>()
+  /** Obiekty nakładki wektorowej wczytane w widoku. */
+  const overlayFeatures = (id: string): Feature[] | null => {
+    const layer = overlays.get(id)?.layer
+    if (!layer?.get('vector')) return null
+    return ((layer as unknown as { getSource(): VectorSource | null }).getSource()?.getFeatures() ?? []) as Feature[]
+  }
+  const propsOf = (f: Feature): Record<string, string> => {
+    const out: Record<string, string> = {}
+    const gn = f.getGeometryName()
+    for (const [k, v] of Object.entries(f.getProperties())) {
+      if (k === gn || (v && typeof v === 'object' && 'getType' in (v as object))) continue
+      out[k] = v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v)
+    }
+    return out
+  }
+  const redrawOverlaySel = () => {
+    overlaySelSource.clear(true)
+    const out: Feature[] = []
+    for (const [id, ids] of overlaySel) {
+      if (!ids.size) continue
+      for (const f of overlayFeatures(id) ?? []) {
+        const g = f.getGeometry()
+        if (g && ids.has(getUid(f))) out.push(new Feature(g.clone()))
+      }
+    }
+    overlaySelSource.addFeatures(out)
+  }
+  let identifyCtrl: AbortController | null = null
+  const highlight = (features: Feature[]) => {
+    highlightSource.addFeatures(
+      features.flatMap((f) => {
+        const g = f.getGeometry()
+        return g ? [new Feature(g.clone())] : []
+      }),
+    )
+  }
+
+  const methods: MapStack['methods'] = {
+    async setBasemap(service) {
+      wantedBase = service
+      await applyBasemap()
+    },
+    setOverlays(list) {
+      overlaySpecs = list.map((o) => ({ ...o }))
+      applyOverlays()
+    },
+    setStack(items) {
+      stack = items
+      for (const [id, slot] of overlays) slot.layer?.setZIndex(zOf(`s:${id}`))
+      for (const [id, r] of rasterLayers) r.layer.setZIndex(zOf(`r:${id}`))
+      const top = stack.length === 0 || stack[stack.length - 1].ref === 'p'
+      pointLayer.setZIndex(top ? 31 : zOf('p'))
+      // Warstwy z plików rysuje jeden moduł GPU: sąsiednie razem, rozdzielone inną warstwą osobno.
+      const runs: GmlRun[] = []
+      let open: GmlRun | null = null
+      stack.forEach((s, i) => {
+        if (!s.ref.startsWith('g:')) {
+          open = null
+          return
+        }
+        if (!s.on) return
+        const id = s.ref.slice(2)
+        if (open && open.opacity === 1 && s.opacity === 1) open.ids.push(id)
+        else runs.push((open = { ids: [id], z: zAt(i), opacity: s.opacity }))
+      })
+      gmlLayers.arrange(runs)
+    },
+    setRasters(list) {
+      const ids = new Set(list.map((r) => r.id))
+      for (const [id, r] of rasterLayers) {
+        if (!ids.has(id)) {
+          map.removeLayer(r.layer)
+          rasterLayers.delete(id)
+        }
+      }
+      list.forEach((r) => {
+        let have = rasterLayers.get(r.id)
+        if (have && (have.canvas !== r.canvas || have.crs !== r.crs)) {
+          map.removeLayer(have.layer)
+          have = undefined
+        }
+        if (!have) {
+          // Obraz w układzie rastra; OpenLayers przelicza go do układu mapy.
+          const source = new ImageSource({
+            projection: r.crs,
+            loader: () => ({ image: r.canvas, extent: r.extent }),
+          })
+          have = { layer: new ImageLayer({ source }), canvas: r.canvas, crs: r.crs }
+          rasterLayers.set(r.id, have)
+          map.addLayer(have.layer)
+        }
+        have.layer.setZIndex(zOf(`r:${r.id}`))
+        have.layer.setVisible(r.visible)
+        have.layer.setOpacity(r.opacity)
+      })
+    },
+    overlayRows(id) {
+      const fs = overlayFeatures(id)
+      if (!fs) return null
+      return fs.map((f) => ({ id: getUid(f), props: propsOf(f), geom: f.getGeometry()?.getType() ?? '' }))
+    },
+    setOverlaySelection(id, ids) {
+      overlaySel.set(id, new Set(ids))
+      redrawOverlaySel()
+    },
+    pickOverlay(p, touch) {
+      const pixel = map.getPixelFromCoordinate(toOl(p))
+      for (const spec of [...overlaySpecs].reverse()) {
+        const layer = overlays.get(spec.service.id)?.layer
+        if (!spec.visible || !layer?.get('vector')) continue
+        const [f] = map.getFeaturesAtPixel(pixel, { layerFilter: (l) => l === layer, hitTolerance: touch ? 10 : 5 })
+        if (f) return { layer: spec.service.id, id: getUid(f) }
+      }
+      return null
+    },
+    zoomToOverlay(id, ids) {
+      const want = new Set(ids)
+      let ext: number[] | null = null
+      for (const f of overlayFeatures(id) ?? []) {
+        const e = want.has(getUid(f)) ? f.getGeometry()?.getExtent() : undefined
+        if (!e) continue
+        ext = ext ? [Math.min(ext[0], e[0]), Math.min(ext[1], e[1]), Math.max(ext[2], e[2]), Math.max(ext[3], e[3])] : [...e]
+      }
+      if (!ext) return
+      const pad = Math.max(ext[2] - ext[0], ext[3] - ext[1], 20) * 0.15
+      map.getView().fit(buffer(ext, pad), { duration: 250, maxZoom: 22 })
+    },
+    overlayExport(id, ids) {
+      const want = ids ? new Set(ids) : null
+      const fs = (overlayFeatures(id) ?? []).filter((f) => !want || want.has(getUid(f)))
+      const out = fs.map((f) => {
+        const c = new Feature(f.getGeometry()?.clone())
+        c.setProperties(propsOf(f))
+        return c
+      })
+      const geojson = new GeoJSON().writeFeatures(out, { dataProjection: 'EPSG:4326', featureProjection: crsNow(), decimals: 8 })
+      const wkt = new WKT()
+      const rows = fs.map((f) => {
+        const g = f.getGeometry()
+        return { props: propsOf(f), wkt: g ? wkt.writeGeometry(g, { decimals: 3 }) : '' }
+      })
+      return { geojson, rows }
+    },
+    identify(p, onItem) {
+      identifyCtrl?.abort()
+      highlightSource.clear()
+      const ctrl = new AbortController()
+      identifyCtrl = ctrl
+      const signal = ctrl.signal
+      const coord = toOl(p)
+      const pixel = map.getPixelFromCoordinate(coord)
+      const res = map.getView().getResolution() ?? 1
+      const crs = crsNow()
+      let n = 0
+      for (const spec of [...overlaySpecs].reverse()) {
+        const slot = overlays.get(spec.service.id)
+        const layer = slot?.layer
+        if (!spec.visible || !layer) continue
+        const vector = !!layer.get('vector')
+        const wms = layer instanceof ImageLayer && layer.getSource() instanceof ImageWMS
+        if (!vector && !wms) continue
+        n++
+        const base = { id: spec.service.id, label: spec.service.label, features: [] }
+        onItem({ ...base, state: 'loading' })
+        const done = (r: Omit<IdentifyItem, 'id' | 'label'>, raw: Feature[] = []) => {
+          if (signal.aborted) return
+          highlight(raw)
+          onItem({ ...base, ...r })
+        }
+        const fail = (e: Error) => !signal.aborted && onItem({ ...base, state: 'error', error: e.message })
+        // Identyfikacja i zapytania o obiekty ładowane przy pierwszym kliknięciu.
+        const info = import('./identify')
+        if (vector) {
+          const hits = map.getFeaturesAtPixel(pixel, { layerFilter: (l) => l === layer, hitTolerance: 5 }) as Feature[]
+          const loaded = res <= VECTOR_MAX_RES && layer.getVisible()
+          if (hits.length || loaded) {
+            info.then(
+              ({ toInfo }) =>
+                done({ state: hits.length ? 'done' : 'empty', features: toInfo(hits), source: 'z mapy' }, hits),
+              fail,
+            )
+          } else {
+            // Przy małej skali obiekty nie są wczytane: pytamy serwer o mały obszar wokół kliknięcia.
+            Promise.all([info, import('./vectorlayers')])
+              .then(async ([{ toInfo }, { queryAt }]) => {
+                const f = await queryAt(layer, buffer([...coord, ...coord], 5 * res), signal)
+                done({ state: f.length ? 'done' : 'empty', features: toInfo(f), source: 'GetFeature' }, f)
+              })
+              .catch(fail)
+          }
+        } else {
+          info
+            .then(({ featureInfo }) =>
+              featureInfo(spec.service, layer as ImageLayer<ImageWMS>, coord, res, crs, signal),
+            )
+            .then(({ raw, ...r }) => done(r, raw), fail)
+        }
+      }
+      return n
+    },
+    clearIdentify() {
+      identifyCtrl?.abort()
+      identifyCtrl = null
+      highlightSource.clear()
+    },
+  }
+
+  return {
+    methods,
+    rebuild() {
+      applyBasemap().catch((e: Error) => {
+        if (wantedBase) cb.onLayerStatus(wantedBase.id, { state: 'error', text: e.message })
+      })
+      applyOverlays()
+    },
+    hits(test) {
+      const out: Record<string, string[]> = {}
+      for (const spec of overlaySpecs) {
+        if (!spec.visible) continue
+        const fs = overlayFeatures(spec.service.id)
+        if (!fs) continue
+        out[spec.service.id] = fs
+          .filter((f) => {
+            const g = f.getGeometry()
+            return !!g && test(g)
+          })
+          .map((f) => getUid(f))
+      }
+      return out
+    },
+    dispose() {
+      identifyCtrl?.abort()
+      for (const slot of overlays.values()) slot.detach?.()
+    },
+  }
+}

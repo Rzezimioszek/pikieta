@@ -2,7 +2,7 @@
 import { gml } from './gml.svelte'
 import { SvelteSet } from 'svelte/reactivity'
 import type { XY } from './core'
-import type { ShapeKind, StackItem } from './map'
+import type { ShapeKind, StackItem } from './mapapi'
 import type { IdentifyItem } from './identify'
 import type { LayerStatus } from './maplayers'
 import { project, ui, type OverlayEntry } from './project.svelte'

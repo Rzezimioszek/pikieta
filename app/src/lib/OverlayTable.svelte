@@ -6,7 +6,7 @@
   import Icon from './Icon.svelte'
   import { gmlTableClass, addLayer } from './gml.svelte'
   import { layerStatus, overlaySelection, serviceOf, shapeTool, statusText } from './layers.svelte'
-  import type { MapHandle, OverlayRow, ShapeKind } from './map'
+  import type { MapHandle, OverlayRow, ShapeKind } from './mapapi'
   import { epsgOf, isPolish } from './crs'
   import { notify, project, type OverlayEntry } from './project.svelte'
   import { saveText } from './files.svelte'

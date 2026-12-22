@@ -3,7 +3,7 @@
   import Icon from '../Icon.svelte'
   import type { AreaAdjustData } from '../calcs'
   import { distributeArea, fmt } from '../core'
-  import type { Sketch } from '../map'
+  import type { Sketch } from '../mapapi'
   import { addReport } from '../project.svelte'
   import type { Column } from '../table'
   import { fha, fm2, isBlank, keepTrailing, moveRow, num, reportTable } from './util'

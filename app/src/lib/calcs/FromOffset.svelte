@@ -3,7 +3,7 @@
   import Icon from '../Icon.svelte'
   import type { FromOffsetData } from '../calcs'
   import { pointFromOffset, type XY } from '../core'
-  import type { Sketch } from '../map'
+  import type { Sketch } from '../mapapi'
   import { addNewPoints, addReport, findPoint } from '../project.svelte'
   import type { Column } from '../table'
   import PointField from './PointField.svelte'

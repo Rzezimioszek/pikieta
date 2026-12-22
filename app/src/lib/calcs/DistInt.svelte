@@ -2,7 +2,7 @@
   import Icon from '../Icon.svelte'
   import type { DistIntData } from '../calcs'
   import { distanceIntersection } from '../core'
-  import type { Sketch } from '../map'
+  import type { Sketch } from '../mapapi'
   import { addNewPoints, addReport, findPoint, nextId } from '../project.svelte'
   import PointField from './PointField.svelte'
   import { coords, fc, fl, num } from './util'

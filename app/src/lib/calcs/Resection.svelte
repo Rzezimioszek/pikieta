@@ -3,7 +3,7 @@
   import Icon from '../Icon.svelte'
   import type { ResectionData } from '../calcs'
   import { fmt, resection, type Pt } from '../core'
-  import type { Sketch } from '../map'
+  import type { Sketch } from '../mapapi'
   import { addNewPoints, addReport, findPoint, nextId } from '../project.svelte'
   import type { Column } from '../table'
   import { coords, fa, fc, fl, isBlank, keepTrailing, moveRow, num, pointState, reportTable } from './util'

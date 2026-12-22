@@ -3,7 +3,7 @@
 import { crsLabel } from './crs'
 import { projectFile } from './files.svelte'
 import { overlayOn, serviceOf } from './layers.svelte'
-import type { MapHandle } from './map'
+import type { MapHandle } from './mapapi'
 import { project, ui } from './project.svelte'
 import { gml } from './gml.svelte'
 
