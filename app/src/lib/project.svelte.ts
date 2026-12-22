@@ -81,6 +81,9 @@ export type ActiveDoc =
   | { kind: 'eziudp' }
   | null
 
+/** `pan`: nic (tylko przesuwanie), `select`: zaznaczanie, `info`: zaznaczenie i atrybuty obiektu. */
+export type MapTool = 'pan' | 'select' | 'info'
+
 interface Ui {
   view: ViewMode
   sidebar: boolean
@@ -101,6 +104,8 @@ interface Ui {
   /** Karta panelu bocznego: historia obliczeń albo warstwy mapy. */
   side: 'history' | 'layers'
   addByClick: boolean
+  /** Co robi kliknięcie na mapie, gdy nie trwa rysowanie ani wskazywanie. */
+  mapTool: MapTool
   /** Karta dolnej tabeli: `points` albo identyfikator warstwy GML. */
   tableTab: string
   /** Rastry z plików na dysku (desktop), wczytywane przy starcie. */
@@ -298,6 +303,7 @@ const UI_DEFAULTS: Ui = {
   pointsVisible: true,
   side: 'history',
   addByClick: false,
+  mapTool: 'info',
   tableTab: 'points',
   rasters: [],
   dxfScale: 500,
@@ -330,6 +336,7 @@ if (!Array.isArray(ui.rasters)) ui.rasters = []
 // Ustawienia zapisane przez starszą wersję mogą wskazywać kartę albo widok, których już nie ma.
 if (!['project', 'calc', 'map', 'net'].includes(ui.ribbonTab)) ui.ribbonTab = UI_DEFAULTS.ribbonTab
 if (!['map', 'split', 'calc'].includes(ui.view)) ui.view = UI_DEFAULTS.view
+if (!['pan', 'select', 'info'].includes(ui.mapTool)) ui.mapTool = UI_DEFAULTS.mapTool
 if (ui.active?.kind === 'calc' && !project.calcs.some((s) => s.id === (ui.active as { id: string }).id)) {
   ui.active = null
 }

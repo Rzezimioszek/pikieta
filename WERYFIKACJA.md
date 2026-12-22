@@ -311,6 +311,20 @@ Sprawdzone tylko w emulacji telefonu w przeglądarce (375×812, 320×640, 740×3
 - [ ] **[P]** Komputer: wskazywanie punktu na mapie dla aktywnego pola obliczenia. Nie działało (kliknięcie mapy
   kasowało czekające pole), poprawione przy okazji; po poprawce sprawdzone tylko w układzie telefonu.
 
+## Narzędzia mapy: Przesuń, Zaznacz, Atrybuty
+
+Sprawdzone w emulacji telefonu sztucznymi zdarzeniami dotyku, nie palcem na prawdziwym ekranie.
+
+- [ ] **[P]** Ekran dotykowy: przeciągnięcie palcem zawsze przesuwa mapę, także pierwsze po dotknięciu przycisku
+  albo panelu, i nigdy nie otwiera informacji o obiekcie (GFI). Szybkie i powolne ruchy, szczypanie dwoma palcami.
+- [ ] **[P]** „Przesuń”: dotknięcie mapy nic nie robi.
+- [ ] **[P]** „Zaznacz”: punkt, obiekt GML, obiekt nakładki wektorowej (WFS, OGC API); palcem kolejne dotknięcia
+  dokładają i odejmują, panel się nie otwiera, czerwony przycisk z liczbą czyści całe zaznaczenie. Myszą klik
+  zastępuje zaznaczenie, Ctrl dokłada, klik w puste miejsce czyści.
+- [ ] **[P]** „Atrybuty” (domyślne): jak dotąd, dane obiektu GML albo nakładek. Wybór narzędzia jest pamiętany.
+- [ ] **[P]** Pomiar, rysowanie i wskazywanie punktu działają przy każdym narzędziu (przyciski wtedy znikają).
+- [ ] **[P]** Komputer: kółko myszy i przeciąganie działają bez wcześniejszego kliknięcia mapy.
+
 ## Znane braki
 
 - ULDK nie ma zapytania o jednostkę ewidencyjną: dla kodu `120907_4` zwraca całą gminę (`120907_3`), więc

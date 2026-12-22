@@ -414,6 +414,7 @@ body.printing .printhead small {
   color: #444;
   font-size: 8pt;
 }
+body.printing .maptools,
 body.printing .ol-zoom,
 body.printing .ol-rotate {
   display: none;

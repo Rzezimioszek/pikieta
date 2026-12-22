@@ -17,6 +17,7 @@
   import { drawn, editing, geometryChanged } from './lib/geomedit.svelte'
   import { printing, setPrintMap } from './lib/print.svelte'
   import { openViewLink, setViewTarget } from './lib/viewlink.svelte'
+  import MapTools from './lib/MapTools.svelte'
   import ModeBar from './lib/ModeBar.svelte'
   import PhoneShell from './lib/PhoneShell.svelte'
   import { stopModes } from './lib/modes.svelte'
@@ -166,11 +167,18 @@
     )
   }
 
-  function onMapClick(p: XY, pointId: string | null, additive: boolean, gmlKey: string | null) {
+  function onMapClick(p: XY, pointId: string | null, additive: boolean, gmlKey: string | null, touch: boolean) {
     if (pin.active || eziudp.picking || Date.now() - pinPickedAt < 800) return
+    tapped = null
+    if (picker.fill && pointId !== null) return picker.fill(pointId)
+    // Telefon, wskazywanie punktu: chybione dotknięcie niczego nie zaznacza ani nie otwiera.
+    if (picker.fill && phone.picking) return
+    if (!ui.addByClick) {
+      if (ui.mapTool === 'pan') return
+      if (ui.mapTool === 'select') return selectAt(p, pointId, additive, gmlKey, touch)
+    }
     tapped = phone.sheet ? null : p
     if (pointId !== null) {
-      if (picker.fill) return picker.fill(pointId)
       untilFrame('zaznaczenie punktu')
       if (!additive) selection.clear()
       if (!selection.delete(pointId) || !additive) selection.add(pointId)
@@ -198,6 +206,35 @@
     } else if (!additive) runIdentify(p)
   }
 
+  /**
+   * Narzędzie „Zaznacz”: punkt, obiekt GML albo nakładki, bez otwierania paneli. Palcem kolejne dotknięcia
+   * dokładają i odejmują obiekty (nie ma Ctrl), a dotknięcie pustego miejsca nic nie zmienia.
+   */
+  function selectAt(p: XY, pointId: string | null, additive: boolean, gmlKey: string | null, touch: boolean) {
+    const add = additive || touch
+    const over = pointId === null && !gmlKey ? handle?.pickOverlay(p, touch) : null
+    if (!add) clearSelection()
+    const toggle = (set: { has(k: string): boolean; add(k: string): unknown; delete(k: string): boolean }, k: string) => {
+      if (!set.delete(k)) set.add(k)
+      return set.has(k)
+    }
+    if (pointId !== null) {
+      ui.tableTab = 'points'
+      if (toggle(selection, pointId)) pointTable?.reveal(pointId)
+    } else if (gmlKey) {
+      if (toggle(gmlSelection, gmlKey)) revealGml(gmlKey)
+    } else if (over) {
+      if (tableOverlays.some((l) => l.id === over.layer)) ui.tableTab = `ov:${over.layer}`
+      toggle(overlaySelection(over.layer), over.id)
+    }
+  }
+
+  function clearSelection() {
+    selection.clear()
+    gmlSelection.clear()
+    for (const l of tableOverlays) overlaySelection(l.id).clear()
+  }
+
   /** Informacje o obiektach nakładek w klikniętym miejscu (GetFeatureInfo, WFS, OGC API). */
   function runIdentify(p: XY) {
     if (!handle) return
@@ -217,21 +254,28 @@
     handle?.clearIdentify()
   }
 
-  /** Pokazuje obiekt GML w tabeli (karta warstwy, właściwa klasa) i w panelu warstwy. */
-  function showGmlFeature(key: string, zoom: boolean) {
+  /** Obiekt GML w tabeli: karta warstwy, właściwa klasa i wiersz. */
+  function revealGml(key: string) {
     const [layerId, index] = key.split(':')
     const layer = findLayer(layerId)
     if (!layer?.index) return
     ui.tableTab = layer.id
     gmlTableClass[layer.id] = layer.classOf(Number(index))
+    // Tabela klasy wczytuje się asynchronicznie; przewijamy, gdy już jest.
+    setTimeout(() => gmlTable?.reveal(key), 300)
+  }
+
+  /** Pokazuje obiekt GML w tabeli i w panelu warstwy. */
+  function showGmlFeature(key: string, zoom: boolean) {
+    const layer = findLayer(key.split(':')[0])
+    if (!layer?.index) return
+    revealGml(key)
     // Telefon: obiekt otwiera widok warstwy z jego atrybutami, chyba że widać właśnie obliczenie.
     if (ui.active?.kind !== 'calc' || (env.phone && phone.sheet !== 'doc')) {
       ui.active = { kind: 'gml', id: layer.id }
       if (env.phone && phone.sheet !== 'table') openSheet('doc')
     }
     if (zoom) zoomToGml([key])
-    // Tabela klasy wczytuje się asynchronicznie; przewijamy, gdy już jest.
-    setTimeout(() => gmlTable?.reveal(key), 300)
   }
 
   function zoomToGml(target: string[] | { layer: string }) {
@@ -249,6 +293,8 @@
   const tableLayer = $derived(ui.tableTab === 'points' ? undefined : findLayer(ui.tableTab))
   /** Nakładki z tabelą atrybutów (karty `ov:<id>`). */
   const tableOverlays = $derived(ui.layers.filter((l) => hasTable(serviceOf(l.id))))
+  /** Liczba zaznaczonych: punkty, obiekty GML i nakładek. */
+  const selectedCount = $derived(selection.size + gmlSelection.size + tableOverlays.reduce((n, l) => n + overlaySelection(l.id).size, 0))
   const tableOverlay = $derived(ui.tableTab.startsWith('ov:') ? tableOverlays.find((l) => `ov:${l.id}` === ui.tableTab) : undefined)
   // Zaznaczenie obiektów nakładek wyróżnione na mapie.
   $effect(() => {
@@ -585,6 +631,7 @@
         <div class="mapcard surface">
           <div
             class="map"
+            class:pan={ui.mapTool === 'pan'}
             class:picking={picker.fill !== null || ui.addByClick || gugik.drawing || !!measure.kind}
             role="application"
             aria-label="Mapa. Strzałki przesuwają widok, plus i minus zmieniają skalę. Punkty są też w tabeli punktów."
@@ -624,6 +671,7 @@
             </div>
           </div>
 
+          <MapTools selected={selectedCount} onclear={clearSelection} />
           <ModeBar map={handle} />
 
           {#if cursor && !env.phone}
@@ -770,6 +818,16 @@
   .map {
     position: absolute;
     inset: 0;
+  }
+  /* Bez tego przeglądarka przejmuje gest palca: mapa staje, a przerwany gest wygląda jak kliknięcie. */
+  .map :global(.ol-viewport) {
+    touch-action: none;
+  }
+  .map.pan :global(.ol-viewport) {
+    cursor: grab;
+  }
+  .map.pan :global(.ol-viewport:active) {
+    cursor: grabbing;
   }
   .map.picking :global(.ol-viewport) {
     cursor: crosshair;
@@ -1097,9 +1155,13 @@
   .phone .map :global(.ol-attribution) {
     bottom: calc(8px + var(--cover-bottom));
   }
+  /* Komunikaty obok przycisków narzędzi mapy (MapTools), nie na nich. */
   .phone .toasts {
     top: calc(62px + env(safe-area-inset-top));
     bottom: auto;
+    left: calc(8px + env(safe-area-inset-left) + var(--cover-left, 0px));
+    width: min(520px, calc(100% - 92px - env(safe-area-inset-left) - env(safe-area-inset-right) - var(--cover-left, 0px)));
+    transform: none;
   }
   .sheetpad {
     display: grid;

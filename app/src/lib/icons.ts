@@ -5,6 +5,10 @@ const circle = (cx: number, cy: number, r: number) =>
 
 export const ICONS = {
   menu: 'M4 6h16M4 12h16M4 18h16',
+  /** Narzędzia mapy: przesuwanie, zaznaczanie, informacje. */
+  pan: 'M12 3v18M3 12h18M9.5 5.5 12 3l2.5 2.5M9.5 18.5 12 21l2.5-2.5M5.5 9.5 3 12l2.5 2.5M18.5 9.5 21 12l-2.5 2.5',
+  cursor: 'M6 3l13 8.5-6 1.2L16.5 19l-2.6 1.4-3.3-6.3L6 18z',
+  info: `${circle(12, 12, 9)}M12 11v6M12 7.5h.01`,
   mountain: 'M3 19 9 9l4 6 3-4 5 8z',
   undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
   redo: 'M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',

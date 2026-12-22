@@ -4,6 +4,7 @@ import Map from 'ol/Map'
 import { defaults as defaultControls, ScaleLine } from 'ol/control'
 import View from 'ol/View'
 import { boundingExtent, buffer } from 'ol/extent'
+import { defaults as defaultInteractions } from 'ol/interaction/defaults'
 import Draw, { createBox } from 'ol/interaction/Draw'
 import type Interaction from 'ol/interaction/Interaction'
 import Modify from 'ol/interaction/Modify'
@@ -150,6 +151,8 @@ export interface MapHandle {
   /** Wyróżnia zaznaczone obiekty nakładki (identyfikatory z `overlayRows`). */
   setOverlaySelection(id: string, ids: Iterable<string>): void
   zoomToOverlay(id: string, ids: string[]): void
+  /** Wierzchni obiekt widocznej nakładki wektorowej w tym miejscu (jak w `overlayRows`) albo `null`. */
+  pickOverlay(p: GeoPoint, touch: boolean): { layer: string; id: string } | null
   /** Obiekty nakładki (albo wszystkie wczytane, gdy `ids` jest `null`) do zapisu. */
   overlayExport(id: string, ids: string[] | null): OverlayExport
   /**
@@ -217,9 +220,9 @@ interface Callbacks {
   onPointer(p: GeoPoint | null): void
   /**
    * `pointId` to numer klikniętego punktu projektu, `gmlKey` klucz obiektu GML (gdy nie trafiono punktu);
-   * `additive` to kliknięcie z Ctrl lub Shift.
+   * `additive` to kliknięcie z Ctrl lub Shift, `touch` dotknięcie palcem.
    */
-  onClick(p: GeoPoint, pointId: string | null, additive: boolean, gmlKey: string | null): void
+  onClick(p: GeoPoint, pointId: string | null, additive: boolean, gmlKey: string | null, touch: boolean): void
   /** Stan wczytywania warstwy usługi (identyfikator usługi). */
   onLayerStatus(id: string, status: LayerStatus): void
 }
@@ -396,6 +399,11 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
 
   const map = new Map({
     target,
+    // Domyślnie OpenLayers przesuwa mapę z `tabindex` dopiero, gdy ma fokus, więc po dotknięciu
+    // czegokolwiek obok pierwsze przeciągnięcie (i kółko myszy) nic nie robiło.
+    interactions: defaultInteractions({ onFocusOnly: false }),
+    // Palec zawsze trochę drga: dopiero wyraźny ruch jest przesuwaniem, a nie dotknięciem.
+    moveTolerance: navigator.maxTouchPoints > 0 ? 5 : 1,
     layers: [sketchLayer, pointLayer, areaLayer, pinLayer, searchLayer],
     view: new View({
       projection: crs,
@@ -406,17 +414,22 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
   })
 
   map.on('pointermove', (e) => cb.onPointer(toGeo(e.coordinate)))
+  // Gest przerwany przez system (pointercancel) OpenLayers zgłasza jak kliknięcie; to nie jest wybór obiektu.
+  let cancelledAt = 0
+  target.addEventListener('pointercancel', () => (cancelledAt = Date.now()), true)
   map.on('singleclick', (e) => {
+    if (Date.now() - cancelledAt < 500) return
     // Rysowanie obszaru zaznaczenia: kliknięcia to wierzchołki, nie wybór obiektów.
     if (shapeTool || measureTool || editTools.length) return
+    const ev = e.originalEvent as PointerEvent
+    const touch = ev.pointerType === 'touch'
     const hit = map.forEachFeatureAtPixel(e.pixel, (f) => f.get('pid') as string | undefined, {
       layerFilter: (l) => l === pointLayer,
-      hitTolerance: 8,
+      hitTolerance: touch ? 14 : 8,
     })
-    const ev = e.originalEvent as MouseEvent
     const res = map.getView().getResolution()!
-    const gmlHit = hit ? null : gmlLayers.pick(e.coordinate, 5 * res, res)
-    cb.onClick(toGeo(e.coordinate), hit ?? null, ev.ctrlKey || ev.metaKey || ev.shiftKey, gmlHit ?? null)
+    const gmlHit = hit ? null : gmlLayers.pick(e.coordinate, (touch ? 10 : 5) * res, res)
+    cb.onClick(toGeo(e.coordinate), hit ?? null, ev.ctrlKey || ev.metaKey || ev.shiftKey, gmlHit ?? null, touch)
   })
   target.addEventListener('pointerleave', () => cb.onPointer(null))
   const gmlLayers = new GmlMapLayers(map)
@@ -942,6 +955,16 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
     setOverlaySelection(id, ids) {
       overlaySel.set(id, new Set(ids))
       redrawOverlaySel()
+    },
+    pickOverlay(p, touch) {
+      const pixel = map.getPixelFromCoordinate(toOl(p))
+      for (const spec of [...overlaySpecs].reverse()) {
+        const layer = overlays.get(spec.service.id)?.layer
+        if (!spec.visible || !layer?.get('vector')) continue
+        const [f] = map.getFeaturesAtPixel(pixel, { layerFilter: (l) => l === layer, hitTolerance: touch ? 10 : 5 })
+        if (f) return { layer: spec.service.id, id: getUid(f) }
+      }
+      return null
     },
     zoomToOverlay(id, ids) {
       const want = new Set(ids)
