@@ -2,7 +2,10 @@
   // Wyszukiwarka układów EPSG: nazwa, kod albo obszar.
   import { T } from './i18n'
   import { searchCrs, type CrsEntry } from './crs'
+  import Grid1965 from './Grid1965.svelte'
+  import { POLAND } from './poland'
   import Icon from './Icon.svelte'
+  import { is1965 } from './crs'
 
   interface Props {
     open: boolean
@@ -46,7 +49,7 @@
 <dialog bind:this={dialog} class="surface" aria-labelledby="crsp-title" onclose={() => open && onclose()}>
   <h2 id="crsp-title"><Icon name="globe" /> {T('Układ współrzędnych projektu')}</h2>
   <!-- svelte-ignore a11y_autofocus -->
-  <input autofocus placeholder={T('Nazwa, kod EPSG albo kraj, np. UTM 32, 27700, Czech')} aria-label={T('Szukaj układu')} bind:value={text} />
+  <input autofocus placeholder={T('Nazwa, kod EPSG albo kraj, np. 1965, UTM 32, 27700, Czech')} aria-label={T('Szukaj układu')} bind:value={text} />
   {#if error}
     <p class="error">{error}</p>
   {:else if !list}
@@ -65,6 +68,7 @@
       {/each}
     </ul>
   {/if}
+  {#if POLAND && list?.some((c) => is1965(c.code))}<Grid1965 />{/if}
   <div class="actions"><button onclick={onclose}>{T('Anuluj')}</button></div>
 </dialog>
 

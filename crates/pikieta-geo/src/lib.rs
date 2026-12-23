@@ -4,6 +4,8 @@
 //! Kolejność współrzędnych jest wszędzie taka sama: wschód (długość), północ (szerokość), bez względu na
 //! kolejność osi w definicji układu. Geodezyjne X (północ), Y (wschód) należą do interfejsu.
 
+pub mod pl1965;
+
 use geographiclib_rs::{Geodesic, InverseGeodesic, PolygonArea, Winding};
 use std::fmt;
 use terrio_crs as t;
@@ -153,9 +155,14 @@ pub struct CrsInfo {
 
 impl From<t::CrsEntry> for CrsInfo {
     fn from(e: t::CrsEntry) -> Self {
+        let zone = e.authority_code().starts_with("EPSG:").then_some(e.code);
+        let name = match zone.and_then(pl1965::zone_of) {
+            Some(z) => format!("1965 / {z} ({})", e.name),
+            None => e.name.clone(),
+        };
         CrsInfo {
             code: e.authority_code(),
-            name: e.name,
+            name,
             area: e.area_name.unwrap_or_default(),
             bounds: e.bounds,
         }
@@ -177,6 +184,14 @@ pub fn describe(code: u32) -> Option<CrsInfo> {
 
 /// Układy, w których można prowadzić projekt: płaskie, w metrach. Pasują wszystkie słowa.
 pub fn search_planar(text: &str, limit: usize) -> Vec<CrsInfo> {
+    // Baza zna układ 1965 tylko jako „Poland zone I–V”.
+    if text.split_whitespace().any(|w| w == "1965" || w == "65") {
+        return pl1965::CODES
+            .into_iter()
+            .filter_map(describe)
+            .take(limit)
+            .collect();
+    }
     let query = t::CrsQuery {
         authorities: vec!["EPSG".into()],
         kinds: vec![t::CrsKind::Projected],
@@ -220,35 +235,96 @@ pub struct Quality {
 pub struct Transform {
     inner: t::Transformer,
     heights: bool,
+    /// Układ 1965 z siatką GUGiK po jednej albo obu stronach; `inner` liczy wtedy resztę drogi od i do
+    /// współrzędnych geograficznych ETRS89.
+    from_1965: Option<pl1965::End>,
+    to_1965: Option<pl1965::End>,
 }
 
 impl Transform {
     pub fn new(from: &Crs, to: &Crs) -> Result<Self, Error> {
+        let heights = from.has_height() && to.has_height();
+        let (from_1965, to_1965) = (
+            pl1965::End::new(from.epsg_code()),
+            pl1965::End::new(to.epsg_code()),
+        );
+        let etrs = Crs::epsg(4258)?;
+        let a = if from_1965.is_some() { &etrs } else { from };
+        let b = if to_1965.is_some() { &etrs } else { to };
+        Ok(Transform {
+            heights,
+            from_1965,
+            to_1965,
+            ..Self::plain(a, b)?
+        })
+    }
+
+    /// Samo przeliczenie z bazy EPSG.
+    fn plain(from: &Crs, to: &Crs) -> Result<Self, Error> {
         Ok(Transform {
             inner: t::Transformer::new(&from.0, &to.0)
                 .map_err(|e| Error::Transform(e.to_string()))?,
             heights: from.has_height() && to.has_height(),
+            from_1965: None,
+            to_1965: None,
         })
+    }
+
+    /// Początek drogi: układ 1965 na współrzędne geograficzne, reszta bez zmian.
+    fn enter(&self, x: f64, y: f64) -> Option<(f64, f64)> {
+        match &self.from_1965 {
+            Some(e) => e.to_geographic(x, y),
+            None => Some((x, y)),
+        }
+    }
+
+    fn leave(&self, (x, y): (f64, f64)) -> Option<(f64, f64)> {
+        match &self.to_1965 {
+            Some(e) => e.project(x, y),
+            None => Some((x, y)),
+        }
     }
 
     /// Punkt (wschód, północ).
     pub fn point(&self, x: f64, y: f64) -> Result<(f64, f64), Error> {
+        let out = || Error::Transform("punkt poza zakresem układu".into());
+        let (x, y) = self.enter(x, y).ok_or_else(out)?;
         let p = self
             .inner
             .transform(x, y)
             .map_err(|e| Error::Transform(e.to_string()))?;
+        let p = self.leave(p).ok_or_else(out)?;
         if p.0.is_finite() && p.1.is_finite() {
             Ok(p)
         } else {
-            Err(Error::Transform("punkt poza zakresem układu".into()))
+            Err(out())
         }
     }
 
     /// Wiele punktów w miejscu. Punkty, których nie da się przeliczyć, dostają NaN; zwraca ich liczbę.
     pub fn points(&self, xy: &mut [(f64, f64)]) -> Result<usize, Error> {
-        self.inner
+        let nan = (f64::NAN, f64::NAN);
+        if self.from_1965.is_some() {
+            for p in xy.iter_mut() {
+                *p = self.enter(p.0, p.1).unwrap_or(nan);
+            }
+        }
+        let mut failed = self
+            .inner
             .transform_slice_or_nan(xy)
-            .map_err(|e| Error::Transform(e.to_string()))
+            .map_err(|e| Error::Transform(e.to_string()))?;
+        if self.to_1965.is_some() {
+            for p in xy.iter_mut() {
+                *p = self.leave(*p).unwrap_or(nan);
+            }
+        }
+        if self.from_1965.is_some() || self.to_1965.is_some() {
+            failed = xy
+                .iter()
+                .filter(|p| !p.0.is_finite() || !p.1.is_finite())
+                .count();
+        }
+        Ok(failed)
     }
 
     /// Punkt z wysokością. Brak siatki geoidy jest błędem: biblioteka zwróciłaby wtedy wysokość bez
@@ -271,10 +347,31 @@ impl Transform {
                 return Err(Error::HeightNotConverted);
             }
         }
+        if self.from_1965.is_some() || self.to_1965.is_some() {
+            // Układ 1965 nie ma wysokości, więc przechodzi bez zmian.
+            return self.point(x, y).map(|(x, y)| (x, y, h));
+        }
         self.inner.transform_3d(x, y, h).map_err(fail)
     }
 
     pub fn quality_at(&self, x: f64, y: f64, h: f64) -> Result<Quality, Error> {
+        if let Some(end) = self.from_1965.as_ref().or(self.to_1965.as_ref()) {
+            let out = || Error::Transform("punkt poza zakresem układu".into());
+            let g = self.enter(x, y).ok_or_else(out)?;
+            let g = match &self.from_1965 {
+                Some(_) => g,
+                None => self
+                    .inner
+                    .transform(g.0, g.1)
+                    .map_err(|e| Error::Transform(e.to_string()))?,
+            };
+            // Zgodność z katalogiem osnowy: do 2 cm (opis TRANSPOL 2.06, tab. 7.1).
+            return Ok(Quality {
+                accuracy: Some(if end.covers(g.0, g.1) { 0.02 } else { 1.0 }),
+                approximate: false,
+                operation: "PL-grid-001 (TRANSPOL 2.06)".into(),
+            });
+        }
         let op = self
             .inner
             .operation_at(x, y, h)
@@ -334,7 +431,8 @@ impl Reductions {
             .and_then(|w| Crs::parse(&w).ok())
             .ok_or_else(fail)?;
         Ok(Reductions {
-            to_geographic: Transform::new(crs, &base)?,
+            // Redukcje dotyczą elipsoidy układu, więc bez przejścia na inną.
+            to_geographic: Transform::plain(crs, &base)?,
             ellipsoid: Geodesic::new(a, if rf == 0.0 { 0.0 } else { 1.0 / rf }),
         })
     }

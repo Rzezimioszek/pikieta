@@ -69,10 +69,12 @@ interface Transport {
   call(ids: string[], op: string, args: object, many: boolean): Promise<unknown>
   tool(name: string, args: ToolCall, files: Uint8Array[], job?: Job): Promise<unknown>
   close(id: string): void
+  correct(blob: Blob | null, etrf89: boolean): Promise<unknown>
 }
 
 function workerTransport(): Transport {
   let worker: Worker | null = null
+  let grid: { blob: Blob; etrf89: boolean } | null = null
   let seq = 0
   const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>()
   const start = () => {
@@ -95,7 +97,11 @@ function workerTransport(): Transport {
     new Promise<unknown>((resolve, reject) => {
       const n = ++seq
       pending.set(n, { resolve, reject })
-      worker ??= start()
+      if (!worker) {
+        worker = start()
+        // Odpowiedź o tym numerze nikogo nie obchodzi: treść pliku sprawdził już moduł układów.
+        if (grid && op !== 'correct') worker.postMessage({ seq: -1, op: 'correct', args: [grid.blob, grid.etrf89] })
+      }
       worker.postMessage({ seq: n, op, args })
     })
   return {
@@ -103,6 +109,11 @@ function workerTransport(): Transport {
     call: (ids, op, args, many) => (many ? send('callMany', [ids, op, JSON.stringify(args)]) : send('call', [ids[0], op, JSON.stringify(args)])),
     tool: (name, args, files) => send('tool', [name, JSON.stringify(args), args.rasters.map((r) => r.id), files]),
     close: (id) => void send('close', [id]),
+    // Bez wątku nie ma czego poprawiać: siatkę dostanie przy starcie.
+    async correct(blob, etrf89) {
+      grid = blob && { blob, etrf89 }
+      if (worker) await send('correct', [blob, etrf89])
+    },
   }
 }
 
@@ -196,6 +207,7 @@ function tauriTransport(): Transport {
       if (f) void invoke('sparse_close', { key: f.key })
       files.delete(id)
     },
+    correct: async () => {},
   }
 }
 
@@ -239,4 +251,6 @@ export const grids = {
     return { ...head, notes: head.notes.map(coreText), bytes }
   },
   close: (id: string) => transport.close(id),
+  /** Siatka korekt układu 1965; na komputerze ustawia ją już silnik warstw w tym samym procesie. */
+  correct: (blob: Blob | null, etrf89: boolean) => transport.correct(blob, etrf89),
 }

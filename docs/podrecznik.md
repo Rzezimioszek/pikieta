@@ -23,6 +23,13 @@ Dane zostają na urządzeniu. Do sieci trafiają tylko zapytania do włączonych
 
 W całym programie **X to północ, Y to wschód**, kąty są w gradach, a długości w metrach.
 
+### Układ 1965
+
+W wyszukiwarce układów wpisz `1965`. Bez dodatkowych danych przeliczenie ma dokładność ok. 1 m. Żeby uzyskać ok. 2 cm, pobierz
+program TRANSPOL 2.06 ze [strony GUGiK](https://www.gov.pl/web/gugik/modele-danych), rozpakuj go i w tym samym oknie wskaż plik
+`PL_grid_001.bin` z katalogu `PROGRAMY`. Plik zostaje na Twoim komputerze. Regulamin TRANSPOL-u dopuszcza użytek niekomercyjny.
+Wyniki są w PL-ETRF2000; dla starych opracowań w PL-ETRF89 zmień układ odniesienia w tym oknie.
+
 ## Warstwy
 
 **Projekt → Wczytaj warstwę** otwiera GML (EGiB, GESUT, BDOT500), GeoPackage, Shapefile, GeoJSON, DXF, KML, GPX, FlatGeobuf, GeoParquet, MapInfo i CSV z WKT, także w archiwum ZIP. Shapefile w przeglądarce wybierz razem z plikami `.dbf` i `.prj`.
@@ -72,6 +79,8 @@ pikieta narzedzie bufor --warstwa gaz.gpkg --odleglosc 50 --polacz --wynik stref
 ```
 
 `pikieta mcp` to serwer MCP: te same obliczenia i analizy dla Claude Code i innych agentów. Konfiguracja jest w [README](../README.md).
+
+Przeliczenie układu 1965 z siatką: `PIKIETA_TRANSPOL=/ścieżka/PL_grid_001.bin pikieta transformuj 2172 2178 X Y`.
 
 ## Gdy coś nie działa
 

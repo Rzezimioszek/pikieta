@@ -13,7 +13,7 @@ use terrio::RasterDataset;
 
 use crate::paint::{ramp, CLASS_COLORS};
 use crate::raster::fits;
-use crate::{epsg_of, err, overlap, rebox, srs, Tile};
+use crate::{epsg_of, err, exact, overlap, rebox, srs, Tile};
 
 /// Najwięcej punktów próbki do podglądu.
 #[cfg(target_family = "wasm")]
@@ -386,7 +386,7 @@ impl Cloud {
         let list: Vec<usize> = list.into_iter().filter(|&i| keep(i)).collect();
         let mut xy: Vec<(f64, f64)> = list.iter().map(|&i| (points.x[i], points.y[i])).collect();
         if !to.same_as(&self.crs) && !self.crs.is_unknown() {
-            terrio::crs::Transformer::new(&self.crs, &to)
+            terrio::crs::Transformer::new(&exact(&self.crs), &exact(&to))
                 .and_then(|t| t.transform_slice(&mut xy))
                 .map_err(err)?;
         }

@@ -45,6 +45,16 @@ pub(crate) fn srs(epsg: u32) -> Result<SpatialRef, String> {
     SpatialRef::from_epsg(epsg).map_err(err)
 }
 
+/// Układ do przeliczania: strefa układu 1965 z wczytaną siatką korekt GUGiK zamiast parametrów z bazy.
+pub(crate) fn exact(s: &SpatialRef) -> SpatialRef {
+    match s.authority() {
+        Some(("EPSG", code)) => pikieta_geo::pl1965::definition(code)
+            .and_then(|d| SpatialRef::parse_literal(&d).ok())
+            .unwrap_or_else(|| s.clone()),
+        _ => s.clone(),
+    }
+}
+
 /// Kod EPSG układu, także zapisanego definicją bez kodu (np. PRJ albo klucze użytkownika w GeoTIFF).
 pub(crate) fn epsg_of(s: &SpatialRef) -> Option<u32> {
     if let Some(("EPSG", code)) = s.authority() {
@@ -59,7 +69,7 @@ pub(crate) fn rebox(b: [f64; 4], from: &SpatialRef, to: &SpatialRef) -> Option<[
     if from.same_as(to) || from.is_unknown() || to.is_unknown() {
         return Some(b);
     }
-    let t = terrio::crs::Transformer::new(from, to).ok()?;
+    let t = terrio::crs::Transformer::new(&exact(from), &exact(to)).ok()?;
     let mut out = [
         f64::INFINITY,
         f64::INFINITY,

@@ -7,6 +7,13 @@ use wasm_bindgen::prelude::*;
 
 use crate::{Engine, Job, Reply};
 
+/// Siatka korekt układu 1965 dla tego modułu; bez bajtów wyłącza ją.
+#[cfg(any(feature = "tables", feature = "rasters"))]
+#[wasm_bindgen]
+pub fn set_correction(bytes: Option<Vec<u8>>, etrf89: bool) -> Result<(), JsError> {
+    crate::set_correction(bytes.as_deref(), etrf89).map_err(|e| JsError::new(&e))
+}
+
 #[wasm_bindgen]
 #[derive(Default)]
 pub struct LayerEngine(Engine);

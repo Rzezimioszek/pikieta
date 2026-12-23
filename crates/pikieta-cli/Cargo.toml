@@ -16,4 +16,6 @@ pikieta-crs.workspace = true
 pikieta-io.workspace = true
 pikieta-engine = { workspace = true, features = ["gpkg", "rasters"] }
 pikieta-tools.workspace = true
+pikieta-data.workspace = true
+pikieta-geo.workspace = true
 serde_json = { version = "1", features = ["preserve_order"] }

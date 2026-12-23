@@ -55,6 +55,7 @@ pub fn run() {
             engine::grid_open,
             engine::grid_call,
             engine::engine_tool,
+            engine::correction_set,
             engine::gdal_info,
             engine::gdal_convert,
             engine::grid_close,

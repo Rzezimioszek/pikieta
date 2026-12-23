@@ -1,6 +1,7 @@
 import { mount } from 'svelte'
 import App from './App.svelte'
 import { T } from './lib/i18n'
+import { restoreCorrection } from './lib/correction.svelte'
 import { ensureCrs } from './lib/crs'
 import { project } from './lib/project.svelte'
 
@@ -8,6 +9,7 @@ import { project } from './lib/project.svelte'
 // Projekt w układzie spoza polskich: mapa potrzebuje jego przeliczeń od pierwszego rysowania.
 async function start() {
   const wanted = project.crs
+  await restoreCorrection()
   try {
     await ensureCrs(wanted)
   } catch (e) {

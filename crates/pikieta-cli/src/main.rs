@@ -24,6 +24,10 @@ Użycie:
   pikieta mcp                                      serwer MCP dla agentów AI (stdin/stdout)
 
 X to północ, Y to wschód. Układy: 2176-2179 (PL-2000), 2180 (PL-1992), 25833-25835 (UTM).
+„transformuj” i narzędzia analizy znają też resztę bazy EPSG, w tym układ 1965: 3120 (strefa 1), 2172-2175
+(strefy 2-5). Przeliczenie układu 1965 ma dokładność ok. 1 m, a z siatką korekt GUGiK ok. 2 cm: w zmiennej
+PIKIETA_TRANSPOL podaj ścieżkę do pliku PL_grid_001.bin z programu TRANSPOL 2.06. Wynik jest w PL-ETRF2000,
+a z PIKIETA_ETRF89=1 w dawnym PL-ETRF89.
 Liczby można pisać z kropką albo przecinkiem.";
 
 fn number(s: &str) -> Result<f64, String> {
@@ -45,6 +49,45 @@ fn crs(s: &str) -> Result<Crs, String> {
         .ok_or_else(|| format!("nieobsługiwany układ „{s}”"))
 }
 
+/// Kod EPSG dowolnego układu z bazy, nie tylko polskiego.
+fn code(s: &str) -> Result<u32, String> {
+    s.trim_start_matches("EPSG:")
+        .trim_start_matches("epsg:")
+        .parse()
+        .map_err(|_| format!("nieobsługiwany układ „{s}”"))
+}
+
+/// Przeliczenie między układami z bazy EPSG; dla układu 1965 z siatką korekt, gdy jest podana.
+pub(crate) fn reproject(p: Point2, from: u32, to: u32) -> Result<Point2, String> {
+    if let (Some(a), Some(b)) = (Crs::from_epsg(from), Crs::from_epsg(to)) {
+        return Ok(transform(p, a, b));
+    }
+    if from == to {
+        return Ok(p);
+    }
+    pikieta_data::connect_crs();
+    let f = pikieta_crs::between(from, to)
+        .ok_or_else(|| format!("nieobsługiwane przeliczenie z EPSG:{from} do EPSG:{to}"))?;
+    let [x, y] = f([p.x, p.y]);
+    if x.is_finite() && y.is_finite() {
+        Ok(Point2::new(x, y))
+    } else {
+        Err("punkt poza zakresem układu".into())
+    }
+}
+
+/// Siatka korekt układu 1965 z pliku wskazanego zmienną `PIKIETA_TRANSPOL`.
+fn correction() -> Result<(), String> {
+    let Some(path) = std::env::var_os("PIKIETA_TRANSPOL").filter(|p| !p.is_empty()) else {
+        return Ok(());
+    };
+    let bytes = std::fs::read(&path)
+        .map_err(|e| format!("PIKIETA_TRANSPOL: nie można odczytać pliku: {e}"))?;
+    let etrf89 = std::env::var("PIKIETA_ETRF89").is_ok_and(|v| v == "1");
+    pikieta_engine::set_correction(Some(&bytes), etrf89)
+        .map_err(|e| format!("PIKIETA_TRANSPOL: {e}"))
+}
+
 fn numbers(args: &[String]) -> Result<Vec<f64>, String> {
     args.iter().map(|a| number(a)).collect()
 }
@@ -56,7 +99,7 @@ fn run(args: &[String]) -> Result<String, String> {
         ("narzedzia", [name]) => tools::help(name),
         ("narzedzie", [name, args @ ..]) => tools::run(name, args),
         ("transformuj", [from, to, x, y]) => {
-            let p = transform(Point2::new(number(x)?, number(y)?), crs(from)?, crs(to)?);
+            let p = reproject(Point2::new(number(x)?, number(y)?), code(from)?, code(to)?)?;
             Ok(format!("{:.4} {:.4}", p.x, p.y))
         }
         ("xy", [epsg, lat, lon]) => {
@@ -118,6 +161,10 @@ fn main() -> ExitCode {
         println!("{USAGE}");
         return ExitCode::SUCCESS;
     }
+    if let Err(e) = correction() {
+        eprintln!("Błąd: {e}");
+        return ExitCode::FAILURE;
+    }
     if args[0] == "mcp" {
         return match mcp::serve() {
             Ok(()) => ExitCode::SUCCESS,
@@ -154,6 +201,14 @@ mod tests {
     }
 
     #[test]
+    fn other_systems() {
+        // GDAL 3.12: PL-1992 → układ 1965 strefa 1 (parametry EPSG, bez siatki).
+        let r = call("transformuj 2180 3120 500000 500000").unwrap();
+        assert_eq!(r, "5662722.3235 4495222.6037");
+        assert!(call("transformuj 2180 999999 1 1").is_err());
+    }
+
+    #[test]
     fn commands() {
         assert_eq!(
             call("transformuj 2178 EPSG:2180 5788456.48654 7500833.51239").unwrap(),
@@ -187,7 +242,7 @@ mod tests {
 
     #[test]
     fn errors() {
-        assert!(call("transformuj 4326 2180 1 2").is_err());
+        assert!(call("transformuj 999999 2180 1 2").is_err());
         assert!(call("azymut 1 1 1 1").is_err());
         assert!(call("azymut 1 1 x 1").is_err());
         assert!(call("pole 0 0 1 1").is_err());

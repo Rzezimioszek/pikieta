@@ -11,13 +11,13 @@ use pikieta_calc::{
     traverse, TransformKind, Traverse, TraverseKind,
 };
 use pikieta_core::{grad_to_rad, rad_to_grad, Point2};
-use pikieta_crs::{transform, Crs, Geodetic};
+use pikieta_crs::{Crs, Geodetic};
 use serde_json::{json, Value};
 
 const PROTOCOL: &str = "2025-06-18";
 
-fn crs(v: &Value) -> Result<Crs, String> {
-    let code = match v {
+fn code(v: &Value) -> u32 {
+    match v {
         Value::Number(n) => n.as_u64().unwrap_or(0) as u32,
         Value::String(s) => s
             .trim_start_matches("EPSG:")
@@ -25,8 +25,18 @@ fn crs(v: &Value) -> Result<Crs, String> {
             .parse()
             .unwrap_or(0),
         _ => 0,
-    };
-    Crs::from_epsg(code).ok_or_else(|| format!("nieobsługiwany układ {v}; dostępne: 2176–2179 (PL-2000), 2180 (PL-1992), 25833–25835 (UTM)"))
+    }
+}
+
+/// Kod dowolnego układu z bazy EPSG.
+fn epsg(v: &Value) -> Result<u32, String> {
+    Some(code(v))
+        .filter(|c| *c > 0)
+        .ok_or_else(|| format!("nieobsługiwany układ {v}"))
+}
+
+fn crs(v: &Value) -> Result<Crs, String> {
+    Crs::from_epsg(code(v)).ok_or_else(|| format!("nieobsługiwany układ {v}; dostępne: 2176–2179 (PL-2000), 2180 (PL-1992), 25833–25835 (UTM)"))
 }
 
 fn num(v: &Value, key: &str) -> Result<f64, String> {
@@ -86,11 +96,12 @@ fn tools() -> Value {
 fn calculations() -> Value {
     let point = json!({ "type": "object", "properties": { "id": { "type": "string" }, "x": { "type": "number", "description": "X (północ) [m]" }, "y": { "type": "number", "description": "Y (wschód) [m]" } }, "required": ["x", "y"] });
     let epsg = json!({ "type": "integer", "description": "EPSG: 2176–2179 PL-2000 strefy 5–8, 2180 PL-1992, 25833–25835 UTM" });
+    let any = json!({ "type": "integer", "description": "EPSG: 2176–2179 PL-2000 strefy 5–8, 2180 PL-1992, 3120 układ 1965 strefa 1, 2172–2175 układ 1965 strefy 2–5, inne z bazy EPSG" });
     json!([
         {
             "name": "przelicz_uklad",
-            "description": "Przelicza punkty między polskimi układami płaskimi (PL-2000 strefy 5–8, PL-1992, UTM) przez współrzędne geodezyjne na GRS80. X północ, Y wschód.",
-            "inputSchema": { "type": "object", "properties": { "z_epsg": epsg, "do_epsg": epsg, "punkty": { "type": "array", "items": point } }, "required": ["z_epsg", "do_epsg", "punkty"] }
+            "description": "Przelicza punkty między układami: polskimi (PL-2000 strefy 5–8, PL-1992, UTM), układem 1965 (EPSG 3120, 2172–2175 dla stref 1–5) i innymi z bazy EPSG. X północ, Y wschód.",
+            "inputSchema": { "type": "object", "properties": { "z_epsg": any, "do_epsg": any, "punkty": { "type": "array", "items": point } }, "required": ["z_epsg", "do_epsg", "punkty"] }
         },
         {
             "name": "na_geodezyjne",
@@ -163,15 +174,20 @@ fn calculations() -> Value {
 fn call(name: &str, a: &Value) -> Result<Value, String> {
     match name {
         "przelicz_uklad" => {
-            let (from, to) = (crs(&a["z_epsg"])?, crs(&a["do_epsg"])?);
+            let (from, to) = (epsg(&a["z_epsg"])?, epsg(&a["do_epsg"])?);
             let out: Vec<Value> = points(a, "punkty")?
                 .into_iter()
                 .map(|(id, p)| {
-                    let q = transform(p, from, to);
-                    json!({ "id": id, "x": r4(q.x), "y": r4(q.y) })
+                    let q = crate::reproject(p, from, to).map_err(|e| format!("{id}: {e}"))?;
+                    Ok(json!({ "id": id, "x": r4(q.x), "y": r4(q.y) }))
                 })
-                .collect();
-            Ok(json!({ "uklad": to.epsg(), "punkty": out }))
+                .collect::<Result<_, String>>()?;
+            let mut result = json!({ "uklad": to, "punkty": out });
+            let of_1965 = |c| pikieta_geo::pl1965::zone_of(c).is_some();
+            if (of_1965(from) || of_1965(to)) && !pikieta_geo::pl1965::loaded() {
+                result["uwaga"] = json!("Przeliczenie układu 1965 bez siatki korekt GUGiK: dokładność ok. 1 m. Siatkę podaje zmienna PIKIETA_TRANSPOL.");
+            }
+            Ok(result)
         }
         "na_geodezyjne" => {
             let c = crs(&a["epsg"])?;
@@ -477,7 +493,7 @@ mod tests {
     fn errors_are_tool_results() {
         let r = tool(
             "przelicz_uklad",
-            json!({ "z_epsg": 4326, "do_epsg": 2180, "punkty": [] }),
+            json!({ "z_epsg": "abc", "do_epsg": 2180, "punkty": [] }),
         );
         assert_eq!(r["isError"], true);
         assert!(r["content"][0]["text"]

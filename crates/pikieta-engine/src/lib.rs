@@ -446,6 +446,19 @@ impl Default for Engine {
     }
 }
 
+/// Siatka korekt układu 1965 (`PL_grid_001.bin` z programu TRANSPOL) dla całego procesu; `None` ją wyłącza.
+/// `etrf89`: współrzędne PL-2000 i PL-1992 są w dawnym układzie odniesienia PL-ETRF89.
+#[cfg(any(feature = "tables", feature = "rasters"))]
+pub fn set_correction(bytes: Option<&[u8]>, etrf89: bool) -> Result<(), String> {
+    use pikieta_geo::pl1965::{set_grid, Frame};
+    let frame = if etrf89 {
+        Frame::Etrf89
+    } else {
+        Frame::Etrf2000
+    };
+    set_grid(bytes.map(|b| (b, frame)), cfg!(feature = "rasters"))
+}
+
 impl Engine {
     fn insert(&self, doc: Document) -> Result<String, String> {
         let id = format!("d{}", self.next.fetch_add(1, Ordering::Relaxed));

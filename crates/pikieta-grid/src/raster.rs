@@ -9,7 +9,7 @@ use terrio::sparse::SparseFile;
 use terrio::{LazyRaster, RasterDataset, ResampledReadOptions, Window, WindowOptions};
 
 use crate::paint::{paint, Mode, Paint, Pixels};
-use crate::{epsg_of, err, overlap, rebox, srs, Tile};
+use crate::{epsg_of, err, exact, overlap, rebox, srs, Tile};
 
 /// Najwięcej komórek czytanych naraz do pamięci.
 #[cfg(target_family = "wasm")]
@@ -251,8 +251,8 @@ impl Raster {
             .map(|b| self.nodata(b))
             .collect();
         let o = WarpOptions {
-            src_srs: Some(self.crs.clone()),
-            dst_srs: Some(to),
+            src_srs: Some(exact(&self.crs)),
+            dst_srs: Some(exact(&to)),
             extent: Some((b[0], b[1], b[2], b[3])),
             size: Some((t.width + 2, t.height + 2)),
             resampling,
@@ -330,7 +330,7 @@ impl Raster {
         let from = srs(epsg)?;
         let same = from.same_as(&self.crs) || self.crs.is_unknown();
         let t = (!same)
-            .then(|| terrio::crs::Transformer::new(&from, &self.crs))
+            .then(|| terrio::crs::Transformer::new(&exact(&from), &exact(&self.crs)))
             .transpose()
             .map_err(err)?;
         let inv =

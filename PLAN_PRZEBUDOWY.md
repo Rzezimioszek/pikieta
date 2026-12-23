@@ -183,7 +183,7 @@ Do mapy idą bufory binarne w układzie projektu, tak jak dziś dla GML. Do tabe
 - W kodzie zawsze kolejność wschód–północ. Kolejność X (północ), Y (wschód) dopiero w interfejsie, zależnie od układu.
 - Wysokości z siatkami PL-geoid. Pochodzą z GUGiK, licencja CC BY 4.0, razem ok. 2,4 MB: dołączone do programu z podaniem źródła.
 - Brak siatki albo dokładność gorsza niż oczekiwana to **widoczny błąd**, nie ostrzeżenie w dzienniku.
-- Układ 1965: przeliczenie z parametrów EPSG ma dokładność rzędu metra. Do pracy geodezyjnej potrzebne są wzory GUGiK, osobne zadanie.
+- Układ 1965: przeliczenie z parametrów EPSG ma dokładność rzędu metra. Dokładne (ok. 2 cm) działa po wskazaniu siatki z TRANSPOL-u, zob. etap 7.
 
 ### 5.5. Mapa
 
@@ -533,7 +533,7 @@ z uwagą w wyniku. Na komputerze dane nie opuszczają silnika; w przeglądarce p
 - Przerwać można obliczenia w wersji na komputer, i to między obiektami; pojedyncza operacja biblioteki liczy się do końca.
 - Historia jest na urządzeniu, a nie w pliku projektu.
 
-### Etap 7 (zrobiony 23.12.2026, bez układu 1965)
+### Etap 7 (zrobiony 23.12.2026)
 
 | Zadanie | Stan |
 |---|---|
@@ -543,10 +543,15 @@ z uwagą w wyniku. Na komputerze dane nie opuszczają silnika; w przeglądarce p
 | Raport i wykaz punktów | elementy arkusza; długie przechodzą na następne strony |
 | Wzory | mapa z legendą, sama mapa, wykaz, raport; polskie: do celów projektowych, ewidencyjna, karta działki, szkic tyczenia |
 | Zestawy danych dla jednostki | cztery zestawy usług po kodzie TERYT, ze strefą PL-2000 w pustym projekcie |
-| Wzory GUGiK dla układu 1965 | **do zrobienia**: potrzebna siatka korekt z programu TRANSPOL 2.06 |
+| Układ 1965 | wzory z G-1.10 i siatka PL-grid-001 w `pikieta-geo` (`pl1965.rs`); zgodność z TRANSPOL 2.06 do 1 mm na 8 punktach kontrolnych, rastry do 2 cm. Siatkę wskazuje użytkownik |
 
 Podgląd i PDF powstają z tego samego SVG w milimetrach. Mapę na arkusz rysuje druga, niewidoczna mapa z tymi samymi warstwami,
 w skali i rozdzielczości wydruku. Dużą warstwę silnik wycina osobno dla każdego arkusza.
+
+**Dlaczego siatki 1965 nie ma w programie:** regulamin TRANSPOL-u 2.06 pozwala na użytek niekomercyjny i zakazuje rozpowszechniania
+programu w całości i we fragmentach, a siatka jest tylko w nim (modele GUGiK na licencji CC BY 4.0 jej nie obejmują). Użytkownik
+wskazuje więc `PL_grid_001.bin` ze swojego egzemplarza, a w repozytorium i testach jest siatka sztuczna. Dołączenie prawdziwej
+wymaga zgody GUGiK. Bez siatki zostaje przeliczenie EPSG, a program mówi o jego dokładności.
 
 **Ograniczenia:** mapa nie obraca się na arkuszu; legenda usług to sama nazwa; bok obrazu mapy ma najwyżej 8192 piksele, więc na
 arkuszu A0 rozdzielczość spada do ok. 175 dpi. W przeglądarce usługi bez zgody na odczyt (CORS) nie trafią na wydruk, o czym

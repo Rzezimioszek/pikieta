@@ -459,6 +459,19 @@ Sprawdzone w emulacji telefonu sztucznymi zdarzeniami dotyku, nie palcem na praw
 - [ ] **[P]** Pomiar, rysowanie i wskazywanie punktu działają przy każdym narzędziu (przyciski wtedy znikają).
 - [x] **(automat)** **[P]** Komputer: kółko myszy i przeciąganie działają bez wcześniejszego kliknięcia mapy.
 
+## Układ 1965 (siatka TRANSPOL)
+
+Automat sprawdza zgodność z ośmioma punktami z TRANSPOL-u (strefa 2, do 1 mm), ale tylko lokalnie, bo siatki nie wolno trzymać
+w repozytorium. Strefy 1, 3, 4 i 5 mają te same wzory co PROJ (do 3 mm), a z siatką nie było ich z czym porównać.
+
+- [ ] **[P]** Karta Mapa → Układ współrzędnych → „Inny układ…” → wpisz `1965`. Wskaż `PL_grid_001.bin` z katalogu `PROGRAMY`
+  rozpakowanego TRANSPOL-u. Ma się pojawić „Włączona… ok. 2 cm”, także po ponownym uruchomieniu programu.
+- [ ] **[D]** To samo w wersji na komputer (siatka trafia do silnika natywnego).
+- [ ] **[P]** Kilka punktów osnowy w Twojej strefie: współrzędne 1965 z katalogu przeliczone na PL-2000 i porównane z TRANSPOL-em.
+- [ ] **[P]** Warstwa i skan mapy w układzie 1965 na tle ortofotomapy, z siatką i bez niej (przesunięcie do ok. 1 m).
+- [ ] Jeśli Pikieta ma służyć do pracy zarobkowej: regulamin TRANSPOL-u dopuszcza tylko użytek niekomercyjny, więc trzeba zapytać
+  GUGiK o zgodę (przy okazji o dołączenie siatki do programu).
+
 ## Błędy znalezione przez testy
 
 - 23.12.2026: cieniowanie rzeźby było oświetlone z południowego zachodu zamiast z północnego. Naprawione.

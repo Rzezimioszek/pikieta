@@ -13,7 +13,7 @@ use terrio::{RasterDataset, RasterWriteOptions, WindowOptions};
 
 use crate::cloud::{Cloud, ToGrid};
 use crate::raster::{fits, Raster};
-use crate::{err, srs};
+use crate::{err, exact, srs};
 
 /// Wynik operacji: rozszerzenie pliku i treść (pusta, gdy zapisano pod ścieżką).
 #[derive(Debug, PartialEq)]
@@ -84,8 +84,8 @@ fn warp(r: &mut Raster, a: &Value, out: Option<&str>) -> Result<Made, String> {
     let epsg = a["epsg"].as_u64().ok_or("Podaj układ wyniku.")? as u32;
     let cell = a["cell"].as_f64().filter(|c| *c > 0.0);
     let o = WarpOptions {
-        src_srs: Some(r.crs.clone()),
-        dst_srs: Some(srs(epsg)?),
+        src_srs: Some(exact(&r.crs)),
+        dst_srs: Some(exact(&srs(epsg)?)),
         resolution: cell.map(|c| (c, c)),
         resampling: resampling(&a["resampling"]),
         ..Default::default()
@@ -94,8 +94,8 @@ fn warp(r: &mut Raster, a: &Value, out: Option<&str>) -> Result<Made, String> {
         r.src.width(),
         r.src.height(),
         r.src.geo_transform(),
-        &r.crs,
-        &srs(epsg)?,
+        &exact(&r.crs),
+        &exact(&srs(epsg)?),
     )
     .map_err(err)?;
     let k = cell.map_or(1.0, |c| gt[1] / c);
@@ -104,7 +104,10 @@ fn warp(r: &mut Raster, a: &Value, out: Option<&str>) -> Result<Made, String> {
         (h as f64 * k) as usize,
         r.src.band_count(),
     )?;
-    finish(&warp_lazy(&mut r.src, &o).map_err(err)?, out)
+    let mut ds = warp_lazy(&mut r.src, &o).map_err(err)?;
+    // W pliku ma być kod układu, a nie definicja z siatką, której poza Pikietą nikt nie ma.
+    ds.raster.crs = srs(epsg)?.to_crs_info();
+    finish(&ds, out)
 }
 
 /// Wycina prostokąt `bbox` albo wielobok `polygon` (układ `epsg`). Komórki zostają na swoim miejscu
@@ -161,8 +164,8 @@ fn clip(r: &mut Raster, a: &Value, out: Option<&str>) -> Result<Made, String> {
         let declared = r.src.nodata().is_some();
         let real = matches!(r.src.data_type(), DataType::F32 | DataType::F64);
         let o = WarpOptions {
-            src_srs: Some(r.crs.clone()),
-            dst_srs: Some(r.crs.clone()),
+            src_srs: Some(exact(&r.crs)),
+            dst_srs: Some(exact(&r.crs)),
             extent: Some((x0, y0, x1, y1)),
             size: Some((win.width, win.height)),
             resampling: Resampling::Nearest,
@@ -174,11 +177,13 @@ fn clip(r: &mut Raster, a: &Value, out: Option<&str>) -> Result<Made, String> {
             },
             cutline: Some(Cutline {
                 polygons: p,
-                srs: Some(from),
+                srs: Some(exact(&from)),
             }),
             ..Default::default()
         };
-        warp_lazy(&mut r.src, &o).map_err(err)?
+        let mut ds = warp_lazy(&mut r.src, &o).map_err(err)?;
+        ds.raster.crs = r.crs.to_crs_info();
+        ds
     } else {
         let mut ds = r
             .src

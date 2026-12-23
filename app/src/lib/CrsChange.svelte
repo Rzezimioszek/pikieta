@@ -4,7 +4,9 @@
   // zostawia liczby, a punkty „przeskakują” (to naprawia punkty wczytane w złym układzie).
   import { LOCALE, T } from './i18n'
   import { toGeodetic } from './core'
-  import { crsLabel as label, epsgOf, geoNow, isPolish } from './crs'
+  import { crsLabel as label, epsgOf, geoNow, is1965, isPolish } from './crs'
+  import { correction } from './correction.svelte'
+  import Grid1965 from './Grid1965.svelte'
   import { inPoland } from './importCheck'
   import { project } from './project.svelte'
 
@@ -38,13 +40,17 @@
   /** Zalecenie: bez przeliczania tylko wtedy, gdy punkty dziś leżą poza Polską, a po zmianie oznaczenia w Polsce. */
   const relabelLikely = $derived(!!fit && fit.now < fit.n / 2 && fit.relabel > fit.n / 2)
   const n = $derived(project.points.length)
+  const of1965 = $derived(is1965(target) || is1965(project.crs))
   /** Dokładność przeliczenia według bazy EPSG w miejscu pierwszego punktu. */
   const quality = $derived.by(() => {
     const p = project.points[0]
     if (!target || fit || !p) return ''
+    void correction.loaded
+    void correction.etrf89
     try {
       const q = JSON.parse(geoNow()!.crs_quality(epsgOf(project.crs), epsgOf(target), p.y, p.x)) as { accuracy: number | null; approximate: boolean }
       if (q.approximate) return T('Baza EPSG nie zna przeliczenia między układami odniesienia tych układów. Przyjęto, że się pokrywają: błąd może sięgać metrów.')
+      if (q.accuracy && q.accuracy < 0.1) return ''
       if (q.accuracy) return T('Dokładność przeliczenia według bazy EPSG: ok. {0} m.', q.accuracy.toLocaleString(LOCALE))
       return ''
     } catch {
@@ -75,6 +81,8 @@
     {:else if fit && fit.now === fit.n}
       <p class="ok">{T('Punkty leżą w Polsce w obecnym układzie, więc zwykle trzeba je przeliczyć.')}</p>
     {/if}
+
+    {#if of1965}<Grid1965 />{/if}
 
     <div class="choices">
       <button class:primary={!relabelLikely} onclick={() => onchoose(true)}>

@@ -316,6 +316,25 @@ pub fn sparse_close(key: String, state: State<'_, Layers>) {
     state.engine.sparse_close(&key);
 }
 
+/// Siatka korekt układu 1965 z pliku użytkownika (bajty `PL_grid_001.bin`); puste żądanie ją wyłącza.
+/// Nagłówek `etrf89` równy `1`: PL-2000 i PL-1992 w dawnym układzie odniesienia.
+#[tauri::command]
+pub async fn correction_set(request: tauri::ipc::Request<'_>) -> Result<(), String> {
+    let tauri::ipc::InvokeBody::Raw(body) = request.body() else {
+        return Err("Błędne żądanie siatki korekt.".into());
+    };
+    let etrf89 = request
+        .headers()
+        .get("etrf89")
+        .is_some_and(|v| v.as_bytes() == b"1");
+    let body = body.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        pikieta_engine::set_correction((!body.is_empty()).then_some(body.as_slice()), etrf89)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// GDAL w systemie: wersja i rozszerzenia, które otwiera; `null`, gdy go nie ma.
 #[tauri::command]
 pub async fn gdal_info() -> Result<Value, String> {

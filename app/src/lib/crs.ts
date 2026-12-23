@@ -45,14 +45,32 @@ for (const [zone, lon] of [
 proj4.defs('EPSG:2180', `+proj=tmerc +lat_0=0 +lon_0=19 +k=0.9993 +x_0=500000 +y_0=-5300000 ${GRS80}`)
 register(proj4)
 
+/** Strefy układu 1965 (1–5). */
+export const is1965 = (crs: string | number | null) => ['3120', '2172', '2173', '2174', '2175'].includes(String(crs ?? '').replace('EPSG:', ''))
+
 export const epsgOf = (code: string) => Number(code.replace('EPSG:', ''))
 
 type Module = typeof import('./wasm-geo/uklady.js')
 let geo: Module | null = null
 let loading: Promise<Module> | null = null
+/** Siatka korekt układu 1965 dla modułu układów (`correction.svelte.ts`). */
+let grid1965: { blob: Blob; etrf89: boolean } | null = null
+export async function correctGeo(blob: Blob | null, etrf89: boolean) {
+  if (geo) geo.set_correction(blob && new Uint8Array(await blob.arrayBuffer()), etrf89)
+  grid1965 = blob && { blob, etrf89 }
+}
+/** Uwaga do warstwy w układzie 1965 przeliczanej bez siatki; pusta, gdy nie ma o czym mówić. */
+export const note1965 = (crs: string | number | null, project: string) =>
+  !grid1965 && is1965(crs) && epsgOf(String(crs)) !== epsgOf(project)
+    ? T('Warstwa jest w układzie 1965, a jego przeliczenie bez siatki korekt GUGiK ma dokładność ok. 1 m. Siatkę wskażesz na karcie Mapa: Układ współrzędnych, Inny układ, wpisz 1965.')
+    : ''
+/** Moduł układów, który sprawdza też treść wskazanego pliku. */
+export const loadGeo = () => geoModule()
+
 function geoModule(): Promise<Module> {
   loading ??= import('./wasm-geo/uklady.js').then(async (m) => {
     await m.default()
+    if (grid1965) m.set_correction(new Uint8Array(await grid1965.blob.arrayBuffer()), grid1965.etrf89)
     return (geo = m)
   })
   // Bez sieci: następna próba pobiera od nowa.

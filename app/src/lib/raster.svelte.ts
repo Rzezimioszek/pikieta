@@ -6,6 +6,7 @@ import { isTauri } from '@tauri-apps/api/core'
 import { epsgOf } from './core'
 import { engine as layerEngine } from './gml-engine'
 import { grids, type GridInfo, type GridSource } from './grid-engine'
+import { note1965 } from './crs'
 import { notify, project, ui } from './project.svelte'
 import { RAMPS } from './style'
 import { convert, gdalInfo, gdalMissing, needsGdal } from './gdal.svelte'
@@ -136,6 +137,8 @@ export async function addRaster(name: string, source: GridSource, o: { crs?: str
     rasters.layers.push(layer)
     remember()
     if (!o.quiet) notify(`${name}: ${describe(layer)}.`)
+    const note = o.quiet ? '' : note1965(layer.crs, project.crs)
+    if (note) notify(note)
     return layer
   } catch (e) {
     if (doc) grids.close(doc)

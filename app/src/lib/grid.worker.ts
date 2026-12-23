@@ -1,7 +1,7 @@
 // Wątek roboczy z silnikiem rastrów, chmur punktów i narzędzi analizy (osobny moduł, pobierany przy pierwszym takim pliku).
 // GeoTIFF i COPC czyta kawałkami: polecenie, któremu zabrakło bajtów, mówi których, a wątek je dociąga
 // z pliku albo z adresu i powtarza polecenie. Pozostałe formaty trafiają do pamięci w całości.
-import init, { GridEngine } from './wasm-grid/rastry.js'
+import init, { GridEngine, set_correction } from './wasm-grid/rastry.js'
 
 const ready = init().then(() => new GridEngine())
 
@@ -110,6 +110,10 @@ const ops: Record<string, (engine: GridEngine, ...args: never[]) => unknown> = {
   async tool(engine: GridEngine, name: string, args: string, ids: string[], files: Uint8Array[]) {
     return parse(await across(engine, ids, () => engine.tool(name, args, files)))
   },
+  /** Siatka korekt układu 1965. */
+  async correct(_engine: GridEngine, blob: Blob | null, etrf89: boolean) {
+    set_correction(blob && new Uint8Array(await blob.arrayBuffer()), etrf89)
+  },
   close(engine: GridEngine, id: string) {
     engine.close(id)
     const f = docs.get(id)
@@ -118,10 +122,14 @@ const ops: Record<string, (engine: GridEngine, ...args: never[]) => unknown> = {
   },
 }
 
+let correcting: Promise<unknown> = Promise.resolve()
+
 self.onmessage = async (e: MessageEvent<{ seq: number; op: string; args: never[] }>) => {
   const { seq, op, args } = e.data
   try {
-    const result = await ops[op](await ready, ...args)
+    const run = async () => ops[op](await ready, ...args)
+    // Polecenia wysłane po siatce czekają na nią, żeby nie liczyć bez poprawek.
+    const result = await (op === 'correct' ? (correcting = correcting.then(run, run)) : correcting.then(run, run))
     const transfer = result instanceof ArrayBuffer ? [result] : []
     self.postMessage({ seq, ok: true, result }, { transfer })
   } catch (err) {

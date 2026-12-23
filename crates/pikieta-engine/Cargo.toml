@@ -10,6 +10,7 @@ pikieta-crs.workspace = true
 pikieta-expr.workspace = true
 pikieta-gml = { path = "../pikieta-gml" }
 pikieta-formats.workspace = true
+pikieta-geo = { workspace = true, optional = true }
 pikieta-data = { workspace = true, optional = true }
 pikieta-grid = { workspace = true, optional = true }
 pikieta-tools = { workspace = true, optional = true }
@@ -20,11 +21,11 @@ js-sys = { version = "0.3", optional = true }
 [features]
 default = ["tables"]
 # Formaty inne niż GML (terrio). Moduł startowy przeglądarki jest bez nich: ważyłyby 3,4 MB.
-tables = ["dep:pikieta-data"]
+tables = ["dep:pikieta-data", "dep:pikieta-geo"]
 # GeoPackage czytany z dysku i zapisywany w miejscu: komputer, nie WASM.
 gpkg = ["tables", "pikieta-data/gpkg"]
 # Rastry, chmury punktów i narzędzia analizy; w przeglądarce osobny moduł pobierany na żądanie.
-rasters = ["dep:pikieta-grid", "dep:pikieta-tools"]
+rasters = ["dep:pikieta-grid", "dep:pikieta-tools", "dep:pikieta-geo"]
 wasm = ["dep:wasm-bindgen", "dep:js-sys"]
 
 [dev-dependencies]

@@ -14,6 +14,8 @@ const GRS80_INV_F: f64 = 298.257_222_101;
 /// Parametry odwzorowania wraz z wyliczonymi stałymi elipsoidy.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TransverseMercator {
+    /// Półoś wielka elipsoidy.
+    a: f64,
     lon0: f64,
     false_easting: f64,
     false_northing: f64,
@@ -30,11 +32,29 @@ pub struct TransverseMercator {
 impl TransverseMercator {
     /// Odwzorowanie na elipsoidzie GRS80 z szerokością początkową 0°.
     pub fn grs80(lon0_deg: f64, k0: f64, false_easting: f64, false_northing: f64) -> Self {
-        let f = 1.0 / GRS80_INV_F;
+        Self::new(
+            (GRS80_A, GRS80_INV_F),
+            lon0_deg,
+            k0,
+            false_easting,
+            false_northing,
+        )
+    }
+
+    /// Odwzorowanie na elipsoidzie o podanej półosi wielkiej i odwrotności spłaszczenia.
+    pub fn new(
+        (a, inv_f): (f64, f64),
+        lon0_deg: f64,
+        k0: f64,
+        false_easting: f64,
+        false_northing: f64,
+    ) -> Self {
+        let f = 1.0 / inv_f;
         let n = f / (2.0 - f);
         let (n2, n3, n4) = (n * n, n * n * n, n * n * n * n);
-        let rectifying_radius = GRS80_A / (1.0 + n) * (1.0 + n2 / 4.0 + n4 / 64.0);
+        let rectifying_radius = a / (1.0 + n) * (1.0 + n2 / 4.0 + n4 / 64.0);
         Self {
+            a,
             lon0: lon0_deg.to_radians(),
             false_easting,
             false_northing,
@@ -105,7 +125,7 @@ impl TransverseMercator {
         }
 
         let reduced_tan = self.axis_ratio * phi.tan();
-        let scale = self.k0_a / GRS80_A
+        let scale = self.k0_a / self.a
             * ((1.0 + reduced_tan * reduced_tan) * (sigma * sigma + tau * tau)
                 / (t * t + dl.cos() * dl.cos()))
             .sqrt();

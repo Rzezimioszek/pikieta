@@ -13,11 +13,17 @@ const main = init().then((w) => {
   return new LayerEngine()
 })
 let data: Promise<DataEngine> | undefined
+/** Siatka korekt układu 1965: zna ją tylko moduł danych, więc czeka na jego wczytanie. */
+let grid: { blob: Blob; etrf89: boolean } | null = null
+let applyGrid: ((bytes: Uint8Array | null, etrf89: boolean) => void) | undefined
+
 function dataEngine(report: Report): Promise<DataEngine> {
   if (!data) {
     report(0, 0, 'Pobieranie modułu formatów')
     data = import('./wasm-data/dane.js').then(async (m) => {
       await m.default()
+      if (grid) m.set_correction(await bytesOf(grid.blob), grid.etrf89)
+      applyGrid = m.set_correction
       return new m.LayerEngine()
     })
     // Bez sieci: następna próba pobiera od nowa.
@@ -76,6 +82,12 @@ const ops: Record<string, (report: Report, ...args: never[]) => unknown> = {
     if (!d) throw new Error('dokument nie jest wczytany')
     const r = d.engine.call(d.id, op, args, report)
     return typeof r === 'string' ? JSON.parse(r) : (r as Uint8Array).buffer
+  },
+  async correct(_report: Report, blob: Blob | null, etrf89: boolean) {
+    grid = blob && { blob, etrf89 }
+    // Moduł w trakcie pobierania mógł już minąć miejsce, w którym bierze siatkę.
+    await data?.catch(() => {})
+    applyGrid?.(blob && (await bytesOf(blob)), etrf89)
   },
   close(_report: Report, id: string) {
     const d = docs.get(id)

@@ -9,7 +9,7 @@ import { epsgOf, type Pt, type XY } from './core'
 import { engine, type CartoText, type FileLayer, type GmlIndex, type GmlIssue, type GmlSource, type Job, type LookReply, type NamedFile } from './gml-engine'
 import { decode, parts, vertices, type Decoded } from './gmlbuf'
 import { decodeText } from './textdecode'
-import { isPolish } from './crs'
+import { isPolish, note1965 } from './crs'
 import { NORTH_FIRST } from './vectorshared'
 import { saveBytes, type FileType, saveText } from './files.svelte'
 import { note, perfLog } from './perf'
@@ -391,7 +391,14 @@ async function load(layer: GmlLayer, src: GmlSource, replaced = false) {
     const t0 = performance.now()
     const { table, epsg } = layer.origin
     layer.full = !isPolish(project.crs)
-    const opened = await engine.open(src, { full: layer.full, only: table ? [table] : undefined, epsg: epsg ?? epsgOf(project.crs) }, jobOf(layer))
+    const open = () => engine.open(src, { full: layer.full, only: table ? [table] : undefined, epsg: epsg ?? epsgOf(project.crs) }, jobOf(layer))
+    let opened = await open()
+    // GML w układzie spoza polskich (np. 1965) przeliczy tylko moduł z pełną bazą układów.
+    if (layer.isGml && !engine.native && !layer.full && opened.index.epsg && !isPolish(`EPSG:${opened.index.epsg}`)) {
+      engine.close(opened.id)
+      layer.full = true
+      opened = await open()
+    }
     note('wczytanie i parsowanie warstwy (silnik)', t0)
     if (opened.timing) perfLog(`etapy wczytania warstwy w wątku [ms, MB]: ${JSON.stringify(opened.timing)}`)
     layer.doc = opened.id
@@ -555,6 +562,13 @@ export async function render(layer: GmlLayer) {
   } finally {
     if (layer.rendering?.done === done) layer.rendering = null
   }
+}
+
+/** Rysuje warstwę od nowa, gdy zmienił się sposób przeliczania układu. */
+export function redraw(layer: GmlLayer) {
+  layer.renderedEpsg = 0
+  layer.extent = null
+  render(layer).catch((e) => notify(`${layer.name}: ${e instanceof Error ? e.message : String(e)}`, 'error'))
 }
 
 /** Widok mapy (ustawia App): zasięg i piksel w układzie projektu. */
@@ -796,6 +810,8 @@ export async function addLayer(name: string, src: GmlSource, table?: string, sho
     return null
   }
   notify(summary(layer), layer.issues.some((i) => i.severity === 'error') ? 'error' : 'info')
+  const note = note1965(layer.epsg, project.crs)
+  if (note) notify(note)
   return layer
 }
 

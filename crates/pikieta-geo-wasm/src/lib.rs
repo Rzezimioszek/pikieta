@@ -42,6 +42,21 @@ thread_local! {
     static REDUCTIONS: RefCell<HashMap<u32, Reductions>> = RefCell::default();
 }
 
+/// Siatka korekt układu 1965 (`PL_grid_001.bin` z programu TRANSPOL); bez bajtów wyłącza ją.
+#[wasm_bindgen]
+pub fn set_correction(bytes: Option<Vec<u8>>, etrf89: bool) -> Result<(), JsError> {
+    use pikieta_geo::pl1965::{set_grid, Frame};
+    let frame = if etrf89 {
+        Frame::Etrf89
+    } else {
+        Frame::Etrf2000
+    };
+    set_grid(bytes.as_deref().map(|b| (b, frame)), false).map_err(|e| JsError::new(&e))?;
+    // Zapamiętane przeliczenia trzymają poprzednią siatkę.
+    TRANSFORMS.with_borrow_mut(HashMap::clear);
+    Ok(())
+}
+
 fn with_transform<T>(
     from: u32,
     to: u32,

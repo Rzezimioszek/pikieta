@@ -149,6 +149,7 @@ interface Transport {
   open(src: GmlSource, options: OpenOptions, job?: Job): Promise<Omit<Opened, 'index' | 'issues'>>
   call(id: string, op: string, args: Record<string, unknown>, job?: Job): Promise<unknown>
   close(id: string): void
+  correct(blob: Blob | null, etrf89: boolean): Promise<void>
 }
 
 function workerTransport(): Transport {
@@ -177,6 +178,7 @@ function workerTransport(): Transport {
     // JSON zamiast klonowania: tablice ze stanu Svelte (proxy) nie przechodzą do wątku.
     call: (id, op, args, job) => send('call', [id, op, JSON.stringify(args)], job),
     close: (id) => void send('close', [id]),
+    correct: (blob, etrf89) => send('correct', [blob, etrf89]),
   }
 }
 
@@ -214,6 +216,7 @@ function tauriTransport(): Transport {
     },
     call: (id, op, args, job) => run('engine_call', { id, op, args }, job),
     close: (id) => void invoke('engine_close', { id }),
+    correct: async (blob, etrf89) => invoke('correction_set', new Uint8Array(blob ? await blob.arrayBuffer() : []), { headers: { etrf89: etrf89 ? '1' : '0' } }),
   }
 }
 
@@ -236,6 +239,8 @@ function fileOf(buf: ArrayBuffer): { bytes: Uint8Array; notes: string[] } {
 export const engine = {
   /** Natywny Rust (Tauri): czyta i zapisuje pliki po ścieżkach. */
   native: transport.native,
+  /** Siatka korekt układu 1965 (plik z TRANSPOL-u) albo jej brak. */
+  correct: (blob: Blob | null, etrf89: boolean) => transport.correct(blob, etrf89),
   /** Warstwy do wyboru w pliku; pusta lista, gdy format ich nie ma. */
   list: (src: GmlSource) => transport.list(src),
   async open(src: GmlSource, options: OpenOptions = {}, job?: Job): Promise<Opened> {

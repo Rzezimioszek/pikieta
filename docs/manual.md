@@ -23,6 +23,13 @@ Your data stays on your device. Only requests to the map services and search you
 
 Throughout the program **X is north and Y is east**, angles are in gradians and lengths in metres.
 
+### The 1965 system (Poland)
+
+Type `1965` in the system search. Without extra data the conversion is accurate to about 1 m. To get about 2 cm, download the
+TRANSPOL 2.06 program from the [GUGiK website](https://www.gov.pl/web/gugik/modele-danych), unpack it and select the
+`PL_grid_001.bin` file from the `PROGRAMY` folder in the same window. The file stays on your computer. The TRANSPOL terms allow
+non-commercial use. Results are in PL-ETRF2000; for old work in PL-ETRF89 change the reference frame in that window.
+
 ## Layers
 
 **Project → Load layer** opens GML, GeoPackage, Shapefile, GeoJSON, DXF, KML, GPX, FlatGeobuf, GeoParquet, MapInfo and CSV with WKT, also inside a ZIP archive. In the browser select a Shapefile together with its `.dbf` and `.prj` files.
@@ -63,6 +70,8 @@ pikieta narzedzie bufor --warstwa gas.gpkg --odleglosc 50 --polacz --wynik zone.
 ```
 
 `pikieta mcp` is an MCP server with the same calculations and analyses for Claude Code and other agents. See the [README](../README.md) for setup.
+
+The 1965 system with the grid: `PIKIETA_TRANSPOL=/path/PL_grid_001.bin pikieta transformuj 2172 2178 X Y`.
 
 ## Troubleshooting
 
