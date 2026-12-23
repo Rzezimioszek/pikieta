@@ -570,8 +570,17 @@ Sprawdzone automatycznie: cztery działki wokół punktu i punkt w drugiej warst
 - [ ] **[D]** Duża warstwa GeoPackage (setki tysięcy działek): czas jednej zmiany.
 - [ ] **[P]** Telefon: przesunięcie wspólnego wierzchołka palcem.
 
+## Etap 16: GML z wysokościami
+
+Sprawdzone automatycznie na małych, przygotowanych plikach: rzędne z odwołaniem i bez, skrzyżowanie przewodów, studnia, geometria 3D po edycji. Prawdziwego GESUT z rzędnymi nie miałem.
+
+- [ ] **[P]** Prawdziwy plik GESUT: przewody w widoku 3D na wysokościach zgodnych z rzędnymi na mapie; ile przewodów nie dostało wysokości, choć ma rzędną obok.
+- [ ] **[P]** Ten sam plik z NMT: przewody pod terenem widać po zmniejszeniu krycia terenu.
+- [ ] **[P]** GML z geometrią 3D z innego programu: przesunięcie wierzchołka, zapis i odczyt w QGIS (wysokości zostają).
+
 ## Błędy znalezione przez testy
 
+- 24.12.2026: linie w widoku 3D miały za jasne barwy, a linie warstw GML były białe. Naprawione.
 - 23.12.2026: długie narzędzie wydłużało swoje okno poza ekran i przewijała się cała strona. Naprawione, okno przewija się w środku.
 - 23.12.2026: na telefonie z szeroką czcionką karty menu „Więcej” nachodziły na siebie i „Analiza” nie reagowała na dotyk. Naprawione.
 - 23.12.2026: cieniowanie rzeźby było oświetlone z południowego zachodu zamiast z północnego. Naprawione.

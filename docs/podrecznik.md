@@ -164,6 +164,10 @@ wpasować na punkty projektu:
 - **Pomiar** podaje długość w przestrzeni, w poziomie i różnicę wysokości.
 - **PNG** zapisuje obraz, a **GLB** teren i bryły dla programów 3D.
 
+**GML z wysokościami.** Jeśli geometria w pliku ma trzecią współrzędną, obiekty stoją w 3D na swojej wysokości, a edycja i eksport do innych formatów ją zachowują. W GESUT przewody są
+zwykle płaskie, a wysokości podają obiekty `GES_Rzedna`. Program łączy je z przewodami (po odwołaniu w pliku albo po położeniu na przewodzie), a pomiędzy nimi liczy wysokość
+liniowo. Urządzenie z rzędną góry i dołu, np. studnia, jest pionowym odcinkiem. Suwak **Krycie terenu** odsłania to, co pod ziemią. Obiekty bez wysokości zostają na obrazie mapy.
+
 Obraz na terenie nie zmienia danych. Żeby warstwa 2D naprawdę dostała wysokości, użyj narzędzia **Wysokości wierzchołków**: rzutuje ją na raster albo na warstwę 3D (TIN, bryły).
 
 Wczytasz bryły i powierzchnie z CityGML, CityJSON, OBJ, DXF i LandXML, a zapiszesz do OBJ, DXF, LandXML (powierzchnie TIN), GeoPackage i innych formatów z wysokościami. Pozostałe narzędzia są w grupie „Wysokości i 3D”: model TIN z liniami nieciągłości, bryły z obrysów, pomiary przestrzenne i objętość mas ziemnych.

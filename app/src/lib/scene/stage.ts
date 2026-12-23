@@ -74,6 +74,7 @@ export class Stage {
   private size = 1000
   private grid: HeightGrid | null = null
   private terrain: Mesh | null = null
+  private ground = 1
   private queued = false
   private readonly watch: ResizeObserver
   private readonly el: HTMLElement
@@ -214,7 +215,15 @@ export class Stage {
   private fat(seg: number[], colors: Rgb[] | null, width: number, color: number, over = false): LineSegments2 {
     const g = new LineSegmentsGeometry()
     g.setPositions(this.toLocal(seg))
-    if (colors) g.setColors(colors.flatMap((c) => [...c, ...c]))
+    if (colors) {
+      const k = new Color()
+      g.setColors(
+        colors.flatMap((c) => {
+          k.setRGB(...c, SRGBColorSpace)
+          return [k.r, k.g, k.b, k.r, k.g, k.b]
+        }),
+      )
+    }
     const m = new LineMaterial({ color: colors ? 0xffffff : color, linewidth: width, vertexColors: !!colors, depthTest: !over })
     const l = new LineSegments2(g, m)
     l.renderOrder = over ? 10 : 1
@@ -249,6 +258,18 @@ export class Stage {
       this.layers.set(id, group)
       this.world.add(group)
     }
+    this.render()
+  }
+
+  /** Krycie terenu 0–1. Przez przezroczysty teren widać obiekty pod nim i można je wskazać. */
+  setGround(opacity: number) {
+    this.ground = opacity
+    const m = this.terrain?.material as MeshLambertMaterial | undefined
+    if (!m || (m.opacity === opacity && m.transparent === opacity < 1)) return
+    m.opacity = opacity
+    m.transparent = opacity < 1
+    m.depthWrite = opacity === 1
+    m.needsUpdate = true
     this.render()
   }
 
@@ -424,7 +445,8 @@ export class Stage {
     const ground = this.grid && hitTerrain(this.grid, from, dir)
     const far = (p: P3) => Math.hypot(p[0] - from[0], p[1] - from[1], (p[2] - from[2]) * k)
     let best: Hit | null = ground ? { at: ground } : null
-    let d = ground ? far(ground) : Infinity
+    // Teren przezroczysty niczego nie zasłania.
+    let d = ground && this.ground === 1 ? far(ground) : Infinity
     if (solids) {
       this.world.updateMatrixWorld()
       const dist = this.camera.position.distanceTo(this.controls.target)

@@ -215,3 +215,24 @@ test('widok 3D: chmura punktów i brak wysokości', async ({ app, page }) => {
   await expect(scene(app)).toHaveAttribute('data-objects', /^[1-9]\d{2,}$/)
   void file
 })
+
+test('GESUT: przewody i studnie z wysokościami z rzędnych, przezroczysty teren', async ({ app, page }) => {
+  await app.open({}, App.view(7501200, 5789200, 0.1))
+  await app.loadLayer('gesut.gml')
+  await page.getByPlaceholder(/Działka, adres/).fill(App.view(7501200, 5789200, 0.1))
+  await page.getByPlaceholder(/Działka, adres/).press('Enter')
+  await page.waitForTimeout(500)
+  await open3d(app)
+  await expect(page.getByLabel('Sposób pokazania: gesut.gml')).toContainText('automatycznie (wysokości z danych)')
+  await page.getByLabel(/Krycie terenu/).fill('0.4')
+  await expect(page.getByText('Krycie terenu: 40%')).toBeVisible()
+  await page.waitForTimeout(500)
+  await page.getByRole('button', { name: 'Ustawienia' }).click()
+  await page.screenshot({ path: test.info().outputPath('gesut.png') })
+  // Przewód bez rzędnych zostaje na mapie leżącej na terenie i daje się wskazać.
+  await page.getByRole('button', { name: /Z góry/ }).click()
+  await page.waitForTimeout(500)
+  const [x, y] = await middle(app)
+  await page.mouse.click(x, y - 60)
+  await expect(page.locator('.props')).toContainText('GES_PrzewodWodociagowy')
+})

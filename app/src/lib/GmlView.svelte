@@ -158,7 +158,7 @@
           }}
         >
           <option value="">{T('Zapisz jako…')}</option>
-          {#each EXPORT_FORMATS.filter(([k]) => (k !== 'gpkg' || engine.native || !layer.isGml) && (!SOLID_FORMATS.includes(k) || layer.index?.z)) as [k, label] (k)}<option value={k}>{label}</option>{/each}
+          {#each EXPORT_FORMATS.filter(([k]) => (k !== 'gpkg' || engine.native || !layer.isGml) && (!SOLID_FORMATS.includes(k) || (layer.index?.z && !layer.isGml))) as [k, label] (k)}<option value={k}>{label}</option>{/each}
         </select>
         <button onclick={() => onzoom({ layer: layer.id })}><Icon name="fit" /> {T('Pokaż')}</button>
         {#if hasBoundary}

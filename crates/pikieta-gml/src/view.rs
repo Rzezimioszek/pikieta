@@ -300,6 +300,7 @@ impl GmlDocument {
             "codes": codes,
             "code": code,
             "epsg": self.epsg(),
+            "z": self.has_heights(),
             "errors": errors,
             "deleted": self.deleted(),
         })

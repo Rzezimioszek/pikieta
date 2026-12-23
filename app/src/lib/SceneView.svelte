@@ -69,6 +69,10 @@
   }
   $effect(() => stage?.setExaggeration(ready ? view3d.exaggeration : 1))
   $effect(() => {
+    const [o] = [view3d.ground, view3d.built]
+    if (ready) stage?.setGround(o)
+  })
+  $effect(() => {
     void [...gmlSelection]
     if (ready) untrack(() => builder!.mark())
   })
@@ -240,6 +244,10 @@
           <option value="mid">{T('średnia')}</option>
           <option value="high">{T('duża')}</option>
         </select>
+      </label>
+      <label title={T('Mniejsze krycie odsłania obiekty pod ziemią, np. przewody')}>
+        {T('Krycie terenu: {0}%', Math.round(view3d.ground * 100))}
+        <input type="range" min="0.1" max="1" step="0.1" bind:value={view3d.ground} />
       </label>
       <label class="check"><input type="checkbox" bind:checked={view3d.image} /> {T('Mapa na terenie')}</label>
       <h3>{T('Warstwy')}</h3>

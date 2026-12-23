@@ -193,6 +193,16 @@ impl Gml {
             .collect()
     }
 
+    /// Obiekty z wysokościami dla widoku 3D, bez klas ukrytych i odfiltrowanych.
+    pub(crate) fn solid(&self, a: &Args, look: Option<&crate::look::Look>) -> Reply {
+        let (epsg, hidden) = (a.epsg(), a.texts("hidden"));
+        Reply::Bytes(self.doc.solid_buffer(
+            (epsg != 0).then_some(epsg),
+            a.reals("bbox").try_into().ok(),
+            &|i| hidden.contains(&self.doc.features[i].class) || look.is_some_and(|l| l.hides(i)),
+        ))
+    }
+
     pub(crate) fn has_arcs(&self, n: usize) -> bool {
         self.doc.has_arcs(n)
     }
@@ -238,7 +248,7 @@ impl Gml {
             }
             "geometry" => self
                 .doc
-                .geometry_geojson(a.num("feature")?, to)
+                .geometry_geojson(a.num("feature")?, to, a.0["z"] == true)
                 .map(Reply::Json),
             "set" => {
                 let i = a.num("feature")?;

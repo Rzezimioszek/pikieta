@@ -155,6 +155,10 @@ fit it to project points:
 - **Measure** gives the length in space, the horizontal length and the height difference.
 - **PNG** saves an image, **GLB** the terrain and solids for 3D software.
 
+**GML with heights.** If the geometry in the file has a third coordinate, objects stand in 3D at their own height, and editing and export to other formats keep it. In GESUT, conduits are
+usually flat and heights are given by `GES_Rzedna` objects. The program links them to conduits (by a reference in the file or by position on the conduit) and interpolates linearly
+between them. A device with a top and a bottom height, e.g. a manhole, is a vertical segment. The **Terrain opacity** slider reveals what is below ground. Objects without heights stay on the map image.
+
 The image on the terrain does not change the data. To give a 2D layer real heights, use the **Vertex heights** tool: it drapes the layer onto a raster or a 3D layer (TIN, solids).
 
 Solids are read from CityGML, CityJSON, OBJ, DXF and LandXML, and saved to OBJ, DXF, GeoPackage and other formats with heights. The other tools are in the “Heights and 3D” group: TIN model with breaklines, solids from footprints, 3D measurements and earthwork volume.

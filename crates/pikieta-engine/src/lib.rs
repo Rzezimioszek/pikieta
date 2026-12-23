@@ -101,7 +101,7 @@ pub const COMMANDS: &[Command] = &[
     ),
     read(
         "solid",
-        "geometria z wysokościami dla widoku 3D, w prostokącie bbox (nie GML)",
+        "geometria z wysokościami dla widoku 3D, w prostokącie bbox",
     ),
     edit("add", "nowy obiekt klasy z geometrią (nie GML)"),
     edit("set", "zmiana atrybutu"),
@@ -169,8 +169,9 @@ impl Document {
         look: Option<&look::Look>,
     ) -> Result<Reply, String> {
         #[cfg(not(feature = "tables"))]
-        let _ = (job, look);
+        let _ = job;
         match self {
+            Document::Gml(d) if op == "solid" => Ok(d.solid(a, look)),
             Document::Gml(d) => d.run(op, a),
             #[cfg(feature = "tables")]
             Document::Table(t) => table::run(t, op, a, job, look),
@@ -328,9 +329,11 @@ impl Open {
                 topology::Applied::Broken => broken += 1,
                 topology::Applied::Changed(g, l) => {
                     left += usize::from(l);
-                    if let Document::Gml(d) = &self.doc {
-                        arcs += usize::from(d.has_arcs(n));
-                    }
+                    arcs += usize::from(match &self.doc {
+                        Document::Gml(d) => d.has_arcs(n),
+                        #[cfg(feature = "tables")]
+                        Document::Table(_) => false,
+                    });
                     list.push(serde_json::json!([n, g.to_string()]));
                 }
             }
@@ -450,7 +453,6 @@ impl Args<'_> {
         list.filter_map(|v| v.as_str().map(str::to_string))
             .collect()
     }
-    #[cfg(any(feature = "rasters", feature = "tables"))]
     fn reals(&self, k: &str) -> Vec<f64> {
         let list = self.0[k].as_array().into_iter().flatten();
         list.filter_map(Value::as_f64).collect()

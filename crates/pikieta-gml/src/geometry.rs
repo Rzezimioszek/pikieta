@@ -10,13 +10,43 @@ use std::f64::consts::{PI, TAU};
 /// Punkt w kolejności osi z pliku.
 pub type P = [f64; 2];
 
+/// Punkt z wysokością (`NaN`, gdy plik jej nie podaje).
+type P3 = [f64; 3];
+
 #[derive(Debug, Clone, PartialEq)]
-pub enum Geometry {
-    Point(P),
-    Line(Vec<P>),
+pub enum Geometry<C = P> {
+    Point(C),
+    Line(Vec<C>),
     /// Pierścień zewnętrzny i wewnętrzne.
-    Polygon(Vec<Vec<P>>),
-    Multi(Vec<Geometry>),
+    Polygon(Vec<Vec<C>>),
+    Multi(Vec<Geometry<C>>),
+}
+
+impl Geometry<P3> {
+    /// Rozdziela położenie i wysokości (w kolejności [`Geometry::vertices`]). Same zera to brak wysokości:
+    /// tak zapisują je programy, które nie mają innej wartości.
+    fn split(self) -> (Geometry, Option<Vec<f64>>) {
+        fn flat(g: Geometry<P3>, z: &mut Vec<f64>) -> Geometry {
+            let mut p = |q: P3| {
+                z.push(q[2]);
+                [q[0], q[1]]
+            };
+            match g {
+                Geometry::Point(q) => Geometry::Point(p(q)),
+                Geometry::Line(l) => Geometry::Line(l.into_iter().map(p).collect()),
+                Geometry::Polygon(r) => Geometry::Polygon(
+                    r.into_iter()
+                        .map(|r| r.into_iter().map(&mut p).collect())
+                        .collect(),
+                ),
+                Geometry::Multi(m) => Geometry::Multi(m.into_iter().map(|g| flat(g, z)).collect()),
+            }
+        }
+        let mut z = Vec::new();
+        let g = flat(self, &mut z);
+        let real = z.iter().any(|v| v.is_finite() && *v != 0.0);
+        (g, real.then_some(z))
+    }
 }
 
 impl Geometry {
@@ -164,18 +194,21 @@ fn numbers(text: &str) -> GeoResult<Vec<f64>> {
         .collect()
 }
 
-fn to_points(values: &[f64], dim: usize, what: &str) -> GeoResult<Vec<P>> {
+fn to_points(values: &[f64], dim: usize, what: &str) -> GeoResult<Vec<P3>> {
     if dim < 2 || !values.len().is_multiple_of(dim) {
         return Err(format!(
             "{what}: {} liczb nie dzieli się na punkty o wymiarze {dim}",
             values.len()
         ));
     }
-    Ok(values.chunks(dim).map(|c| [c[0], c[1]]).collect())
+    Ok(values
+        .chunks(dim)
+        .map(|c| [c[0], c[1], c.get(2).copied().unwrap_or(f64::NAN)])
+        .collect())
 }
 
 /// `gml:coordinates` z GML 2: „x,y x,y” z ustawianymi separatorami.
-fn coordinates(e: &Element) -> GeoResult<Vec<P>> {
+fn coordinates(e: &Element) -> GeoResult<Vec<P3>> {
     let cs = e.attr("cs").unwrap_or_else(|| ",".into());
     let ts = e.attr("ts").unwrap_or_else(|| " ".into());
     let dec = e.attr("decimal").unwrap_or_else(|| ".".into());
@@ -198,13 +231,13 @@ fn coordinates(e: &Element) -> GeoResult<Vec<P>> {
             if v.len() < 2 {
                 return Err(format!("za mało współrzędnych w „{}”", t.trim()));
             }
-            Ok([v[0], v[1]])
+            Ok([v[0], v[1], v.get(2).copied().unwrap_or(f64::NAN)])
         })
         .collect()
 }
 
 /// Ciąg punktów elementu liniowego: `posList`, seria `pos`/`pointProperty` albo `coordinates`.
-fn point_list(e: &Element, dim: usize) -> GeoResult<Vec<P>> {
+fn point_list(e: &Element, dim: usize) -> GeoResult<Vec<P3>> {
     let dim = dimension(e, dim);
     if let Some(pl) = e.child("posList") {
         let d = dimension(pl, dim);
@@ -229,14 +262,15 @@ fn point_list(e: &Element, dim: usize) -> GeoResult<Vec<P>> {
 }
 
 /// Jeden `gml:pos`: pierwsze dwie współrzędne (trzecia to wysokość).
-fn pos(e: &Element) -> GeoResult<P> {
+fn pos(e: &Element) -> GeoResult<P3> {
     match numbers(&e.text())?.as_slice() {
-        [a, b, ..] => Ok([*a, *b]),
+        [a, b] => Ok([*a, *b, f64::NAN]),
+        [a, b, z, ..] => Ok([*a, *b, *z]),
         _ => Err("gml:pos ma mniej niż dwie współrzędne".into()),
     }
 }
 
-fn point(e: &Element) -> GeoResult<P> {
+fn point(e: &Element) -> GeoResult<P3> {
     if let Some(c) = e.child("coordinates") {
         return coordinates(c)?
             .first()
@@ -247,7 +281,7 @@ fn point(e: &Element) -> GeoResult<P> {
 }
 
 /// Łuk przez trzy punkty zamieniony na łamaną; kroki co najwyżej 2°.
-fn arc(p1: P, p2: P, p3: P, full_circle: bool) -> Vec<P> {
+fn arc(p1: P3, p2: P3, p3: P3, full_circle: bool) -> Vec<P3> {
     let (ax, ay, bx, by, cx, cy) = (p1[0], p1[1], p2[0], p2[1], p3[0], p3[1]);
     let d = 2.0 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
     if d.abs() < 1e-12 {
@@ -279,10 +313,15 @@ fn arc(p1: P, p2: P, p3: P, full_circle: bool) -> Vec<P> {
         ccw(t1, t3) - TAU
     };
     let steps = ((sweep.abs() / 2f64.to_radians()).ceil() as usize).max(2);
-    let mut out: Vec<P> = (0..=steps)
+    let mut out: Vec<P3> = (0..=steps)
         .map(|i| {
-            let t = t1 + sweep * i as f64 / steps as f64;
-            [ux + r * t.cos(), uy + r * t.sin()]
+            let k = i as f64 / steps as f64;
+            let t = t1 + sweep * k;
+            [
+                ux + r * t.cos(),
+                uy + r * t.sin(),
+                p1[2] + (p3[2] - p1[2]) * k,
+            ]
         })
         .collect();
     // Dokładne końce zamiast przybliżonych.
@@ -293,25 +332,28 @@ fn arc(p1: P, p2: P, p3: P, full_circle: bool) -> Vec<P> {
 }
 
 /// Pełny okrąg o środku `c` i promieniu `r` jako zamknięta łamana (kroki co najwyżej 2°).
-fn circle(c: P, r: f64) -> Vec<P> {
+fn circle(c: P3, r: f64) -> Vec<P3> {
     let steps = 180;
-    let mut out: Vec<P> = (0..steps)
+    let mut out: Vec<P3> = (0..steps)
         .map(|i| {
             let t = TAU * i as f64 / steps as f64;
-            [c[0] + r * t.cos(), c[1] + r * t.sin()]
+            [c[0] + r * t.cos(), c[1] + r * t.sin(), c[2]]
         })
         .collect();
     out.push(out[0]);
     out
 }
 
-fn append(line: &mut Vec<P>, part: Vec<P>) {
-    let skip = usize::from(!line.is_empty() && line.last() == part.first());
+fn append(line: &mut Vec<P3>, part: Vec<P3>) {
+    let skip = usize::from(matches!(
+        (line.last(), part.first()),
+        (Some(a), Some(b)) if a[..2] == b[..2]
+    ));
     line.extend(part.into_iter().skip(skip));
 }
 
 /// Odcinki krzywej `gml:segments`.
-fn curve_segments(e: &Element, dim: usize) -> GeoResult<Vec<P>> {
+fn curve_segments(e: &Element, dim: usize) -> GeoResult<Vec<P3>> {
     let segs = e.child("segments").ok_or("Curve bez gml:segments")?;
     let mut out = Vec::new();
     for s in segs.elements() {
@@ -356,7 +398,7 @@ fn curve_segments(e: &Element, dim: usize) -> GeoResult<Vec<P>> {
 }
 
 /// Dowolna geometria liniowa jako łamana.
-fn linear(e: &Element, dim: usize) -> GeoResult<Vec<P>> {
+fn linear(e: &Element, dim: usize) -> GeoResult<Vec<P3>> {
     let dim = dimension(e, dim);
     match e.local_name() {
         "LineString" | "LinearRing" => point_list(e, dim),
@@ -384,7 +426,7 @@ fn linear(e: &Element, dim: usize) -> GeoResult<Vec<P>> {
     }
 }
 
-fn ring_of(boundary: &Element, dim: usize) -> GeoResult<Vec<P>> {
+fn ring_of(boundary: &Element, dim: usize) -> GeoResult<Vec<P3>> {
     let r = boundary
         .elements()
         .next()
@@ -392,7 +434,7 @@ fn ring_of(boundary: &Element, dim: usize) -> GeoResult<Vec<P>> {
     linear(r, dim)
 }
 
-fn polygon(e: &Element, dim: usize) -> GeoResult<Geometry> {
+fn polygon(e: &Element, dim: usize) -> GeoResult<Geometry<P3>> {
     let dim = dimension(e, dim);
     let mut rings = Vec::new();
     for b in e.elements() {
@@ -408,19 +450,19 @@ fn polygon(e: &Element, dim: usize) -> GeoResult<Geometry> {
     Ok(Geometry::Polygon(rings))
 }
 
-fn members(e: &Element, dim: usize, member: &[&str]) -> GeoResult<Vec<Geometry>> {
+fn members(e: &Element, dim: usize, member: &[&str]) -> GeoResult<Vec<Geometry<P3>>> {
     let mut out = Vec::new();
     for m in e.elements() {
         if member.contains(&m.local_name()) {
             for g in m.elements() {
-                out.push(read(g, dim)?);
+                out.push(read3(g, dim)?);
             }
         }
     }
     Ok(out)
 }
 
-fn simplify(mut parts: Vec<Geometry>) -> Geometry {
+fn simplify(mut parts: Vec<Geometry<P3>>) -> Geometry<P3> {
     if parts.len() == 1 {
         parts.pop().unwrap()
     } else {
@@ -428,8 +470,17 @@ fn simplify(mut parts: Vec<Geometry>) -> Geometry {
     }
 }
 
-/// Odczytuje geometrię z elementu GML. `dim` to wymiar współrzędnych przejęty z nadrzędnych elementów.
+/// Odczytuje położenie z elementu GML. `dim` to wymiar współrzędnych przejęty z nadrzędnych elementów.
 pub fn read(e: &Element, dim: usize) -> GeoResult<Geometry> {
+    read_z(e, dim).map(|g| g.0)
+}
+
+/// Położenie i wysokości wierzchołków, gdy plik je podaje.
+pub fn read_z(e: &Element, dim: usize) -> GeoResult<(Geometry, Option<Vec<f64>>)> {
+    read3(e, dim).map(Geometry::split)
+}
+
+fn read3(e: &Element, dim: usize) -> GeoResult<Geometry<P3>> {
     let dim = dimension(e, dim);
     match e.local_name() {
         "Point" => Ok(Geometry::Point(point(e)?)),
@@ -450,7 +501,7 @@ pub fn read(e: &Element, dim: usize) -> GeoResult<Geometry> {
                 .child("baseSurface")
                 .and_then(|b| b.elements().next())
                 .ok_or("OrientableSurface bez baseSurface")?;
-            read(base, dim)
+            read3(base, dim)
         }
         "MultiPoint" => Ok(Geometry::Multi(members(
             e,
@@ -489,6 +540,32 @@ mod tests {
         let root = doc.root().unwrap();
         let names = GmlNames::from_root(root);
         read(names.find_geometry(root).unwrap(), 2)
+    }
+
+    #[test]
+    fn heights_are_kept_apart() {
+        let z = |xml: &str| {
+            let doc = parse(&format!(
+                "<r xmlns:gml=\"http://www.opengis.net/gml/3.2\">{xml}</r>"
+            ))
+            .unwrap();
+            let root = doc.root().unwrap();
+            let names = GmlNames::from_root(root);
+            read_z(names.find_geometry(root).unwrap(), 2).unwrap().1
+        };
+        assert_eq!(
+            z("<gml:Point><gml:pos>1 2 105.5</gml:pos></gml:Point>"),
+            Some(vec![105.5])
+        );
+        assert_eq!(z("<gml:Point><gml:pos>1 2</gml:pos></gml:Point>"), None);
+        assert_eq!(
+            z("<gml:LineString srsDimension=\"3\"><gml:posList>1 2 0 3 4 0</gml:posList></gml:LineString>"),
+            None
+        );
+        // Łuk z różnymi wysokościami końców i krzywa złożona: wspólny wierzchołek raz.
+        let v = z("<gml:CompositeCurve srsDimension=\"3\"><gml:curveMember><gml:LineString><gml:posList>20 0 1 10 0 1</gml:posList></gml:LineString></gml:curveMember><gml:curveMember><gml:Curve><gml:segments><gml:Arc><gml:posList>10 0 1 0 10 9 -10 0 3</gml:posList></gml:Arc></gml:segments></gml:Curve></gml:curveMember></gml:CompositeCurve>").unwrap();
+        assert_eq!((v[0], v[1], v[v.len() - 1]), (1.0, 1.0, 3.0));
+        assert!((v[1 + (v.len() - 2) / 2] - 2.0).abs() < 1e-9 && v[2] > 1.0);
     }
 
     #[test]

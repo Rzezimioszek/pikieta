@@ -599,8 +599,7 @@ Kolejność ustalona 23.12.2026: po etapie 9.
 | Narzędzia | „Wysokości wierzchołków” (rzut na raster albo warstwę 3D z wierzchołkami na jej krawędziach), model TIN z liniami nieciągłości, bryły z obrysów, pomiary przestrzenne, objętość mas ziemnych |
 
 **Ograniczenia:** scena obejmuje widok mapy z chwili otwarcia (najwyżej 768 węzłów terenu na bok), bez doczytywania przy oddalaniu;
-bryły nie mają tekstur ani rozróżnienia dachów i ścian; wierzchołków istniejących obiektów nie przesuwa się w 3D; zwykły GML (EGiB, GESUT)
-jest dalej czytany bez wysokości; TIN i bryły nie są sprawdzane pod kątem szczelności.
+bryły nie mają tekstur ani rozróżnienia dachów i ścian; wierzchołków istniejących obiektów nie przesuwa się w 3D; TIN i bryły nie są sprawdzane pod kątem szczelności.
 
 ### Etap 11. Nowy układ okna na komputerze (zrobiony 23.12.2026)
 
@@ -656,3 +655,14 @@ cofa jednym krokiem.
 
 **Ograniczenia:** wierzchołek sąsiada w środku boku, bez pary w edytowanym obiekcie, nie idzie za bokiem; łuki zmienianych sąsiadów w GML stają się łamanymi (program o tym mówi); rysowanie nowego
 obiektu i zmiana liczby pierścieni nie zmieniają sąsiadów.
+
+### Etap 16. GML z wysokościami (zrobiony 24.12.2026)
+
+| Zadanie | Stan |
+|---|---|
+| Geometria 3D | odczyt trzeciej współrzędnej (`Feature::z`), zachowanie przy edycji (`srsDimension="3"`), eksport do formatów wymiany |
+| GESUT | `pikieta-gml/src/heights.rs`: wysokości przewodów z `GES_Rzedna` (odwołanie w pliku albo położenie na przewodzie, między rzędnymi liniowo), urządzenia z rzędną góry i dołu jako pionowe odcinki |
+| Widok 3D | własny bufor GML (`solid`), krycie terenu odsłaniające obiekty pod ziemią, poprawione barwy linii i symboli |
+
+**Ograniczenia:** nazwy elementu z powiązaniem rzędnej i przewodu nie sprawdzono w schemacie XSD, więc program bierze każde odwołanie `xlink:href`; wysokości z rzędnych są tylko w widoku 3D, a eksport zawiera wysokości z geometrii;
+same zera w trzeciej współrzędnej są traktowane jako brak wysokości; przewody nie mają średnicy (są liniami); obiekty EGiB i BDOT500 z wysokością w atrybutach zostają płaskie.

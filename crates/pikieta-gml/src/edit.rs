@@ -3,6 +3,8 @@
 //! przywrócenia) i powielanie obiektów. Numery obiektów się nie zmieniają: usunięty obiekt zostaje
 //! pustym miejscem w drzewie, powielony dostaje kolejny numer.
 
+use std::cell::Cell;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use serde_json::{json, Value};
@@ -11,6 +13,9 @@ use crate::geometry::{self, Geometry, GmlNames, P};
 use crate::view::Reproject;
 use crate::xml::{self, Element, Node};
 use crate::{build_feature, epsg_from_srs, gml_id_of, is_member, GmlDocument};
+
+/// Punkt pliku z wysokością (`NaN`: bez niej).
+type P3 = [f64; 3];
 
 /// Ścieżka elementu geometrii w obiekcie (jak przy odczycie: pierwsza geometria poza `boundedBy`).
 fn geometry_path(names: &GmlNames, el: &Element) -> Option<Vec<usize>> {
@@ -84,8 +89,9 @@ fn num(v: f64, d: usize) -> String {
     }
 }
 
-fn geojson_coords(g: &Geometry, out: &impl Fn(P) -> [f64; 2]) -> Value {
-    let pts = |v: &[P]| Value::Array(v.iter().map(|p| json!(out(*p))).collect());
+/// `out` jest wołane po kolei dla każdego wierzchołka.
+fn geojson_coords(g: &Geometry, out: &dyn Fn(P) -> Value) -> Value {
+    let pts = |v: &[P]| Value::Array(v.iter().map(|p| out(*p)).collect());
     match g {
         Geometry::Point(p) => json!({"type": "Point", "coordinates": out(*p)}),
         Geometry::Line(l) => json!({"type": "LineString", "coordinates": pts(l)}),
@@ -95,7 +101,7 @@ fn geojson_coords(g: &Geometry, out: &impl Fn(P) -> [f64; 2]) -> Value {
         Geometry::Multi(parts) => {
             let all = |k: &str| parts.iter().all(|p| p.kind() == k);
             if all("point") {
-                json!({"type": "MultiPoint", "coordinates": parts.iter().map(|p| match p { Geometry::Point(q) => json!(out(*q)), _ => Value::Null }).collect::<Vec<_>>()})
+                json!({"type": "MultiPoint", "coordinates": parts.iter().map(|p| match p { Geometry::Point(q) => out(*q), _ => Value::Null }).collect::<Vec<_>>()})
             } else if all("line") {
                 json!({"type": "MultiLineString", "coordinates": parts.iter().map(|p| match p { Geometry::Line(l) => pts(l), _ => Value::Null }).collect::<Vec<_>>()})
             } else if all("polygon") {
@@ -108,7 +114,7 @@ fn geojson_coords(g: &Geometry, out: &impl Fn(P) -> [f64; 2]) -> Value {
 }
 
 /// Punkty z tablicy GeoJSON `[[x, y], …]`.
-fn points(v: &Value, map: &impl Fn([f64; 2]) -> P) -> Result<Vec<P>, String> {
+fn points(v: &Value, map: &dyn Fn([f64; 3]) -> P3) -> Result<Vec<P3>, String> {
     v.as_array()
         .ok_or("współrzędne nie są tablicą")?
         .iter()
@@ -118,7 +124,11 @@ fn points(v: &Value, map: &impl Fn([f64; 2]) -> P) -> Result<Vec<P>, String> {
                 a.first().and_then(Value::as_f64),
                 a.get(1).and_then(Value::as_f64),
             ) {
-                (Some(x), Some(y)) if x.is_finite() && y.is_finite() => Ok(map([x, y])),
+                (Some(x), Some(y)) if x.is_finite() && y.is_finite() => Ok(map([
+                    x,
+                    y,
+                    a.get(2).and_then(Value::as_f64).unwrap_or(f64::NAN),
+                ])),
                 _ => Err("punkt bez dwóch liczb".to_string()),
             }
         })
@@ -151,12 +161,23 @@ impl Writer<'_> {
         e
     }
 
-    fn text(&self, name: &str, pts: &[P]) -> Element {
+    fn text(&self, name: &str, pts: &[P3]) -> Element {
         let mut e = self.el(name);
+        let high = pts.iter().any(|p| p[2].is_finite());
         let s: Vec<String> = pts
             .iter()
-            .map(|p| format!("{} {}", num(p[0], self.d), num(p[1], self.d)))
+            .map(|p| {
+                let n = if high { 3 } else { 2 };
+                p[..n]
+                    .iter()
+                    .map(|v| num(if v.is_finite() { *v } else { 0.0 }, self.d))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
             .collect();
+        if high {
+            e.set_attr("srsDimension", "3");
+        }
         e.children.push(Node::Text(Arc::from(s.join(" "))));
         e
     }
@@ -167,14 +188,14 @@ impl Writer<'_> {
         e
     }
 
-    fn point(&mut self, p: P) -> Element {
+    fn point(&mut self, p: P3) -> Element {
         let mut e = self.with_id("Point");
         e.children
             .push(Node::Element(Box::new(self.text("pos", &[p]))));
         e
     }
 
-    fn line(&mut self, l: &[P]) -> Result<Element, String> {
+    fn line(&mut self, l: &[P3]) -> Result<Element, String> {
         if l.len() < 2 {
             return Err("linia musi mieć co najmniej dwa wierzchołki".into());
         }
@@ -184,11 +205,11 @@ impl Writer<'_> {
         Ok(e)
     }
 
-    fn polygon(&mut self, rings: &[Vec<P>]) -> Result<Element, String> {
+    fn polygon(&mut self, rings: &[Vec<P3>]) -> Result<Element, String> {
         let mut e = self.with_id("Polygon");
         for (k, r) in rings.iter().enumerate() {
             let mut r = r.clone();
-            if r.first() != r.last() {
+            if r.first().map(|p| [p[0], p[1]]) != r.last().map(|p| [p[0], p[1]]) {
                 if let Some(&f) = r.first() {
                     r.push(f);
                 }
@@ -210,7 +231,7 @@ impl Writer<'_> {
     }
 
     /// Element geometrii z GeoJSON (współrzędne już w układzie i kolejności osi pliku).
-    fn geometry(&mut self, g: &Value, map: &impl Fn([f64; 2]) -> P) -> Result<Element, String> {
+    fn geometry(&mut self, g: &Value, map: &dyn Fn([f64; 3]) -> P3) -> Result<Element, String> {
         let c = g.get("coordinates").unwrap_or(&Value::Null);
         let kind = g.get("type").and_then(Value::as_str).unwrap_or("");
         let multi = |w: &mut Self, outer: &str, member: &str, parts: Vec<Element>| {
@@ -317,7 +338,13 @@ impl GmlDocument {
 
     /// Geometria obiektu jako GeoJSON (współrzędne wschód, północ) w układzie `target` (bez
     /// przeliczenia, gdy `None` albo układ pliku jest nieznany). Łuki są już zagęszczone.
-    pub fn geometry_geojson(&self, feature: usize, target: Option<u32>) -> Result<String, String> {
+    /// `heights` dopisuje wysokości, gdy geometria je ma.
+    pub fn geometry_geojson(
+        &self,
+        feature: usize,
+        target: Option<u32>,
+        heights: bool,
+    ) -> Result<String, String> {
         self.check(feature)?;
         let f = &self.features[feature];
         let g = f.geometry.as_ref().ok_or_else(|| {
@@ -326,9 +353,15 @@ impl GmlDocument {
                 .unwrap_or_else(|| "obiekt nie ma geometrii".into())
         })?;
         let re = Reproject::new(self.file_epsg(feature), target);
+        let z = f.z.as_ref().filter(|_| heights);
+        let n = Cell::new(0);
         let out = |p: P| {
             let q = re.as_ref().map_or(p, |r| r.apply(p));
-            [q[1], q[0]]
+            let k = n.replace(n.get() + 1);
+            match z.and_then(|z| z.get(k)).filter(|z| z.is_finite()) {
+                Some(z) => json!([q[1], q[0], z]),
+                None => json!([q[1], q[0]]),
+            }
         };
         Ok(geojson_coords(g, &out).to_string())
     }
@@ -369,7 +402,8 @@ impl GmlDocument {
     }
 
     /// Zastępuje geometrię obiektu geometrią GeoJSON w układzie `target` (wschód, północ). Element
-    /// geometrii zachowuje identyfikator i `srsName`; łuki stają się łamanymi, wysokości znikają.
+    /// geometrii zachowuje identyfikator i `srsName`; łuki stają się łamanymi. Wysokości zostają, jeśli geometria
+    /// je miała; warstwa płaska pozostaje płaska.
     pub fn set_geometry_geojson(
         &mut self,
         feature: usize,
@@ -405,13 +439,39 @@ impl GmlDocument {
         let re = Reproject::new(target, self.file_epsg(feature));
         // Do pliku w kolejności osi jego układu.
         let swapped = crate::east_first(self.features[feature].srs.as_deref());
-        let map = |q: [f64; 2]| {
+        // Wysokości: podana, dawna w niezmienionym wierzchołku, a w nowym poprzedniego wierzchołka.
+        let f = &self.features[feature];
+        let shown = Reproject::new(self.file_epsg(feature), target);
+        let key = |v: f64| (v / 1e-4).round() as i64;
+        let old_z: Option<HashMap<(i64, i64), f64>> =
+            f.z.as_ref().zip(f.geometry.as_ref()).map(|(z, g)| {
+                let at = g.vertices().into_iter().zip(z);
+                at.map(|(p, z)| (shown.as_ref().map_or(p, |r| r.apply(p)), *z))
+                    .map(|(p, z)| ((key(p[1]), key(p[0])), z))
+                    .collect()
+            });
+        let first = f.z.iter().flatten().copied().find(|z| z.is_finite());
+        let last = Cell::new(first.unwrap_or(f64::NAN));
+        let map = |q: [f64; 3]| -> P3 {
             let p = [q[1], q[0]];
             let mut p = re.as_ref().map_or(p, |r| r.apply(p));
             if swapped {
                 p.swap(0, 1);
             }
-            p
+            let Some(old) = &old_z else {
+                return [p[0], p[1], f64::NAN];
+            };
+            let (x, y) = (key(q[0]), key(q[1]));
+            let kept = || {
+                (-1..=1)
+                    .flat_map(|i| (-1..=1).map(move |j| (x + i, y + j)))
+                    .find_map(|k| old.get(&k).copied())
+            };
+            let z = Some(q[2]).filter(|z| z.is_finite()).or_else(kept);
+            if let Some(z) = z.filter(|z| z.is_finite()) {
+                last.set(z);
+            }
+            [p[0], p[1], last.get()]
         };
         let mut w = Writer {
             p: &prefix,
@@ -426,7 +486,7 @@ impl GmlDocument {
         if let Some(s) = srs {
             new.set_attr("srsName", &s);
         }
-        let mut geom = geometry::read(&new, 2)?;
+        let (mut geom, z) = geometry::read_z(&new, 2)?;
         if swapped {
             geom.swap_axes();
         }
@@ -440,6 +500,7 @@ impl GmlDocument {
         parent.children[*last] = Node::Element(Box::new(new));
         let f = &mut self.features[feature];
         f.geometry = Some(geom);
+        f.z = z;
         f.geometry_error = None;
         Ok(())
     }
@@ -481,6 +542,7 @@ impl GmlDocument {
         let f = self.features[feature].clone();
         let blank = &mut self.features[feature];
         blank.geometry = None;
+        blank.z = None;
         blank.geometry_error = None;
         self.deleted.insert(feature, (target, old, f));
         Ok(())
@@ -599,7 +661,7 @@ mod tests {
     #[test]
     fn geometry_round_trip_without_change_keeps_coordinates() {
         let mut d = GmlDocument::parse(DOC).unwrap();
-        let g = d.geometry_geojson(0, Some(2178)).unwrap();
+        let g = d.geometry_geojson(0, Some(2178), false).unwrap();
         assert!(g.contains("[7500000.0,5500000.0]"), "{g}");
         d.set_geometry_geojson(0, &g, Some(2178)).unwrap();
         let xml = d.to_xml();
@@ -628,7 +690,7 @@ mod tests {
             .to_xml()
             .contains("<gml:pos>5500000.00 7500001.00</gml:pos>"));
         // Z mapy w PL-1992: z powrotem do strefy 7 (ten sam punkt przeliczony tam i z powrotem).
-        let in92 = d.geometry_geojson(1, Some(2180)).unwrap();
+        let in92 = d.geometry_geojson(1, Some(2180), false).unwrap();
         d.set_geometry_geojson(1, &in92, Some(2180)).unwrap();
         assert!(
             d.to_xml()

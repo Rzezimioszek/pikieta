@@ -27,6 +27,8 @@ export const view3d = $state({
   terrain: 'auto',
   /** Mapa 2D jako obraz na terenie. */
   image: true,
+  /** Krycie terenu: niższe odsłania przewody i inne obiekty pod ziemią. */
+  ground: 1,
   exaggeration: old.exaggeration ?? 1,
   quality: old.quality ?? ('mid' as 'low' | 'mid' | 'high'),
   looks: (old.looks ?? {}) as Record<string, Look3d>,

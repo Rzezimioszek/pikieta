@@ -7,6 +7,7 @@
 
 mod edit;
 pub mod geometry;
+pub mod heights;
 pub mod view;
 pub mod xml;
 
@@ -41,6 +42,8 @@ pub struct Feature {
     /// pusty, gdy obiekt nie ma znaku w katalogu.
     pub code: String,
     pub geometry: Option<Geometry>,
+    /// Wysokości wierzchołków (kolejność [`Geometry::vertices`]), gdy geometria je ma; brakujące to `NaN`.
+    pub z: Option<Vec<f64>>,
     pub geometry_error: Option<String>,
     /// `srsName` geometrii.
     pub srs: Option<String>,
@@ -606,6 +609,7 @@ fn build_feature(names: &GmlNames, el: &Element, default_srs: Option<&str>) -> F
         variant: 0,
         code: String::new(),
         geometry: None,
+        z: None,
         geometry_error: None,
         srs: None,
     };
@@ -615,8 +619,8 @@ fn build_feature(names: &GmlNames, el: &Element, default_srs: Option<&str>) -> F
         }
         if let Some(g) = names.find_geometry(c) {
             if f.geometry.is_none() && f.geometry_error.is_none() {
-                match geometry::read(g, 2) {
-                    Ok(geom) => f.geometry = Some(geom),
+                match geometry::read_z(g, 2) {
+                    Ok((geom, z)) => (f.geometry, f.z) = (Some(geom), z),
                     Err(e) => f.geometry_error = Some(e),
                 }
                 f.srs = g

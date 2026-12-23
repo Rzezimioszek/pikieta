@@ -33,6 +33,8 @@ export function modeOf(l: GmlLayer): Exclude<Mode3d, 'auto'> {
   if (view3d.terrain === `g:${l.id}`) return 'hide'
   return l.index?.z ? 'own' : 'drape'
 }
+/** Warstwa leży na terenie jako obraz. GML ma wysokości zwykle tylko w części obiektów, więc jego mapa zostaje też wtedy, gdy one stoją w 3D. */
+const draped = (l: GmlLayer) => modeOf(l) === 'drape' || (l.isGml && modeOf(l) === 'own')
 const usable = (l: GmlLayer) => l.on && !l.released && l.status === 'ready' && !!l.index
 /** Warstwy, które mogą być terenem: wieloboki z wysokościami (TIN, bryły). */
 export const surfaces = () => gml.layers.filter((l) => usable(l) && l.index!.z && [3, 4].some((k) => Object.values(l.index!.geom).includes(k)))
@@ -73,7 +75,7 @@ export class Builder {
     const surface = view3d.terrain.startsWith('g:') ? findLayer(view3d.terrain.slice(2)) : undefined
     const terrain = [box, project.crs, view3d.quality, heights, surface?.geomRev].join('|')
     const out: Record<string, string> = { teren: terrain }
-    const flat = gml.layers.filter((l) => usable(l) && modeOf(l) === 'drape')
+    const flat = gml.layers.filter((l) => usable(l) && draped(l))
     out.obraz = view3d.image
       ? [box, flat.map((l) => [l.id, l.geomRev, l.lookRev, l.opacity, l.hidden, JSON.stringify(l.styles)]), rasters.layers.filter((r) => r.on && r.info.kind === 'raster').map((r) => [r.id, r.rev, r.opacity]), view3d.mapRev].join('|')
       : ''
@@ -199,7 +201,7 @@ export class Builder {
         w: px[0] / MM_PX,
         h: px[1] / MM_PX,
         dpi: (96 * IMAGE) / Math.max(...px),
-        skip: (l) => modeOf(l) !== 'drape',
+        skip: (l) => !draped(l),
       })
       if (this.closed) return
       await this.stage.setImage(shot.href)
@@ -256,7 +258,7 @@ export class Builder {
   }
 
   private async read(l: GmlLayer): Promise<Body[]> {
-    if (!l.isGml) {
+    if (!l.isGml || modeOf(l) === 'own') {
       const r = decodeSolid(await engine.solid(l.doc, epsgOf(project.crs), this.bbox, [...l.hidden]))
       if (r.skipped) notify(T('{0}: scena pokazuje część obiektów, pominięte: {1}. Przybliż mapę i przenieś scenę.', l.name, r.skipped), 'error')
       return r.bodies
@@ -282,11 +284,13 @@ export class Builder {
       const l = findLayer(id)
       if (!l || !usable(l) || modeOf(l) === 'hide') continue
       const own = this.bodies.get(id)
-      for (const b of own ?? flatBodies(l, this.bbox, set)) {
-        if (!set.has(b.n)) continue
+      const solid = (own ?? []).filter((b) => set.has(b.n))
+      const rest = own && !l.isGml ? new Set<number>() : new Set([...set].filter((n) => !solid.some((b) => b.n === n)))
+      for (const b of [...solid, ...(rest.size ? flatBodies(l, this.bbox, rest) : [])]) {
+        const stands = solid.includes(b)
         for (const s of b.shapes) {
           const lines = s.t === 'point' ? [cross(s.p, view3d.res * 8)] : s.t === 'line' ? [s.p] : s.rings
-          for (const p of lines) line(own ? p : follow(g, p.map((q): [number, number] => [q[0], q[1]]), 0.05))
+          for (const p of lines) line(stands ? p : follow(g, p.map((q): [number, number] => [q[0], q[1]]), 0.05))
         }
       }
     }
@@ -296,7 +300,7 @@ export class Builder {
   /** Obiekt płaskiej warstwy w miejscu trafionym na terenie. */
   under(at: P3): { layer: GmlLayer; feature: number } | null {
     for (const l of [...gml.layers].reverse()) {
-      if (!usable(l) || modeOf(l) !== 'drape' || !l.decoded) continue
+      if (!usable(l) || !draped(l) || !l.decoded) continue
       const r = view3d.res * 6
       const near = flatBodies(l, [at[0] - r, at[1] - r, at[0] + r, at[1] + r])
       const hit = near.reverse().find((b) => b.shapes.some((s) => touches(s, at, r)))
@@ -384,7 +388,7 @@ async function heights(l: GmlLayer, bodies: Body[], field: string, fixed: number
 }
 
 /** Kolor obiektu: ten sam styl co na mapie, bez przezroczystości. */
-function colors(l: GmlLayer): (b: Body) => { fill: Rgb; line: Rgb } {
+function colors(l: GmlLayer): (b: Body) => { fill: Rgb; line: Rgb; dot: Rgb } {
   const x = l.index!
   const own = new Map(Object.entries(l.styles).map(([c, s]) => [c, styler(s)]))
   const solid = (c: readonly number[] | undefined): Rgb | null => c ? [0, 1, 2].map((k) => c[k] * (c[3] ?? 1) + 1 - (c[3] ?? 1)) as Rgb : null
@@ -393,8 +397,11 @@ function colors(l: GmlLayer): (b: Body) => { fill: Rgb; line: Rgb } {
     const auto = () => styleOf(cls, x.codes?.[x.code?.[b.n] ?? 0] ?? '', x.variant?.[b.n] ?? 0, !l.isGml)
     const s: ClassStyle = own.get(cls)?.(l.look?.style?.[b.n] ?? 0, auto) ?? auto()
     const line = solid(s.line?.color) ?? solid(s.point?.fill) ?? [0.2, 0.25, 0.33]
+    // Symbole mapy zasadniczej są puste w środku: widać je po barwie obrysu.
+    const fill = solid(s.point?.fill)
+    const dot = (fill?.every((v) => v > 0.95) ? solid(s.point?.stroke) : fill) ?? line
     // Wypełnienie automatyczne bywa prawie białe: bryła musi się odcinać od tła.
-    return { fill: solid(s.fill) ?? [0.82, 0.84, 0.88], line: s.point ? (solid(s.point.fill) ?? line) : line }
+    return { fill: solid(s.fill) ?? [0.82, 0.84, 0.88], line, dot }
   }
 }
 
@@ -407,7 +414,7 @@ function content(bodies: Body[], color: ReturnType<typeof colors>): Content {
         if (!Number.isFinite(s.p[2])) continue
         c.dots.push(...s.p)
         c.dotOf.push(b.n)
-        c.dotColor.push(k.line)
+        c.dotColor.push(k.dot)
       } else if (s.t === 'line') {
         for (let i = 0; i + 1 < s.p.length; i++) {
           if (!Number.isFinite(s.p[i][2] + s.p[i + 1][2])) continue

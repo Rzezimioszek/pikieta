@@ -6,39 +6,40 @@ use pikieta_gml::{epsg_from_srs, GmlDocument};
 
 use crate::model::{reproject, Feature, Geom, P};
 
-/// Geometria GML (kolejność osi pliku: północ, wschód) jako geometria modelu.
-fn geom(g: &Geometry) -> Option<Geom> {
-    let p = |q: &[f64; 2]| -> P { [q[1], q[0], f64::NAN] };
+/// Geometria GML (kolejność osi pliku: północ, wschód) jako geometria modelu; `z` daje kolejne wysokości.
+fn geom(g: &Geometry, z: &mut dyn Iterator<Item = f64>) -> Option<Geom> {
+    if let Geometry::Multi(parts) = g {
+        return multi(parts, z);
+    }
+    let mut p = |q: &[f64; 2]| -> P { [q[1], q[0], z.next().unwrap_or(f64::NAN)] };
     Some(match g {
         Geometry::Point(q) => Geom::Point(p(q)),
-        Geometry::Line(l) => Geom::Lines(vec![l.iter().map(p).collect()]),
+        Geometry::Line(l) => Geom::Lines(vec![l.iter().map(&mut p).collect()]),
         Geometry::Polygon(rings) => Geom::Polygons(vec![rings
             .iter()
-            .map(|r| r.iter().map(p).collect())
+            .map(|r| r.iter().map(&mut p).collect())
             .collect()]),
-        Geometry::Multi(parts) => {
-            let mut pts = Vec::new();
-            let mut lines = Vec::new();
-            let mut polys = Vec::new();
-            for g in parts.iter().filter_map(geom) {
-                match g {
-                    Geom::Point(q) => pts.push(q),
-                    Geom::MultiPoint(v) => pts.extend(v),
-                    Geom::Lines(l) => lines.extend(l),
-                    Geom::Polygons(x) => polys.extend(x),
-                }
-            }
-            if !polys.is_empty() {
-                Geom::Polygons(polys)
-            } else if !lines.is_empty() {
-                Geom::Lines(lines)
-            } else if !pts.is_empty() {
-                Geom::MultiPoint(pts)
-            } else {
-                return None;
-            }
-        }
+        Geometry::Multi(_) => return None,
     })
+}
+
+fn multi(parts: &[Geometry], z: &mut dyn Iterator<Item = f64>) -> Option<Geom> {
+    let (mut pts, mut lines, mut polys) = (Vec::new(), Vec::new(), Vec::new());
+    for g in parts.iter().filter_map(|g| geom(g, z)) {
+        match g {
+            Geom::Point(q) => pts.push(q),
+            Geom::MultiPoint(v) => pts.extend(v),
+            Geom::Lines(l) => lines.extend(l),
+            Geom::Polygons(x) => polys.extend(x),
+        }
+    }
+    if !polys.is_empty() {
+        Some(Geom::Polygons(polys))
+    } else if !lines.is_empty() {
+        Some(Geom::Lines(lines))
+    } else {
+        (!pts.is_empty()).then_some(Geom::MultiPoint(pts))
+    }
 }
 
 /// Obiekty dokumentu bez klas `hidden` i bez obiektów prezentacji, w układzie `to` (EPSG; 4326 to
@@ -71,7 +72,10 @@ pub fn features_indexed(doc: &GmlDocument, to: u32, hidden: &[String]) -> Result
             .into_iter()
             .map(|p| (p.key, p.value))
             .collect();
-        let mut g = f.geometry.as_ref().and_then(geom);
+        let mut g = {
+            let mut z = f.z.iter().flatten().copied();
+            f.geometry.as_ref().and_then(|g| geom(g, &mut z))
+        };
         if let (Some(Geom::Point(p)), Some((_, z))) = (&mut g, attrs.iter().find(|(k, _)| k == "z"))
         {
             p[2] = z.parse().unwrap_or(f64::NAN);
