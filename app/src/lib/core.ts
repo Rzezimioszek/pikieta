@@ -300,6 +300,57 @@ export function resection(obs: { p: XY; reading: number }[]) {
   }
 }
 
+/** Ocena obserwacji po wyrównaniu sieci: poprawka i błąd założony w cc albo mm. */
+export interface NetCheck {
+  wiersz: number
+  rodzaj?: 'kierunek' | 'kat' | 'dlugosc'
+  v: number
+  sigma: number
+  /** Część nadliczbowa 0–1. */
+  r: number
+  /** Poprawka standaryzowana; `null`, gdy obserwacji nic nie kontroluje. */
+  w: number | null
+}
+export interface NetQuality {
+  nadliczbowe: number
+  m0: number | null
+  m0_od: number | null
+  m0_do: number | null
+  podejrzana: number | null
+  swobodna: boolean
+}
+export interface NetworkResult {
+  punkty: (XY & { id: string; staly: boolean; mx: number; my: number; mp: number; a: number; b: number; azymut: number })[]
+  obserwacje: NetCheck[]
+  ocena: NetQuality
+}
+export interface LevellingResult {
+  punkty: { id: string; staly: boolean; h: number; mh: number }[]
+  obserwacje: NetCheck[]
+  ocena: NetQuality
+}
+
+/** Wyrównanie sieci poziomej; `epsg` włącza redukcję odwzorowawczą długości. Rzuca wyjątek z opisem błędu. */
+export function adjustNetwork(
+  input: {
+    punkty: { id: string; x?: number; y?: number; staly: boolean }[]
+    obserwacje: { st: string; cel: string; seria: string; kierunek: number | null; dlugosc: number | null }[]
+    bledy: { kierunek_cc: number; dlugosc_mm: number; ppm: number }
+  },
+  epsg: number | null,
+): NetworkResult {
+  return JSON.parse(w.adjust_network(JSON.stringify(input), epsg ?? 0))
+}
+
+/** Wyrównanie sieci niwelacyjnej. Rzuca wyjątek z opisem błędu. */
+export function adjustLevelling(input: {
+  repery: { id: string; h: number | null; staly: boolean }[]
+  odcinki: { od: string; do: string; dh: number; km: number }[]
+  mm_km: number
+}): LevellingResult {
+  return JSON.parse(w.adjust_levelling(JSON.stringify(input)))
+}
+
 export function parsePoints(text: string, yx: boolean): { points: Pt[]; errors: string[] } {
   const r = w.parse_points(text, yx)
   const [ids, coords, codes, errors] = [r.ids, r.coords, r.codes, r.errors]

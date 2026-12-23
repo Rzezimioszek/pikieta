@@ -689,7 +689,7 @@
     flex: none;
     grid-template: auto auto minmax(0, 1fr) auto auto / auto 1fr auto auto auto;
     gap: 6px 2px;
-    width: 236px;
+    width: 248px;
     min-height: 0;
     padding: 8px;
   }
@@ -770,8 +770,9 @@
     min-height: 60px;
     padding: 6px 2px;
     background: var(--field-bg);
-    font-size: 0.7rem;
+    font-size: 0.66rem;
     white-space: normal;
+    hyphens: auto;
     overflow-wrap: anywhere;
   }
   :global(html:not(.phone)) .big.on {

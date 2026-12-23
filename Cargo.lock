@@ -3374,6 +3374,7 @@ name = "pikieta-calc"
 version = "0.1.0"
 dependencies = [
  "pikieta-core",
+ "serde_json",
 ]
 
 [[package]]

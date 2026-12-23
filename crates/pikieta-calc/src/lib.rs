@@ -9,6 +9,8 @@ mod construct;
 mod division;
 mod intersection;
 pub use construct::{divide, divide_every, foot, line_circle, parallel_intersection};
+pub mod network;
+pub mod network_json;
 mod resection;
 pub use division::{distribute_area, divide_from_point, divide_parallel, Division};
 pub use intersection::{intersection, IntersectionResult, Observation};

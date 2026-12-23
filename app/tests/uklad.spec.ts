@@ -141,3 +141,18 @@ test('narzędzia jako bąbelki: zwijanie, krzyżyk, kosz', async ({ app, page })
   await app.reload()
   await expect(page.locator('.bubbles .item')).toHaveCount(1)
 })
+
+test('długie narzędzie przewija się w swoim oknie, a nie razem ze stroną', async ({ app, page }) => {
+  const rows = Array.from({ length: 30 }, (_, i) => ({ st: 'A', set: '', to: `P${i}`, hz: String(i), dist: '100' }))
+  const data = { sigmaDir: '10', sigmaDist: '5', ppm: '0', reduce: 'no', loose: [], rows }
+  await app.open({
+    points: [{ id: 'A', x: 5788400, y: 7500800, h: null, code: '' }, { id: 'P0', x: 5788500, y: 7500800, h: null, code: '' }],
+    calcs: [{ type: 'network', data }],
+  })
+  await expect(page.getByRole('heading', { name: 'Punkty sieci' })).toBeAttached()
+  await page.getByRole('button', { name: 'Zapisz w raporcie' }).scrollIntoViewIfNeeded()
+  const box = (await page.locator('.window').boundingBox())!
+  expect(box.y).toBeGreaterThanOrEqual(0)
+  expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height)
+  expect(await page.evaluate(() => document.documentElement.scrollTop)).toBe(0)
+})

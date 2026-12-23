@@ -75,6 +75,26 @@ A **model** is several tools saved as one:
 
 The model then appears in the tool list under “My models”. **Save to file** gives a `.json` file for another person or the command line. The result of a model is the result of its last step.
 
+## Network adjustment
+
+The tasks “Network adjustment” (Calculate → Control network) and “Levelling network” (Calculate → Elevations) adjust measurements rigorously by least squares.
+
+1. Type or paste the observations: station, target, direction reading and horizontal distance; for levelling the points, height difference and line length.
+   Separate measurements from one station with a different circle zero by a set number.
+2. Points that are in the project are fixed. Clear “Fixed” in the list of points to have a point adjusted. Without fixed points the network
+   is free: the shifts from the project coordinates are the smallest possible.
+3. Enter the standard errors of the measurements. They set the weights.
+
+The result is coordinates or heights, standard errors and ellipses (enlarged on the map, with the factor shown). Standard errors are computed from
+the a posteriori m₀. Next to m₀ is the interval that holds it in 95% of cases when the errors were assumed well.
+
+`v / σᵥ` is the residual divided by its standard error. When the largest exceeds 3.29, the program points to that observation as a possible blunder.
+Correct it or exclude it before judging the next one, because one blunder spoils the residuals of its neighbours. “Not checked” means that an error in this
+observation cannot be detected.
+
+The program computes approximate coordinates of new points itself. When it cannot, it names the points, and you have to enter them in the project.
+Distances must already be horizontal and, if needed, reduced to the reference level; the program only adds the projection reduction.
+
 ## New layer
 
 **Map → New**, or **New layer** in the layer panel. Choose the name, geometry type, fields and file format, then draw.

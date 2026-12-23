@@ -56,7 +56,7 @@ export function numberSeq(first: string, n: number): string[] {
 /** Stan punktu wynikowego względem projektu. */
 export function pointState(id: string, p: XY): { status: string; tone: 'ok' | 'muted' | 'error' } {
   const existing = findPoint(id)
-  if (!existing) return { status: 'nowy', tone: 'ok' }
+  if (!existing) return { status: T('nowy'), tone: 'ok' }
   return Math.hypot(existing.x - p.x, existing.y - p.y) < 0.001
     ? { status: T('w projekcie'), tone: 'muted' }
     : { status: T('numer zajęty'), tone: 'error' }

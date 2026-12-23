@@ -4,7 +4,7 @@ Otwarty kalkulator geodezyjny z mapą, pisany w Ruście. Działa w przeglądarce
 
 **[Uruchom w przeglądarce](https://rzezimioszek.github.io/pikieta/)** · [Podręcznik](docs/podrecznik.md) · [Manual in English](docs/manual.md)
 
-- **Obliczenia geodezyjne:** 18 zadań z raportem, od azymutu po ciąg poligonowy, transformacje i podział działki.
+- **Obliczenia geodezyjne:** 20 zadań z raportem, od azymutu po ciąg poligonowy, ścisłe wyrównanie sieci, transformacje i podział działki.
 - **Mapa i warstwy:** GML (EGiB, GESUT, BDOT500) z zapisem bajt w bajt, GeoPackage, Shapefile, DXF i inne formaty, usługi GUGiK i powiatów, rastry i chmury punktów.
 - **3D:** teren z mapą, bryły (CityGML, CityJSON, OBJ, DXF), chmury punktów, rysowanie i pomiar na powierzchni, TIN i objętości.
 - **Analiza:** 61 narzędzi na warstwach i rastrach, własne modele z kilku kroków i praca na wielu plikach; także w wierszu poleceń i jako serwer MCP dla agentów AI.
@@ -64,7 +64,7 @@ cargo run -p pikieta-cli -- narzedzie centroidy --warstwa dane/*.gpkg --wynik 'w
 
 Serwer MCP dla agentów AI (Claude Code, Claude Desktop, Cursor): obliczenia Pikiety i analizy warstw z plików jako narzędzia
 (przeliczenia układów, azymuty, pola, metoda biegunowa, ciąg poligonowy, transformacja Helmerta i afiniczna,
-wcięcia, odczyt wykazu). Klucz API nie jest potrzebny, model daje klient.
+wcięcia, wyrównanie sieci poziomej i niwelacyjnej, odczyt wykazu). Klucz API nie jest potrzebny, model daje klient.
 
 ```bash
 cargo build --release -p pikieta-cli

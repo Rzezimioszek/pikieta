@@ -41,7 +41,7 @@
 
   function rowState(p: Pt) {
     const old = findPoint(p.id)
-    if (!old) return { text: 'nowy', tone: 'ok' }
+    if (!old) return { text: T('nowy'), tone: 'ok' }
     const d = Math.hypot(old.x - p.x, old.y - p.y)
     if (d < 0.001) return { text: T('taki sam'), tone: 'muted' }
     return replace ? { text: T('zastąpi (Δ {0} m)', fmt(d, 3)), tone: 'error' } : { text: T('pominięty'), tone: 'muted' }

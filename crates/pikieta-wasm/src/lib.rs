@@ -50,6 +50,32 @@ pub fn to_geodetic(epsg: u32, x: f64, y: f64) -> Option<Vec<f64>> {
     Some(vec![g.lat, g.lon])
 }
 
+/// Wyrównanie sieci poziomej; dane i wynik w JSON (`pikieta_calc::network_json`). `epsg` różny od zera
+/// włącza redukcję odwzorowawczą długości.
+#[wasm_bindgen]
+pub fn adjust_network(json: &str, epsg: u32) -> Result<String, JsError> {
+    let v = serde_json::from_str(json).map_err(|e| JsError::new(&e.to_string()))?;
+    let crs = match epsg {
+        0 => None,
+        c => Some(Crs::from_epsg(c).ok_or_else(|| {
+            JsError::new("Redukcja odwzorowawcza działa tylko w PL-2000, PL-1992 i UTM.")
+        })?),
+    };
+    let scale = |a, b| crs.map_or(1.0, |c| c.line_scale(a, b));
+    pikieta_calc::network_json::network_json(&v, &scale)
+        .map(|r| r.to_string())
+        .map_err(|e| JsError::new(&e))
+}
+
+/// Wyrównanie sieci niwelacyjnej; dane i wynik w JSON.
+#[wasm_bindgen]
+pub fn adjust_levelling(json: &str) -> Result<String, JsError> {
+    let v = serde_json::from_str(json).map_err(|e| JsError::new(&e.to_string()))?;
+    pikieta_calc::network_json::levelling_json(&v)
+        .map(|r| r.to_string())
+        .map_err(|e| JsError::new(&e))
+}
+
 /// Redukcje odwzorowawcze odcinka A → B w układzie o podanym kodzie EPSG.
 /// Zwraca `[skala odcinka, długość na elipsoidzie, zbieżność południków w A (grady)]`
 /// albo `undefined` dla nieobsługiwanego układu.

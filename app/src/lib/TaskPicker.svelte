@@ -17,6 +17,8 @@
     resection: T('wstecz snellius pothenot stanowisko'),
     construct: T('prostopadła równoległa okrąg łuk podział odcinka punkt ukryty mimośród'),
     traverse: T('poligon poligonowy osnowa odchyłka'),
+    network: T('osnowa mnk ścisłe najmniejszych kwadratów elipsa błędów kierunki długości swobodna'),
+    levelling: T('reper niwelacja geometryczna różnica wysokości mnk ścisłe'),
     tachy: T('pikiety pomiar sytuacyjny wysokościowy xyh stanowisko orientacja'),
     stakeout: T('tyczenie wytyczenie realizacja elementy biegunowe'),
     transform: T('helmert afiniczna hausbrandt przeliczenie układu lokalny dopasowanie'),

@@ -23,6 +23,8 @@ export interface Sketch {
   paths: GeoPoint[][]
   /** Pierwsza łamana jest wielobokiem. */
   closed?: boolean
+  /** Linie bez punktów na wierzchołkach (elipsy błędów). */
+  outlines?: GeoPoint[][]
   /** Punkty wynikowe, jeszcze nie dodane do projektu. */
   results?: (GeoPoint & { label?: string })[]
 }

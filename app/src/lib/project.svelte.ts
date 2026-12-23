@@ -736,7 +736,7 @@ function sketchDrawing(): ReportDrawing | undefined {
   }
   if (points.size === 0) return undefined
   return {
-    paths: sketch.paths.map((path) => path.map((c): [number, number] => [mm(c.x), mm(c.y)])),
+    paths: [...sketch.paths, ...(sketch.outlines ?? [])].map((path) => path.map((c): [number, number] => [mm(c.x), mm(c.y)])),
     closed: !!sketch.closed,
     points: [...points.values()],
     crs,

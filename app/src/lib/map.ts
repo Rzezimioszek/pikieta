@@ -219,9 +219,9 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks, o: Ma
       for (const id of ids) if (!selectedPoints.has(id)) pointSource.getFeatureById(id)?.set('selected', true)
       selectedPoints = new Set(ids)
     },
-    setSketch({ paths, closed, results }) {
+    setSketch({ paths, closed, outlines, results }) {
       sketchSource.clear(true)
-      paths.forEach((path, i) => {
+      ;[...paths, ...(outlines ?? [])].forEach((path, i) => {
         const coords = path.map(toOl)
         if (closed && i === 0 && coords.length >= 3) {
           sketchSource.addFeature(new Feature(new Polygon([[...coords, coords[0]]])))

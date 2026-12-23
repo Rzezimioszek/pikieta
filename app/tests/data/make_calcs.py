@@ -75,4 +75,13 @@ def trav(kind, ids, back, fwd):
     return {'kind': kind, 'angles': 'left', 'back': back, 'forward': fwd or '', 'reduce': 'no', 'mAngle': '10', 'relLimit': '2000', 'rows': rows}
 calc('ciag-nawiazany', 'traverse', trav('connected', ['C', 'T1', 'T2', 'E'], 'A', 'F'), KNOWN('A', 'C', 'E', 'F'), xy('T1') + xy('T2'))
 calc('ciag-wiszacy', 'traverse', trav('open', ['C', 'T1', 'T2'], 'A', None), KNOWN('A', 'C'), xy('T1') + xy('T2'))
+# Sieć: S i N ze stałych A, B, C; obserwacje bez błędów, więc wynik to prawdziwe współrzędne.
+def direction(st, to, z): return {'st': st, 'set': '', 'to': to, 'hz': g(az(st, to) + z), 'dist': m(dist(st, to))}
+net = [direction('A', 'B', 10), direction('A', 'S', 10), direction('A', 'N', 10), direction('B', 'A', 77), direction('B', 'S', 77), direction('B', 'N', 77),
+       direction('S', 'A', 300), direction('S', 'N', 300), direction('S', 'C', 300)]
+for r in net[1:3] + net[4:6] + net[7:]: r['st'] = ''
+calc('siec-pozioma', 'network', {'sigmaDir': '10', 'sigmaDist': '5', 'ppm': '2', 'reduce': 'no', 'loose': [], 'rows': net}, KNOWN('A', 'B', 'C'), xy('S') + xy('N'))
+# Niwelacja: do T dwa odcinki, 1 km daje 102,000, 4 km daje 102,010; średnia ważona 102,002, poprawki 2 i -8 mm.
+calc('siec-niwelacyjna', 'levelling', {'sigma': '5', 'loose': [], 'rows': [
+    {'from': 'A', 'to': 'T', 'dh': '0.500', 'km': '1'}, {'from': 'B', 'to': 'T', 'dh': '-0.090', 'km': '4'}]}, KNOWN('A', 'B'), ['102.0020', '-8.0'])
 print(json.dumps(out, ensure_ascii=False, indent=1))

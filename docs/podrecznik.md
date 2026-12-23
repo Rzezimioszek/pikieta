@@ -84,6 +84,26 @@ Przykład: działki w strefie 50 m od gazociągu z powierzchnią.
 
 Model jest potem na liście narzędzi, w grupie „Moje modele”. **Zapisz do pliku** daje plik `.json` dla innej osoby albo wiersza poleceń. Wynikiem modelu jest wynik ostatniego kroku.
 
+## Wyrównanie sieci
+
+Zadania „Wyrównanie sieci” (Oblicz → Osnowa) i „Sieć niwelacyjna” (Oblicz → Wysokości) wyrównują pomiar ściśle, metodą najmniejszych kwadratów.
+
+1. Wpisz albo wklej obserwacje: stanowisko, cel, odczyt kierunku i długość poziomą; w niwelacji punkty, różnicę wysokości i długość odcinka.
+   Pomiary z tego samego stanowiska o innym zerze koła rozdziel numerem serii.
+2. Punkty, które są w projekcie, są stałe. Odznacz „Stały” na liście punktów, żeby punkt był wyznaczany. Bez punktów stałych sieć jest
+   wyrównana swobodnie: przesunięcia względem współrzędnych z projektu są najmniejsze.
+3. Podaj błędy średnie pomiaru. Od nich zależą wagi.
+
+Wynik to współrzędne albo wysokości, błędy średnie i elipsy (na mapie powiększone, skala jest podana). Błędy średnie są liczone z m₀ po
+wyrównaniu. Obok m₀ jest przedział, w którym mieści się w 95% przypadków, gdy błędy założono dobrze.
+
+`v / σᵥ` to poprawka podzielona przez swój błąd średni. Gdy największa przekracza 3,29, program wskazuje obserwację jako możliwy błąd gruby.
+Popraw ją albo wyłącz i dopiero potem oceniaj następne, bo jeden błąd psuje poprawki sąsiadów. „Brak kontroli” znaczy, że błędu tej obserwacji nie
+da się wykryć.
+
+Współrzędne przybliżone nowych punktów program liczy sam. Gdy się nie da, poda, dla których punktów, i trzeba je wpisać do projektu.
+Długości muszą być już poziome i, jeśli to potrzebne, zredukowane na poziom odniesienia; program dodaje tylko redukcję odwzorowawczą.
+
 ## Nowa warstwa
 
 **Mapa → Nowa** albo **Nowa warstwa** w panelu warstw. Wybierz nazwę, rodzaj geometrii, pola i format zapisu, a potem rysuj.

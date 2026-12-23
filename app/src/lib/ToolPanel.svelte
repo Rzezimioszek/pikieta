@@ -18,6 +18,8 @@
   import Offset from './calcs/Offset.svelte'
   import Profile from './calcs/Profile.svelte'
   import Polar from './calcs/Polar.svelte'
+  import Network from './calcs/Network.svelte'
+  import Levelling from './calcs/Levelling.svelte'
   import Resection from './calcs/Resection.svelte'
   import Transform from './calcs/Transform.svelte'
   import AreaAdjust from './calcs/AreaAdjust.svelte'
@@ -47,6 +49,8 @@
     lineInt: LineInt,
     area: Area,
     traverse: Traverse,
+    network: Network,
+    levelling: Levelling,
     tachy: Tachy,
     stakeout: Stakeout,
     resection: Resection,

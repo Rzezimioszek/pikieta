@@ -508,6 +508,18 @@ powrót układu po przeładowaniu. Obejrzane na zrzutach 1366 × 768, 1600 × 90
 - [ ] **[P]** Przeciąganie bąbelka na kosz myszą i palcem (tablet).
 - [ ] **[D]** Układ w oknie aplikacji na Windows i Linux, także przy skalowaniu ekranu 125% i 150%.
 
+## Etap 12: wyrównanie sieci
+
+Sprawdzone automatycznie: sieć nawiązana i swobodna zgodna z osobnym wyrównaniem w numpy, niwelacja z rachunkiem ręcznym, wskazanie jednego
+błędu grubego, dodanie i ponowne przeliczenie w programie. Dane są wymyślone.
+
+- [ ] **[P]** Prawdziwa sieć porównana z programem, którego używasz (C-Geo, WinKalk, GEONET): współrzędne, błędy średnie, m₀.
+- [ ] **[P]** Prawdziwa sieć niwelacyjna: wysokości i mH.
+- [ ] **[P]** Redukcja odwzorowawcza długości na prawdziwych danych (włączona i wyłączona).
+- [ ] **[P]** Wklejanie obserwacji w układzie kolumn, którego używasz; czy brakuje importu z dziennika.
+- [ ] **[P]** Tabela obserwacji w wąskim oknie narzędzia: czy da się wygodnie pracować.
+- [ ] **[P]** Zadania na telefonie.
+
 ## Etap 10: 3D i nowe warstwy
 
 Sprawdzone automatycznie: wysokości i objętości ze wzorami dla prostych kształtów, ściany pionowe po zapisie i odczycie w sześciu
@@ -528,6 +540,7 @@ formatach, rysowanie, cofanie, widok 3D i rzut na TIN w przeglądarce. Dane test
 
 ## Błędy znalezione przez testy
 
+- 23.12.2026: długie narzędzie wydłużało swoje okno poza ekran i przewijała się cała strona. Naprawione, okno przewija się w środku.
 - 23.12.2026: na telefonie z szeroką czcionką karty menu „Więcej” nachodziły na siebie i „Analiza” nie reagowała na dotyk. Naprawione.
 - 23.12.2026: cieniowanie rzeźby było oświetlone z południowego zachodu zamiast z północnego. Naprawione.
 - 22.12.2026: opis źródła usługi trafiał na mapę jako HTML, więc spreparowany odnośnik do widoku mógł uruchomić skrypt. Naprawione.

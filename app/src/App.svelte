@@ -346,7 +346,9 @@
     top: 10px;
     right: 70px;
     z-index: 6;
-    display: grid;
+    /* Kolumna, a nie siatka: długa treść ma się przewijać w środku, zamiast wydłużać okno. */
+    display: flex;
+    flex-direction: column;
     min-width: 0;
     width: min(400px, calc(100% - 84px));
     max-height: calc(100% - 20px);

@@ -607,3 +607,15 @@ jest dalej czytany bez wysokości; TIN i bryły nie są sprawdzane pod kątem sz
 Wstążka przeszła z góry na prawą stronę, a mapa sięga góry okna. Właściwości warstwy, atrybuty klikniętego obiektu, odpowiedzi usług
 są pod drzewem warstw (`SidePanel.svelte`, `LayerDoc.svelte`), a tabela pod mapą (`ui.tableMode`). Narzędzia i obliczenia otwierają się jako bąbelki
 (`Bubbles.svelte`, stan `ui.bubbles`), kilka naraz; warstwa nie zamyka już otwartego narzędzia. Telefon ma dotychczasowy układ.
+
+### Etap 12. Wyrównanie ścisłe sieci (zrobiony 23.12.2026)
+
+| Zadanie | Stan |
+|---|---|
+| Rdzeń | `pikieta-calc/src/network.rs`: sieć pozioma (kierunki z orientacją serii, kąty, długości) i niwelacyjna; współrzędne przybliżone liczone same; sieć nawiązana i swobodna; błędy średnie, elipsy, części nadliczbowe, poprawki standaryzowane, przedział dla m₀ |
+| Program | zadania „Wyrównanie sieci” i „Sieć niwelacyjna” z raportem, wyłączaniem obserwacji i elipsami na mapie |
+| Agenci AI | `wyrownanie_sieci` (także kąty) i `wyrownanie_niwelacji` w serwerze MCP, na tym samym kodzie |
+| Sprawdzenie | wyniki zgodne z osobnym wyrównaniem w numpy (`tests/data/siec.py`), nawiązanym i swobodnym |
+
+**Ograniczenia:** punkty nawiązania są bezbłędne; najwyżej 2000 niewiadomych; bez wektorów GNSS i sieci 3D; błąd centrowania i redukcja długości na poziom
+odniesienia nie są liczone; długości skośnych nie da się podać.

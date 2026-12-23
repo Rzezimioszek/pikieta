@@ -164,6 +164,25 @@ fn calculations() -> Value {
             "inputSchema": { "type": "object", "properties": { "a": point, "b": point, "c": point, "d": point }, "required": ["a", "b", "c", "d"] }
         },
         {
+            "name": "wyrownanie_sieci",
+            "description": "Wyrównanie ścisłe sieci poziomej metodą najmniejszych kwadratów z kierunków, kątów i długości. Punkty stałe (staly=true) nawiązują sieć, bez nich wyrównanie jest swobodne i wszystkie punkty muszą mieć współrzędne przybliżone. Wynik: współrzędne, błędy średnie i elipsy [m], poprawki v [cc, mm], części nadliczbowe r, poprawki standaryzowane w (ponad 3,29: podejrzenie błędu grubego; podejrzana to numer obserwacji), m0 z przedziałem 95%.",
+            "inputSchema": { "type": "object", "properties": {
+                "punkty": { "type": "array", "items": { "type": "object", "properties": { "id": { "type": "string" }, "x": { "type": "number" }, "y": { "type": "number" }, "staly": { "type": "boolean" } }, "required": ["id"] }, "description": "punkty stałe i znane przybliżenia; pozostałe punkty biorą się z obserwacji" },
+                "obserwacje": { "type": "array", "items": { "type": "object", "properties": { "st": { "type": "string" }, "cel": { "type": "string" }, "kierunek": { "type": "number" }, "dlugosc": { "type": "number" }, "seria": { "type": "string" }, "wstecz": { "type": "string" }, "kat": { "type": "number" } }, "required": ["st", "cel"] }, "description": "kierunek: odczyt koła [g]; kat: w prawo od punktu wstecz do celu [g]; dlugosc pozioma [m]; seria: osobna orientacja na tym samym stanowisku" },
+                "bledy": { "type": "object", "properties": { "kierunek_cc": { "type": "number" }, "dlugosc_mm": { "type": "number" }, "ppm": { "type": "number" } }, "description": "błędy średnie; domyślnie 10 cc, 5 mm, 0 mm/km" },
+                "epsg": { "type": ["integer", "string"], "description": "układ punktów: włącza redukcję odwzorowawczą długości" }
+            }, "required": ["obserwacje"] }
+        },
+        {
+            "name": "wyrownanie_niwelacji",
+            "description": "Wyrównanie ścisłe sieci niwelacyjnej metodą najmniejszych kwadratów. Wynik: wysokości i błędy średnie [m], poprawki [mm], poprawki standaryzowane, m0. Bez reperu stałego sieć jest swobodna.",
+            "inputSchema": { "type": "object", "properties": {
+                "repery": { "type": "array", "items": { "type": "object", "properties": { "id": { "type": "string" }, "h": { "type": "number" }, "staly": { "type": "boolean" } }, "required": ["id"] } },
+                "odcinki": { "type": "array", "items": { "type": "object", "properties": { "od": { "type": "string" }, "do": { "type": "string" }, "dh": { "type": "number" }, "km": { "type": "number" } }, "required": ["od", "do", "dh"] }, "description": "dh [m] od punktu od do punktu do; km długość odcinka (bez niej 1)" },
+                "mm_km": { "type": "number", "description": "błąd średni na kilometr niwelacji, domyślnie 5 mm" }
+            }, "required": ["odcinki"] }
+        },
+        {
             "name": "czytaj_wykaz",
             "description": "Odczyt tekstowego wykazu współrzędnych (numer X Y [H] [kod], separatory dowolne, przecinek albo kropka dziesiętna) do listy punktów; kolejność YX z yx=true.",
             "inputSchema": { "type": "object", "properties": { "tekst": { "type": "string" }, "yx": { "type": "boolean" } }, "required": ["tekst"] }
@@ -364,6 +383,17 @@ fn call(name: &str, a: &Value) -> Result<Value, String> {
                 .ok_or("proste są równoległe")?;
             Ok(xy(p))
         }
+        "wyrownanie_sieci" => {
+            let system = if a["epsg"].is_null() {
+                None
+            } else {
+                Some(crs(&a["epsg"])?)
+            };
+            pikieta_calc::network_json::network_json(a, &|p, q| {
+                system.map_or(1.0, |c| c.line_scale(p, q))
+            })
+        }
+        "wyrownanie_niwelacji" => pikieta_calc::network_json::levelling_json(a),
         "czytaj_wykaz" => {
             let order = if a["yx"].as_bool().unwrap_or(false) {
                 pikieta_io::ColumnOrder::NrYX
@@ -487,6 +517,28 @@ mod tests {
         );
         assert_eq!(az["structuredContent"]["azymut_grad"], 100.0);
         assert_eq!(az["structuredContent"]["dlugosc"], 100.0);
+    }
+
+    #[test]
+    fn network_and_levelling() {
+        let r = tool(
+            "wyrownanie_sieci",
+            json!({ "epsg": 2178,
+                "punkty": [{ "id": "A", "x": 5788000, "y": 7500000, "staly": true }, { "id": "B", "x": 5788300, "y": 7500000, "staly": true }],
+                "obserwacje": [{ "st": "A", "cel": "B", "kierunek": 0 }, { "st": "A", "cel": "P", "kierunek": 100, "dlugosc": 400.0 }] }),
+        );
+        let p = &r["structuredContent"]["punkty"][2];
+        assert_eq!(p["id"], "P", "{r}");
+        // Bok zmierzony 400 m ma na południku osiowym PL-2000 długość 400 · 0,999923.
+        assert!(
+            (p["y"].as_f64().unwrap() - 7500399.969).abs() < 0.001,
+            "{p}"
+        );
+        let r = tool(
+            "wyrownanie_niwelacji",
+            json!({ "repery": [{ "id": "R", "h": 100, "staly": true }], "odcinki": [{ "od": "R", "do": "1", "dh": 1.5 }] }),
+        );
+        assert_eq!(r["structuredContent"]["punkty"][1]["h"], 101.5);
     }
 
     #[test]

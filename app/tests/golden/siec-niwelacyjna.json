@@ -1,0 +1,70 @@
+{
+ "title": "Niwelacja A, T, B (PL-2000 strefa 7 (21°E))",
+ "params": [
+  [
+   "Błąd średni na kilometr",
+   "5 mm"
+  ],
+  [
+   "Punkty stałe",
+   "A (101.5000), B (102.1000)"
+  ]
+ ],
+ "table": {
+  "head": [
+   "Od",
+   "Do",
+   "Δh [m]",
+   "Długość [km]",
+   "v [mm]",
+   "v / σᵥ",
+   "Uwagi"
+  ],
+  "rows": [
+   [
+    "A",
+    "T",
+    "0.5000",
+    "1.000",
+    "2.0",
+    "0.9",
+    ""
+   ],
+   [
+    "B",
+    "T",
+    "-0.0900",
+    "4.000",
+    "-8.0",
+    "0.9",
+    ""
+   ]
+  ],
+  "right": [
+   false,
+   false,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "results": [
+  [
+   "Obserwacje nadliczbowe",
+   "1"
+  ],
+  [
+   "m₀",
+   "0.89 (oczekiwane 0.03–2.24), zgodny z założonymi błędami"
+  ],
+  [
+   "Punkt T",
+   "H 102.0020 m, mH 4.0 mm"
+  ]
+ ],
+ "notes": [
+  "Wyrównanie ścisłe metodą najmniejszych kwadratów. Błędy średnie policzone z m₀ po wyrównaniu."
+ ]
+}

@@ -12,6 +12,8 @@ export type CalcType =
   | 'lineInt'
   | 'area'
   | 'traverse'
+  | 'network'
+  | 'levelling'
   | 'tachy'
   | 'stakeout'
   | 'resection'
@@ -162,6 +164,24 @@ export interface TraverseData {
   /** Dopuszczalna odchyłka względna 1 : N; puste: bez sprawdzania. */
   relLimit: string
   rows: { id: string; angle: string; dist: string }[]
+}
+
+export interface NetworkData {
+  /** Błędy średnie: kierunek [cc], długość [mm] i [mm/km]. */
+  sigmaDir: string
+  sigmaDist: string
+  ppm: string
+  reduce: 'yes' | 'no'
+  /** Punkty projektu, które są wyznaczane, a nie stałe. */
+  loose: string[]
+  /** `skipHz`, `skipDist`: '1' wyłącza obserwację z wyrównania. Puste stanowisko: jak w wierszu wyżej. */
+  rows: { st: string; set: string; to: string; hz: string; dist: string; skipHz?: string; skipDist?: string }[]
+}
+export interface LevellingData {
+  /** Błąd średni na kilometr [mm]. */
+  sigma: string
+  loose: string[]
+  rows: { from: string; to: string; dh: string; km: string; skip?: string }[]
 }
 
 export interface ProfileData {
@@ -372,6 +392,33 @@ export const CALCS: Record<CalcType, CalcInfo> = {
       return ids.length >= 2 ? T('Ciąg {0}–{1}', ids[0], ids.at(-1)) : T('Ciąg poligonowy')
     },
   },
+  network: {
+    label: T('Wyrównanie sieci'),
+    icon: 'network',
+    hint: T('Sieć kierunków i długości wyrównana ściśle: współrzędne, błędy średnie, elipsy, wykrywanie błędów grubych.'),
+    init: (): NetworkData => ({
+      sigmaDir: '10',
+      sigmaDist: '5',
+      ppm: '2',
+      reduce: 'no',
+      loose: [],
+      rows: [{ st: '', set: '', to: '', hz: '', dist: '' }],
+    }),
+    title: (d: NetworkData) => {
+      const ids = [...new Set(d.rows.map((r) => r.st.trim()).filter(Boolean))]
+      return ids.length ? T('Sieć {0}{1}', ids.slice(0, 4).join(', '), ids.length > 4 ? '…' : '') : T('Wyrównanie sieci')
+    },
+  },
+  levelling: {
+    label: T('Sieć niwelacyjna'),
+    icon: 'levelling',
+    hint: T('Wysokości z różnic wysokości między punktami, wyrównane ściśle z wagami od długości odcinków.'),
+    init: (): LevellingData => ({ sigma: '5', loose: [], rows: [{ from: '', to: '', dh: '', km: '' }] }),
+    title: (d: LevellingData) => {
+      const ids = [...new Set(d.rows.flatMap((r) => [r.from.trim(), r.to.trim()]).filter(Boolean))]
+      return ids.length ? T('Niwelacja {0}{1}', ids.slice(0, 4).join(', '), ids.length > 4 ? '…' : '') : T('Sieć niwelacyjna')
+    },
+  },
   area: {
     label: T('Pole powierzchni'),
     icon: 'area',
@@ -397,14 +444,14 @@ export const CALCS: Record<CalcType, CalcInfo> = {
 
 export const CALC_GROUPS: { label: string; types: CalcType[] }[] = [
   { label: T('Podstawowe'), types: ['azimuth', 'polar'] },
-  { label: T('Osnowa'), types: ['traverse'] },
+  { label: T('Osnowa'), types: ['traverse', 'network'] },
   { label: T('Pomiary'), types: ['tachy', 'stakeout'] },
   { label: T('Domiary'), types: ['offset', 'fromOffset'] },
   { label: T('Wcięcia'), types: ['distInt', 'angleInt', 'combinedInt', 'lineInt', 'resection'] },
   { label: T('Konstrukcje'), types: ['construct'] },
   { label: T('Transformacje'), types: ['transform'] },
   { label: T('Pola'), types: ['area', 'areaAdjust', 'division'] },
-  { label: T('Wysokości'), types: ['profile'] },
+  { label: T('Wysokości'), types: ['levelling', 'profile'] },
 ]
 
 export const calcTitle = (s: CalcSession) => s.name ?? CALCS[s.type].title(s.data)
