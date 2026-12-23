@@ -8,7 +8,8 @@
   import { serviceOf } from './layers.svelte'
   import OverlayTable from './OverlayTable.svelte'
   import PointTable from './PointTable.svelte'
-  import { env, openSheet, ui } from './project.svelte'
+  import type { IconName } from './icons'
+  import { env, openSheet, ui, type TableMode } from './project.svelte'
   import { tableOverlays, tables, workspace, zoomTo, zoomToGml } from './workspace.svelte'
 
   let pointTable = $state<ReturnType<typeof PointTable>>()
@@ -22,17 +23,27 @@
   const layer = $derived(ui.tableTab === 'points' ? undefined : findLayer(ui.tableTab))
   const overlays = $derived(tableOverlays())
   const overlay = $derived(ui.tableTab.startsWith('ov:') ? overlays.find((l) => `ov:${l.id}` === ui.tableTab) : undefined)
-  function closeTable() {
-    if (env.phone) openSheet(null)
-    else if (ui.wideTable) {
-      // Z powrotem do panelu bocznego, a nie do niczego: tabela ma jedno stałe miejsce.
-      ui.wideTable = false
-      ui.lower = 'table'
-      ui.table = true
-    } else ui.table = false
+  const closeTable = () => (env.phone ? openSheet(null) : (ui.tableMode = 'hidden'))
+  const MODES: [TableMode, IconName, string][] = [
+    ['hidden', 'chevronDown', T('Ukryj tabelę')],
+    ['half', 'splitRows', T('Mapa i tabela pół na pół')],
+    ['full', 'table', T('Sama tabela, mapa ukryta')],
+  ]
+  function setMode(m: TableMode) {
+    ui.tableMode = m
+    if (m === 'half') ui.mapShare = 0.5
   }
 </script>
 
+<div class="head">
+<!-- Z lewej, bo okno narzędzia może zasłonić prawą część tabeli. -->
+{#if !env.phone}
+  <div class="modes" role="group" aria-label={T('Miejsce na tabelę')}>
+    {#each MODES as [m, icon, label] (m)}
+      <button class="ib" class:on={ui.tableMode === m} aria-pressed={ui.tableMode === m} title={label} aria-label={label} onclick={() => setMode(m)}><Icon name={icon} size={16} /></button>
+    {/each}
+  </div>
+{/if}
 {#if gml.layers.length || overlays.length}
   <div class="docktabs" role="tablist" aria-label={T('Tabele')} use:rovingKeys>
     <button role="tab" aria-selected={!layer && !overlay} tabindex={layer || overlay ? -1 : 0} class:on={!layer && !overlay} onclick={() => (ui.tableTab = 'points')}>
@@ -50,6 +61,7 @@
     {/each}
   </div>
 {/if}
+</div>
 {#if overlay}
   {#key overlay.id}
     <OverlayTable entry={overlay} map={workspace.map} onclose={closeTable} />
@@ -63,7 +75,23 @@
 {/if}
 
 <style>
+  .head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .modes {
+    flex: none;
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 11px;
+    border: 1px solid var(--field-edge);
+    background: var(--field-bg);
+  }
   .docktabs {
+    min-width: 0;
     display: flex;
     gap: 2px;
     overflow-x: auto;

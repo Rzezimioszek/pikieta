@@ -136,6 +136,10 @@
   footer :global(.err) {
     color: var(--danger, #dc2626);
   }
+  /* Na komputerze tabelę ukrywa przycisk nad nią. */
+  :global(html:not(.phone)) .bar > .ib {
+    display: none;
+  }
   @media (max-width: 700px) {
     .name {
       display: none;

@@ -68,7 +68,6 @@
   function pickOnMap() {
     eziudp.picking = !eziudp.picking
     if (eziudp.picking) {
-      if (ui.view === 'calc') ui.view = 'split'
       notify(T('Kliknij miejsce na mapie, żeby ustalić gminę, powiat i województwo. Esc anuluje.'))
     }
   }

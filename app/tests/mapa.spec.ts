@@ -61,7 +61,7 @@ test('narzędzia Przesuń, Zaznacz: mysz i Ctrl', async ({ app, page }) => {
 })
 
 test('wskazanie punktu na mapie trafia do pola obliczenia', async ({ app, page }) => {
-  await app.open({ points: POINTS, calcs: [{ type: 'lineInt', data: { a: '', b: '', c: '', d: '', id: '' } }] }, App.view(...C))
+  await app.open({ points: POINTS, calcs: [{ type: 'lineInt', data: { a: '', b: '', c: '', d: '', id: '' } }], ui: { sidebar: false } }, App.view(...C))
   await page.waitForTimeout(300)
   await page.locator('.calc [data-pick]').first().click()
   await click(page, await app.at(C, C))

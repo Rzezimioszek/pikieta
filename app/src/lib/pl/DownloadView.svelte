@@ -128,7 +128,6 @@
 
   function drawRect() {
     gugik.drawing = !gugik.drawing
-    if (gugik.drawing && ui.view === 'calc') ui.view = 'split'
   }
 
   const sheetsMb = $derived(gugik.sheets.reduce((s, x) => s + (x.mb ?? 0), 0))

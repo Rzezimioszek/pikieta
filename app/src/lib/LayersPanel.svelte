@@ -31,7 +31,7 @@
     zoomToService,
     fitTo,
   } from './layers.svelte'
-  import { env, layerDoc, notify, openLayerDoc, openSheet, project, showLower, showNetLog, ui, type OverlayEntry } from './project.svelte'
+  import { env, layerDoc, notify, openLayerDoc, openSheet, project, showNetLog, ui, type OverlayEntry } from './project.svelte'
   import { grouped, KIND_LABEL, type WmsService } from './services'
   import { newLayer } from './newlayer.svelte'
   import { describe, importRaster, persistRaster, rasters, removeRaster, type RasterLayer } from './raster.svelte'
@@ -70,7 +70,7 @@
   }
   function openTable(tab: string) {
     ui.tableTab = tab
-    if (!env.phone && !ui.wideTable) showLower('table')
+    if (ui.tableMode === 'hidden') ui.tableMode = 'half'
     if (env.phone) openSheet('table')
   }
 

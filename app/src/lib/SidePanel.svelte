@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Panel boczny na komputerze: u góry historia obliczeń albo warstwy, pod nimi właściwości i tabela atrybutów.
+  // Panel boczny na komputerze: u góry historia obliczeń albo warstwy, pod nimi właściwości warstwy i informacje o klikniętym obiekcie.
   import { T } from './i18n'
   import { rovingKeys } from './a11y'
   import CalcList from './CalcList.svelte'
@@ -10,13 +10,11 @@
   import LayersPanel from './LayersPanel.svelte'
   import { layerDoc, ui } from './project.svelte'
   import StartSteps from './StartSteps.svelte'
-  import TableDock from './TableDock.svelte'
   import { closeIdentify, focusGml, zoomTo, zoomToGml } from './workspace.svelte'
 
   let { coreVersion }: { coreVersion: string } = $props()
 
   let box = $state<HTMLElement>()
-  const showTable = $derived(ui.lower === 'table' && !ui.wideTable)
 
   const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
   const maxWidth = () => Math.max(320, Math.round(window.innerWidth * 0.6))
@@ -43,10 +41,11 @@
 
 <aside
   class="sidebar"
-  class:split={ui.table}
+  class:split={ui.props}
   aria-label={ui.side === 'layers' ? T('Warstwy mapy') : T('Historia obliczeń')}
   bind:this={box}
-  style:--split={ui.sideSplit}
+  style:--a={`${ui.sideSplit}fr`}
+  style:--b={`${1 - ui.sideSplit}fr`}
   style:--side-width={`${ui.sideWidth}px`}
 >
   <div class="upper surface">
@@ -61,22 +60,16 @@
     {#if ui.side === 'layers'}<LayersPanel onzoomgml={zoomToGml} />{:else}<CalcList {coreVersion} />{/if}
   </div>
 
-  {#if ui.table}
+  {#if ui.props}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-    <div class="grip h" role="separator" tabindex="0" aria-orientation="horizontal" aria-label={T('Granica między warstwami a tabelą')} aria-valuemin={15} aria-valuemax={85} aria-valuenow={Math.round(ui.sideSplit * 100)} onpointerdown={(e) => drag(e, 'split')} onkeydown={(e) => keys(e, 'split')}></div>
+    <div class="grip h" role="separator" tabindex="0" aria-orientation="horizontal" aria-label={T('Granica między warstwami a właściwościami')} aria-valuemin={15} aria-valuemax={85} aria-valuenow={Math.round(ui.sideSplit * 100)} onpointerdown={(e) => drag(e, 'split')} onkeydown={(e) => keys(e, 'split')}></div>
     <div class="lower surface">
-      <div class="sidetabs">
-        <div class="pair" role="tablist" aria-label={T('Właściwości i tabela')} use:rovingKeys>
-          <button role="tab" aria-selected={!showTable} tabindex={showTable ? -1 : 0} class:on={!showTable} onclick={() => (ui.lower = 'props')}><Icon name="info" size={15} /> {T('Właściwości')}</button>
-          <button role="tab" aria-selected={showTable} tabindex={showTable ? 0 : -1} class:on={showTable} onclick={() => ((ui.lower = 'table'), (ui.wideTable = false))}><Icon name="table" size={15} /> {T('Tabela')}</button>
-        </div>
-        <button class="ib" class:on={ui.wideTable} aria-pressed={ui.wideTable} title={ui.wideTable ? T('Tabela z powrotem w panelu bocznym') : T('Tabela na całą szerokość pod mapą')} aria-label={T('Tabela pod mapą')} onclick={() => ((ui.wideTable = !ui.wideTable), (ui.lower = ui.wideTable ? 'props' : 'table'))}><Icon name="split" size={15} /></button>
-        <button class="ib" title={T('Zwiń dolną część panelu')} aria-label={T('Zwiń dolną część panelu')} onclick={() => (ui.table = false)}><Icon name="chevronDown" size={15} /></button>
+      <div class="head">
+        <h2><Icon name="info" size={15} /> {identify.items.length ? T('Informacje') : T('Właściwości')}</h2>
+        <button class="ib" title={T('Zwiń właściwości')} aria-label={T('Zwiń właściwości')} onclick={() => (ui.props = false)}><Icon name="chevronDown" size={15} /></button>
       </div>
-      <div class="content" class:table={showTable}>
-        {#if showTable}
-          <div class="tabledock"><TableDock /></div>
-        {:else if identify.items.length}
+      <div class="content">
+        {#if identify.items.length}
           <IdentifyPanel onclose={closeIdentify} />
         {:else if layerDoc()}
           <LayerDoc onzoomgml={zoomToGml} onfocusgml={focusGml} />
@@ -86,7 +79,7 @@
       </div>
     </div>
   {:else}
-    <button class="reopen surface" onclick={() => (ui.table = true)}><Icon name="table" size={16} /> {T('Właściwości i tabela')}</button>
+    <button class="reopen surface" onclick={() => (ui.props = true)}><Icon name="info" size={16} /> {T('Właściwości')}</button>
   {/if}
 
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
@@ -104,7 +97,7 @@
     min-height: 0;
   }
   .sidebar.split {
-    grid-template-rows: minmax(0, calc(var(--split) * 1fr)) 8px minmax(0, calc((1 - var(--split)) * 1fr));
+    grid-template-rows: minmax(0, var(--a)) 8px minmax(0, var(--b));
     gap: 0;
   }
   .upper,
@@ -128,13 +121,23 @@
     background: var(--field-bg);
     border: 1px solid var(--field-edge);
   }
-  .pair {
-    flex: 1;
+  .head {
     display: flex;
-    gap: 4px;
-    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
   }
-  .sidetabs button:not(.ib) {
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-size: 0.85rem;
+    font-weight: 650;
+  }
+  h2 :global(svg) {
+    color: var(--accent);
+  }
+  .sidetabs button {
     flex: 1;
     display: flex;
     align-items: center;
@@ -148,7 +151,7 @@
     font-size: 0.85rem;
     font-weight: 500;
   }
-  .sidetabs button.on:not(.ib) {
+  .sidetabs button.on {
     background: var(--surface);
     box-shadow: 0 1px 3px rgb(15 23 42 / 0.15);
     font-weight: 650;
@@ -173,27 +176,6 @@
   .start {
     overflow: auto;
     padding-bottom: 10px;
-  }
-  .tabledock {
-    display: grid;
-    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
-    gap: 6px;
-    min-width: 0;
-    min-height: 0;
-    padding-bottom: 6px;
-  }
-  /* W wąskim panelu narzędzia tabeli i szukanie są w osobnych wierszach, a nazwę pokazuje karta. */
-  .tabledock :global(.tframe .bar) {
-    flex-wrap: wrap;
-  }
-  .tabledock :global(.tframe .bar > .name) {
-    display: none;
-  }
-  .tabledock :global(.tframe .search) {
-    max-width: none;
-  }
-  .tabledock :global(.tframe .tools) {
-    max-width: 100%;
   }
   .grip {
     position: relative;

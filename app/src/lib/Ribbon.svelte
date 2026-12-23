@@ -114,7 +114,6 @@
     pin.active = !pin.active
     if (pin.active) {
       ui.addByClick = false
-      if (ui.view === 'calc') ui.view = 'split'
       notify(T('Kliknij miejsce na mapie (przy StreetView przeciągnij w stronę patrzenia). Esc anuluje.'))
     }
   }
@@ -441,6 +440,9 @@
         </div>
         <div class="group">
           <div class="btns">
+            {#if !env.phone}
+              {@render big('table', T('Tabela'), () => (ui.tableMode = ui.tableMode === 'hidden' ? 'half' : 'hidden'), { on: ui.tableMode !== 'hidden', title: T('Pokaż albo ukryj tabelę atrybutów pod mapą') })}
+            {/if}
             {@render big('mountain', T('Widok 3D'), () => (view3d.open = !view3d.open), { on: view3d.open, title: T('Teren, bryły, chmury punktów i warstwy w trzech wymiarach') })}
             {@render big('printer', T('Wydruki'), openPrints, {
               title: T('Arkusze do druku i PDF: mapa w skali, siatka, legenda, tabelka, seria arkuszy'),

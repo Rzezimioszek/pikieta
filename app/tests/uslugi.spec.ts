@@ -25,7 +25,7 @@ test('EZiUDP: wyszukiwanie i adresy usług', async ({ app, page }) => {
 })
 
 test('pobranie działek EGiB z listy identyfikatorów', async ({ app, page }) => {
-  await app.open({ ui: { active: { kind: 'download' }, view: 'split' } })
+  await app.open({ ui: { active: { kind: 'download' } } })
   await page.getByRole('radio', { name: 'Lista identyfikatorów' }).check()
   await page.locator('.download textarea').fill('120907_4.0001.1')
   const f = await app.save(() => page.getByRole('button', { name: 'Pobierz i zapisz GML' }).click())
@@ -42,7 +42,7 @@ test('wyszukiwarka: działka po identyfikatorze', async ({ app, page }) => {
 })
 
 test('usługa bez odpowiedzi: komunikat, bez zawieszenia', async ({ app, page }) => {
-  await app.open({ ui: { active: { kind: 'eziudp' }, view: 'split' } })
+  await app.open({ ui: { active: { kind: 'eziudp' } } })
   await page.unrouteAll()
   await page.route(/^https?:\/\/(?!localhost)/, (r) => r.abort())
   await page.getByRole('button', { name: 'Szukaj', exact: true }).click()
@@ -50,7 +50,7 @@ test('usługa bez odpowiedzi: komunikat, bez zawieszenia', async ({ app, page })
 })
 
 test('zestaw danych dla powiatu: grupa usług i strefa', async ({ app, page }) => {
-  await app.open({ crs: 'EPSG:2178', ui: { active: { kind: 'eziudp' }, view: 'split' } })
+  await app.open({ crs: 'EPSG:2178', ui: { active: { kind: 'eziudp' } } })
   const ez = page.locator('.ez')
   await ez.locator('input').first().fill('1209')
   await ez.getByLabel('Zestaw danych', { exact: true }).selectOption({ label: 'Projektowanie' })

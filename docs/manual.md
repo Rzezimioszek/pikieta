@@ -49,11 +49,11 @@ there. A remembered password is kept in the system credential store, not in the 
 
 ## Window layout
 
-- **On the left** are the layers and the calculation history, with **Properties** and **Table** below them. A feature clicked on the map shows its attributes there. Drag the borders to change the panel width and split.
-- The button next to the tabs moves the table to full width below the map; the cross in the table sends it back.
+- **On the left** are the layers and the calculation history, with **Properties** below them. A feature clicked on the map shows its attributes there. Drag the borders to change the panel width and split.
+- **Below the map** is the table, with three buttons above it: hide the table, map and table half and half, table only. You can also drag the border. The button on the map or **Map → Table** brings a hidden table back.
 - **On the right** is the ribbon with tabs. The arrow at the top collapses it to icons.
 - Every open tool has a **bubble** at the right edge of the map. Clicking it opens or minimises the tool window. Close it with the cross or by dragging the bubble to the bin. A closed calculation stays in the history.
-- A tool window can lie over the map, next to it, or fill the whole area: choose this in its header.
+- Drag a tool window by its header when it covers the place you need; a double click sends it back.
 
 ## Analysis
 

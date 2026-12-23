@@ -205,11 +205,11 @@ Układ na komputerze zmieniony 23.12.2026 na życzenie użytkownika (etap 11):
 
 | Miejsce | Zawartość |
 |---|---|
-| Lewa strona | drzewo warstw i historia obliczeń, pod nimi właściwości warstwy z atrybutami klikniętego obiektu i tabela |
+| Lewa strona | drzewo warstw i historia obliczeń, pod nimi właściwości warstwy i atrybuty klikniętego obiektu |
 | Środek | mapa |
 | Prawa krawędź mapy | bąbelki otwartych narzędzi i obliczeń z oknem; zamykanie krzyżykiem albo na kosz |
 | Prawa strona | pionowa wstążka, zwijana do ikon |
-| Dół | tabela atrybutów na całą szerokość, na życzenie |
+| Pod mapą | tabela atrybutów: ukryta, pół na pół albo zamiast mapy |
 | Wstążka | Projekt, Mapa, Dane, Edycja, Analiza, Geodezja, Polska, Wydruk |
 
 - **Obliczenia** zostają w całości na karcie „Geodezja”, z historią i raportem.
@@ -605,5 +605,5 @@ jest dalej czytany bez wysokości; TIN i bryły nie są sprawdzane pod kątem sz
 ### Etap 11. Nowy układ okna na komputerze (zrobiony 23.12.2026)
 
 Wstążka przeszła z góry na prawą stronę, a mapa sięga góry okna. Właściwości warstwy, atrybuty klikniętego obiektu, odpowiedzi usług
-i tabela są pod drzewem warstw (`SidePanel.svelte`, `LayerDoc.svelte`). Narzędzia i obliczenia otwierają się jako bąbelki
+są pod drzewem warstw (`SidePanel.svelte`, `LayerDoc.svelte`), a tabela pod mapą (`ui.tableMode`). Narzędzia i obliczenia otwierają się jako bąbelki
 (`Bubbles.svelte`, stan `ui.bubbles`), kilka naraz; warstwa nie zamyka już otwartego narzędzia. Telefon ma dotychczasowy układ.

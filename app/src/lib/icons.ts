@@ -31,6 +31,7 @@ export const ICONS = {
   pencil: 'M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3',
   map: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14',
   split: 'M3 5h18v14H3zM12 5v14',
+  splitRows: 'M4 5h16v14H4zM4 12h16',
   panel: 'M3 5h18v14H3zM3 10h18M9 10v9',
   table: 'M3 5h18v14H3zM3 10h18M3 15h18M9 5v14',
   sidebar: 'M3 5h18v14H3zM9 5v14',

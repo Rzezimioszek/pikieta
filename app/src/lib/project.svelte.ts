@@ -76,7 +76,8 @@ export interface OverlayEntry {
   where?: Condition[]
 }
 
-export type ViewMode = 'map' | 'split' | 'calc'
+/** Tabela pod mapą: ukryta, obok mapy albo zamiast niej. */
+export type TableMode = 'hidden' | 'half' | 'full'
 export type RibbonTab = 'project' | 'calc' | 'map' | 'tools' | 'net'
 export type ActiveDoc =
   | { kind: 'calc'; id: string }
@@ -96,11 +97,12 @@ export type MapTool = 'pan' | 'select' | 'info'
 export type LayerDoc = { kind: 'gml' | 'raster'; id: string }
 
 interface Ui {
-  view: ViewMode
   sidebar: boolean
-  /** Dolna część panelu bocznego (właściwości i tabela). */
-  table: boolean
-  tableHeight: number
+  /** Właściwości i informacje o obiekcie pod drzewem warstw. */
+  props: boolean
+  tableMode: TableMode
+  /** Udział mapy w podziale z tabelą (0–1). */
+  mapShare: number
   ribbonTab: RibbonTab
   ribbonCollapsed: boolean
   /** Otwarte narzędzie: okno przy bąbelkach; `null`, gdy wszystkie są zwinięte. Na telefonie także warstwa. */
@@ -109,13 +111,9 @@ interface Ui {
   bubbles: string[]
   /** Komputer: warstwa w panelu pod drzewem warstw. */
   layerDoc: LayerDoc | null
-  /** Karta dolnej części panelu bocznego: właściwości albo tabela. */
-  lower: 'props' | 'table'
   /** Udział górnej części panelu bocznego (0–1) i jego szerokość [px]. */
   sideSplit: number
   sideWidth: number
-  /** Tabela na całą szerokość pod mapą zamiast w panelu bocznym. */
-  wideTable: boolean
   /** Kolejność kolumn w importowanych i eksportowanych plikach: Nr Y X. */
   yx: boolean
   /** Podkład: identyfikator usługi albo `none`. */
@@ -322,19 +320,17 @@ setHistoryFlush(flushProjectSave)
 lastParts = partsOf(null)
 
 const UI_DEFAULTS: Ui = {
-  view: 'map',
   sidebar: true,
-  table: true,
-  tableHeight: 240,
+  props: true,
+  tableMode: 'half',
+  mapShare: 0.5,
   ribbonTab: 'calc',
   ribbonCollapsed: false,
   active: null,
   bubbles: [],
   layerDoc: null,
-  lower: 'props',
   sideSplit: 0.45,
   sideWidth: 330,
-  wideTable: false,
   yx: false,
   basemap: DEFAULT_BASEMAP,
   layers: [],
@@ -375,7 +371,8 @@ if (!Array.isArray(ui.layers)) ui.layers = []
 if (!Array.isArray(ui.rasters)) ui.rasters = []
 // Ustawienia zapisane przez starszą wersję mogą wskazywać kartę albo widok, których już nie ma.
 if (!['project', 'calc', 'map', 'tools', 'net'].includes(ui.ribbonTab)) ui.ribbonTab = UI_DEFAULTS.ribbonTab
-if (!['map', 'split', 'calc'].includes(ui.view)) ui.view = UI_DEFAULTS.view
+if (!['hidden', 'half', 'full'].includes(ui.tableMode)) ui.tableMode = UI_DEFAULTS.tableMode
+if (!(ui.mapShare >= 0.15 && ui.mapShare <= 0.85)) ui.mapShare = UI_DEFAULTS.mapShare
 if (!['pan', 'select', 'info'].includes(ui.mapTool)) ui.mapTool = UI_DEFAULTS.mapTool
 if (ui.active?.kind === 'calc' && !project.calcs.some((s) => s.id === (ui.active as { id: string }).id)) {
   ui.active = null
@@ -383,7 +380,6 @@ if (ui.active?.kind === 'calc' && !project.calcs.some((s) => s.id === (ui.active
 
 if (!Array.isArray(ui.bubbles)) ui.bubbles = []
 ui.bubbles = ui.bubbles.filter((k) => typeof k === 'string' && (!k.startsWith('calc:') || project.calcs.some((s) => `calc:${s.id}` === k)))
-if (!['props', 'table'].includes(ui.lower)) ui.lower = UI_DEFAULTS.lower
 if (!(ui.sideSplit > 0.1 && ui.sideSplit < 0.9)) ui.sideSplit = UI_DEFAULTS.sideSplit
 if (!(ui.sideWidth >= 240 && ui.sideWidth <= 1200)) ui.sideWidth = UI_DEFAULTS.sideWidth
 
@@ -621,7 +617,7 @@ export function openLayerDoc(kind: LayerDoc['kind'], id: string) {
   const doc = { kind, id }
   if (env.phone) return void (ui.active = doc)
   ui.layerDoc = doc
-  showLower('props')
+  showProps()
 }
 export const layerDoc = (): LayerDoc | null => (env.phone ? (isLayer(ui.active) ? ui.active : null) : ui.layerDoc)
 export function closeLayerDoc(kind?: LayerDoc['kind'], id?: string) {
@@ -629,11 +625,10 @@ export function closeLayerDoc(kind?: LayerDoc['kind'], id?: string) {
   if (ui.layerDoc && mine(ui.layerDoc)) ui.layerDoc = null
   if (isLayer(ui.active) && mine(ui.active)) ui.active = null
 }
-/** Odsłania dolną część panelu bocznego. */
-export function showLower(tab: Ui['lower']) {
+/** Odsłania właściwości pod drzewem warstw. */
+export function showProps() {
   if (env.narrow && !ui.sidebar) return
-  ui.lower = tab
-  ui.table = true
+  ui.props = true
   ui.sidebar = true
 }
 /** Ustawienia ze starszej wersji albo zmiana układu z telefonu: warstwa nie jest narzędziem. */

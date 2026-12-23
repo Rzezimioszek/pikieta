@@ -6,7 +6,6 @@
   import ReportView from './ReportView.svelte'
   import NetView from './NetView.svelte'
   import { netLog } from './net.svelte'
-  import ViewSwitch from './ViewSwitch.svelte'
   import { CALCS, calcTitle, type CalcType } from './calcs'
   import AngleInt from './calcs/AngleInt.svelte'
   import CombinedInt from './calcs/CombinedInt.svelte'
@@ -181,7 +180,6 @@
       </div>
     {/if}
     <div class="right">
-      {#if !env.phone}<ViewSwitch />{/if}
       {#if !env.phone}
         <button class="close" title={T('Zwiń do bąbelka')} aria-label={T('Zwiń do bąbelka')} onclick={() => (ui.active = null)}><Icon name="chevronRight" /></button>
       {/if}
@@ -300,7 +298,7 @@
     padding: 0 12px 10px;
   }
   /* Nad mapą ikonę narzędzia pokazuje bąbelek, a nazwa potrzebuje miejsca. */
-  :global(.view-map) .ic,
+  :global(html:not(.phone)) .ic,
   :global(.phone) .ic {
     display: none;
   }

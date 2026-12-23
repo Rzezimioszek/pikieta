@@ -10,7 +10,7 @@ import { hasTable, identify, overlaySelection, serviceOf } from './layers.svelte
 import type { MapHandle, Sketch } from './mapapi'
 import { untilFrame } from './perf'
 import { currentPortal, openExternal, pin, portalUrl, type PinPick } from './portals.svelte'
-import { addPoints, env, nextId, notify, openLayerDoc, openSheet, phone, picker, project, selection, showLower, ui } from './project.svelte'
+import { addPoints, env, nextId, notify, openLayerDoc, openSheet, phone, picker, project, selection, showProps, ui } from './project.svelte'
 import { isAbove } from './tree.svelte'
 
 class Workspace {
@@ -48,7 +48,7 @@ export function changeCrs(code: string, reproject: boolean) {
 
 /** Odsłania mapę przed przybliżeniem: panel na cały ekran wraca do połowy, menu się zamyka. */
 export function showMap() {
-  if (ui.view === 'calc') ui.view = 'split'
+  if (ui.tableMode === 'full') ui.tableMode = 'half'
   if (phone.sheet === 'menu') openSheet(null)
   phone.full = false
 }
@@ -174,7 +174,7 @@ function runIdentify(p: XY) {
   })
   if (!n) closeIdentify()
   // Odpowiedź usług jest tam, gdzie atrybuty warstw z plików.
-  else if (!env.phone) showLower('props')
+  else if (!env.phone) showProps()
 }
 
 export function closeIdentify() {

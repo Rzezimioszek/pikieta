@@ -19,7 +19,7 @@
   import LayerDoc from './lib/LayerDoc.svelte'
   import LayersPanel from './lib/LayersPanel.svelte'
   import MapPane from './lib/MapPane.svelte'
-  import { stopModes } from './lib/modes.svelte'
+  import { mapBusy, stopModes } from './lib/modes.svelte'
   import { perfEnabled } from './lib/perf'
   import PhoneShell from './lib/PhoneShell.svelte'
   import {
@@ -53,14 +53,14 @@
   import TableDock from './lib/TableDock.svelte'
   import TaskPicker from './lib/TaskPicker.svelte'
   import ToolPanel from './lib/ToolPanel.svelte'
+  import { view3d } from './lib/view3d.svelte'
   import { changeCrs, closeIdentify, focusGml, workspace, zoomTo, zoomToGml } from './lib/workspace.svelte'
 
   let coreVersion = $state('')
   const crsLabel = $derived(labelOf(project.crs))
   const epsg = $derived(epsgOf(project.crs))
-  /** Otwarte narzędzie ma okno nad mapą, obok niej albo zamiast niej (`ui.view`). */
+  /** Otwarte narzędzie ma okno przy bąbelkach. */
   const toolVisible = $derived(ui.active !== null && !env.phone)
-  const mode = $derived(toolVisible ? ui.view : 'map')
   $effect(() => {
     void [ui.active, env.phone]
     untrack(settleDocs)
@@ -89,25 +89,47 @@
   const editable = (t: EventTarget | null) =>
     t instanceof HTMLElement && (t.isContentEditable || (t instanceof HTMLInputElement && !['checkbox', 'radio', 'range', 'button'].includes(t.type)) || t instanceof HTMLTextAreaElement)
 
-  const tableMax = () => Math.round(window.innerHeight * 0.7)
-  /** Wysokość tabeli z klawiatury: strzałki co 24 px, PageUp/PageDown co 120 px, Home/End skrajne. */
+  // Rysowanie, wskazywanie i widok 3D potrzebują mapy: sama tabela ustępuje jej połowy miejsca.
+  $effect(() => {
+    if (mapBusy() || view3d.open) untrack(() => ui.tableMode === 'full' && (ui.tableMode = 'half'))
+  })
+
+  let work = $state<HTMLElement>()
+  /** Przesunięcie okna narzędzia za nagłówek, względem miejsca przy bąbelkach [px]. */
+  let shift = $state({ x: 0, y: 0 })
+  let win = $state<HTMLElement>()
+  function moveWindow(e: PointerEvent) {
+    const t = e.target as HTMLElement
+    if (e.button !== 0 || !t.closest('header') || t.closest('button, input, select')) return
+    e.preventDefault()
+    const [box, w] = [work!.getBoundingClientRect(), win!.getBoundingClientRect()]
+    const [x0, y0, s0] = [e.clientX, e.clientY, { ...shift }]
+    const between = (v: number, a: number, b: number) => Math.min(Math.max(b, a), Math.max(a, v))
+    const move = (ev: PointerEvent) => {
+      // Nagłówek zawsze zostaje w obszarze roboczym, żeby okna nie zgubić.
+      const dx = between(ev.clientX - x0, box.left - w.left, box.right - w.right)
+      const dy = between(ev.clientY - y0, box.top - w.top, box.bottom - w.top - 60)
+      shift = { x: s0.x + dx, y: s0.y + dy }
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', () => window.removeEventListener('pointermove', move), { once: true })
+  }
+  // Inny rozmiar okna programu: przesunięcie mogłoby wypchnąć narzędzie poza widok.
+  const recenter = () => (shift = { x: 0, y: 0 })
+  const share = (v: number) => (ui.mapShare = Math.min(0.85, Math.max(0.15, v)))
+  /** Granica z klawiatury: strzałki co 4%, PageUp i PageDown co 15%, Home i End skrajne. */
   function resizeTableByKey(e: KeyboardEvent) {
-    const step = { ArrowUp: 24, ArrowDown: -24, PageUp: 120, PageDown: -120 }[e.key]
-    let h = ui.tableHeight
-    if (step !== undefined) h += step
-    else if (e.key === 'Home') h = 120
-    else if (e.key === 'End') h = tableMax()
+    const step = { ArrowUp: -0.04, ArrowDown: 0.04, PageUp: -0.15, PageDown: 0.15 }[e.key]
+    if (step !== undefined) share(ui.mapShare + step)
+    else if (e.key === 'Home') share(0)
+    else if (e.key === 'End') share(1)
     else return
     e.preventDefault()
-    ui.tableHeight = Math.min(tableMax(), Math.max(120, h))
   }
-
   function startTableResize(e: PointerEvent) {
-    const [y0, h0] = [e.clientY, ui.tableHeight]
-    const move = (ev: PointerEvent) => {
-      const h = h0 - (ev.clientY - y0)
-      ui.tableHeight = Math.round(Math.min(window.innerHeight * 0.7, Math.max(120, h)))
-    }
+    e.preventDefault()
+    const r = work!.getBoundingClientRect()
+    const move = (ev: PointerEvent) => share((ev.clientY - r.top) / r.height)
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', () => window.removeEventListener('pointermove', move), { once: true })
   }
@@ -169,6 +191,8 @@
     }
   })
 </script>
+
+<svelte:window onresize={recenter} />
 
 <datalist id="point-ids">
   {#each project.points.slice(0, 2000) as p (p.id)}<option value={p.id}></option>{/each}
@@ -235,30 +259,33 @@
     <SidePanel {coreVersion} />
   {/if}
 
-  <main id="workspace" tabindex="-1" class="workspace" class:with-table={ui.wideTable && !env.phone} style:--table-h={`${ui.tableHeight}px`}>
-    <div class="top view-{mode}" class:bubbled={ui.bubbles.length > 0 && !env.phone}>
-      <MapPane />
-      {#if toolVisible}<div class="window">{@render docPane()}</div>{/if}
-      {#if !env.phone}<Bubbles />{/if}
-    </div>
-
-    {#if ui.wideTable && !env.phone}
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-      <div
-        class="splitter"
-        role="separator"
-        tabindex="0"
-        aria-orientation="horizontal"
-        aria-label={T('Wysokość tabeli')}
-        aria-valuemin={120}
-        aria-valuemax={tableMax()}
-        aria-valuenow={ui.tableHeight}
-        onpointerdown={startTableResize}
-        onkeydown={resizeTableByKey}
-      ></div>
-      <div class="tabledock surface">
-        <TableDock />
-      </div>
+  <main id="workspace" tabindex="-1" class="workspace {env.phone ? 'hidden' : ui.tableMode}" class:bubbled={ui.bubbles.length > 0} bind:this={work} style:--map={`${ui.mapShare}fr`} style:--table={`${1 - ui.mapShare}fr`}>
+    <MapPane />
+    {#if !env.phone}
+      {#if ui.tableMode === 'half'}
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+        <div
+          class="splitter"
+          role="separator"
+          tabindex="0"
+          aria-orientation="horizontal"
+          aria-label={T('Granica między mapą a tabelą')}
+          aria-valuemin={15}
+          aria-valuemax={85}
+          aria-valuenow={Math.round(ui.mapShare * 100)}
+          onpointerdown={startTableResize}
+          onkeydown={resizeTableByKey}
+        ></div>
+      {/if}
+      {#if ui.tableMode === 'hidden'}
+        <button class="reopen" onclick={() => (ui.tableMode = 'half')}><Icon name="table" size={16} /> {T('Pokaż tabelę')}</button>
+      {:else}
+        <div class="tabledock surface"><TableDock /></div>
+      {/if}
+      {#if toolVisible}
+        <div class="window" role="presentation" bind:this={win} style:translate={`${shift.x}px ${shift.y}px`} onpointerdown={moveWindow} ondblclick={(e) => (e.target as HTMLElement).closest('header') && !(e.target as HTMLElement).closest('button, input') && recenter()}>{@render docPane()}</div>
+      {/if}
+      <Bubbles />
     {/if}
   </main>
 
@@ -300,46 +327,57 @@
     flex: 1;
   }
   .workspace {
+    position: relative;
     display: grid;
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     min-width: 0;
     min-height: 0;
   }
-  .workspace.with-table {
-    grid-template-rows: minmax(0, 1fr) 8px var(--table-h);
+  .workspace.half {
+    grid-template-rows: minmax(0, var(--map)) 8px minmax(0, var(--table));
   }
-  .top {
-    position: relative;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
-    min-width: 0;
-    min-height: 0;
+  /* Mapa zostaje w pamięci, więc wraca w tym samym miejscu. */
+  .workspace.full > :global(.mapcard) {
+    display: none;
   }
+  /* Okno narzędzia obok bąbelków; może wystawać z mapy nad tabelę. */
   .window {
-    display: grid;
-    min-width: 0;
-    min-height: 0;
-  }
-  /* Okno obok bąbelków, nad mapą. */
-  .top.view-map > .window {
     position: absolute;
     top: 10px;
     right: 70px;
     z-index: 6;
+    display: grid;
+    min-width: 0;
     width: min(400px, calc(100% - 84px));
     max-height: calc(100% - 20px);
   }
-  .top.view-map > .window > :global(.tool) {
+  .window > :global(.tool > header) {
+    cursor: move;
+    touch-action: none;
+    user-select: none;
+  }
+  .window > :global(.tool) {
     background: var(--menu-bg);
     box-shadow: 0 10px 34px rgb(15 23 42 / 0.28);
   }
-  .top.view-split {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-  /* Obok mapy i na pełnym obszarze bąbelki mają własny pasek, żeby nie zasłaniały okna. */
-  .top.bubbled:is(.view-split, .view-calc) {
+  /* Sama tabela: bąbelki mają własny pasek, żeby nie zasłaniały kolumn. */
+  .workspace.full.bubbled {
     padding-right: 62px;
+  }
+  .reopen {
+    position: absolute;
+    left: 50%;
+    bottom: 10px;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    transform: translateX(-50%);
+    border-color: var(--glass-edge);
+    background: var(--menu-bg);
+    box-shadow: 0 6px 18px var(--glass-shadow);
+    font-size: 0.82rem;
   }
 
   .splitter {
@@ -427,10 +465,6 @@
   .tabledock:not(.surface) {
     padding: 0 10px 10px;
   }
-  .top.view-calc > :global(.mapcard) {
-    display: none;
-  }
-
   @media (max-width: 900px) {
     .app {
       padding: 6px;
@@ -443,10 +477,6 @@
       left: 6px;
       z-index: 31;
       width: min(var(--side-width), calc(100vw - 48px));
-    }
-    .top.view-split {
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: 1fr 1fr;
     }
   }
 </style>
