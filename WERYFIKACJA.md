@@ -139,11 +139,9 @@ Wiedza i inne programy:
 ## Rastry wysokościowe (NMT)
 
 - [ ] **[D]** „Pobierz dane GUGiK” → NMT 1 m KRON86 (GeoTIFF) albo EVRF2007 (siatka ASCII) dla obrębu: po zapisie
-  raster jest od razu na mapie (cieniowanie z kolorem wysokości), w panelu Warstwy w paśmie „Rastry wysokościowe”.
-- [ ] **[D]** Po ponownym uruchomieniu aplikacji raster z pliku wraca (ścieżka w ustawieniach, odczyt poleceniem
-  `raster_read`); po usunięciu pliku komunikat i wpis znika z listy.
-- [x] **(automat: GeoTIFF i siatka ASCII)** **[P]** Panel Warstwy → „Wczytaj NMT z pliku” (GeoTIFF float, siatka ASCII); obraz RGB z GUGiK odrzucony
-  z wyjaśnieniem; dla siatki ASCII wybór układu (PL-1992 domyślnie, PL-2000 strefy) przesuwa raster.
+  raster jest od razu na mapie (cieniowanie z kolorem wysokości), w panelu Warstwy.
+- [ ] **[D]** Po ponownym uruchomieniu aplikacji raster z pliku wraca (ścieżka w ustawieniach); po usunięciu pliku komunikat i wpis znika z listy.
+- [x] **(automat: GeoTIFF i siatka ASCII)** **[P]** Panel Warstwy → „Raster, LAS” (GeoTIFF, siatka ASCII, LAS); dla siatki ASCII wybór układu (PL-1992 domyślnie, PL-2000 strefy) przesuwa raster.
 - [ ] **[P]** Wysokość pod kursorem (H w pasku współrzędnych), zgodna z QGIS w tym samym miejscu.
 - [x] **(automat: wysokości policzone niezależnie)** **[P]** Tabela punktów → przycisk z górą: H z NMT dla zaznaczonych (bez zaznaczenia dla wszystkich), punkty
   poza rastrem bez zmian, Ctrl+Z cofa. Sprawdzone w przeglądarce: Kraków 1500 × 1000 komórek wczytany w 0,4 s,
@@ -242,6 +240,25 @@ Wiedza i inne programy:
 - [ ] **[P]** Duży GML z usługą wsuniętą między dwie warstwy: przesuwanie mapy nadal płynne (obraz jest kopiowany w każdej klatce).
 - [ ] **[P]** Druk mapy, gdy usługa leży nad warstwą z pliku.
 - Adres usługi zapisuje się w projekcie i w odnośniku do widoku w całości. Jeśli zawiera klucz dostępu, trafi do odbiorcy pliku.
+
+## Style i etykiety (etap 4)
+
+- [x] (automat) Kategorie, przedziały, filtr, etykieta ze skalą, kalkulator z cofaniem, wczytanie QML i SLD zapisanych przez QGIS,
+  kolory sprawdzone na pikselach mapy.
+- [ ] **[P]** Twój własny styl QML z pracy: wygląd podobny jak w QGIS, a uwagi w panelu mówią, czego nie odtworzono.
+- [ ] **[D]** **Na kopii pliku:** kalkulator dodaje pole w GeoPackage, „Zapisz zmiany w pliku”, nowe pole widać w QGIS.
+- [ ] **[P]** Etykiety przy dużej liczbie obiektów: przesuwanie mapy nadal płynne.
+- [ ] **[P]** Własna etykieta i filtr na warstwie EGiB: znaki mapy zasadniczej zostają bez zmian.
+
+## Rastry z silnika i chmury punktów (etap 5)
+
+- [x] (automat) Kafle, style, spadki, warstwice, kalkulator, przycięcie, chmura LAS z modelem terenu, GeoTIFF spod adresu kawałkami.
+- [ ] **[P]** Kierunek światła w cieniowaniu: dolina wygląda jak dolina. Do 23.12.2026 światło padało z południowego zachodu.
+- [ ] **[D]** Prawdziwy plik LAZ z GUGiK (skorowidz LIDAR): podgląd, klasy, „Model wysokościowy z punktów” i porównanie z NMT z GUGiK.
+- [ ] **[D]** Ortofotomapa GeoTIFF kilka GB: przesuwanie płynne, pamięć programu nie rośnie do rozmiaru pliku.
+- [ ] **[P]** COG spod adresu w internecie (panel „Z adresu”, wklej adres `.tif`). Serwer musi zezwalać na odczyt (CORS), w aplikacji na komputer nie musi.
+- [ ] **[D]** Operacje pytają o plik wyniku; w przeglądarce wynik jest warstwą, a do pliku zapisuje „Zapisz plik”.
+- [ ] **[P]** Kafle na telefonie.
 
 ## Bez modułu „Polska” (etap 3)
 
@@ -411,6 +428,7 @@ Sprawdzone w emulacji telefonu sztucznymi zdarzeniami dotyku, nie palcem na praw
 
 ## Błędy znalezione przez testy
 
+- 23.12.2026: cieniowanie rzeźby było oświetlone z południowego zachodu zamiast z północnego. Naprawione.
 - 22.12.2026: opis źródła usługi trafiał na mapę jako HTML, więc spreparowany odnośnik do widoku mógł uruchomić skrypt. Naprawione.
 - 22.12.2026: otwarcie projektu nie pytało o zgodę, gdy otwarte były tylko warstwy (bez punktów i obliczeń). Naprawione.
 

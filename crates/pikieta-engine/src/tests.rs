@@ -1,4 +1,5 @@
 use super::*;
+use crate::look::{HIDDEN, OTHER};
 use serde_json::json;
 
 const EGIB: &str = include_str!("../../pikieta-gml/tests/data/egib-przyklad.gml");
@@ -225,4 +226,208 @@ fn foreign_gml_keeps_axis_order() {
     assert_eq!(at(25832), [500200.0, 5600300.0]);
     let r = e.call(&d, "render", &json!({ "epsg": 999_999 }), &Job::NONE);
     assert!(r.unwrap_err().contains("999999"));
+}
+
+fn open(e: &Engine, name: &str, text: &str) -> String {
+    let files = vec![(name.to_string(), text.as_bytes().to_vec())];
+    e.open_files(files, &json!({ "epsg": 2178 }), &Job::NONE)
+        .unwrap()
+}
+
+/// Kwadraty o boku `10·i` m z numerem, rodzajem i brakiem rodzaju w ostatnim.
+fn squares() -> String {
+    let f: Vec<String> = (1..=5)
+        .map(|i| {
+            let (x, y, s) = (7_500_000 + i * 1000, 5_788_000, i * 10);
+            let kind = ["\"las\"", "\"łąka\"", "\"las\"", "\"woda\"", "null"][i - 1];
+            format!(
+                r#"{{"type":"Feature","properties":{{"nr":{i},"rodzaj":{kind}}},"geometry":{{"type":"Polygon","coordinates":[[[{x},{y}],[{},{y}],[{},{}],[{x},{}],[{x},{y}]]]}}}}"#,
+                x + s, x + s, y + s, y + s
+            )
+        })
+        .collect();
+    format!(
+        r#"{{"type":"FeatureCollection","crs":{{"type":"name","properties":{{"name":"urn:ogc:def:crs:EPSG::2178"}}}},"features":[{}]}}"#,
+        f.join(",")
+    )
+}
+
+#[test]
+fn look_filters_classifies_and_labels() {
+    let e = Engine::default();
+    let d = open(&e, "kwadraty.geojson", &squares());
+    let call = |op: &str, a: Value| e.call(&d, op, &a, &Job::NONE);
+    let class = json_of(call("index", json!({})).unwrap())["classes"][0].clone();
+    let set = |v: Value| {
+        let mut looks = serde_json::Map::new();
+        looks.insert(class.as_str().unwrap().into(), v);
+        call("look", json!({ "epsg": 2178, "looks": looks })).map(json_of)
+    };
+    let r = set(json!({
+        "filter": "nr < 5",
+        "by": { "kind": "values", "expr": "\"rodzaj\"", "values": ["las", "woda"] },
+        "label": "nr || ': ' || round($area)"
+    }))
+    .unwrap();
+    assert_eq!(r["style"], json!([0, OTHER, 0, 1, HIDDEN]));
+    assert_eq!(r["labels"][2], json!([2, "3: 900"]));
+    assert_eq!(r["hidden"], 1);
+    // Filtr dotyczy tabeli i kalkulatora.
+    let rows = nums_of(
+        call(
+            "rows",
+            json!({ "class": class, "sort": "nr", "desc": true }),
+        )
+        .unwrap(),
+    );
+    assert_eq!(rows, [3, 2, 1, 0]);
+    let c = json_of(
+        call(
+            "calculate",
+            json!({ "class": class, "key": "rodzaj", "expr": "upper(rodzaj)", "epsg": 2178 }),
+        )
+        .unwrap(),
+    );
+    assert_eq!(c["seen"], 4);
+    assert_eq!(c["changes"][1][2], "ŁĄKA");
+    assert_eq!(c["changes"][1][3].as_str().unwrap().len(), 17);
+    // Zmiana atrybutu przelicza klasę stylu bez ustawiania wyglądu od nowa.
+    call(
+        "set",
+        json!({ "feature": 1, "key": "rodzaj", "value": "woda" }),
+    )
+    .unwrap();
+    let one = json_of(call("look", json!({ "list": [1] })).unwrap());
+    assert_eq!(one["style"], json!([1]));
+    let r = set(
+        json!({ "by": { "kind": "ranges", "expr": "$area", "breaks": [100.0, 400.0, 1600.0] } }),
+    )
+    .unwrap();
+    assert_eq!(r["style"], json!([0, 0, 1, 1, OTHER]));
+    assert_eq!(r["labels"], json!([]));
+    let r =
+        set(json!({ "by": { "kind": "rules", "rules": ["nr = 2", "$x > 7503000", ""] } })).unwrap();
+    assert_eq!(r["style"], json!([2, 0, 1, 1, 1]));
+    let err = set(json!({ "filter": "nr <" })).unwrap_err();
+    assert!(err.starts_with("Filtr: "), "{err}");
+    // Błędny wygląd nie zostawia starego.
+    assert_eq!(
+        json_of(call("look", json!({ "list": [1] })).unwrap()),
+        Value::Null
+    );
+}
+
+#[test]
+fn style_helpers() {
+    let e = Engine::default();
+    let d = open(&e, "kwadraty.geojson", &squares());
+    let call = |op: &str, a: Value| e.call(&d, op, &a, &Job::NONE).map(json_of);
+    let class = call("index", json!({})).unwrap()["classes"][0].clone();
+    let v = call("distinct", json!({ "class": class, "expr": "rodzaj" })).unwrap();
+    assert_eq!(
+        v["values"],
+        json!([["las", 2], ["łąka", 1], ["woda", 1], ["", 1]])
+    );
+    let b = call(
+        "breaks",
+        json!({ "class": class, "expr": "sqrt($area)", "epsg": 2178, "method": "equal", "n": 2 }),
+    )
+    .unwrap();
+    assert_eq!((b["breaks"][1].as_f64().unwrap() * 1e6).round(), 30e6);
+    assert_eq!(b["counts"], json!([3, 2]));
+    let c = call("check", json!({ "class": class, "expr": "nr + brak" })).unwrap();
+    assert_eq!(c, json!({ "missing": ["brak"], "sample": "" }));
+    assert!(call(
+        "breaks",
+        json!({ "class": class, "expr": "rodzaj", "n": 3 })
+    )
+    .unwrap_err()
+    .contains("liczby"));
+}
+
+#[test]
+fn new_field_calculated_and_saved_in_geopackage() {
+    let path = std::env::temp_dir().join(format!("pikieta-pole-{}.gpkg", std::process::id()));
+    std::fs::copy(data("obiekty.gpkg"), &path).unwrap();
+    let p = path.to_str().unwrap();
+    let e = Engine::default();
+    let only = json!({ "only": ["obiekty"] });
+    let d = e.open_path(p, &only, &Job::NONE).unwrap();
+    let call = |op: &str, a: Value| e.call(&d, op, &a, &Job::NONE);
+    let field = |name: &str| json!({ "class": "obiekty", "name": name, "type": "real" });
+    call("addField", field("pow_m2")).unwrap();
+    assert!(call("addField", field("POW_M2"))
+        .unwrap_err()
+        .contains("istnieje"));
+    assert!(call("addField", field("geom"))
+        .unwrap_err()
+        .contains("istnieje"));
+    call("addField", field("zbedne")).unwrap();
+    call("dropField", field("zbedne")).unwrap();
+    assert!(call("dropField", field("numer")).is_err());
+    let c = json_of(
+        call(
+            "calculate",
+            json!({ "class": "obiekty", "key": "pow_m2", "expr": "round($area, 2)", "epsg": 2180 }),
+        )
+        .unwrap(),
+    );
+    let values: Vec<Value> = c["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| json!([x[0], x[2]]))
+        .collect();
+    // ogrinfo -dialect sqlite: ST_Area(geom).
+    let areas: Vec<&str> = values.iter().map(|v| v[1].as_str().unwrap()).collect();
+    assert_eq!(areas, ["9600", "9993.85", "5000"]);
+    let r = json_of(call("setMany", json!({ "key": "pow_m2", "values": values })).unwrap());
+    assert_eq!(r["failed"], json!([]));
+    // Wartość niezgodna z typem pola jest pomijana, a reszta zostaje.
+    let r = json_of(
+        call(
+            "setMany",
+            json!({ "key": "pow_m2", "values": [[0, "abc"]] }),
+        )
+        .unwrap(),
+    );
+    assert_eq!(r["failed"], json!([0]));
+    call("save", json!({})).unwrap();
+    let d2 = e.open_path(p, &only, &Job::NONE).unwrap();
+    let f = json_of(
+        e.call(&d2, "fields", &json!({ "class": "obiekty" }), &Job::NONE)
+            .unwrap(),
+    );
+    let k = f["keys"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|x| x == "pow_m2")
+        .unwrap();
+    assert_eq!(f["kinds"][k], "real");
+    let cells = json_of(
+        e.call(&d2, "cells", &json!({ "list": [values[0][0]] }), &Job::NONE)
+            .unwrap(),
+    );
+    assert_eq!(cells[0][4][k], values[0][1]);
+    std::fs::remove_file(&path).unwrap();
+}
+
+#[test]
+fn look_works_for_gml() {
+    let e = Engine::default();
+    let d = e.open_text(EGIB).unwrap();
+    let looks = json!({ "EGB_DzialkaEwidencyjna": {
+        "by": { "kind": "rules", "rules": ["$area > 0"] }, "label": "\"numerKW\"" } });
+    let r = json_of(
+        e.call(
+            &d,
+            "look",
+            &json!({ "epsg": 2178, "looks": looks }),
+            &Job::NONE,
+        )
+        .unwrap(),
+    );
+    assert_eq!(r["labels"].as_array().unwrap().len(), 2);
+    assert_eq!(r["hidden"], 0);
 }

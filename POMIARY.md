@@ -39,3 +39,27 @@ Pomiar silnika: `cargo run --release -p pikieta-data --features gpkg --example p
 
 Rysowanie 60 tys. wieloboków bez karty graficznej (testy w Chromium) wyraźnie zacina interfejs: to koszt programowego
 WebGL, a nie silnika.
+
+# Po etapach 4 i 5
+
+23.12.2026, ten sam komputer.
+
+GeoPackage z milionem działek: styl z podziałem na klasy 0,32 s, filtr z etykietami 0,86 s, wycinek 2 km 0,03 s.
+
+GeoTIFF 50 000 × 50 000, jeden kanał, 10 GB bez kompresji (silnik, 24 kafle 256 × 256 na ekran, plik w pamięci podręcznej systemu):
+
+| Pomiar | Z piramidą | Bez piramidy |
+|---|---|---|
+| Otwarcie | 0,01 s | 0,01 s |
+| Styl domyślny (zakres wartości) | 0,05 s | 21,6 s |
+| Cały zasięg | 0,37 s | 12,5 s |
+| Przybliżenie 4, 16, 64, 256 razy | 0,67, 0,60, 0,48, 0,39 s | 1,86, 0,40, 0,25, 0,24 s |
+| Najwięcej pamięci | 96 MB | 301 MB |
+
+Pomiar: `cargo run --release -p pikieta-grid --example kafle -- plik.tif`. Duży raster bez piramidy długo się otwiera;
+pomaga `gdaladdo`.
+
+| Przeglądarka | Po gzip |
+|---|---|
+| Strona startowa | 758 kB |
+| Moduł rastrów i chmur, pobierany przy pierwszym takim pliku | 4,6 MB |

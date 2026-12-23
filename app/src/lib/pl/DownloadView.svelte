@@ -54,7 +54,7 @@
     const saved = await saveBytes(`${ds.id}_${where}.${ext2}`, data, type)
     gugik.progress = saved ? T('Zapisano {0} (układ PL-1992, EPSG:2180).', saved.split(/[\\/]/).pop()) : T('Nie zapisano pliku.')
     // Na mapę od razu (cieniowanie, wysokości punktów); w desktopie z plikiem, który wróci po ponownym uruchomieniu.
-    if (saved && addRaster(saved.split(/[\\/]/).pop() ?? saved, data, 'EPSG:2180', isTauri() ? saved : undefined)) {
+    if (saved && (await addRaster(saved.split(/[\\/]/).pop() ?? saved, isTauri() ? { path: saved } : { blob: new Blob([data as BlobPart]) }, { crs: 'EPSG:2180' }))) {
       gugik.progress += ' ' + T('Wczytano jako raster wysokościowy (panel Warstwy).')
     }
   }

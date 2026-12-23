@@ -8,11 +8,14 @@
   import {
     cannotRelease,
     gml,
+    geomKind,
     importGml,
+    layerTab,
     persistLayer,
     relinkLayer,
     releaseLayer,
     reloadLayer,
+    setLayerStyle,
     removeLayer,
     sizeText,
     type GmlLayer,
@@ -29,8 +32,10 @@
     fitTo,
   } from './layers.svelte'
   import { env, notify, openSheet, project, showNetLog, ui, type OverlayEntry } from './project.svelte'
-  import { crsName, grouped, KIND_LABEL, KNOWN_CRS, type WmsService } from './services'
-  import { importRaster, persistRaster, rasters, removeRaster, type RasterLayer } from './raster.svelte'
+  import { grouped, KIND_LABEL, type WmsService } from './services'
+  import { describe, importRaster, persistRaster, rasters, removeRaster, type RasterLayer } from './raster.svelte'
+  import { legend } from './style'
+  import Swatch from './Swatch.svelte'
   import { netLog } from './net.svelte'
   import { addGroup, canDrop, canMove, dropNode, moveNode, ungroup, type DropPlace, type TreeNode } from './tree.svelte'
 
@@ -51,11 +56,15 @@
   const toggleOpened = (ref: string) => (opened = opened === ref ? '' : ref)
 
   const isActive = (ref: string) =>
-    ref.startsWith('g:') && ui.active?.kind === 'gml' && `g:${ui.active.id}` === ref
+    (ui.active?.kind === 'gml' && `g:${ui.active.id}` === ref) || (ui.active?.kind === 'raster' && `r:${ui.active.id}` === ref)
 
   function openGml(l: GmlLayer) {
     ui.active = { kind: 'gml', id: l.id }
     ui.tableTab = l.id
+    if (env.phone) openSheet('doc')
+  }
+  function openRaster(l: RasterLayer) {
+    ui.active = { kind: 'raster', id: l.id }
     if (env.phone) openSheet('doc')
   }
   function openTable(tab: string) {
@@ -64,10 +73,6 @@
     if (env.phone) openSheet('table')
   }
 
-  const rasterSub = (l: RasterLayer) =>
-    T('{0} × {1} · komórka {2} m{3}', l.size[0], l.size[1], decimal(l.cell), l.range.length ? ` · H ${l.range[0].toFixed(1)}–${l.range[1].toFixed(1)} m` : '')
-  /** Siatka ASCII nie zapisuje układu: można go poprawić (GeoTIFF ma własny). */
-  const PLANAR = $derived((void project.crs, KNOWN_CRS.filter((c) => c !== 'EPSG:4326' && c !== 'EPSG:3857')))
 
   /** Usługa, dla której właśnie ustalamy zasięg (opis usługi). */
   let zooming = $state('')
@@ -216,6 +221,7 @@
     <div class="set">
       <span class="tools">
         {@render moving(ref, l.name)}
+        {#if !l.released && l.status === 'ready'}{@render ib('palette', T('Styl'), l.name, () => ((layerTab.id = 'style'), openGml(l)))}{/if}
         {#if !l.released && l.status !== 'error'}
           <button
             class="ib"
@@ -232,6 +238,25 @@
       {@render opacity(l.opacity, l.name, (v) => (l.opacity = v), () => persistLayer(l))}
     </div>
   {/if}
+{/snippet}
+
+{#snippet legendOf(l: GmlLayer)}
+  {#each Object.entries(l.styles) as [c, s] (c)}
+    {@const list = legend(s)}
+    {#if list && !l.released}
+      <ul class="legend" aria-label={T('Legenda: {0}', l.name)}>
+        {#each list.slice(0, 40) as x, i (i)}
+          <li>
+            <label>
+              <input type="checkbox" checked={x.on} onchange={() => setLayerStyle(l, c, { ...s, classes: s.classes.map((y, k) => (k === i ? { ...y, on: !y.on } : y)) })} />
+              <Swatch symbol={x.symbol} kind={geomKind(l, c)} size={15} /> {x.label}
+            </label>
+          </li>
+        {/each}
+        {#if list.length > 40}<li>{T('…i {0} kolejnych.', list.length - 40)}</li>{/if}
+      </ul>
+    {/if}
+  {/each}
 {/snippet}
 
 {#snippet serviceRow(o: OverlayEntry, s: WmsService, ref: string)}
@@ -289,9 +314,9 @@
   <div class="line">
     {@render grip(ref, l.name)}
     <input type="checkbox" aria-label={T('Widoczny: {0}', l.name)} bind:checked={l.visible} onchange={persistRaster} />
-    <button class="txt" title={T('Ustawienia warstwy')} onclick={() => toggleOpened(ref)}>
+    <button class="txt" title={T('Pokaż styl i operacje')} onclick={() => openRaster(l)}>
       <span class="name">{l.name}</span>
-      <span class="sub">{rasterSub(l)}</span>
+      <span class="sub">{describe(l)}</span>
     </button>
     <span class="tools">
       {@render ib('fit', T('Przybliż do'), l.name, () => fitTo(l.extent, l.crs))}
@@ -305,12 +330,6 @@
         {@render ib('x', T('Usuń z mapy'), l.name, () => removeRaster(l))}
       </span>
       {@render opacity(l.opacity, l.name, (v) => (l.opacity = v), persistRaster)}
-      <label class="sub crs">
-        {T('Układ')}
-        <select bind:value={l.crs} onchange={persistRaster} aria-label={T('Układ: {0}', l.name)}>
-          {#each PLANAR as c (c)}<option value={c}>{crsName(c)}</option>{/each}
-        </select>
-      </label>
     </div>
   {/if}
 {/snippet}
@@ -389,7 +408,7 @@
           class:into={drag?.target === n.ref && drag.place === 'in'}
         >
           {#if n.items}{@render groupRow(n)}
-          {:else if file}{@render fileRow(file, n.ref)}
+          {:else if file}{@render fileRow(file, n.ref)}{@render legendOf(file)}
           {:else if entry && service}{@render serviceRow(entry, service, n.ref)}
           {:else if grid}{@render rasterRow(grid, n.ref)}
           {:else}{@render pointsRow(n.ref)}{/if}
@@ -410,11 +429,12 @@
     <button class="add" aria-label={T('Wczytaj warstwę z pliku')} title={T('Wczytaj warstwę z pliku')} onclick={() => importGml()}><Icon name="upload" size={15} /> {T('Z pliku')}</button>
     <button class="add" aria-label={T('Dodaj z katalogu')} title={T('Dodaj z katalogu')} onclick={() => (catalog.tab = 'catalog')} aria-haspopup="dialog"><Icon name="plus" size={15} /> {T('Z katalogu')}</button>
     <button class="add" aria-label={T('Dodaj usługę z adresu')} title={T('Dodaj usługę z adresu')} onclick={() => (catalog.tab = 'url')} aria-haspopup="dialog"><Icon name="globe" size={15} /> {T('Z adresu')}</button>
-    <button class="add" aria-label={T('Wczytaj NMT z pliku')} onclick={importRaster} title={POLAND ? T('GeoTIFF albo siatka ASCII; NMT pobierzesz też w „Pobierz dane GUGiK”') : T('GeoTIFF albo siatka ASCII')}><Icon name="mountain" size={15} /> {T('NMT z pliku')}</button>
+    <button class="add" aria-label={T('Wczytaj raster albo chmurę punktów z pliku')} onclick={importRaster} title={POLAND ? T('GeoTIFF, siatka ASCII, LAS i LAZ; NMT pobierzesz też w „Pobierz dane GUGiK”') : T('GeoTIFF, siatka ASCII, LAS i LAZ')}><Icon name="mountain" size={15} /> {T('Raster, LAS')}</button>
     <button class="add" onclick={() => newGroup()}><Icon name="folder" size={15} /> {T('Nowa grupa')}</button>
   </div>
 
   <div class="bands" bind:this={bands} class:dragging={!!drag}>
+    {#if rasters.loading}<p class="sub" role="status">{T('Wczytywanie: {0}…', rasters.loading)}</p>{/if}
     <ul class="tree">{@render branch(ui.tree, false)}</ul>
 
     <section aria-labelledby="band-base">
@@ -477,6 +497,24 @@
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+  .legend {
+    gap: 2px;
+    margin: 4px 0 2px 26px;
+    font-size: 0.76rem;
+  }
+  .legend label {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    overflow-wrap: anywhere;
+  }
+  .legend input {
+    flex: none;
+    width: 13px;
+    height: 13px;
+    margin: 0;
+    accent-color: var(--accent);
   }
   /* Gałęzie grupy: wcięcie z linią. */
   .tree ul {

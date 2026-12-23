@@ -212,6 +212,101 @@ pub fn engine_close(id: String, state: State<'_, Layers>) {
     tauri::async_runtime::spawn_blocking(move || engine.close(&id));
 }
 
+// --- Rastry i chmury punktów ---
+
+/// Rozszerzenia czytane przez `pikieta-grid`.
+const GRID_EXT: &[&str] = &["tif", "tiff", "asc", "las", "laz"];
+
+/// Otwiera raster albo chmurę z dysku (`path`) lub plik dostarczany kawałkami (`key` i `name`).
+#[tauri::command]
+pub async fn grid_open(
+    path: Option<String>,
+    key: Option<String>,
+    name: Option<String>,
+    options: Value,
+    state: State<'_, Layers>,
+) -> Result<String, String> {
+    if let Some(p) = &path {
+        check_ext(p, GRID_EXT)?;
+    }
+    blocking(&state, move |e| match (path, key) {
+        (Some(p), _) => e.open_grid_path(&p, &options),
+        (_, Some(k)) => e.open_grid_sparse(&k, name.as_deref().unwrap_or(""), &options),
+        _ => Err("Błędne żądanie otwarcia warstwy.".into()),
+    })
+    .await
+}
+
+/// Polecenie na jednym rastrze (`ids` z jednym elementem) albo na kilku naraz.
+#[tauri::command]
+pub async fn grid_call(
+    ids: Vec<String>,
+    op: String,
+    args: Value,
+    many: bool,
+    state: State<'_, Layers>,
+) -> Result<Response, String> {
+    if let Some(out) = args["out"].as_str() {
+        check_ext(out, &["tif", "tiff"])?;
+    }
+    blocking(&state, move |e| {
+        if many {
+            e.call_grids(&ids, &op, &args)
+        } else {
+            e.call_grid(ids.first().map_or("", String::as_str), &op, &args)
+        }
+        .map(response)
+    })
+    .await
+}
+
+#[tauri::command]
+pub fn grid_close(id: String, state: State<'_, Layers>) {
+    engine_close(id, state);
+}
+
+#[tauri::command]
+pub fn sparse_new(len: u64, state: State<'_, Layers>) -> Result<String, String> {
+    state.engine.sparse_new(len)
+}
+
+#[tauri::command]
+pub fn sparse_missing(key: String, state: State<'_, Layers>) -> Result<Vec<(u64, u64)>, String> {
+    state.engine.sparse_missing(&key)
+}
+
+/// Bajty zakresu; `key` i `offset` w nagłówkach.
+#[tauri::command]
+pub fn sparse_insert(
+    request: tauri::ipc::Request<'_>,
+    state: State<'_, Layers>,
+) -> Result<(), String> {
+    let head = |k: &str| request.headers().get(k).and_then(|v| v.to_str().ok());
+    let (Some(key), Some(offset), tauri::ipc::InvokeBody::Raw(body)) = (
+        head("key"),
+        head("offset").and_then(|v| v.parse().ok()),
+        request.body(),
+    ) else {
+        return Err("Błędne żądanie otwarcia warstwy.".into());
+    };
+    state.engine.sparse_insert(key, offset, body)
+}
+
+#[tauri::command]
+pub fn sparse_close(key: String, state: State<'_, Layers>) {
+    state.engine.sparse_close(&key);
+}
+
+async fn blocking<T: Send + 'static>(
+    state: &State<'_, Layers>,
+    f: impl FnOnce(&Engine) -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    let engine = state.engine.clone();
+    tauri::async_runtime::spawn_blocking(move || f(&engine))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 /// Odcisk pliku po zapisie w miejscu.
 #[tauri::command]
 pub fn engine_stamp(path: String) -> Result<(u64, Option<f64>), String> {

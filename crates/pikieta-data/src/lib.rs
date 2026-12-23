@@ -12,7 +12,7 @@ pub mod table;
 
 pub use model::Ctl;
 pub use read::Input;
-pub use table::{Table, Window};
+pub use table::{Drawn, Table, Window};
 
 /// Podłącza bazę układów do crate'ów, które same znają tylko układy polskie (GML, zapis formatów).
 pub fn connect_crs() {

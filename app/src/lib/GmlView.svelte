@@ -26,11 +26,14 @@
     removeLayer,
     sizeText,
     sourceText,
+    layerTab,
     type GmlLayer,
   } from './gml.svelte'
   import { project, ui } from './project.svelte'
   import { dxfTextHeight } from './files.svelte'
   import QualityCheck from './QualityCheck.svelte'
+  import StylePanel from './StylePanel.svelte'
+  import { rovingKeys } from './a11y'
   import { editing, startDrawing, startGeometryEdit, stopEditing } from './geomedit.svelte'
 
   interface Props {
@@ -114,6 +117,13 @@
         </div>
       </div>
     {/if}
+    <div class="tabs" role="tablist" aria-label={T('Widok warstwy')} use:rovingKeys>
+      <button role="tab" aria-selected={layerTab.id === 'data'} tabindex={layerTab.id === 'data' ? 0 : -1} class:on={layerTab.id === 'data'} onclick={() => (layerTab.id = 'data')}>{T('Dane')}</button>
+      <button role="tab" aria-selected={layerTab.id === 'style'} tabindex={layerTab.id === 'style' ? 0 : -1} class:on={layerTab.id === 'style'} onclick={() => (layerTab.id = 'style')}>{T('Styl')}</button>
+    </div>
+    {#if layerTab.id === 'style'}
+      {#key layer.id}<StylePanel {layer} />{/key}
+    {:else}
     <div class="actions start">
       <div class="group">
         {#if canSaveSource(layer) && layer.dirty}
@@ -263,10 +273,34 @@
     </section>
 
     <QualityCheck {layer} />
+    {/if}
   {/if}
 </div>
 
 <style>
+  .tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 12px;
+    padding: 3px;
+    border: 1px solid var(--field-edge);
+    border-radius: 12px;
+    background: var(--field-bg);
+  }
+  .tabs button {
+    flex: 1;
+    padding: 5px 8px;
+    border: none;
+    border-radius: 9px;
+    background: none;
+    font-size: 0.85rem;
+    font-weight: 500;
+  }
+  .tabs button.on {
+    background: var(--surface);
+    box-shadow: 0 1px 3px rgb(15 23 42 / 0.15);
+    font-weight: 650;
+  }
   .loading {
     padding: 8px 0;
   }

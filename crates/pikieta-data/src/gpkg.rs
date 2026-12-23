@@ -102,6 +102,8 @@ struct Gpkg {
     srs_id: i64,
     key: String,
     fields: Vec<Field>,
+    /// Pola dodane po otwarciu: w pliku powstaną przy zapisie.
+    extra: Vec<Field>,
     db: RefCell<Connection>,
     keys: Vec<i64>,
     /// Prostokąty z indeksu przestrzennego pliku; `NaN`: brak geometrii.
@@ -120,6 +122,18 @@ fn kind(declared: &str) -> Kind {
         "DATETIME" => Kind::DateTime,
         "BLOB" => Kind::Blob,
         _ => Kind::Text,
+    }
+}
+
+fn sql_type(k: Kind) -> &'static str {
+    match k {
+        Kind::Int => "INTEGER",
+        Kind::Real => "REAL",
+        Kind::Bool => "BOOLEAN",
+        Kind::Date => "DATE",
+        Kind::DateTime => "DATETIME",
+        Kind::Blob => "BLOB",
+        Kind::Text | Kind::Json => "TEXT",
     }
 }
 
@@ -212,6 +226,7 @@ pub fn open(path: &str, table: &str, ctl: &Ctl) -> Result<Option<Loaded>, String
         srs_id: m.srs_id,
         key,
         fields: fields.clone(),
+        extra: Vec::new(),
         db: RefCell::new(db),
         keys: Vec::new(),
         boxes: Vec::new(),
@@ -332,6 +347,8 @@ impl Gpkg {
             .map(|(i, f)| r.get_ref(i).map(|v| value(v, f.kind)))
             .collect::<Result<_, _>>()
             .map_err(sql)?;
+        let mut values: Vec<Value> = values;
+        values.resize(self.fields.len() + self.extra.len(), Value::Null);
         let geom = match r.get_ref(self.fields.len()).map_err(sql)? {
             ValueRef::Blob(b) => Geometry::from_gpkg_wkb(b)
                 .map_err(|e| format!("Uszkodzona geometria w warstwie {}: {e}", self.table))
@@ -339,6 +356,11 @@ impl Gpkg {
             _ => None,
         };
         Ok(Row { geom, values })
+    }
+
+    /// Pola z pliku i dodane po otwarciu.
+    fn all_fields(&self) -> impl Iterator<Item = &Field> {
+        self.fields.iter().chain(&self.extra)
     }
 
     fn write(&self, c: &Changes, ctl: &Ctl) -> Result<(), String> {
@@ -377,6 +399,17 @@ impl Gpkg {
                 Sql::Blob(to_terrio(g).to_gpkg_wkb(self.srs_id as i32))
             })
         };
+        for f in &self.extra {
+            tx.execute(
+                &format!(
+                    "ALTER TABLE {table} ADD COLUMN {} {}",
+                    quote(&f.name),
+                    sql_type(f.kind)
+                ),
+                [],
+            )
+            .map_err(sql)?;
+        }
         let mut new_box = crate::model::EMPTY;
         for (i, row) in &c.changed {
             ctl.tick(done, total, "Zapis zmian")?;
@@ -384,7 +417,7 @@ impl Gpkg {
             let old = self.row(*i)?;
             let mut sets = Vec::new();
             let mut values = Vec::new();
-            for ((f, a), b) in self.fields.iter().zip(&old.values).zip(&row.values) {
+            for ((f, a), b) in self.all_fields().zip(&old.values).zip(&row.values) {
                 if a != b {
                     values.push(to_sql(b));
                     sets.push(format!("{} = ?{}", quote(&f.name), values.len()));
@@ -425,7 +458,7 @@ impl Gpkg {
             .map_err(sql)?;
         }
         if !c.added.is_empty() {
-            let mut cols: Vec<String> = self.fields.iter().map(|f| quote(&f.name)).collect();
+            let mut cols: Vec<String> = self.all_fields().map(|f| quote(&f.name)).collect();
             cols.push(quote(&self.column));
             let marks: Vec<String> = (1..=cols.len()).map(|i| format!("?{i}")).collect();
             let mut st = tx
@@ -519,6 +552,15 @@ impl Source for Gpkg {
         }
         Ok(())
     }
+    fn add_field(&mut self, field: &Field) {
+        self.extra.push(field.clone());
+    }
+    fn taken(&self, name: &str) -> bool {
+        name.eq_ignore_ascii_case(&self.key) || name.eq_ignore_ascii_case(&self.column)
+    }
+    fn drop_field(&mut self) -> bool {
+        self.extra.pop().is_some()
+    }
     fn can_save(&self) -> bool {
         std::fs::metadata(&self.path).is_ok_and(|m| !m.permissions().readonly())
     }
@@ -530,6 +572,7 @@ impl Source for Gpkg {
             );
         }
         self.write(changes, ctl)?;
+        self.fields.append(&mut self.extra);
         self.stamp = stamp(&self.path);
         self.scan(&Ctl::NONE)
     }

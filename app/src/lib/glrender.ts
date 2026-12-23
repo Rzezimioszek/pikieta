@@ -73,15 +73,35 @@ precision highp float;
 uniform float u_radius;
 uniform float u_stroke;
 uniform float u_dot;
+uniform int u_shape;
 uniform vec4 u_strokeColor;
 uniform vec4 u_fill;
 uniform vec4 u_dotColor;
 in vec2 v_off;
 out vec4 o;
 vec4 over(vec4 top, vec4 base) { return top + base * (1.0 - top.a); }
+// Odległość od środka mierzona tak, że brzeg kształtu leży w odległości promienia.
+float reach(vec2 p) {
+  vec2 a = abs(p);
+  if (u_shape == 1) return max(a.x, a.y) * 1.13;
+  if (u_shape == 2) return (a.x + a.y) * 0.8;
+  if (u_shape == 3) return max(a.x * 0.866 - p.y * 0.5, p.y) * 1.6;
+  return length(p);
+}
 void main() {
-  float d = length(v_off);
   vec4 c = vec4(0.0);
+  if (u_shape >= 4) {
+    // Krzyżyk prosty i ukośny: same kreski.
+    vec2 p = u_shape == 4 ? v_off : vec2(v_off.x + v_off.y, v_off.y - v_off.x) * 0.7071;
+    vec2 a = abs(p);
+    float w = max(u_stroke, 1.0) * 0.5;
+    float on = clamp(w + 0.5 - min(a.x, a.y), 0.0, 1.0) * clamp(u_radius + 0.5 - max(a.x, a.y), 0.0, 1.0);
+    c = vec4(u_strokeColor.rgb * u_strokeColor.a, u_strokeColor.a) * on;
+    if (c.a <= 0.0) discard;
+    o = c;
+    return;
+  }
+  float d = reach(v_off);
   float inside = clamp(u_radius - u_stroke * 0.5 - d + 0.5, 0.0, 1.0);
   c = over(vec4(u_fill.rgb * u_fill.a, u_fill.a) * inside, c);
   float ring = clamp(u_stroke * 0.5 + 0.5 - abs(d - u_radius), 0.0, 1.0);
@@ -365,7 +385,7 @@ export class GmlGpu {
         (t[1] * ox + t[3] * oy + t[5]) * pr,
         1,
       ])
-      const shown = l.groups.filter((g) => !l.hidden.has(g.cls) && res <= g.style.maxRes)
+      const shown = l.groups.filter((g) => !l.hidden.has(g.cls) && res <= g.style.maxRes && res >= (g.style.minRes ?? 0))
       this.drawFills(l, shown, m, w, h)
       this.drawLines(l, shown, m, w, h, pr, res, true)
       this.drawLines(l, shown, m, w, h, pr, res, false)
@@ -461,7 +481,8 @@ export class GmlGpu {
       gl.uniform1f(p.u('u_radius'), s.radius * pr)
       gl.uniform1f(p.u('u_stroke'), s.strokeWidth * pr)
       gl.uniform1f(p.u('u_dot'), (s.dot ?? 0) * pr)
-      gl.uniform1f(p.u('u_extent'), (s.radius + s.strokeWidth + 1.5) * pr)
+      gl.uniform1f(p.u('u_extent'), (s.radius * (s.shape ? 1.3 : 1) + s.strokeWidth + 1.5) * pr)
+      gl.uniform1i(p.u('u_shape'), s.shape ?? 0)
       gl.uniform4fv(p.u('u_strokeColor'), s.stroke)
       gl.uniform4fv(p.u('u_fill'), s.fill ?? [0, 0, 0, 0])
       gl.uniform4fv(p.u('u_dotColor'), s.dotColor ?? [0, 0, 0, 1])

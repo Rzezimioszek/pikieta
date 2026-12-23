@@ -87,3 +87,73 @@ impl LayerEngine {
         self.0.close(id);
     }
 }
+
+/// Rastry i chmury punktów w osobnym module. Pliki czyta się kawałkami: gdy polecenie zawiedzie, a
+/// `missing` nie jest puste, trzeba dostarczyć brakujące zakresy i powtórzyć polecenie.
+#[cfg(feature = "rasters")]
+#[wasm_bindgen]
+#[derive(Default)]
+pub struct GridEngine(Engine);
+
+#[cfg(feature = "rasters")]
+#[wasm_bindgen]
+impl GridEngine {
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn open_bytes(&self, name: &str, bytes: Vec<u8>, options: &str) -> Result<String, JsError> {
+        self.0
+            .open_grid_bytes(name, bytes, &json(options)?)
+            .map_err(|e| JsError::new(&e))
+    }
+
+    pub fn sparse_new(&self, len: f64) -> Result<String, JsError> {
+        self.0.sparse_new(len as u64).map_err(|e| JsError::new(&e))
+    }
+
+    /// Brakujące zakresy: początek i długość na przemian.
+    pub fn sparse_missing(&self, key: &str) -> Result<Vec<f64>, JsError> {
+        let m = self.0.sparse_missing(key).map_err(|e| JsError::new(&e))?;
+        Ok(m.into_iter()
+            .flat_map(|(a, n)| [a as f64, n as f64])
+            .collect())
+    }
+
+    pub fn sparse_insert(&self, key: &str, offset: f64, bytes: &[u8]) -> Result<(), JsError> {
+        self.0
+            .sparse_insert(key, offset as u64, bytes)
+            .map_err(|e| JsError::new(&e))
+    }
+
+    pub fn sparse_close(&self, key: &str) {
+        self.0.sparse_close(key);
+    }
+
+    pub fn open_sparse(&self, key: &str, name: &str, options: &str) -> Result<String, JsError> {
+        self.0
+            .open_grid_sparse(key, name, &json(options)?)
+            .map_err(|e| JsError::new(&e))
+    }
+
+    pub fn call(&self, id: &str, op: &str, args: &str) -> Result<JsValue, JsError> {
+        reply(self.0.call_grid(id, op, &json(args)?))
+    }
+
+    pub fn call_many(&self, ids: Vec<String>, op: &str, args: &str) -> Result<JsValue, JsError> {
+        reply(self.0.call_grids(&ids, op, &json(args)?))
+    }
+
+    pub fn close(&self, id: &str) {
+        self.0.close(id);
+    }
+}
+
+#[cfg(feature = "rasters")]
+fn reply(r: Result<Reply, String>) -> Result<JsValue, JsError> {
+    match r.map_err(|e| JsError::new(&e))? {
+        Reply::Json(s) => Ok(JsString::from(s).into()),
+        Reply::Bytes(b) => Ok(Uint8Array::from(b.as_slice()).into()),
+    }
+}

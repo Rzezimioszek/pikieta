@@ -1,0 +1,12 @@
+[package]
+name = "pikieta-grid-wasm"
+description = "Moduł rastrów i chmur punktów dla przeglądarki, ładowany dopiero przy pierwszym takim pliku."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+pikieta-engine = { workspace = true, features = ["rasters", "wasm"] }

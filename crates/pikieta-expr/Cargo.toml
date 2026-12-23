@@ -1,0 +1,8 @@
+[package]
+name = "pikieta-expr"
+description = "Wyrażenia na atrybutach i geometrii (składnia QGIS): filtr, styl, etykiety i kalkulator pól."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]

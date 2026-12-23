@@ -70,6 +70,8 @@ function grid(side: number) {
 }
 
 test('duża warstwa: wycinek mapy, tabela, zaznaczanie i edycja', async ({ app, page }) => {
+  // Bez karty graficznej (CI, tryb bez okna) samo rysowanie 62 500 wieloboków zajmuje kilkanaście sekund.
+  test.slow()
   await app.open()
   await app.tab('Projekt')
   const chooser = page.waitForEvent('filechooser')

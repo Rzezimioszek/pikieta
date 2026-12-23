@@ -77,6 +77,7 @@ test('obliczenia po angielsku', async ({ app, page }) => {
   const names = [...new Set(await items.allTextContents())]
   expect(names.length, 'lista zadań').toBeGreaterThanOrEqual(TASKS)
   await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   for (const name of names) {
     await page.keyboard.press('Control+k')
     await page.getByRole('dialog').locator('button.item').filter({ hasText: name }).first().click()

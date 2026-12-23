@@ -96,7 +96,7 @@
       const saved = await saveBytes(`${coverage.replace(/[^\w.-]+/g, '_')}.${ext}`, data, type)
       status = saved ? T('Zapisano {0} ({1}).', saved.split(/[\\/]/).pop(), info.crs) : T('Nie zapisano pliku.')
       // GeoTIFF i siatka ASCII z jednym kanałem trafiają też na mapę jako raster wysokościowy.
-      if (saved && (ext === 'tif' || ext === 'asc') && addRaster(saved.split(/[\\/]/).pop() ?? saved, data, info.crs, isTauri() ? saved : undefined, true)) {
+      if (saved && (ext === 'tif' || ext === 'asc') && (await addRaster(saved.split(/[\\/]/).pop() ?? saved, isTauri() ? { path: saved } : { blob: new Blob([data as BlobPart]) }, { crs: info.crs, quiet: true }))) {
         status += ' ' + T('Wczytano na mapę (panel Warstwy).')
       }
     } catch (e) {

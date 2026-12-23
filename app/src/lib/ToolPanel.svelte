@@ -8,6 +8,8 @@
   import { netLog } from './net.svelte'
   import StartSteps from './StartSteps.svelte'
   import GmlView from './GmlView.svelte'
+  import RasterView from './RasterView.svelte'
+  import { rasters } from './raster.svelte'
   import { findLayer, type GmlLayer } from './gml.svelte'
   import ViewSwitch from './ViewSwitch.svelte'
   import { CALCS, calcTitle, type CalcType } from './calcs'
@@ -44,6 +46,7 @@
   }
   let { ready, epsg, crsLabel, onsketch, onzoomgml, onfocusgml, onzoom }: Props = $props()
 
+  const raster = $derived(ui.active?.kind === 'raster' ? rasters.layers.find((l) => l.id === (ui.active as { id: string }).id) : undefined)
   const gmlLayer = $derived(ui.active?.kind === 'gml' ? findLayer(ui.active.id) : undefined)
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -72,7 +75,7 @@
   const View = $derived(session ? VIEWS[session.type] : null)
 
   /** Telefon: powrót do listy, z której otwarto dokument. */
-  const back = () => openSheet(ui.active?.kind === 'gml' ? 'layers' : ui.active?.kind === 'calc' || ui.active?.kind === 'report' ? 'calc' : 'menu')
+  const back = () => openSheet(ui.active?.kind === 'gml' || ui.active?.kind === 'raster' ? 'layers' : ui.active?.kind === 'calc' || ui.active?.kind === 'report' ? 'calc' : 'menu')
 
   let renaming = $state(false)
   let nameDraft = $state('')
@@ -126,7 +129,9 @@
               ? T('Usługi powiatów i gmin (EZiUDP)')
           : gmlLayer
             ? gmlLayer.name
-            : T('Nowe obliczenie')}
+            : raster
+              ? raster.name
+              : T('Nowe obliczenie')}
   </h2>
   <header>
     {#if env.phone && ui.active}
@@ -191,6 +196,12 @@
           {gmlLayer.isGml ? T('Warstwa GML') : T('Warstwa')} · {gmlLayer.status === 'loading' ? T('wczytywanie…') : T('{0} obiektów', gmlLayer.count.toLocaleString(LOCALE))}{gmlLayer.dirty ? ' ' + T('· zmieniona') : ''}
         </span>
       </div>
+    {:else if raster}
+      <span class="ic"><Icon name="mountain" size={20} /></span>
+      <div class="titles">
+        <strong class="title" title={raster.name}>{raster.name}</strong>
+        <span class="sub">{raster.info.kind === 'cloud' ? T('Chmura punktów') : 'Raster'}</span>
+      </div>
     {:else}
       <span class="ic"><Icon name="panel" size={20} /></span>
       <div class="titles">
@@ -204,7 +215,7 @@
         <button class="close" title={T('Zamknij (zostaje w historii)')} onclick={() => closeCalc(session.id)}>
           <Icon name="x" />
         </button>
-      {:else if ui.active?.kind === 'report' || ui.active?.kind === 'net' || ui.active?.kind === 'download' || ui.active?.kind === 'eziudp' || gmlLayer}
+      {:else if ui.active?.kind === 'report' || ui.active?.kind === 'net' || ui.active?.kind === 'download' || ui.active?.kind === 'eziudp' || gmlLayer || raster}
         <button class="close" title={T('Zamknij')} onclick={() => (ui.active = null)}><Icon name="x" /></button>
       {/if}
     </div>
@@ -225,6 +236,8 @@
       {#await import('./pl/DownloadView.svelte') then { default: DownloadView }}<DownloadView />{/await}
     {:else if ui.active?.kind === 'eziudp'}
       {#await import('./pl/EziudpView.svelte') then { default: EziudpView }}<EziudpView />{/await}
+    {:else if raster}
+      {#key raster.id}<RasterView layer={raster} />{/key}
     {:else if gmlLayer}
       {#key gmlLayer.id}<GmlView layer={gmlLayer} onzoom={onzoomgml} onfocus={onfocusgml} />{/key}
     {:else}

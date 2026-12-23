@@ -21,6 +21,7 @@ import { GmlGpu } from './glrender'
 import { timed } from './perf'
 import { forEachSpan, parts, type Decoded } from './gmlbuf'
 import type { ByFeature, CartoText } from './gml-engine'
+import type { Styler } from './style'
 import { pickPriority, styleOf, textStyle, type ClassStyle, type Rgba } from './gmlstyle'
 
 export interface GmlLayerData {
@@ -37,6 +38,8 @@ export interface GmlLayerData {
   extent?: Extent | null
   /** Warstwa z pliku innego niż GML: styl widoczny w każdej skali. */
   plain?: boolean
+  /** Styl użytkownika klas obiektów: numer klasy stylu i etykieta obiektu w kolejności bufora. */
+  look?: { styler: (cls: string) => Styler | undefined; style: ArrayLike<number>; labels: globalThis.Map<number, string>; labelled: Set<string> }
   /** Teksty kartograficzne z pliku; zastępują automatyczne etykiety opisywanych obiektów. */
   texts?: CartoText[]
 }
@@ -279,7 +282,7 @@ export class GmlMapLayers {
 
   private labelStyle(f: Feature, res: number): Style | undefined {
     const s = f.get('style') as ClassStyle
-    if (!s.label || res > s.label.maxRes || res > s.maxRes) return undefined
+    if (!s.label || res > s.label.maxRes || res > s.maxRes || res < (s.minRes ?? 0)) return undefined
     const carto = f.get('carto') as { j: number; a: number } | undefined
     if (carto) {
       // Tekst z pliku: położenie, wyrównanie i obrót jak na mapie zasadniczej.
@@ -306,7 +309,8 @@ export class GmlMapLayers {
       return st
     }
     const pt = !!f.get('pt')
-    const key = `${css(s.label.color)}|${s.label.font}|${pt}`
+    const h = s.label.halo
+    const key = `${css(s.label.color)}|${s.label.font}|${pt}|${h ? `${h.color}${h.width}` : h}`
     let st = this.labelStyles.get(key)
     if (!st) {
       st = new Style({
@@ -314,7 +318,7 @@ export class GmlMapLayers {
           font: s.label.font,
           offsetY: pt ? -10 : 0,
           fill: new Fill({ color: css(s.label.color) }),
-          stroke: HALO,
+          stroke: h === null ? undefined : h ? new Stroke({ color: h.color, width: h.width }) : HALO,
           overflow: !pt,
         }),
       })
@@ -329,15 +333,21 @@ export class GmlMapLayers {
     this.remove(id)
     const d = data.decoded
     // Styl liczony raz na (klasa, kod znaku, wariant); grupy o tym samym stylu i klasie trafiają razem na GPU.
-    const groups = new globalThis.Map<number, { cls: string; style: ClassStyle; list: number[] }>()
+    const groups = new globalThis.Map<number | string, { cls: string; style: ClassStyle; list: number[] }>()
     const styles = new Array<ClassStyle>(d.count)
+    const custom = data.classes.map((c) => data.look?.styler(c))
     for (let i = 0; i < d.count; i++) {
-      const [c, k, v] = [data.cls[i], data.code?.[i] ?? 0, data.variant[i] ?? 0]
-      const key = (c * 4096 + k) * 256 + v
+      const c = data.cls[i]
+      const own = custom[c]
+      const [k, v] = [data.code?.[i] ?? 0, data.variant[i] ?? 0]
+      const n = own ? (data.look!.style[i] ?? 0) : 0
+      const auto = (c * 4096 + k) * 256 + v
+      // Styl użytkownika: klasa stylu, a przy symbolach automatycznych także znak.
+      const key = own ? `${n}|${auto}` : auto
       let g = groups.get(key)
       if (!g) {
         const cls = data.classes[c]
-        groups.set(key, (g = { cls, style: styleOf(cls, data.codes?.[k] ?? '', v, data.plain), list: [] }))
+        groups.set(key, (g = { cls, style: own ? own(n, () => styleOf(cls, data.codes?.[k] ?? '', v, data.plain)) : styleOf(cls, data.codes?.[k] ?? '', v, data.plain), list: [] }))
       }
       styles[i] = g.style
       if (g.style.maxRes >= 0) g.list.push(i)
@@ -355,6 +365,8 @@ export class GmlMapLayers {
     }
     this.entries.set(id, entry)
     if (d.nums) this.setSelection(this.selected)
+    // Etykiety automatyczne są tylko z bliska; własne mogą być widoczne w każdej skali.
+    if (data.look) this.labelLayer.setMaxResolution(Infinity)
     this.changed()
     this.buildLabels(id, entry)
   }
@@ -390,13 +402,15 @@ export class GmlMapLayers {
       const end = Math.min(d.count, i + 20000)
       for (; i < end; i++) {
         const s = styles[i]
-        if (!s.label || !data.labels[i] || described.has(i)) continue
+        const own = data.look?.styler(data.classes[data.cls[i]])
+        const text = own && data.look!.labelled.has(data.classes[data.cls[i]]) ? data.look!.labels.get(i) : data.labels[i]
+        if (!s.label || !text || (described.has(i) && !own)) continue
         const at = labelAnchor(d, i)
         if (!at) continue
         const f = new Feature(new Point(at))
         f.setProperties(
           {
-            label: data.labels[i],
+            label: text,
             style: s,
             cls: data.classes[data.cls[i]],
             key: `${id}:${numOf(entry, i)}`,
@@ -529,7 +543,7 @@ export class GmlMapLayers {
       for (let i = 0; i < e.data.decoded.count && out.length < limit; i++) {
         const o = 4 * i
         if (!(b[o] <= b[o + 2]) || b[o] > extent[2] || b[o + 2] < extent[0] || b[o + 1] > extent[3] || b[o + 3] < extent[1]) continue
-        if (e.hidden.has(e.data.classes[e.data.cls[i]])) continue
+        if (e.hidden.has(e.data.classes[e.data.cls[i]]) || e.styles[i].maxRes < 0) continue
         const g = geometryOf(e.data.decoded, i)
         if (g) out.push(g)
       }
@@ -546,7 +560,7 @@ export class GmlMapLayers {
       for (let i = 0; i < e.data.decoded.count; i++) {
         const o = 4 * i
         if (!(b[o] <= b[o + 2]) || b[o] > extent[2] || b[o + 2] < extent[0] || b[o + 1] > extent[3] || b[o + 3] < extent[1]) continue
-        if (e.hidden.has(e.data.classes[e.data.cls[i]])) continue
+        if (e.hidden.has(e.data.classes[e.data.cls[i]]) || e.styles[i].maxRes < 0) continue
         const g = geometryOf(e.data.decoded, i)
         if (g && test(g)) out.push(`${id}:${numOf(e, i)}`)
       }
@@ -562,7 +576,7 @@ export class GmlMapLayers {
       if (!e.visible) continue
       for (const i of e.index.query(x, y, tolerance)) {
         const s = e.styles[i]
-        if (resolution > s.maxRes || e.hidden.has(e.data.classes[e.data.cls[i]])) continue
+        if (resolution > s.maxRes || resolution < (s.minRes ?? 0) || e.hidden.has(e.data.classes[e.data.cls[i]])) continue
         if (!hits(e.data.decoded, i, x, y, tolerance)) continue
         const b = e.index.bbox.subarray(4 * i, 4 * i + 4)
         const area = (b[2] - b[0]) * (b[3] - b[1])

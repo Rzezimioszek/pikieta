@@ -2,6 +2,7 @@
   // Okno dodawania warstw: katalog usług (GUGiK i inne instytucje oraz usługi dodane wcześniej)
   // albo nowa usługa po adresie: WMS, WMTS, WFS, OGC API Features, kafle XYZ, kanał ATOM, katalog CSW;
   // w trybie Auto wszystkie rodzaje są sprawdzane naraz (jak w Power OGC).
+  import { addRasterUrl } from './raster.svelte'
   import { LOCALE, T } from './i18n'
   import { rovingKeys } from './a11y'
   import Icon from './Icon.svelte'
@@ -56,7 +57,7 @@
   const KINDS: Mode[] = ['auto', 'wms', 'wmts', 'wfs', 'wcs', 'oapif', 'oapim', 'xyz', 'mvt', 'atom', 'csw']
   const MODE_LABEL = (k: Mode) => (k === 'auto' ? T('Auto (rozpoznaj)') : AUTO_LABEL[k])
   const EXAMPLES: Record<Mode, string> = {
-    auto: T('https://… (dowolna usługa: WMS, WMTS, WFS, WCS, OGC API, ATOM, CSW)'),
+    auto: T('https://… (dowolna usługa: WMS, WMTS, WFS, WCS, OGC API, ATOM, CSW albo plik GeoTIFF, COPC)'),
     wcs: 'https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMT/GRID1/WCS/DigitalTerrainModelFormatTIFF',
     wms: 'https://mapy.geoportal.gov.pl/wss/service/PZGIK/PRG/WMS/AdministrativeBoundaries',
     wmts: 'https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMTS/StandardResolution',
@@ -120,6 +121,11 @@
     reset()
     busy = true
     try {
+      // Plik rastra albo COPC: czytany z adresu po kawałku, bez usługi.
+      if (/\.(tiff?|copc\.laz|laz|las)([?#]|$)/i.test(url)) {
+        if (await addRasterUrl(url.trim())) catalog.tab = null
+        return
+      }
       if (kind === 'auto') {
         const r = await probeAuto(url)
         found = r.found

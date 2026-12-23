@@ -1,0 +1,255 @@
+// Styl warstwy z pliku: jeden symbol, kategorie, przedziały albo reguły, etykiety z wyrażenia, filtr i zakres
+// skal. Tu jest sam opis (zapisywany w projekcie) i jego zamiana na polecenie dla silnika, który przydziela
+// obiekty do klas, oraz na styl renderera. Brak stylu oznacza wygląd automatyczny (`gmlstyle.ts`).
+import type { ClassStyle, LineStyle, PointStyle, Rgba } from './gmlstyle'
+
+export const SHAPES = ['circle', 'square', 'diamond', 'triangle', 'cross', 'x'] as const
+export type Shape = (typeof SHAPES)[number]
+export const DASHES = ['solid', 'dash', 'dot', 'dashdot'] as const
+export type Dash = (typeof DASHES)[number]
+
+export interface MapSymbol {
+  /** Kolor wypełnienia `#rrggbb`; `null` bez wypełnienia. */
+  fill: string | null
+  fillOpacity: number
+  /** Kolor linii i obrysu; `null` bez linii. */
+  stroke: string | null
+  strokeOpacity: number
+  /** Grubość linii [px]. */
+  width: number
+  dash: Dash
+  /** Średnica symbolu punktu [px]. */
+  size: number
+  shape: Shape
+}
+
+export interface StyleClass {
+  label: string
+  on: boolean
+  symbol: MapSymbol
+  /** Kategorie: wartość jako tekst (pusta: brak wartości). */
+  value?: string
+  /** Reguły: warunek; pusty pasuje do wszystkiego. */
+  filter?: string
+}
+
+export interface LabelConf {
+  on: boolean
+  expr: string
+  size: number
+  color: string
+  bold: boolean
+  halo: number
+  haloColor: string
+  /** Etykieta widoczna przy skali 1:n i większej; 0 bez ograniczenia. */
+  maxScale: number
+}
+
+/** `auto`: symbole wyglądu automatycznego (np. mapy zasadniczej) z własnym filtrem, etykietą i skalami. */
+export type StyleKind = 'auto' | 'one' | 'values' | 'ranges' | 'rules'
+
+export interface LayerStyle {
+  kind: StyleKind
+  /** Kategorie i przedziały: wyrażenie. */
+  expr: string
+  /** Jeden symbol; dla pozostałych rodzajów wzór kształtu i linii nowych klas. */
+  base: MapSymbol
+  classes: StyleClass[]
+  /** Przedziały: granice (o jedną więcej niż klas). */
+  breaks: number[]
+  /** Obiekty bez klasy. */
+  other: { on: boolean; symbol: MapSymbol }
+  label: LabelConf
+  filter: string
+  /** Obiekty widoczne w skalach od 1:minScale do 1:maxScale (mianowniki); 0 bez ograniczenia. */
+  minScale: number
+  maxScale: number
+}
+
+export const SYMBOL: MapSymbol = { fill: '#38bdf8', fillOpacity: 0.35, stroke: '#0f172a', strokeOpacity: 1, width: 1, dash: 'solid', size: 8, shape: 'circle' }
+
+export const newStyle = (kind: StyleKind = 'auto'): LayerStyle => ({
+  kind,
+  expr: '',
+  base: { ...SYMBOL },
+  classes: [],
+  breaks: [],
+  other: { on: true, symbol: { ...SYMBOL, fill: '#cbd5e1', stroke: '#64748b' } },
+  label: { on: false, expr: '', size: 12, color: '#0f172a', bold: false, halo: 1.5, haloColor: '#ffffff', maxScale: 0 },
+  filter: '',
+  minScale: 0,
+  maxScale: 0,
+})
+
+/** Metry na piksel dla mianownika skali (piksel CSS to 1/96 cala, jak przy wydruku). */
+export const resOf = (scale: number) => (scale * 0.0254) / 96
+export const scaleOf = (res: number) => (res * 96) / 0.0254
+
+// --- Kolory ---
+
+export function rgba(hex: string, a = 1): Rgba {
+  const n = parseInt(hex.replace('#', ''), 16)
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, a]
+}
+export const hex = (r: number, g: number, b: number) => '#' + [r, g, b].map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('')
+
+/** Palety ciągłe (od najmniejszej wartości); ColorBrewer i viridis. */
+export const RAMPS: Record<string, string[]> = {
+  viridis: ['#440154', '#3b528b', '#21918c', '#5ec962', '#fde725'],
+  blues: ['#eff3ff', '#bdd7e7', '#6baed6', '#3182bd', '#08519c'],
+  greens: ['#edf8e9', '#bae4b3', '#74c476', '#31a354', '#006d2c'],
+  reds: ['#fee5d9', '#fcae91', '#fb6a4a', '#de2d26', '#a50f15'],
+  heat: ['#ffffb2', '#fecc5c', '#fd8d3c', '#f03b20', '#bd0026'],
+  greys: ['#f7f7f7', '#cccccc', '#969696', '#636363', '#252525'],
+  diverging: ['#2b83ba', '#abdda4', '#ffffbf', '#fdae61', '#d7191c'],
+}
+
+/** Kolor palety w miejscu `t` od 0 do 1. */
+export function rampColor(name: string, t: number, reverse = false): string {
+  const r = RAMPS[name] ?? RAMPS.viridis
+  const x = Math.min(1, Math.max(0, reverse ? 1 - t : t)) * (r.length - 1)
+  const i = Math.min(r.length - 2, Math.floor(x))
+  const [a, b] = [rgba(r[i]), rgba(r[i + 1])]
+  return hex(...([0, 1, 2].map((k) => (a[k] + (b[k] - a[k]) * (x - i)) * 255) as [number, number, number]))
+}
+
+const DISTINCT = ['#4e79a7', '#f28e2b', '#59a14f', '#e15759', '#76b7b2', '#edc948', '#b07aa1', '#ff9da7', '#9c755f', '#bab0ac']
+/** Kolor kolejnej kategorii: dziesięć dobranych, potem barwy rozłożone po kole. */
+export function categoryColor(i: number): string {
+  if (i < DISTINCT.length) return DISTINCT[i]
+  const h = (i * 137.508) % 360
+  const [s, l] = [0.55, 0.45 + 0.2 * ((i % 3) / 2)]
+  const f = (n: number) => {
+    const k = (n + h / 30) % 12
+    return 255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))
+  }
+  return hex(f(0), f(8), f(4))
+}
+
+// --- Polecenie dla silnika ---
+
+/** Wygląd jednej klasy obiektów dla polecenia `look`; `null`, gdy silnik nie ma nic do liczenia. */
+export function engineLook(s: LayerStyle) {
+  const by =
+    s.kind === 'values'
+      ? { kind: 'values', expr: s.expr, values: s.classes.map((c) => c.value ?? '') }
+      : s.kind === 'ranges'
+        ? { kind: 'ranges', expr: s.expr, breaks: s.breaks }
+        : s.kind === 'rules'
+          ? { kind: 'rules', rules: s.classes.map((c) => c.filter ?? '') }
+          : undefined
+  const useful = by && s.classes.length && (s.kind === 'rules' || s.expr.trim())
+  return {
+    filter: s.filter.trim() || undefined,
+    by: useful ? by : undefined,
+    label: s.label.on ? s.label.expr.trim() || undefined : undefined,
+  }
+}
+
+/** Numery klas stylu z silnika (`look.rs`). */
+const HIDDEN = 65535
+const OTHER = 65534
+
+const DASH_PX: Record<Dash, number[] | undefined> = { solid: undefined, dash: [7, 4], dot: [1.5, 3], dashdot: [7, 3, 1.5, 3] }
+const INVISIBLE: ClassStyle = { order: 0, maxRes: -1 }
+
+function draw(m: MapSymbol, order: number): ClassStyle {
+  const stroke: Rgba | null = m.stroke && m.width > 0 ? rgba(m.stroke, m.strokeOpacity) : null
+  const line: LineStyle | undefined = stroke ? { color: stroke, width: m.width, dash: DASH_PX[m.dash] } : undefined
+  const fill = m.fill ? rgba(m.fill, m.fillOpacity) : undefined
+  const point: PointStyle = {
+    radius: Math.max(0.5, m.size / 2),
+    stroke: stroke ?? [0, 0, 0, 0],
+    strokeWidth: stroke ? m.width : 0,
+    fill,
+    shape: SHAPES.indexOf(m.shape),
+  }
+  return { order, maxRes: Infinity, line, fill, point }
+}
+
+/** Styl renderera dla numeru klasy z silnika. Ten sam obiekt dla tego samego numeru. */
+export type Styler = (index: number, automatic: () => ClassStyle) => ClassStyle
+
+export function styler(s: LayerStyle): Styler {
+  const label = s.label.on && s.label.expr.trim()
+    ? {
+        color: rgba(s.label.color),
+        maxRes: s.label.maxScale ? resOf(s.label.maxScale) : Infinity,
+        font: `${s.label.bold ? 'bold ' : ''}${s.label.size}px sans-serif`,
+        halo: s.label.halo > 0 ? { color: s.label.haloColor, width: 2 * s.label.halo } : null,
+      }
+    : undefined
+  const limits = { ...(s.maxScale ? { maxRes: resOf(s.maxScale) } : {}), ...(s.minScale ? { minRes: resOf(s.minScale) } : {}) }
+  const autos = new Map<ClassStyle, ClassStyle>()
+  const auto = (a: ClassStyle): ClassStyle => {
+    let x = autos.get(a)
+    if (!x) autos.set(a, (x = a.maxRes < 0 ? a : { ...a, ...limits, ...(s.label.on ? { label } : {}) }))
+    return x
+  }
+  const made = new Map<number, ClassStyle>()
+  const make = (i: number): ClassStyle => {
+    if (i === HIDDEN) return INVISIBLE
+    const plain = s.kind === 'one' || !engineLook(s).by
+    const c = plain ? { on: true, symbol: s.base } : i === OTHER ? s.other : s.classes[i]
+    if (!c?.on) return INVISIBLE
+    // Klasy wyższe na liście rysują się nad niższymi.
+    return { ...draw(c.symbol, 5 - Math.min(i, 9999) / 10000), ...limits, label }
+  }
+  return (i, automatic) => {
+    if (s.kind === 'auto' && i !== HIDDEN) return auto(automatic())
+    let x = made.get(i)
+    if (!x) made.set(i, (x = make(i)))
+    return x
+  }
+}
+
+/** Klasy do legendy; `null` dla jednego symbolu. */
+export const legend = (s: LayerStyle): StyleClass[] | null => (s.kind === 'auto' || s.kind === 'one' || !s.classes.length ? null : s.classes)
+
+/** Styl z projektu albo schowka: uzupełnia brakujące pola, odrzuca nieznane rodzaje. */
+export function readStyle(v: unknown): LayerStyle | null {
+  if (!v || typeof v !== 'object') return null
+  const x = v as Partial<LayerStyle>
+  if (!x.kind || !['auto', 'one', 'values', 'ranges', 'rules'].includes(x.kind)) return null
+  const d = newStyle(x.kind)
+  const color = (c: unknown, alt: string | null) => (c === null ? null : typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : alt)
+  const num = (n: unknown, alt: number) => (Number.isFinite(n) ? (n as number) : alt)
+  const sym = (m: Partial<MapSymbol> | undefined, alt: MapSymbol): MapSymbol => ({
+    fill: color(m?.fill, alt.fill),
+    fillOpacity: num(m?.fillOpacity, alt.fillOpacity),
+    stroke: color(m?.stroke, alt.stroke),
+    strokeOpacity: num(m?.strokeOpacity, alt.strokeOpacity),
+    width: num(m?.width, alt.width),
+    dash: DASHES.includes(m?.dash as Dash) ? m!.dash! : alt.dash,
+    size: num(m?.size, alt.size),
+    shape: SHAPES.includes(m?.shape as Shape) ? m!.shape! : alt.shape,
+  })
+  const base = sym(x.base, d.base)
+  return {
+    kind: x.kind,
+    expr: String(x.expr ?? ''),
+    base,
+    classes: (Array.isArray(x.classes) ? x.classes : []).map((c) => ({
+      label: String(c?.label ?? ''),
+      on: c?.on !== false,
+      symbol: sym(c?.symbol, base),
+      ...(c?.value !== undefined ? { value: String(c.value) } : {}),
+      ...(c?.filter !== undefined ? { filter: String(c.filter) } : {}),
+    })),
+    breaks: (Array.isArray(x.breaks) ? x.breaks : []).filter(Number.isFinite),
+    other: { on: x.other?.on !== false, symbol: sym(x.other?.symbol, d.other.symbol) },
+    label: {
+      on: !!x.label?.on,
+      expr: String(x.label?.expr ?? ''),
+      size: num(x.label?.size, 12),
+      color: color(x.label?.color, d.label.color)!,
+      bold: !!x.label?.bold,
+      halo: num(x.label?.halo, 1.5),
+      haloColor: color(x.label?.haloColor, '#ffffff')!,
+      maxScale: num(x.label?.maxScale, 0),
+    },
+    filter: String(x.filter ?? ''),
+    minScale: num(x.minScale, 0),
+    maxScale: num(x.maxScale, 0),
+  }
+}

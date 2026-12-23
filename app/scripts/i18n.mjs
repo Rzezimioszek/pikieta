@@ -8,7 +8,7 @@ const ts = createRequire(import.meta.url)('typescript')
 const en = JSON.parse(readFileSync('src/lib/i18n/en.json', 'utf8'))
 const core = JSON.parse(readFileSync('src/lib/i18n/en-core.json', 'utf8'))
 const files = readdirSync('src', { recursive: true })
-  .filter((f) => /\.(ts|svelte)$/.test(f) && !/wasm|i18n|gml\.worker/.test(f))
+  .filter((f) => /\.(ts|svelte)$/.test(f) && !/wasm|i18n|(gml|grid)\.worker/.test(f))
   .map((f) => `src/${f}`)
 
 // Napisy widoczne tylko w dzienniku pomiarów i dla programisty.

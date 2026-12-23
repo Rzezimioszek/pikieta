@@ -79,6 +79,7 @@ export type ActiveDoc =
   | { kind: 'calc'; id: string }
   | { kind: 'report' }
   | { kind: 'gml'; id: string }
+  | { kind: 'raster'; id: string }
   | { kind: 'net' }
   | { kind: 'download' }
   | { kind: 'eziudp' }

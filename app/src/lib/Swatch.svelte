@@ -1,0 +1,34 @@
+<script lang="ts">
+  // Próbka symbolu do legendy: wielobok, linia albo punkt.
+  import type { MapSymbol } from './style'
+
+  let { symbol, kind = 3, size = 18 }: { symbol: MapSymbol; kind?: number; size?: number } = $props()
+  const fill = $derived(symbol.fill ?? 'none')
+  const stroke = $derived(symbol.stroke ?? 'none')
+  const w = $derived(Math.min(4, symbol.width))
+  const dash = $derived({ solid: undefined, dash: '5 3', dot: '1.5 2.5', dashdot: '5 2 1.5 2' }[symbol.dash])
+  const r = $derived(Math.min(7.5, Math.max(2, symbol.size / 2)))
+</script>
+
+<svg width={size} height={size} viewBox="0 0 18 18" aria-hidden="true">
+  <g {fill} fill-opacity={symbol.fillOpacity} {stroke} stroke-opacity={symbol.strokeOpacity} stroke-width={w} stroke-dasharray={kind === 1 ? undefined : dash}>
+    {#if kind === 2}
+      <path d="M1.5 13 7 6l4 5 5.5-7" fill="none" />
+    {:else if kind === 1}
+      {#if symbol.shape === 'square'}<rect x={9 - r * 0.88} y={9 - r * 0.88} width={r * 1.76} height={r * 1.76} />
+      {:else if symbol.shape === 'diamond'}<path d="M9 {9 - r}L{9 + r} 9 9 {9 + r} {9 - r} 9z" />
+      {:else if symbol.shape === 'triangle'}<path d="M9 {9 - r}L{9 + r} {9 + r * 0.7} {9 - r} {9 + r * 0.7}z" />
+      {:else if symbol.shape === 'cross'}<path d="M9 {9 - r}V{9 + r}M{9 - r} 9H{9 + r}" />
+      {:else if symbol.shape === 'x'}<path d="M{9 - r * 0.7} {9 - r * 0.7}L{9 + r * 0.7} {9 + r * 0.7}M{9 + r * 0.7} {9 - r * 0.7}L{9 - r * 0.7} {9 + r * 0.7}" />
+      {:else}<circle cx="9" cy="9" {r} />{/if}
+    {:else}
+      <rect x="2" y="3" width="14" height="12" rx="1" />
+    {/if}
+  </g>
+</svg>
+
+<style>
+  svg {
+    flex: none;
+  }
+</style>

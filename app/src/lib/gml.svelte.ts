@@ -2,9 +2,10 @@
 // natywny Rust w Tauri), tu jest lekki indeks, uwagi, dziennik zmian i bufor geometrii dla mapy.
 import { coreText, LOCALE, T, decimal } from './i18n'
 import { groupOn } from './tree.svelte'
+import { engineLook, readStyle, type LayerStyle } from './style'
 import { SvelteSet } from 'svelte/reactivity'
 import { epsgOf, type Pt, type XY } from './core'
-import { engine, type CartoText, type FileLayer, type GmlIndex, type GmlIssue, type GmlSource, type Job, type NamedFile } from './gml-engine'
+import { engine, type CartoText, type FileLayer, type GmlIndex, type GmlIssue, type GmlSource, type Job, type LookReply, type NamedFile } from './gml-engine'
 import { decode, parts, vertices, type Decoded } from './gmlbuf'
 import { decodeText } from './textdecode'
 import { isPolish } from './crs'
@@ -35,11 +36,13 @@ type AttrEdit = [feature: number, key: string, value: string, id?: string]
 /** Nowa geometria obiektu (GeoJSON w układzie `epsg`, wschód, północ). */
 type GeomEdit = { g: number; geo: string; epsg: number; id?: string }
 /** Usunięcie, przywrócenie albo powielenie obiektu (`n`: numer kopii). */
+/** Nowe pole klasy. */
+type FieldEdit = { field: string; type: string; cls: string }
 type OpEdit = { op: 'delete' | 'restore' | 'copy'; f: number; id?: string; n?: number }
-type Edit = AttrEdit | GeomEdit | OpEdit
+type Edit = AttrEdit | GeomEdit | OpEdit | FieldEdit
 
-const editFeature = (e: Edit) => (Array.isArray(e) ? e[0] : 'g' in e ? e.g : e.f)
-const editId = (e: Edit) => (Array.isArray(e) ? e[3] : e.id)
+const editFeature = (e: Exclude<Edit, FieldEdit>) => (Array.isArray(e) ? e[0] : 'g' in e ? e.g : e.f)
+const editId = (e: Edit) => (Array.isArray(e) ? e[3] : 'field' in e ? undefined : e.id)
 
 /** Nakłada zmiany po kolei. Zwraca liczbę zmian, których obiektu nie ma już w źródle albo których nie przyjął silnik. */
 async function replay(doc: string, edits: Edit[]): Promise<number> {
@@ -48,7 +51,19 @@ async function replay(doc: string, edits: Edit[]): Promise<number> {
   /** Numery kopii: dawny → obecny. */
   const copies = new Map<number, number>()
   let failed = 0
+  // Kolejne zmiany tego samego pola (kalkulator) idą do silnika jednym poleceniem.
+  let batch: { key: string; values: [number, string][] } = { key: '', values: [] }
+  const send = async () => {
+    const { key, values } = batch
+    batch = { key: '', values: [] }
+    if (values.length) failed += (await engine.setMany(doc, key, values).catch(() => ({ failed: values }))).failed.length
+  }
   for (const e of edits) {
+    if (!Array.isArray(e) || e[1] !== batch.key) await send()
+    if (!Array.isArray(e) && 'field' in e) {
+      await engine.addField(doc, e.cls, e.field, e.type).catch(() => failed++)
+      continue
+    }
     const [old, id] = [editFeature(e), editId(e)]
     const n = copies.get(old) ?? (id === undefined ? old : found.get(id))
     if (n === null || n === undefined) {
@@ -56,8 +71,10 @@ async function replay(doc: string, edits: Edit[]): Promise<number> {
       continue
     }
     try {
-      if (Array.isArray(e)) await engine.setProperty(doc, n, e[1], e[2])
-      else if ('g' in e) await engine.setGeometry(doc, n, e.geo, e.epsg)
+      if (Array.isArray(e)) {
+        batch.key = e[1]
+        batch.values.push([n, e[2]])
+      } else if ('g' in e) await engine.setGeometry(doc, n, e.geo, e.epsg)
       else {
         const r = await engine.featureOp(doc, n, e.op)
         if (e.op === 'copy' && e.n !== undefined) copies.set(e.n, r)
@@ -66,6 +83,7 @@ async function replay(doc: string, edits: Edit[]): Promise<number> {
       failed++
     }
   }
+  await send()
   return failed
 }
 
@@ -136,6 +154,18 @@ export class GmlLayer {
     this.name = name
     this.origin = origin
   }
+
+  /** Style użytkownika według klasy obiektów; klasa bez wpisu ma wygląd automatyczny. */
+  styles = $state.raw<Record<string, LayerStyle>>({})
+  /** Przydział do klas stylu i etykiety z silnika (dużą warstwę opisują wycinki). */
+  look: LookReply | null = null
+  /** Liczba obiektów ukrytych filtrem i błąd ustawienia stylu. */
+  filtered = $state(0)
+  lookError = $state('')
+  /** Zmienia się po każdym ustawieniu filtra: tabela pobiera wiersze od nowa. */
+  lookRev = $state(0)
+  /** Wygląd ustawiony w silniku: sama zmiana koloru nie wymaga liczenia. */
+  lookKey = ''
 
   /** Widoczna na mapie: włączona razem ze wszystkimi grupami nad nią. */
   get on() {
@@ -226,6 +256,9 @@ const CLASS_NAMES: Record<string, string> = {
 }
 export const className = (c: string) => CLASS_NAMES[c] ?? c
 
+/** Karta widoku warstwy: dane albo styl. */
+export const layerTab = $state<{ id: 'data' | 'style' }>({ id: 'data' })
+
 export const gml = $state<{ layers: GmlLayer[] }>({ layers: [] })
 /** Zaznaczone obiekty GML: klucze `warstwa:numer`. */
 export const gmlSelection = new SvelteSet<string>()
@@ -259,6 +292,7 @@ interface Meta {
   name: string
   visible: boolean
   opacity?: number
+  styles?: Record<string, LayerStyle>
   hidden: string[]
   dirty: boolean
   order: number
@@ -302,6 +336,7 @@ export function persistLayer(l: GmlLayer) {
     name: l.name,
     visible: l.visible,
     opacity: l.opacity,
+    styles: l.styles,
     hidden: [...l.hidden],
     dirty: l.dirty,
     order: gml.layers.indexOf(l),
@@ -381,6 +416,7 @@ async function load(layer: GmlLayer, src: GmlSource, replaced = false) {
     if (index.windowed) Object.assign(index, sparse())
     layer.index = index
     layer.issues = opened.issues
+    layer.lookKey = ''
     layer.status = 'ready'
     if (changed)
       notify(
@@ -410,9 +446,84 @@ async function sourceOf(layer: GmlLayer): Promise<GmlSource | null> {
 
 const NO_SOURCE = T('Brak zapisanego źródła warstwy. Wskaż plik albo usuń warstwę.')
 
+const readStyles = (v: Record<string, unknown> | undefined): Record<string, LayerStyle> =>
+  Object.fromEntries(Object.entries(v ?? {}).flatMap(([c, s]) => ((s = readStyle(s)), s ? [[c, s as LayerStyle]] : [])))
+
+/** Rodzaj geometrii klasy: 1 punkty, 2 linie, 3 wieloboki (najczęstszy wśród znanych obiektów). */
+export function geomKind(layer: GmlLayer, cls: string): number {
+  const x = layer.index
+  if (!x) return 3
+  const c = x.classes.indexOf(cls)
+  const n = [0, 0, 0, 0, 0]
+  let seen = 0
+  for (const k in x.geom) {
+    if (x.classes.length > 1 && x.cls[k] !== c) continue
+    n[x.geom[k]]++
+    if (++seen === 500) break
+  }
+  const best = n.indexOf(Math.max(n[1], n[2], n[3]), 1)
+  return Math.max(n[1], n[2], n[3]) ? best : 3
+}
+
+/** Ustawia w silniku filtr, klasy stylu i etykiety; nic nie robi, gdy się nie zmieniły. */
+async function setLook(layer: GmlLayer) {
+  const epsg = epsgOf(project.crs)
+  // Klasy, której już nie ma w pliku, silnik by nie przyjął.
+  const known = Object.entries(layer.styles).filter(([c]) => layer.index?.classes.includes(c))
+  const looks = Object.fromEntries(known.map(([c, s]) => [c, engineLook(s)]))
+  const key = known.length ? `${epsg}${JSON.stringify(looks)}` : ''
+  if (key === layer.lookKey) return
+  const doc = layer.doc
+  try {
+    const r = await engine.look(doc, epsg, looks)
+    if (layer.doc !== doc) return
+    layer.look = r
+    layer.filtered = r?.hidden ?? 0
+    layer.lookError = ''
+  } catch (e) {
+    layer.look = null
+    layer.filtered = 0
+    layer.lookError = e instanceof Error ? e.message : String(e)
+  }
+  layer.lookKey = key
+  layer.window = null
+  layer.lookRev++
+}
+
+/** Zmienia styl klasy obiektów (`null`: wygląd automatyczny), odświeża mapę i zapisuje. */
+export async function setLayerStyle(layer: GmlLayer, cls: string, style: LayerStyle | null) {
+  const styles = { ...layer.styles }
+  if (style) styles[cls] = style
+  else delete styles[cls]
+  layer.styles = styles
+  const before = layer.lookRev
+  await setLook(layer)
+  if (layer.index?.windowed && layer.lookRev !== before) await renderWindow(layer)
+  else if (layer.decoded) layer.geomRev++
+  persistLayer(layer)
+}
+
+/** Po zmianie wartości: klasy stylu i etykiety zmienionych obiektów (silnik ma je już przeliczone). */
+async function refreshLook(layer: GmlLayer, list: number[]) {
+  if (!layer.lookKey) return
+  if (layer.index?.windowed) {
+    layer.window = null
+    return renderWindow(layer)
+  }
+  const r = await engine.lookOf(layer.doc, epsgOf(project.crs), list)
+  if (!r || !layer.look?.style) return
+  r.list?.forEach((n, k) => (layer.look!.style![n] = r.style![k]))
+  const labels = new Map(layer.look.labels ?? [])
+  for (const [n, t] of r.labels ?? []) labels.set(n, t)
+  layer.look.labels = [...labels]
+  layer.filtered = r.hidden
+  layer.geomRev++
+}
+
 /** Geometria w układzie projektu; po zmianie układu wywoływana ponownie. */
 export async function render(layer: GmlLayer) {
   if (layer.status !== 'ready' || layer.released || !layer.doc) return
+  await setLook(layer)
   if (layer.index?.windowed) return renderWindow(layer)
   if (layer.isGml && !engine.native && !layer.full && !isPolish(project.crs)) {
     const src = await sourceOf(layer)
@@ -676,6 +787,7 @@ export async function restoreLayers() {
     const layer = new GmlLayer(m.id, m.name, m.origin)
     layer.visible = m.visible
     layer.opacity = m.opacity ?? 1
+    layer.styles = readStyles(m.styles)
     layer.hidden = m.hidden
     layer.dirty = m.dirty
     layer.edits = m.edits ?? []
@@ -713,6 +825,8 @@ function unload(layer: GmlLayer) {
   layer.extent = null
   layer.window = null
   layer.shown = null
+  layer.look = null
+  layer.lookKey = ''
   layer.conflict = null
   for (const k of [...gmlSelection]) if (k.startsWith(`${layer.id}:`)) gmlSelection.delete(k)
   delete gmlTableClass[layer.id]
@@ -921,6 +1035,7 @@ export async function setGmlProperty(layer: GmlLayer, feature: number, key: stri
     return false
   }
   layer.edits.push([feature, key, value, await idOf(layer, feature)])
+  refreshLook(layer, [feature])
   layer.dirty = true
   persistLayer(layer)
   if (recordStep && old !== undefined && old !== value) {
@@ -947,6 +1062,7 @@ export interface ProjectLayer {
   path?: string
   visible?: boolean
   opacity?: number
+  styles?: Record<string, LayerStyle>
   hidden?: string[]
   dirty?: boolean
   edits?: Edit[]
@@ -976,7 +1092,7 @@ export async function layersForProject(): Promise<ProjectLayer[]> {
   const tooBig = (l: GmlLayer) =>
     notify(T('{0} jest za duży, żeby zapisać go w pliku projektu; wczytaj go osobno.', l.name), 'error')
   for (const l of gml.layers) {
-    const base = { id: l.id, name: l.name, visible: l.visible, opacity: l.opacity, hidden: [...l.hidden], dirty: l.dirty, table: l.origin.table, epsg: l.isGml ? undefined : l.origin.epsg }
+    const base = { id: l.id, name: l.name, visible: l.visible, opacity: l.opacity, styles: Object.keys(l.styles).length ? l.styles : undefined, hidden: [...l.hidden], dirty: l.dirty, table: l.origin.table, epsg: l.isGml ? undefined : l.origin.epsg }
     if ('path' in l.origin)
       out.push({ ...base, path: l.origin.path, edits: l.edits, released: l.released || undefined, source: l.source })
     else if (!l.isGml) {
@@ -1027,6 +1143,7 @@ export function replaceLayers(list: ProjectLayer[]): Map<string, string> {
     if (rec.id) ids.set(rec.id, layer.id)
     layer.visible = rec.visible ?? true
     layer.opacity = rec.opacity ?? 1
+    layer.styles = readStyles(rec.styles)
     layer.hidden = rec.hidden ?? []
     layer.dirty = rec.dirty ?? false
     layer.edits = rec.edits ?? []
@@ -1147,6 +1264,8 @@ export async function refreshGeometry(layer: GmlLayer) {
   layer.decoded = null
   layer.rendering = null
   layer.renderedEpsg = 0
+  // Obiekty mogły dojść, zniknąć albo zmienić pole powierzchni.
+  layer.lookKey = ''
   await render(layer)
 }
 
@@ -1237,4 +1356,84 @@ export async function copyFeature(layer: GmlLayer, i: number, recordStep = true)
     redo: async () => void (await featureOp(live(id, layer.name), n, 'restore')),
   })
   return n
+}
+
+// --- Kalkulator pól ---
+
+/** Zmienia pole wielu obiektów jednym krokiem cofania. Wartości, których pole nie przyjmie, pomija. */
+async function setValues(layer: GmlLayer, key: string, list: [number, string, string][]): Promise<{ failed: number[]; why: string }> {
+  const r = await engine.setMany(layer.doc, key, list.map(([n, v]) => [n, v]))
+  const bad = new Set(r.failed)
+  for (const [n, v, id] of list) if (!bad.has(n)) layer.edits.push([n, key, v, id])
+  layer.dirty = true
+  layer.attrRev++
+  if (layer.index?.windowed) {
+    layer.window = null
+    await renderWindow(layer)
+  } else {
+    // Etykiety automatyczne i klasy stylu mogły zależeć od pola.
+    layer.index = await engine.index(layer.doc)
+    if (layer.lookKey) await refreshLook(layer, list.map(([n]) => n))
+    else layer.geomRev++
+  }
+  persistLayer(layer)
+  return r
+}
+
+export interface Calculation {
+  cls: string
+  key: string
+  expr: string
+  /** Typ nowego pola; brak: pole istnieje. */
+  type?: string
+  /** Tylko te obiekty; brak: wszystkie przechodzące przez filtr. */
+  list?: number[]
+}
+
+/** Liczy pole z wyrażenia i zapisuje w warstwie; zwraca liczbę zmienionych obiektów. */
+export async function calculateField(layer: GmlLayer, c: Calculation): Promise<number> {
+  const epsg = epsgOf(project.crs)
+  if (c.type) await engine.addField(layer.doc, c.cls, c.key, c.type)
+  let r: Awaited<ReturnType<typeof engine.calculate>>
+  let out: { failed: number[]; why: string }
+  try {
+    r = await engine.calculate(layer.doc, c.cls, c.key, c.expr, epsg, c.list)
+    if (c.type) layer.edits.push({ field: c.key, type: c.type, cls: c.cls })
+    out = await setValues(layer, c.key, r.changes.map(([n, , v, id]) => [n, v, id]))
+  } catch (e) {
+    // Bez wyniku nowe puste pole byłoby tylko śmieciem.
+    if (c.type) await engine.dropField(layer.doc, c.cls, c.key).catch(() => {})
+    throw e
+  }
+  const bad = new Set(out.failed)
+  const done = r.changes.filter(([n]) => !bad.has(n))
+  const id = layer.id
+  const each = (k: 1 | 2) => setValues(live(id, layer.name), c.key, done.map((x) => [x[0], x[k], x[3]]))
+  record({
+    layer: id,
+    label: T('kalkulator: {0} ({1})', c.key, layer.name),
+    size: done.reduce((s, x) => s + x[1].length + x[2].length + 32, 64),
+    undo: async () => {
+      if (!c.type) return void (await each(1))
+      const l = live(id, layer.name)
+      await engine.dropField(l.doc, c.cls, c.key)
+      // Pole i jego wartości były ostatnimi zmianami.
+      const own = new Set(done.map((x) => x[3]))
+      l.edits = l.edits.filter((e) => !(Array.isArray(e) ? e[1] === c.key && own.has(e[3] ?? '') : 'field' in e && e.field === c.key && e.cls === c.cls))
+      l.attrRev++
+      l.lookKey = ''
+      await refreshGeometry(l)
+      persistLayer(l)
+    },
+    redo: async () => {
+      if (c.type) {
+        const l = live(id, layer.name)
+        await engine.addField(l.doc, c.cls, c.key, c.type)
+        l.edits.push({ field: c.key, type: c.type, cls: c.cls })
+      }
+      await each(2)
+    },
+  })
+  if (out.failed.length) notify(T('Pole {0} nie przyjęło {1} wartości. {2}', c.key, out.failed.length, out.why), 'error')
+  return done.length
 }

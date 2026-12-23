@@ -1,6 +1,7 @@
 <script lang="ts">
   import { LOCALE, T } from './i18n'
   import DataTable from './DataTable.svelte'
+  import FieldCalc from './FieldCalc.svelte'
   import Icon from './Icon.svelte'
   import { engine, type Cells, type Fields } from './gml-engine'
   import { note } from './perf'
@@ -32,6 +33,7 @@
 
   let table = $state<ReturnType<typeof DataTable<Row>>>()
   let editing = $state(false)
+  let calc = $state(false)
   let filter = $state('')
   let onlySelected = $state(false)
   let fields = $state.raw<Fields | null>(null)
@@ -69,6 +71,7 @@
     const [doc, c, ready] = [layer.doc, cls, layer.status === 'ready' && layer.geomRev > 0]
     const [q, by] = [search, sort]
     void layer.attrRev
+    void layer.lookRev
     // Zmiana geometrii i obiektów daje nowy indeks; wycinek mapy nie, więc nie odświeża tabeli.
     void layer.index
     error = ''
@@ -167,6 +170,8 @@
   }
 </script>
 
+{#if calc && fields}<FieldCalc {layer} {cls} {fields} selected={[...selectedHere]} onclose={() => (calc = false)} />{/if}
+
 <div class="gt">
   <div class="bar">
     <strong class="name"><Icon name="layers" /> {layer.name}</strong>
@@ -176,6 +181,9 @@
     <div class="tools">
       <button class="ib" class:on={editing} title={T('Tryb edycji atrybutów')} aria-pressed={editing} onclick={() => (editing = !editing)}>
         <Icon name="pencil" />
+      </button>
+      <button class="ib" title={T('Kalkulator pól')} disabled={!fields} onclick={() => (calc = true)}>
+        <Icon name="sigma" />
       </button>
       <span class="sep"></span>
       <button class="ib" title={T('Zaznacz wszystkie widoczne')} onclick={selectAll}>

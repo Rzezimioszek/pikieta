@@ -466,3 +466,35 @@ nowy komunikat w Rust trzeba dopisać do `en-core.json` ręcznie. Wiersz polece�
 
 Moduł układów (1,9 MB) pobiera się dopiero przy pierwszym układzie spoza polskich. Polskie układy na mapie rysuje nadal
 proj4, a liczy `pikieta-crs`. Układy w stopach i stopniach nie mogą być układem projektu, bo obliczenia zakładają metry.
+
+### Etap 4 (zrobiony 23.12.2026)
+
+| Zadanie | Stan |
+|---|---|
+| Wyrażenia | `pikieta-expr`: składnia QGIS (pola, działania, `CASE`, `IN`, `LIKE`, 27 funkcji, `$area`, `$length`); jeden język w filtrze, stylu, etykietach i kalkulatorze |
+| Styl | automatyczny, jeden symbol, kategorie, przedziały (naturalne przerwy, równa liczba, równe, okrągłe), reguły; legenda w drzewie warstw |
+| Etykiety | z wyrażenia, z otoczką, od podanej skali, bez zachodzenia na siebie |
+| Kalkulator pól | nowe albo istniejące pole, wszystkie albo zaznaczone obiekty, jeden krok cofania; w GeoPackage pole powstaje przy zapisie |
+| QML i SLD | symbole proste, kategorie, przedziały, reguły, etykiety; lista uproszczeń w panelu |
+| Znaki mapy zasadniczej | zostają stylem automatycznym; można do nich dodać własny filtr i etykietę |
+
+Styl liczy silnik (`look.rs`): interfejs dostaje numer klasy każdego obiektu i sam przypisuje kolory, więc zmiana koloru nie wymaga
+liczenia. Na GeoPackage z milionem obiektów przydział trwa 0,3 s, a wycinek mapy 0,03 s.
+
+Różnice wobec QGIS: obiekt pasujący do kilku reguł dostaje symbol pierwszej, a nie wszystkich naraz. Symbole z wielu warstw,
+szrafy, własne wzory kresek i symbole graficzne są upraszczane. `$area` jest liczone na płaszczyźnie układu projektu, a nie na elipsoidzie.
+
+### Etap 5 (zrobiony 23.12.2026, poza punktami niżej)
+
+| Zadanie | Stan |
+|---|---|
+| Odczyt oknami | GeoTIFF i COG z dysku, z przeglądarki i z adresu (tylko potrzebne kawałki); mapa dostaje kafle w układzie projektu |
+| Style rastra | trzy kanały, rozciągnięcie, palety, cieniowanie, rzeźba w kolorach, paleta z pliku |
+| Operacje | spadki, ekspozycja, TRI, TPI, szorstkość, cieniowanie, warstwice, przycięcie, przeliczenie układu, kalkulator, połączenie |
+| LAS i LAZ | podgląd z filtrem klas i czterema sposobami kolorowania, model wysokościowy z punktów; COPC czytany kawałkami |
+| Wysokości | profil, H punktów i H pod kursorem z nowego silnika; własny czytnik `pikieta-raster` usunięty |
+
+Wyniki operacji porównane z GDAL 3.12 (`crates/pikieta-grid/tests`). Nowy moduł przeglądarki pobiera się przy pierwszym rastrze.
+
+Kryterium 10 GB: silnik rysuje cały ekran w 0,4–0,7 s i zajmuje do 96 MB (`POMIARY.md`). Bez piramidy pierwsze otwarcie trwa ok. 22 s. Płynność w oknie programu jest do sprawdzenia.
+

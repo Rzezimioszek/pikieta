@@ -20,6 +20,13 @@ pub fn run() {
             engine::engine_cancel,
             engine::engine_close,
             engine::engine_stamp,
+            engine::grid_open,
+            engine::grid_call,
+            engine::grid_close,
+            engine::sparse_new,
+            engine::sparse_missing,
+            engine::sparse_insert,
+            engine::sparse_close,
             raster::raster_read,
         ])
         .setup(|app| {

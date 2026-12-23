@@ -1,51 +1,66 @@
-// Rastry wysokościowe (NMT, NMPT) na mapie: wczytanie GeoTIFF albo siatki ASCII do rdzenia (WASM),
-// cieniowanie rzeźby jako obraz, wysokość w punkcie i pod kursorem. W aplikacji desktopowej warstwy
-// z plików wracają po ponownym uruchomieniu (ścieżka w ustawieniach); w przeglądarce tylko w tej sesji.
-import { T } from './i18n'
-import { invoke, isTauri } from '@tauri-apps/api/core'
-import { transform } from 'ol/proj'
+// Rastry i chmury punktów na mapie. Plik czyta silnik (`grid-engine.ts`), kawałkami, a mapa dostaje kafle
+// w układzie projektu. Warstwy z dysku (komputer) i z adresu wracają po ponownym uruchomieniu; plik
+// wskazany w przeglądarce działa do zamknięcia strony.
+import { LOCALE, T } from './i18n'
+import { isTauri } from '@tauri-apps/api/core'
 import { epsgOf } from './core'
-import { Raster } from './wasm/pikieta.js'
-import { notify, ui } from './project.svelte'
-import { KNOWN_CRS } from './services'
+import { engine as layerEngine } from './gml-engine'
+import { grids, type GridInfo, type GridSource } from './grid-engine'
+import { notify, project, ui } from './project.svelte'
 import { groupOn } from './tree.svelte'
 
-/** Najdłuższy bok obrazu cieniowania (px): rozsądny kompromis między ostrością a pamięcią. */
-const SHADE_SIDE = 2048
+export type RasterMode = 'rgb' | 'ramp' | 'palette' | 'shade' | 'relief'
+/** Styl rastra (`Paint` w `pikieta-grid`). */
+export interface RasterStyle {
+  mode: RasterMode
+  bands: number[]
+  range?: [number, number][]
+  colors?: string[]
+  exaggeration?: number
+  azimuth?: number
+  altitude?: number
+  nodata?: number | null
+}
+/** Styl chmury punktów. */
+export interface CloudStyle {
+  by: 'class' | 'height' | 'intensity' | 'rgb'
+  /** Pokazywane klasy; pusta lista: wszystkie. */
+  classes: number[]
+  size: number
+  range?: [number, number][]
+  colors?: string[]
+}
 
 export class RasterLayer {
   readonly id: string
   name = $state('')
-  /** Układ rastra (`EPSG:…`); siatka ASCII go nie zapisuje, więc można go zmienić w panelu. */
+  /** Układ pliku (`EPSG:…`). Siatka ASCII i część plików LAS go nie zapisuje, wtedy można go zmienić. */
   crs = $state('EPSG:2180')
   visible = $state(true)
-  opacity = $state(0.75)
-  /** Plik na dysku (desktop): warstwa wraca po ponownym uruchomieniu. */
-  path: string | undefined
-  extent: number[] = []
-  range: number[] = []
-  cell = 0
-  size: [number, number] = [0, 0]
-  /** Rdzeń i obraz nie są reaktywne (duże, niezmienne). */
-  core: Raster
-  canvas: HTMLCanvasElement
+  opacity = $state(1)
+  style = $state.raw<RasterStyle | CloudStyle>({ mode: 'ramp', bands: [1] })
+  info: GridInfo
+  /** Dokument w silniku. */
+  readonly doc: string
+  readonly source: GridSource
+  /** Zmienia się, gdy kafle trzeba narysować od nowa. */
+  rev = $state(0)
 
-  constructor(name: string, core: Raster, crs: string, path?: string, id?: string) {
+  constructor(name: string, doc: string, info: GridInfo, crs: string, source: GridSource, id?: string) {
     this.id = id ?? `r-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
     this.name = name
-    this.core = core
+    this.doc = doc
+    this.info = info
     this.crs = crs
-    this.path = path
-    this.extent = [...core.extent()]
-    this.range = [...core.range()]
-    this.cell = core.cell()
-    this.size = [core.width(), core.height()]
-    const [w, h] = core.shade_size(SHADE_SIDE)
-    const rgba = core.hillshade(SHADE_SIDE)
-    this.canvas = document.createElement('canvas')
-    this.canvas.width = w
-    this.canvas.height = h
-    this.canvas.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer as ArrayBuffer, rgba.byteOffset, rgba.length), w, h), 0, 0)
+    this.source = source
+  }
+
+  get extent() {
+    return this.info.extent
+  }
+  /** Plik na dysku (komputer). */
+  get path() {
+    return 'path' in this.source ? this.source.path : undefined
   }
 
   /** Widoczny na mapie: włączony razem ze wszystkimi grupami nad nim. */
@@ -53,103 +68,155 @@ export class RasterLayer {
     return this.visible && groupOn(`r:${this.id}`)
   }
 
-  /** Wysokość w punkcie układu `crs` (wschód, północ); `NaN` poza rastrem. */
-  heightAt(e: number, n: number, crs: string): number {
-    const [re, rn] = crs === this.crs ? [e, n] : transform([e, n], crs, this.crs)
-    return this.core.sample(new Float64Array([re, rn]))[0]
+  /** Raster z wysokościami: jeden kanał, który nie jest zdjęciem ani mapą klas. */
+  get heights() {
+    const i = this.info
+    return i.kind === 'raster' && !i.palette && i.bands.length - (i.alpha ? 1 : 0) < 3 && i.bands[0]?.type !== 'uint8'
   }
 }
 
 /** Warstwy od spodu (ostatnia na wierzchu). */
-export const rasters = $state<{ layers: RasterLayer[] }>({ layers: [] })
+export const rasters = $state<{ layers: RasterLayer[]; loading: string }>({ layers: [], loading: '' })
 
-/** Wpis zapamiętany w ustawieniach (desktop). */
+/** Wpis zapamiętany w ustawieniach i w pliku projektu. */
 export interface SavedRaster {
   /** Stały identyfikator: miejsce w drzewie warstw. */
   id?: string
-  path: string
+  path?: string
+  url?: string
   name: string
   crs: string
   visible: boolean
   opacity: number
+  style?: RasterStyle | CloudStyle
 }
 
-/** Rastry z plików na dysku: do ustawień i do pliku projektu. */
+/** Rastry, które da się otworzyć ponownie: z dysku i z adresu. */
 export const savedRasters = (): SavedRaster[] =>
   rasters.layers
-    .filter((l) => l.path)
-    .map((l) => ({ id: l.id, path: l.path!, name: l.name, crs: l.crs, visible: l.visible, opacity: l.opacity }))
+    .filter((l) => !('blob' in l.source))
+    .map((l) => ({
+      id: l.id,
+      ...('path' in l.source ? { path: l.source.path } : 'url' in l.source ? { url: l.source.url } : {}),
+      name: l.name,
+      crs: l.crs,
+      visible: l.visible,
+      opacity: l.opacity,
+      style: l.style,
+    }))
 
 function remember() {
   ui.rasters = savedRasters()
 }
+/** Zapis zmian widoczności, krycia, stylu i układu. */
+export const persistRaster = () => remember()
+
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /**
- * Dodaje raster z bajtów pliku. `crs` przyjmowany, gdy plik go nie podaje (siatka ASCII);
- * domyślnie PL-1992, układ modeli wysokościowych GUGiK.
+ * Otwiera raster albo chmurę punktów. `crs` przyjmowany, gdy plik go nie podaje; domyślnie układ projektu,
+ * a dla siatek i plików LAS w module „Polska” PL-1992 (układ danych GUGiK).
  */
-export function addRaster(name: string, bytes: Uint8Array, crs = 'EPSG:2180', path?: string, quiet = false, id?: string): RasterLayer | null {
-  let core: Raster
+export async function addRaster(name: string, source: GridSource, o: { crs?: string; quiet?: boolean; saved?: SavedRaster } = {}): Promise<RasterLayer | null> {
+  const crs = o.saved?.crs ?? o.crs ?? 'EPSG:2180'
+  rasters.loading = name
+  let doc = ''
   try {
-    core = new Raster(bytes, epsgOf(crs) || 0)
+    doc = await grids.open(name, source, epsgOf(crs))
+    const info = await grids.info(doc)
+    if (info.assumed && info.epsg !== epsgOf(crs)) await grids.setEpsg(doc, epsgOf(crs))
+    const layer = new RasterLayer(name, doc, info, info.epsg ? `EPSG:${info.epsg}` : crs, source, o.saved?.id)
+    layer.style = o.saved?.style ?? (info.kind === 'raster' ? ((await grids.paint(doc)) as RasterStyle) : cloudStyle(info.rgb))
+    if (o.saved) {
+      layer.visible = o.saved.visible
+      layer.opacity = o.saved.opacity
+    }
+    rasters.layers.push(layer)
+    remember()
+    if (!o.quiet) notify(`${name}: ${describe(layer)}.`)
+    return layer
   } catch (e) {
-    notify(T('Nie udało się wczytać {0}: {1}', name, e instanceof Error ? e.message : String(e)), 'error')
+    if (doc) grids.close(doc)
+    notify(T('Nie udało się wczytać {0}: {1}', name, message(e)), 'error')
     return null
+  } finally {
+    rasters.loading = ''
   }
-  const own = core.epsg() ? `EPSG:${core.epsg()}` : crs
-  if (!KNOWN_CRS.includes(own)) {
-    core.free()
-    notify(T('{0}: układ {1} nie jest obsługiwany (PL-2000, PL-1992, WGS 84, Web Mercator).', name, own), 'error')
-    return null
-  }
-  const layer = new RasterLayer(name, core, own, path, id)
-  rasters.layers.push(layer)
-  remember()
-  if (!quiet) {
-    const r = layer.range.length ? T(', wysokości {0}–{1} m', layer.range[0].toFixed(2), layer.range[1].toFixed(2)) : ''
-    notify(T('{0}: {1} × {2} komórek {3} m{4}.', name, layer.size[0], layer.size[1], layer.cell, r))
-  }
-  return layer
+}
+
+export const cloudStyle = (rgb: boolean): CloudStyle => ({ by: rgb ? 'rgb' : 'class', classes: [], size: 2 })
+
+const n = (v: number, d = 0) => v.toLocaleString(LOCALE, { maximumFractionDigits: d })
+/** Krótki opis do panelu i komunikatu. */
+export function describe(l: RasterLayer): string {
+  const i = l.info
+  if (i.kind === 'cloud') return T('{0} punktów, {1} pkt/m², H {2}–{3} m', n(i.count), n(i.density, 1), n(i.z[0], 1), n(i.z[1], 1))
+  return T('{0} × {1}, komórka {2}, kanały: {3}', n(i.width), n(i.height), n(i.cell[0], 6), i.bands.length)
 }
 
 export function removeRaster(layer: RasterLayer) {
   rasters.layers = rasters.layers.filter((l) => l !== layer)
-  layer.core.free()
+  if (ui.active?.kind === 'raster' && ui.active.id === layer.id) ui.active = null
+  grids.close(layer.doc)
   remember()
 }
 
-/** Zapis zmian widoczności, krycia i układu (ustawienia desktopu). */
-export const persistRaster = () => remember()
-
-/** Wysokość z najwyższego widocznego rastra, który ma dane w punkcie. */
-export function heightAt(e: number, n: number, crs: string): { h: number; layer: RasterLayer } | null {
-  for (let i = rasters.layers.length - 1; i >= 0; i--) {
-    const l = rasters.layers[i]
-    if (!l.on) continue
-    const h = l.heightAt(e, n, crs)
-    if (Number.isFinite(h)) return { h, layer: l }
+/** Zmienia układ warstwy, której plik go nie podaje. */
+export async function setRasterCrs(layer: RasterLayer, crs: string) {
+  try {
+    await grids.setEpsg(layer.doc, epsgOf(crs))
+    layer.crs = crs
+    layer.rev++
+    remember()
+  } catch (e) {
+    notify(message(e), 'error')
   }
-  return null
 }
 
-const RASTER_EXT = ['tif', 'tiff', 'asc']
+export function setRasterStyle(layer: RasterLayer, style: RasterStyle | CloudStyle) {
+  layer.style = style
+  layer.rev++
+  remember()
+}
 
-/** Bajty pliku z dysku (desktop) przez polecenie rdzenia: działa też dla ścieżek z poprzednich sesji. */
-const readBytes = async (path: string) => new Uint8Array(await invoke<ArrayBuffer>('raster_read', { path }))
+// --- Wysokości ---
 
-/** Okno wyboru pliku rastra i wczytanie (desktop: ścieżka zapamiętana). */
+export interface Height {
+  h: number
+  layer: RasterLayer
+}
+
+/** Wysokości w punktach (x północ, y wschód) układu projektu, z najwyższego widocznego rastra z danymi. */
+export async function heightsAt(points: { x: number; y: number }[]): Promise<(Height | null)[]> {
+  const out: (Height | null)[] = points.map(() => null)
+  const epsg = epsgOf(project.crs)
+  for (let k = rasters.layers.length - 1; k >= 0; k--) {
+    const l = rasters.layers[k]
+    if (!l.on || !l.heights) continue
+    const left = out.flatMap((v, i) => (v ? [] : [i]))
+    if (!left.length) break
+    const v = await grids.values(l.doc, 1, left.flatMap((i) => [points[i].y, points[i].x]), epsg)
+    left.forEach((i, j) => Number.isFinite(v[j]) && (out[i] = { h: v[j], layer: l }))
+  }
+  return out
+}
+/** Czy jest widoczny raster z wysokościami. */
+export const hasHeights = () => rasters.layers.some((l) => l.on && l.heights)
+
+// --- Wczytywanie ---
+
+const RASTER_EXT = ['tif', 'tiff', 'asc', 'las', 'laz']
+export const isGridFile = (name: string) => new RegExp(`\\.(${RASTER_EXT.join('|')})$`, 'i').test(name)
+export const baseOf = (path: string) => decodeURIComponent(path.split(/[?#]/)[0].split(/[\\/]/).pop() ?? path)
+
+/** Okno wyboru rastrów i chmur punktów. */
 export async function importRaster() {
-  if (isTauri()) {
+  let last: RasterLayer | null = null
+  if (isTauri() && layerEngine.native) {
     const { open } = await import('@tauri-apps/plugin-dialog')
-    const picked = await open({ multiple: true, filters: [{ name: T('NMT (GeoTIFF, siatka ASCII)'), extensions: RASTER_EXT }] })
-    const paths = Array.isArray(picked) ? picked : picked ? [picked] : []
-    for (const path of paths) {
-      try {
-        addRaster(path.split(/[\\/]/).pop() ?? path, await readBytes(path), 'EPSG:2180', path)
-      } catch (e) {
-        notify(T('Nie udało się odczytać {0}: {1}', path, e instanceof Error ? e.message : String(e)), 'error')
-      }
-    }
+    const picked = await open({ multiple: true, filters: [{ name: T('Rastry i chmury punktów (GeoTIFF, siatka ASCII, LAS, LAZ)'), extensions: RASTER_EXT }] })
+    for (const path of Array.isArray(picked) ? picked : picked ? [picked] : []) last = (await addRaster(baseOf(path), { path })) ?? last
+    if (last) show(last)
     return
   }
   const input = document.createElement('input')
@@ -157,29 +224,36 @@ export async function importRaster() {
   input.multiple = true
   input.accept = RASTER_EXT.map((e) => `.${e}`).join(',')
   input.onchange = async () => {
-    for (const f of input.files ?? []) addRaster(f.name, new Uint8Array(await f.arrayBuffer()))
+    for (const f of input.files ?? []) last = (await addRaster(f.name, { blob: f })) ?? last
+    if (last) show(last)
   }
   input.click()
 }
 
-/** Przywraca rastry z plików zapamiętanych w ustawieniach (tylko desktop). */
-export async function restoreRasters() {
-  if (ui.rasters?.length && isTauri()) await loadRasters($state.snapshot(ui.rasters) as SavedRaster[])
+/** Raster albo COPC pod adresem: czytane są tylko potrzebne kawałki pliku. */
+export async function addRasterUrl(url: string): Promise<boolean> {
+  const l = await addRaster(baseOf(url), { url })
+  if (l) show(l)
+  return !!l
 }
 
-/** Wczytuje rastry z dysku z zapamiętanymi ustawieniami (tylko desktop). */
+function show(l: RasterLayer) {
+  // Profil czeka właśnie na ten raster, więc jego formularz zostaje na ekranie.
+  const a = ui.active
+  if (a?.kind === 'calc' && project.calcs.find((c) => c.id === a.id)?.type === 'profile') return
+  ui.active = { kind: 'raster', id: l.id }
+}
+
+/** Przywraca rastry zapamiętane w ustawieniach. */
+export async function restoreRasters() {
+  if (ui.rasters?.length) await loadRasters($state.snapshot(ui.rasters) as SavedRaster[])
+}
+
+/** Wczytuje zapamiętane rastry; z dysku tylko na komputerze. */
 export async function loadRasters(saved: SavedRaster[]) {
   for (const s of saved) {
-    try {
-      const l = addRaster(s.name, await readBytes(s.path), s.crs, s.path, true, s.id)
-      if (l) {
-        l.crs = s.crs
-        l.visible = s.visible
-        l.opacity = s.opacity
-      }
-    } catch {
-      notify(T('Nie znaleziono pliku rastra {0}, więc nie ma go na liście.', s.path), 'error')
-    }
+    const source: GridSource | null = s.path ? (isTauri() && layerEngine.native ? { path: s.path } : null) : s.url ? { url: s.url } : null
+    if (source) await addRaster(s.name, source, { quiet: true, saved: s })
   }
   remember()
 }

@@ -20,7 +20,7 @@
   } from './project.svelte'
   import type { Column } from './table'
   import { currentPortal, openPointInPortal } from './portals.svelte'
-  import { heightAt, rasters } from './raster.svelte'
+  import { hasHeights, heightsAt, rasters } from './raster.svelte'
 
   interface Props {
     onzoom: (points: Pt[]) => void
@@ -111,13 +111,14 @@
   const selectedPoints = () => project.points.filter((p) => selection.has(p.id))
 
   /** Wysokość H z rastra wysokościowego dla zaznaczonych punktów (bez zaznaczenia: dla wszystkich). */
-  function heightsFromRaster() {
+  async function heightsFromRaster() {
     const list = selection.size ? selectedPoints() : project.points
     let set = 0
     let missing = 0
     let source = ''
-    for (const p of list) {
-      const r = heightAt(p.y, p.x, project.crs)
+    const found = await heightsAt(list)
+    for (const [i, p] of list.entries()) {
+      const r = found[i]
       if (!r) {
         missing++
         continue
@@ -203,7 +204,7 @@
           : POLAND
             ? T('Wysokość H z NMT: najpierw wczytaj raster (panel Warstwy albo Pobierz dane GUGiK)')
             : T('Wysokość H z NMT: najpierw wczytaj raster (panel Warstwy)')}
-        disabled={!rasters.layers.length || !project.points.length}
+        disabled={!hasHeights() || !project.points.length}
         onclick={heightsFromRaster}
       >
         <Icon name="mountain" />

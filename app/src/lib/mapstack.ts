@@ -9,15 +9,18 @@ import GeoJSON from 'ol/format/GeoJSON'
 import WKT from 'ol/format/WKT'
 import type BaseLayer from 'ol/layer/Base'
 import ImageLayer from 'ol/layer/Image'
+import TileLayer from 'ol/layer/Tile'
+import { transformExtent } from 'ol/proj'
+import TileGrid from 'ol/tilegrid/TileGrid'
 import VectorLayer from 'ol/layer/Vector'
-import ImageSource from 'ol/source/Image'
+import ImageTile from 'ol/source/ImageTile'
 import ImageWMS from 'ol/source/ImageWMS'
 import VectorSource from 'ol/source/Vector'
 import { Circle, Fill, Stroke, Style } from 'ol/style'
 import { getUid } from 'ol/util'
 import type { GmlMapLayers, GmlRun } from './gmlmap'
 import type { IdentifyItem } from './identify'
-import { toOl, type Callbacks, type MapHandle, type OverlaySpec, type StackItem } from './mapapi'
+import { toOl, type Callbacks, type MapHandle, type OverlaySpec, type RasterSpec, type StackItem } from './mapapi'
 import { buildLayer, VECTOR_MAX_RES, type LayerStatus } from './maplayers'
 import type { WmsService } from './services'
 
@@ -122,7 +125,31 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
       slot.layer?.setOpacity(o.opacity)
     })
   }
-  const rasterLayers = new globalThis.Map<string, { layer: ImageLayer<ImageSource>; canvas: HTMLCanvasElement; crs: string }>()
+  const rasterLayers = new globalThis.Map<string, { layer: TileLayer<ImageTile>; key: string }>()
+
+  let rasterSpecs: RasterSpec[] = []
+  /** Kafle rastra w układzie mapy: silnik liczy każdy z odpowiedniego poziomu piramidy. */
+  function rasterSource(r: RasterSpec): ImageTile {
+    const crs = crsNow()
+    const ext = r.crs === crs ? r.extent : transformExtent(r.extent, r.crs, crs, 16)
+    const side = Math.max(ext[2] - ext[0], ext[3] - ext[1]) || 1
+    const resolutions = Array.from({ length: 24 }, (_, z) => side / 256 / 2 ** z)
+    const dpr = window.devicePixelRatio > 1 ? 2 : 1
+    const empty = document.createElement('canvas')
+    empty.width = empty.height = 1
+    return new ImageTile({
+      projection: crs,
+      tileGrid: new TileGrid({ extent: ext, origin: [ext[0], ext[3]], resolutions, tileSize: 256 }),
+      tileSize: 256 * dpr,
+      transition: 0,
+      loader: async (z, x, y) => {
+        const s = 256 * resolutions[z]
+        const [w, n] = [ext[0] + x * s, ext[3] - y * s]
+        const img = await r.tile(crs, [w, n - s, w + s, n], 256 * dpr)
+        return img ? createImageBitmap(img) : empty
+      },
+    })
+  }
 
   // Obiekty wskazane przy identyfikacji: wyraźny obrys nad nakładkami i GML.
   const highlightSource = new VectorSource()
@@ -219,6 +246,7 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
       gmlLayers.arrange(runs)
     },
     setRasters(list) {
+      rasterSpecs = list
       const ids = new Set(list.map((r) => r.id))
       for (const [id, r] of rasterLayers) {
         if (!ids.has(id)) {
@@ -227,18 +255,14 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
         }
       }
       list.forEach((r) => {
+        const key = `${crsNow()}|${r.rev}|${r.crs}`
         let have = rasterLayers.get(r.id)
-        if (have && (have.canvas !== r.canvas || have.crs !== r.crs)) {
-          map.removeLayer(have.layer)
-          have = undefined
+        if (have && have.key !== key) {
+          have.layer.setSource(rasterSource(r))
+          have.key = key
         }
         if (!have) {
-          // Obraz w układzie rastra; OpenLayers przelicza go do układu mapy.
-          const source = new ImageSource({
-            projection: r.crs,
-            loader: () => ({ image: r.canvas, extent: r.extent }),
-          })
-          have = { layer: new ImageLayer({ source }), canvas: r.canvas, crs: r.crs }
+          have = { layer: new TileLayer({ source: rasterSource(r) }), key }
           rasterLayers.set(r.id, have)
           map.addLayer(have.layer)
         }
@@ -365,6 +389,7 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
         if (wantedBase) cb.onLayerStatus(wantedBase.id, { state: 'error', text: e.message })
       })
       applyOverlays()
+      methods.setRasters(rasterSpecs)
     },
     hits(test) {
       const out: Record<string, string[]> = {}

@@ -124,7 +124,7 @@ export interface MapHandle {
   setGeometryEdit(geojson: string | null, onChange: (geojson: string) => void): void
   /** Rysowanie nowej geometrii (z przyciąganiem); `onDone` dostaje GeoJSON w układzie mapy. `null` wyłącza. */
   setDrawTool(kind: 'Point' | 'LineString' | 'Polygon' | null, onDone: (geojson: string) => void): void
-  /** Rastry wysokościowe (obraz cieniowania) od spodu; leżą nad podkładem, pod nakładkami. */
+  /** Rastry i chmury punktów od spodu. */
   setRasters(list: RasterSpec[]): void
   /**
    * Obszar mapy zasłonięty panelami (piksele: góra, prawo, dół, lewo): środek i przybliżanie liczone
@@ -164,12 +164,15 @@ export interface MapHandle {
 
 export interface RasterSpec {
   id: string
-  canvas: HTMLCanvasElement
   /** `[zachód, południe, wschód, północ]` w układzie `crs`. */
   extent: number[]
   crs: string
+  /** Zmienia się, gdy kafle trzeba narysować od nowa. */
+  rev: number
   visible: boolean
   opacity: number
+  /** Kafel `size` × `size` pikseli dla prostokąta w układzie mapy; `null` poza zasięgiem. */
+  tile(crs: string, bbox: number[], size: number): Promise<ImageData | null>
 }
 
 export interface Callbacks {

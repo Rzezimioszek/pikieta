@@ -1,0 +1,85 @@
+//! Rastry i chmury punktów. Plik nie jest wczytywany do pamięci: mapa dostaje kafle RGBA w swoim układzie,
+//! liczone z odpowiedniego poziomu piramidy, a analizy czytają go pasami albo mówią, że jest za duży.
+//!
+//! Współrzędne są zawsze w kolejności wschód, północ.
+
+pub mod cloud;
+pub mod paint;
+pub mod process;
+pub mod raster;
+
+pub use cloud::Cloud;
+pub use raster::Raster;
+pub use terrio::sparse::SparseFile;
+
+use terrio::crs::SpatialRef;
+
+/// Kafel mapy: prostokąt w układzie `epsg` i rozmiar w pikselach.
+#[derive(Debug, Clone, Copy)]
+pub struct Tile {
+    pub epsg: u32,
+    pub bbox: [f64; 4],
+    pub width: usize,
+    pub height: usize,
+}
+
+impl Tile {
+    /// Najwięcej pikseli w jednym kaflu.
+    const MAX: usize = 4096 * 4096;
+
+    pub fn check(&self) -> Result<(), String> {
+        let b = &self.bbox;
+        let ok = b.iter().all(|v| v.is_finite()) && b[0] < b[2] && b[1] < b[3];
+        if !ok || self.width == 0 || self.height == 0 || self.width * self.height > Self::MAX {
+            return Err("Niepoprawny kafel mapy.".into());
+        }
+        Ok(())
+    }
+}
+
+pub(crate) fn err(e: terrio::Error) -> String {
+    e.to_string()
+}
+
+pub(crate) fn srs(epsg: u32) -> Result<SpatialRef, String> {
+    SpatialRef::from_epsg(epsg).map_err(err)
+}
+
+/// Kod EPSG układu, także zapisanego definicją bez kodu (np. PRJ albo klucze użytkownika w GeoTIFF).
+pub(crate) fn epsg_of(s: &SpatialRef) -> Option<u32> {
+    if let Some(("EPSG", code)) = s.authority() {
+        return Some(code);
+    }
+    let c = pikieta_geo::Crs::parse(&s.to_wkt()?).ok()?;
+    c.identified().epsg_code()
+}
+
+/// Prostokąt po przeliczeniu układu (z siatki punktów na bokach i wewnątrz); `None`, gdy nic się nie da.
+pub(crate) fn rebox(b: [f64; 4], from: &SpatialRef, to: &SpatialRef) -> Option<[f64; 4]> {
+    if from.same_as(to) || from.is_unknown() || to.is_unknown() {
+        return Some(b);
+    }
+    let t = terrio::crs::Transformer::new(from, to).ok()?;
+    let mut out = [
+        f64::INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::NEG_INFINITY,
+    ];
+    for i in 0..=10 {
+        for j in 0..=10 {
+            let x = b[0] + (b[2] - b[0]) * f64::from(i) / 10.0;
+            let y = b[1] + (b[3] - b[1]) * f64::from(j) / 10.0;
+            if let Ok((x, y)) = t.transform(x, y) {
+                if x.is_finite() && y.is_finite() {
+                    out = [out[0].min(x), out[1].min(y), out[2].max(x), out[3].max(y)];
+                }
+            }
+        }
+    }
+    (out[0] <= out[2]).then_some(out)
+}
+
+pub(crate) fn overlap(a: &[f64; 4], b: &[f64; 4]) -> bool {
+    a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1]
+}

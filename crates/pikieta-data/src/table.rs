@@ -8,7 +8,9 @@ use pikieta_geo::{Crs, Transform};
 use pikieta_gml::{describe_with, Described};
 use serde_json::{json, Value as Json};
 
-use crate::model::{close, grow, overlaps, parse_value, Ctl, Geom, Part, Row, Value, EMPTY, P};
+use crate::model::{
+    close, grow, overlaps, parse_value, Ctl, Field, Geom, Kind, Part, Row, Value, EMPTY, P,
+};
 use crate::read::Loaded;
 use crate::source::{matches, order, Class, Query};
 
@@ -44,6 +46,8 @@ pub struct Table {
     deleted: BTreeSet<usize>,
     crs: Option<Crs>,
     pub notes: Vec<String>,
+    /// Klasy pól dodanych od otwarcia albo zapisu, w kolejności dodania.
+    new_fields: Vec<usize>,
     /// Prostokąty obiektów źródła (układ pliku), liczone przy pierwszym wycinku.
     boxes: Option<Vec<[f32; 4]>>,
 }
@@ -257,6 +261,7 @@ impl Table {
             deleted: BTreeSet::new(),
             crs: loaded.crs,
             notes: loaded.notes,
+            new_fields: Vec::new(),
             boxes: None,
         };
         if t.crs.is_none() {
@@ -318,7 +323,10 @@ impl Table {
     }
 
     pub fn is_dirty(&self) -> bool {
-        !(self.changed.is_empty() && self.deleted.is_empty() && self.added.is_empty())
+        !(self.changed.is_empty()
+            && self.deleted.is_empty()
+            && self.added.is_empty()
+            && self.new_fields.is_empty())
     }
 
     /// Klasa i numer w jej źródle dla obiektu ze źródła.
@@ -474,6 +482,103 @@ impl Table {
         Ok(out.to_string())
     }
 
+    /// Istniejące obiekty jednej klasy, ze zmianami. `only` (rosnąco) ogranicza je do podanych numerów.
+    pub fn each_of(
+        &self,
+        class: usize,
+        geom: bool,
+        only: Option<&[usize]>,
+        f: &mut dyn FnMut(usize, &Row) -> Result<(), String>,
+    ) -> Result<(), String> {
+        if let Some(list) = only {
+            for &n in list {
+                if self.check(n).is_ok() && self.class_of(n) == class {
+                    f(n, &self.row(n)?)?;
+                }
+            }
+            return Ok(());
+        }
+        let start = self.starts[class];
+        self.classes[class].source.each(geom, &mut |i, r| {
+            let n = start + i;
+            if self.deleted.contains(&n) {
+                return Ok(());
+            }
+            f(n, self.changed.get(&n).unwrap_or(r))
+        })?;
+        for (k, a) in self.added.iter().enumerate() {
+            let n = self.total + k;
+            if a.class == class && !self.deleted.contains(&n) {
+                f(n, &a.row)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Geometria przeliczona do układu `epsg`; `None`, gdy się nie da.
+    pub fn projector(&self, epsg: u32) -> Result<impl Fn(&Geom) -> Option<Geom>, String> {
+        let re = self.re(epsg)?;
+        Ok(move |g: &Geom| {
+            let mut g = g.clone();
+            re.apply(&mut g).then_some(g)
+        })
+    }
+
+    /// Dodaje pole na końcu klasy; do pliku trafia przy zapisie.
+    pub fn add_field(&mut self, class: &str, name: &str, kind: &str) -> Result<(), String> {
+        let c = self.class_index(class)?;
+        let kind = Kind::from_code(kind).ok_or_else(|| format!("Nieznany typ pola {kind}."))?;
+        let name = name.trim();
+        if name.is_empty() {
+            return Err("Nazwa pola nie może być pusta.".into());
+        }
+        let k = &mut self.classes[c];
+        if k.fields.iter().any(|f| f.name.eq_ignore_ascii_case(name)) || k.source.taken(name) {
+            return Err(format!("Pole {name} już istnieje."));
+        }
+        let field = Field {
+            name: name.into(),
+            kind,
+        };
+        k.source.add_field(&field);
+        k.fields.push(field);
+        self.pad(c, |v| v.push(Value::Null));
+        self.new_fields.push(c);
+        Ok(())
+    }
+
+    /// Usuwa ostatnio dodane pole (cofnięcie); pól z pliku nie rusza.
+    pub fn drop_field(&mut self, class: &str, name: &str) -> Result<(), String> {
+        let c = self.class_index(class)?;
+        let last = self.classes[c]
+            .fields
+            .last()
+            .is_some_and(|f| f.name == name);
+        if !last || !self.new_fields.contains(&c) || !self.classes[c].source.drop_field() {
+            return Err(format!("Pola {name} nie da się usunąć."));
+        }
+        self.classes[c].fields.pop();
+        self.pad(c, |v| drop(v.pop()));
+        if let Some(k) = self.new_fields.iter().rposition(|x| *x == c) {
+            self.new_fields.remove(k);
+        }
+        Ok(())
+    }
+
+    /// Zmienia długość wierszy trzymanych poza źródłem.
+    fn pad(&mut self, class: usize, f: impl Fn(&mut Vec<Value>)) {
+        let mut of: Vec<usize> = self.changed.keys().copied().collect();
+        of.retain(|&n| self.class_of(n) == class);
+        for n in of {
+            if let Some(r) = self.changed.get_mut(&n) {
+                f(&mut r.values);
+            }
+        }
+        for a in self.added.iter_mut().filter(|a| a.class == class) {
+            f(&mut a.row.values);
+        }
+    }
+
     fn re(&self, epsg: u32) -> Result<Re, String> {
         let to = if epsg == 0 {
             None
@@ -565,9 +670,25 @@ impl Table {
             .filter_map(|(n, r)| r.geom.as_ref().map(|g| (n, g)))
     }
 
+    /// Wycinek mapy bez filtra i stylu, od razu w bajtach.
+    pub fn window(&mut self, epsg: u32, w: Window, ctl: &Ctl) -> Result<Vec<u8>, String> {
+        self.window_with(epsg, w, ctl, &|_| false, &mut |_, _, _| {})
+            .map(Drawn::finish)
+    }
+
     /// Wycinek mapy. Obiekty mniejsze niż dwa piksele rysowane są jako ich prostokąty, najwyżej jeden na
     /// komórkę obrazu, więc koszt zależy od rozmiaru ekranu, a nie od liczby obiektów.
-    pub fn window(&mut self, epsg: u32, w: Window, ctl: &Ctl) -> Result<Vec<u8>, String> {
+    ///
+    /// `hidden` pomija obiekty odfiltrowane, a `seen` dostaje narysowane: numer, klasę i wiersz
+    /// (`None` dla uproszczonych), w kolejności w buforze. To, co zwróci, trafia do opisu wycinka.
+    pub fn window_with(
+        &mut self,
+        epsg: u32,
+        w: Window,
+        ctl: &Ctl,
+        hidden: &dyn Fn(usize) -> bool,
+        seen: &mut dyn FnMut(usize, usize, Option<&Row>),
+    ) -> Result<Drawn, String> {
         let re = self.re(epsg)?;
         let back = {
             let to = Crs::epsg(epsg).ok();
@@ -582,12 +703,16 @@ impl Table {
         for (n, b) in boxes.iter().enumerate() {
             let b = b.map(f64::from);
             // Porównanie z NaN (brak geometrii) jest fałszywe.
-            if overlaps(&b, &area) && !self.deleted.contains(&n) && !self.changed.contains_key(&n) {
+            if overlaps(&b, &area)
+                && !self.deleted.contains(&n)
+                && !self.changed.contains_key(&n)
+                && !hidden(n)
+            {
                 hits.push((n, b));
             }
         }
         for (n, g) in self.overlay_geoms() {
-            if let Some(b) = g.bbox().filter(|b| overlaps(b, &area)) {
+            if let Some(b) = g.bbox().filter(|b| overlaps(b, &area) && !hidden(n)) {
                 hits.push((n, b));
             }
         }
@@ -647,6 +772,7 @@ impl Table {
             buf.push(r.geom.as_ref().filter(|_| ok));
             nums.push(n as u32);
             let c = self.class_of(n);
+            seen(n, c, Some(&r));
             lists.push(c, self.id(n), r.geom.as_ref(), self.describe(c, &r));
         }
         for (n, b) in &small {
@@ -668,6 +794,7 @@ impl Table {
                 variant: 0,
                 code: String::new(),
             };
+            seen(*n, self.class_of(*n), None);
             lists.push(self.class_of(*n), String::new(), None, blank);
         }
         let mut info = json!({
@@ -676,7 +803,7 @@ impl Table {
             "simplified": small.len() + hidden,
         });
         lists.write(&mut info);
-        Ok(buf.finish(Some((&nums, info.to_string()))))
+        Ok(Drawn { buf, nums, info })
     }
 
     fn class_index(&self, class: &str) -> Result<usize, String> {
@@ -1032,6 +1159,7 @@ impl Table {
         self.changed.clear();
         self.deleted.clear();
         self.added.clear();
+        self.new_fields.clear();
         self.boxes = None;
         self.total = 0;
         self.starts.clear();
@@ -1040,6 +1168,19 @@ impl Table {
             self.total += c.source.len();
         }
         Ok(())
+    }
+}
+
+/// Narysowany wycinek; `info` można uzupełnić przed złożeniem w bajty.
+pub struct Drawn {
+    buf: Buffer,
+    nums: Vec<u32>,
+    pub info: Json,
+}
+
+impl Drawn {
+    pub fn finish(self) -> Vec<u8> {
+        self.buf.finish(Some((&self.nums, self.info.to_string())))
     }
 }
 

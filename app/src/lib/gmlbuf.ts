@@ -13,6 +13,9 @@ export interface WindowInfo {
   variant: number[]
   codes: string[]
   code: number[]
+  /** Klasy stylu i etykiety (miejsce w buforze, tekst), gdy warstwa ma styl użytkownika. */
+  style?: number[]
+  labels?: [number, string][]
 }
 
 export interface Decoded {

@@ -14,7 +14,6 @@ pikieta-calc.workspace = true
 pikieta-crs.workspace = true
 pikieta-io.workspace = true
 pikieta-report.workspace = true
-pikieta-raster.workspace = true
 pikieta-formats.workspace = true
 pikieta-engine = { workspace = true, features = ["wasm"] }
 pikieta-gml = { path = "../pikieta-gml" }

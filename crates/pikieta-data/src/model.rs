@@ -37,6 +37,13 @@ impl Kind {
             Kind::Blob => "blob",
         }
     }
+
+    pub fn from_code(code: &str) -> Option<Self> {
+        use Kind::*;
+        [Int, Real, Text, Bool, Date, DateTime, Json, Blob]
+            .into_iter()
+            .find(|k| k.code() == code)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]

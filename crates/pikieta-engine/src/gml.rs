@@ -5,6 +5,10 @@ use std::collections::HashMap;
 use pikieta_gml::GmlDocument;
 use serde_json::{json, Value};
 
+use pikieta_expr::Val;
+use pikieta_formats::model::Geom;
+
+use crate::look::{Measure, Measurer, Rec, Rows};
 use crate::{numbers, Args, Reply};
 
 /// Tabela jednej klasy: kolumny w kolejności pojawiania się i teksty wierszy.
@@ -202,6 +206,9 @@ impl Gml {
                 }
                 Reply::json(self.doc.features[i].label.as_str())
             }
+            "addField" | "dropField" => {
+                Err("Pola warstwy GML wynikają ze schematu i nie da się ich dodawać.".into())
+            }
             "setGeometry" => {
                 self.doc
                     .set_geometry_geojson(a.num("feature")?, a.text("geojson")?, to)?;
@@ -265,6 +272,77 @@ impl Gml {
             )?)),
             other => Err(format!("nieznane polecenie {other}")),
         }
+    }
+}
+
+fn measure(g: &Geom) -> Measure {
+    let mut m = Measurer::default();
+    let xy = |p: &[f64; 3]| [p[0], p[1]];
+    match g {
+        Geom::Point(p) => m.point(xy(p)),
+        Geom::MultiPoint(v) => v.iter().for_each(|p| m.point(xy(p))),
+        Geom::Lines(l) => l.iter().for_each(|l| m.line(l.iter().map(xy))),
+        Geom::Polygons(p) => p.iter().for_each(|r| {
+            r.iter()
+                .enumerate()
+                .for_each(|(i, r)| m.ring(r.iter().map(xy), i > 0));
+        }),
+    }
+    m.done()
+}
+
+impl Rows for Gml {
+    fn count(&self) -> usize {
+        self.doc.features.len()
+    }
+
+    fn id(&self, n: usize) -> String {
+        self.doc.features[n].id.clone()
+    }
+
+    fn columns(&mut self, class: &str) -> Result<Vec<String>, String> {
+        Ok(self.table(class).keys.clone())
+    }
+
+    fn each(
+        &mut self,
+        class: &str,
+        epsg: Option<u32>,
+        only: Option<&[usize]>,
+        f: &mut dyn FnMut(&Rec) -> Result<(), String>,
+    ) -> Result<(), String> {
+        // Pomiar geometrii: obiekty klasy w układzie mapy.
+        let mut measures: HashMap<usize, Measure> = HashMap::new();
+        if let Some(e) = epsg {
+            let mut others: Vec<String> =
+                self.doc.features.iter().map(|f| f.class.clone()).collect();
+            others.sort_unstable();
+            others.dedup();
+            others.retain(|c| c != class);
+            let (list, _, index) =
+                pikieta_formats::from_gml::features_indexed(&self.doc, e, &others)?;
+            for (x, n) in list.iter().zip(index) {
+                if let Some(g) = &x.geom {
+                    measures.insert(n, measure(g));
+                }
+            }
+        }
+        let t = self.table(class);
+        for (n, cells) in &t.rows {
+            if only.is_some_and(|l| l.binary_search(n).is_err()) {
+                continue;
+            }
+            f(&Rec {
+                n: *n,
+                // Atrybuty GML są tekstami; pusty to brak wartości.
+                value: &|k| match cells.get(k) {
+                    Some(s) if !s.is_empty() => Val::Text(s.clone()),
+                    _ => Val::Null,
+                },
+                measure: measures.get(n).copied().unwrap_or_default(),
+            })?;
+        }
+        Ok(())
     }
 }
 

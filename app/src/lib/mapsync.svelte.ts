@@ -13,11 +13,27 @@ import { timed } from './perf'
 import { pin } from './portals.svelte'
 import { env, notify, project, selection, ui } from './project.svelte'
 import { quality, qualityMarks } from './quality.svelte'
+import { epsgOf } from './crs'
+import { grids } from './grid-engine'
 import { rasters } from './raster.svelte'
 import { searchState } from './search.svelte'
 import { DEFAULT_BASEMAP } from './services'
+import { styler } from './style'
 import { groupOn, POINTS } from './tree.svelte'
 import { onPinPick, onUnitPick, tableOverlays, workspace, zoomToGml } from './workspace.svelte'
+
+/** Styl użytkownika: przydział z silnika (cała warstwa albo ostatni wycinek) i zamiana na styl renderera. */
+function lookOf(l: GmlLayer): GmlLayerData['look'] {
+  const made = new Map(Object.entries(l.styles).map(([c, s]) => [c, styler(s)]))
+  if (!made.size) return undefined
+  const from = l.decoded?.info
+  return {
+    styler: (c) => made.get(c),
+    style: (from ? from.style : l.look?.style) ?? [],
+    labelled: new Set(Object.keys(l.styles).filter((c) => l.styles[c].label.on && l.styles[c].label.expr.trim())),
+    labels: new Map((from ? from.labels : l.look?.labels) ?? []),
+  }
+}
 
 /** Opis warstwy dla mapy: dla dużej warstwy z ostatniego wycinka, dla pozostałych z indeksu. */
 function layerData(l: GmlLayer): GmlLayerData {
@@ -34,6 +50,7 @@ function layerData(l: GmlLayer): GmlLayerData {
     texts: l.texts,
     extent: l.extent,
     plain: !l.isGml,
+    look: lookOf(l),
   }
 }
 
@@ -155,7 +172,15 @@ export function syncMap() {
   $effect(() => workspace.map?.showSearch(searchState.hit?.wkt ?? null, searchState.hit?.crs))
   $effect(() =>
     workspace.map?.setRasters(
-      rasters.layers.map((l) => ({ id: l.id, canvas: l.canvas, extent: l.extent, crs: l.crs, visible: l.on, opacity: l.opacity })),
+      rasters.layers.map((l) => ({
+        id: l.id,
+        extent: l.extent,
+        crs: l.crs,
+        rev: l.rev,
+        visible: l.on,
+        opacity: l.opacity,
+        tile: (crs: string, bbox: number[], size: number) => grids.tile(l.doc, epsgOf(crs), bbox, size, size, l.style),
+      })),
     ),
   )
 }

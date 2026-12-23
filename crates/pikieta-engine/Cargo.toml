@@ -7,9 +7,11 @@ license.workspace = true
 
 [dependencies]
 pikieta-crs.workspace = true
+pikieta-expr.workspace = true
 pikieta-gml = { path = "../pikieta-gml" }
 pikieta-formats.workspace = true
 pikieta-data = { workspace = true, optional = true }
+pikieta-grid = { workspace = true, optional = true }
 serde_json = { version = "1", features = ["preserve_order"] }
 wasm-bindgen = { version = "0.2", optional = true }
 js-sys = { version = "0.3", optional = true }
@@ -20,6 +22,8 @@ default = ["tables"]
 tables = ["dep:pikieta-data"]
 # GeoPackage czytany z dysku i zapisywany w miejscu: komputer, nie WASM.
 gpkg = ["tables", "pikieta-data/gpkg"]
+# Rastry i chmury punktów; w przeglądarce osobny moduł pobierany na żądanie.
+rasters = ["dep:pikieta-grid"]
 wasm = ["dep:wasm-bindgen", "dep:js-sys"]
 
 [dev-dependencies]

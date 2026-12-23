@@ -4,6 +4,11 @@
 //! Nowe polecenie dodaje się w jednym miejscu: w [`COMMANDS`] i w `run`.
 
 mod gml;
+#[cfg(feature = "rasters")]
+mod grid;
+mod look;
+#[cfg(feature = "tables")]
+mod table;
 #[cfg(feature = "wasm")]
 pub mod wasm;
 
@@ -92,7 +97,24 @@ pub const COMMANDS: &[Command] = &[
     edit("setGeometry", "zmiana geometrii"),
     edit("feature", "usunięcie, przywrócenie albo powielenie obiektu"),
     edit("save", "zapis zmian w pliku źródłowym"),
+    edit(
+        "setMany",
+        "zmiana atrybutu wielu obiektów: values to pary numer i tekst",
+    ),
+    edit("addField", "nowe pole na końcu klasy"),
+    edit("dropField", "usunięcie ostatnio dodanego pola"),
     read("export", "zapis w formacie wymiany"),
+    read(
+        "look",
+        "wygląd: filtr, klasy stylu i etykiety; z argumentem list tylko dla podanych obiektów",
+    ),
+    read(
+        "check",
+        "sprawdzenie wyrażenia i wynik dla pierwszego obiektu",
+    ),
+    read("distinct", "unikalne wartości wyrażenia"),
+    read("breaks", "granice przedziałów wartości wyrażenia"),
+    read("calculate", "podgląd nowych wartości pola z wyrażenia"),
     read("quality", "kontrola jakości wieloboków"),
     read("neighbours", "obiekty stykające się z podanymi"),
 ];
@@ -102,6 +124,197 @@ pub(crate) enum Document {
     #[cfg(feature = "tables")]
     Table(Box<pikieta_data::Table>),
 }
+
+impl Document {
+    fn rows(&mut self) -> &mut dyn look::Rows {
+        match self {
+            Document::Gml(d) => &mut **d,
+            #[cfg(feature = "tables")]
+            Document::Table(t) => &mut **t,
+        }
+    }
+
+    fn windowed(&self) -> bool {
+        match self {
+            Document::Gml(_) => false,
+            #[cfg(feature = "tables")]
+            Document::Table(t) => t.windowed(),
+        }
+    }
+
+    fn run(
+        &mut self,
+        op: &str,
+        a: &Args,
+        job: &Job,
+        look: Option<&look::Look>,
+    ) -> Result<Reply, String> {
+        #[cfg(not(feature = "tables"))]
+        let _ = (job, look);
+        match self {
+            Document::Gml(d) => d.run(op, a),
+            #[cfg(feature = "tables")]
+            Document::Table(t) => table::run(t, op, a, job, look),
+        }
+    }
+}
+
+/// Otwarty dokument razem z ustawionym wyglądem.
+struct Open {
+    doc: Document,
+    look: Option<look::Look>,
+}
+
+impl Open {
+    fn call(&mut self, op: &str, a: &Args, job: &Job) -> Result<Reply, String> {
+        let epsg = a.epsg();
+        match op {
+            "look" => self.look(a),
+            "check" => Reply::json(look::check(
+                self.doc.rows(),
+                a.text("class")?,
+                a.text("expr")?,
+                epsg,
+            )?),
+            "distinct" => Reply::json(look::distinct(
+                self.doc.rows(),
+                a.text("class")?,
+                a.text("expr")?,
+                epsg,
+            )?),
+            "breaks" => Reply::json(look::breaks(
+                self.doc.rows(),
+                a.text("class")?,
+                a.text("expr")?,
+                epsg,
+                a.0["method"].as_str().unwrap_or(""),
+                a.num("n")?,
+            )?),
+            "calculate" => {
+                let mut list = a.nums("list");
+                list.sort_unstable();
+                let only = a.0["list"].is_array().then_some(list.as_slice());
+                Reply::json(look::calculate(
+                    self.doc.rows(),
+                    a.text("class")?,
+                    a.text("key")?,
+                    a.text("expr")?,
+                    epsg,
+                    only,
+                    self.look.as_ref(),
+                )?)
+            }
+            "setMany" => self.set_many(a, job),
+            "rows" => {
+                let r = self.doc.run(op, a, job, None)?;
+                Ok(match (&self.look, r) {
+                    // Filtr warstwy dotyczy także tabeli.
+                    (Some(l), Reply::Bytes(b)) => Reply::Bytes(
+                        b.as_chunks::<4>()
+                            .0
+                            .iter()
+                            .filter(|c| !l.hides(u32::from_le_bytes(**c) as usize))
+                            .flatten()
+                            .copied()
+                            .collect(),
+                    ),
+                    (_, r) => r,
+                })
+            }
+            _ => {
+                let r = self.doc.run(op, a, job, self.look.as_ref())?;
+                if let Some(l) = &mut self.look {
+                    // Zmieniony obiekt mógł zmienić klasę stylu albo przestać przechodzić przez filtr.
+                    match (op, &r) {
+                        ("set" | "setGeometry", _) => {
+                            l.refresh(self.doc.rows(), Some(&[a.num("feature")?]))?
+                        }
+                        ("feature", Reply::Json(n)) => {
+                            let n: usize = n.parse().unwrap_or(0);
+                            l.refresh(self.doc.rows(), Some(&[n]))?;
+                        }
+                        ("save", _) => l.refresh(self.doc.rows(), None)?,
+                        _ => {}
+                    }
+                }
+                Ok(r)
+            }
+        }
+    }
+
+    fn look(&mut self, a: &Args) -> Result<Reply, String> {
+        if let Some(looks) = a.0.get("looks") {
+            self.look = None;
+            if looks.as_object().is_some_and(|m| !m.is_empty()) {
+                self.look = Some(look::Look::new(self.doc.rows(), looks, a.epsg())?);
+            }
+        }
+        let Some(l) = &self.look else {
+            return Reply::json(Value::Null);
+        };
+        let hidden = l.style.iter().filter(|s| **s == look::HIDDEN).count();
+        if a.0["list"].is_array() {
+            let mut list = a.nums("list");
+            list.sort_unstable();
+            let labels = l.labels(self.doc.rows(), Some(&list))?;
+            let style: Vec<u16> = list
+                .iter()
+                .map(|&n| l.style.get(n).copied().unwrap_or(0))
+                .collect();
+            return Reply::json(
+                serde_json::json!({ "list": list, "style": style, "labels": labels, "hidden": hidden }),
+            );
+        }
+        // Dużą warstwę opisują wycinki.
+        if self.doc.windowed() {
+            return Reply::json(serde_json::json!({ "hidden": hidden }));
+        }
+        let labels = l.labels(self.doc.rows(), None)?;
+        Reply::json(serde_json::json!({ "style": l.style, "labels": labels, "hidden": hidden }))
+    }
+
+    /// Zapisuje wiele wartości jednego pola. Wartości niezgodne z typem pola pomija i wymienia.
+    fn set_many(&mut self, a: &Args, job: &Job) -> Result<Reply, String> {
+        let key = a.text("key")?;
+        let list = a.0["values"].as_array().ok_or("brak argumentu values")?;
+        let (mut done, mut failed, mut why) = (Vec::new(), Vec::new(), String::new());
+        for (i, x) in list.iter().enumerate() {
+            if i % 4096 == 0 {
+                (job.progress)(i as u64, list.len() as u64, "Zmiana wartości");
+            }
+            let (Some(n), Some(text)) = (x[0].as_u64(), x[1].as_str()) else {
+                continue;
+            };
+            let one = serde_json::json!({ "feature": n, "key": key, "value": text });
+            match self.doc.run("set", &Args(&one), job, None) {
+                Ok(_) => done.push(n as usize),
+                Err(e) => {
+                    failed.push(n);
+                    if why.is_empty() {
+                        why = e;
+                    }
+                }
+            }
+        }
+        done.sort_unstable();
+        if let Some(l) = &mut self.look {
+            l.refresh(self.doc.rows(), Some(&done))?;
+        }
+        Reply::json(serde_json::json!({ "failed": failed, "why": why }))
+    }
+}
+
+/// Polecenia na otwartym rastrze albo chmurze punktów.
+#[cfg(feature = "rasters")]
+pub const GRID_COMMANDS: &[Command] = &[
+    read("info", "rozmiar, układ, zasięg, kanały albo klasy punktów"),
+    read("paint", "styl domyślny rastra"),
+    read("stats", "zakres wartości kanału"),
+    read("tile", "kafel RGBA w układzie epsg; puste bajty poza zasięgiem"),
+    read("values", "wartości kanału w punktach układu epsg (f64)"),
+    edit("setEpsg", "układ pliku, który go nie podaje"),
+    read("process", "operacja z wynikiem w pliku: przeliczenie, przycięcie, analiza terenu, warstwice, siatka z chmury"),
+];
 
 /// Argumenty polecenia: obiekt JSON z czytelnym błędem, gdy czegoś brakuje.
 struct Args<'a>(&'a Value);
@@ -131,6 +344,11 @@ impl Args<'_> {
         let list = self.0[k].as_array().into_iter().flatten();
         list.filter_map(|v| v.as_str().map(str::to_string))
             .collect()
+    }
+    #[cfg(feature = "rasters")]
+    fn reals(&self, k: &str) -> Vec<f64> {
+        let list = self.0[k].as_array().into_iter().flatten();
+        list.filter_map(Value::as_f64).collect()
     }
     fn nums(&self, k: &str) -> Vec<usize> {
         let list = self.0[k].as_array().into_iter().flatten();
@@ -167,122 +385,17 @@ pub fn write_file(path: &str, bytes: &[u8]) -> Result<(), String> {
     result.map_err(fail)
 }
 
-#[cfg(feature = "tables")]
-fn table(t: &mut pikieta_data::Table, op: &str, a: &Args, job: &Job) -> Result<Reply, String> {
-    use pikieta_data::{export, Ctl, Window};
-    use serde_json::json;
-    let ctl = Ctl {
-        progress: job.progress,
-        cancelled: &|| job.cancelled.load(Ordering::Relaxed),
-    };
-    match op {
-        "index" => t.index_json().map(Reply::Json),
-        "issues" => {
-            let list: Vec<Value> = t
-                .notes
-                .iter()
-                .map(|n| json!({ "severity": "info", "feature": null, "message": n }))
-                .collect();
-            Reply::json(list)
-        }
-        "render" => t.render(a.epsg()).map(Reply::Bytes),
-        "window" => {
-            let b: Vec<f64> = a.0["bbox"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(Value::as_f64)
-                .collect();
-            let bbox = b.try_into().map_err(|_| "brak argumentu bbox")?;
-            let w = Window {
-                bbox,
-                res: a.real("res")?,
-            };
-            t.window(a.epsg(), w, &ctl).map(Reply::Bytes)
-        }
-        "extent" if a.0["list"].is_array() => {
-            Reply::json(json!(t.extent_of(&a.nums("list"), a.epsg())?))
-        }
-        "extent" => Reply::json(json!(t.extent(a.epsg(), &ctl)?)),
-        "texts" => Reply::json(json!([])),
-        "fields" => t.fields_json(a.text("class")?).map(Reply::Json),
-        "rows" => t
-            .rows(
-                a.text("class")?,
-                a.0["search"].as_str().unwrap_or(""),
-                a.0["sort"].as_str(),
-                a.0["desc"].as_bool().unwrap_or(false),
-                &ctl,
-            )
-            .map(|v| numbers(&v)),
-        "cells" => t.cells_json(&a.nums("list")).map(Reply::Json),
-        "properties" => t.properties_json(a.num("feature")?).map(Reply::Json),
-        "find" => {
-            let found: Vec<Option<usize>> = a.texts("ids").iter().map(|i| t.find(i)).collect();
-            Reply::json(json!(found))
-        }
-        "geometry" => t.geometry(a.num("feature")?, a.epsg()).map(Reply::Json),
-        "set" => Reply::json(t.set(a.num("feature")?, a.text("key")?, a.text("value")?)?),
-        "setGeometry" => {
-            Reply::json(t.set_geometry(a.num("feature")?, a.text("geojson")?, a.epsg())?)
-        }
-        "feature" => {
-            let n = a.num("feature")?;
-            Reply::json(match a.text("op")? {
-                "delete" => t.delete(n).map(|_| n)?,
-                "restore" => t.restore(n).map(|_| n)?,
-                "copy" => t.copy(n)?,
-                other => return Err(format!("nieznana operacja {other}")),
-            })
-        }
-        "save" => {
-            t.save(&ctl)?;
-            Reply::json(Value::Null)
-        }
-        "export" => {
-            let format = a.text("format")?;
-            let (epsg, hidden, name) = (a.epsg(), a.texts("hidden"), a.text("name")?);
-            // Znaki mapy zasadniczej w DXF ma tylko nasz pisarz, który pracuje na dokumencie GML.
-            let e = if format == "dxf" {
-                let gml = export::export(t, "gml", epsg, &hidden, name)?;
-                let doc = GmlDocument::parse_bytes(&gml.bytes).map_err(|e| e.to_string())?;
-                let bytes = doc.to_dxf(None, a.real("textHeight")?, &[]);
-                export::Exported {
-                    bytes,
-                    notes: gml.notes,
-                }
-            } else {
-                export::export(t, format, epsg, &hidden, name)?
-            };
-            Ok(Reply::Bytes(gml::with_notes(e.bytes, &e.notes)))
-        }
-        "quality" => {
-            let f = t.features(a.epsg(), &a.texts("hidden"))?;
-            Ok(Reply::Json(pikieta_formats::quality_features(
-                &f.list,
-                &f.index,
-                a.real("tolerance")?,
-            )))
-        }
-        "neighbours" => {
-            let f = t.features(a.epsg(), &[])?;
-            Reply::json(json!(pikieta_formats::neighbours_features(
-                &f.list,
-                &f.index,
-                &a.nums("selected"),
-                a.real("tolerance")?
-            )))
-        }
-        other => Err(format!("nieznane polecenie {other}")),
-    }
-}
-
-type Shared = Arc<Mutex<Document>>;
+type Shared = Arc<Mutex<Open>>;
 
 /// Otwarte dokumenty. Każdy ma własną blokadę, więc długa praca na jednej warstwie nie wstrzymuje innych.
 pub struct Engine {
     next: AtomicU64,
     docs: Mutex<HashMap<String, Shared>>,
+    #[cfg(feature = "rasters")]
+    grids: Mutex<HashMap<String, Arc<Mutex<grid::Grid>>>>,
+    /// Pliki, których bajty dostarcza interfejs (adres w sieci, plik w przeglądarce).
+    #[cfg(feature = "rasters")]
+    sparse: Mutex<HashMap<String, pikieta_grid::SparseFile>>,
 }
 
 impl Default for Engine {
@@ -292,6 +405,10 @@ impl Default for Engine {
         Engine {
             next: AtomicU64::new(0),
             docs: Mutex::default(),
+            #[cfg(feature = "rasters")]
+            grids: Mutex::default(),
+            #[cfg(feature = "rasters")]
+            sparse: Mutex::default(),
         }
     }
 }
@@ -302,7 +419,7 @@ impl Engine {
         self.docs
             .lock()
             .map_err(|_| "blokada dokumentów")?
-            .insert(id.clone(), Arc::new(Mutex::new(doc)));
+            .insert(id.clone(), Arc::new(Mutex::new(Open { doc, look: None })));
         Ok(id)
     }
 
@@ -390,18 +507,131 @@ impl Engine {
             .cloned()
             .ok_or("dokument nie jest wczytany")?;
         let mut doc = doc.lock().map_err(|_| "blokada dokumentu")?;
-        #[cfg(not(feature = "tables"))]
-        let _ = job;
-        match &mut *doc {
-            Document::Gml(d) => d.run(op, &Args(args)),
-            #[cfg(feature = "tables")]
-            Document::Table(t) => table(t, op, &Args(args), job),
-        }
+        doc.call(op, &Args(args), job)
     }
 
     pub fn close(&self, id: &str) {
+        #[cfg(feature = "rasters")]
+        if let Ok(mut g) = self.grids.lock() {
+            let doc = g.remove(id);
+            drop(g);
+            drop(doc);
+        }
         let doc = self.docs.lock().ok().and_then(|mut d| d.remove(id));
         drop(doc);
+    }
+}
+
+/// Rastry i chmury punktów.
+#[cfg(feature = "rasters")]
+impl Engine {
+    fn insert_grid(
+        &self,
+        name: &str,
+        from: grid::Origin,
+        options: &Value,
+    ) -> Result<String, String> {
+        let epsg = Args(options).epsg();
+        let g = grid::Grid::open(name, from, (epsg != 0).then_some(epsg))?;
+        let id = format!("g{}", self.next.fetch_add(1, Ordering::Relaxed));
+        self.grids
+            .lock()
+            .map_err(|_| "blokada dokumentów")?
+            .insert(id.clone(), Arc::new(Mutex::new(g)));
+        Ok(id)
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    pub fn open_grid_path(&self, path: &str, options: &Value) -> Result<String, String> {
+        self.insert_grid(path, grid::Origin::Path(path.into()), options)
+    }
+
+    pub fn open_grid_bytes(
+        &self,
+        name: &str,
+        bytes: Vec<u8>,
+        options: &Value,
+    ) -> Result<String, String> {
+        self.insert_grid(name, grid::Origin::Bytes(bytes), options)
+    }
+
+    /// Nowy plik czytany kawałkami, o długości `len` bajtów; zwraca jego klucz.
+    pub fn sparse_new(&self, len: u64) -> Result<String, String> {
+        let key = format!("f{}", self.next.fetch_add(1, Ordering::Relaxed));
+        self.sparse
+            .lock()
+            .map_err(|_| "blokada dokumentów")?
+            .insert(key.clone(), pikieta_grid::SparseFile::new(len));
+        Ok(key)
+    }
+
+    fn sparse_file(&self, key: &str) -> Result<pikieta_grid::SparseFile, String> {
+        let files = self.sparse.lock().map_err(|_| "blokada dokumentów")?;
+        files
+            .get(key)
+            .cloned()
+            .ok_or_else(|| "plik nie jest otwarty".into())
+    }
+
+    /// Zakresy bajtów (początek, długość), których zabrakło ostatniemu poleceniu. Po ich dostarczeniu
+    /// polecenie trzeba powtórzyć; pusta lista oznacza, że się udało albo błąd jest prawdziwy.
+    pub fn sparse_missing(&self, key: &str) -> Result<Vec<(u64, u64)>, String> {
+        let f = self.sparse_file(key)?;
+        let m = f.missing();
+        if m.is_empty() {
+            f.trim(192 << 20);
+        }
+        Ok(m)
+    }
+
+    pub fn sparse_insert(&self, key: &str, offset: u64, bytes: &[u8]) -> Result<(), String> {
+        self.sparse_file(key)?.insert(offset, bytes);
+        Ok(())
+    }
+
+    pub fn sparse_close(&self, key: &str) {
+        if let Ok(mut f) = self.sparse.lock() {
+            f.remove(key);
+        }
+    }
+
+    pub fn open_grid_sparse(
+        &self,
+        key: &str,
+        name: &str,
+        options: &Value,
+    ) -> Result<String, String> {
+        self.insert_grid(name, grid::Origin::Sparse(self.sparse_file(key)?), options)
+    }
+
+    fn grid(&self, id: &str) -> Result<Arc<Mutex<grid::Grid>>, String> {
+        let g = self.grids.lock().map_err(|_| "blokada dokumentów")?;
+        g.get(id)
+            .cloned()
+            .ok_or_else(|| "dokument nie jest wczytany".into())
+    }
+
+    pub fn call_grid(&self, id: &str, op: &str, args: &Value) -> Result<Reply, String> {
+        let g = self.grid(id)?;
+        let mut g = g.lock().map_err(|_| "blokada dokumentu")?;
+        g.run(op, &Args(args))
+    }
+
+    /// Operacja na kilku rastrach w podanej kolejności (A, B, C…).
+    pub fn call_grids(&self, ids: &[String], op: &str, args: &Value) -> Result<Reply, String> {
+        let list: Vec<_> = ids.iter().map(|i| self.grid(i)).collect::<Result<_, _>>()?;
+        let mut unique: Vec<&String> = ids.iter().collect();
+        unique.sort();
+        unique.dedup();
+        if unique.len() != ids.len() {
+            return Err("Każdy raster można podać tylko raz.".into());
+        }
+        let mut locks: Vec<_> = list
+            .iter()
+            .map(|g| g.lock().map_err(|_| "blokada dokumentu"))
+            .collect::<Result<_, _>>()?;
+        let mut refs: Vec<&mut grid::Grid> = locks.iter_mut().map(|g| &mut **g).collect();
+        grid::many(&mut refs, op, &Args(args))
     }
 }
 

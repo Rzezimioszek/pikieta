@@ -17,7 +17,7 @@
   import ModeBar from './ModeBar.svelte'
   import { printing, setPrintMap } from './print.svelte'
   import { env, picker, project, selection, stepHistory, toggleLayersSide, ui } from './project.svelte'
-  import { heightAt, rasters } from './raster.svelte'
+  import { hasHeights, heightsAt, type Height } from './raster.svelte'
   import SearchBox from './SearchBox.svelte'
   import { openViewLink, setViewTarget } from './viewlink.svelte'
   import ViewSwitch from './ViewSwitch.svelte'
@@ -29,7 +29,28 @@
   let cursor = $state<XY | null>(null)
   const cursorGeo = $derived(env.core && cursor ? toGeodetic(epsgOf(project.crs), cursor) : null)
   /** Wysokość pod kursorem z rastra wysokościowego (gdy jest wczytany). */
-  const cursorH = $derived(cursor && rasters.layers.length ? heightAt(cursor.y, cursor.x, project.crs) : null)
+  let cursorH = $state.raw<Height | null>(null)
+  let asking = false
+  $effect(() => {
+    if (!cursor || !hasHeights()) return void (cursorH = null)
+    ask()
+  })
+  /** Jedno zapytanie naraz: po odpowiedzi liczy się ostatnie położenie kursora. */
+  async function ask() {
+    if (asking) return
+    asking = true
+    try {
+      for (let at: XY | null = null; cursor && at !== cursor; ) {
+        at = cursor
+        const [h] = await heightsAt([at])
+        cursorH = h
+      }
+    } catch {
+      cursorH = null
+    } finally {
+      asking = false
+    }
+  }
   /** Liczba zaznaczonych: punkty, obiekty warstw z plików i nakładek. */
   const selectedCount = $derived(selection.size + gmlSelection.size + tableOverlays().reduce((n, l) => n + overlaySelection(l.id).size, 0))
 

@@ -1,5 +1,7 @@
 // NMT: wysokość to płaszczyzna H = 100 + 0,1·kolumna + 0,05·wiersz, więc wynik można policzyć ręcznie.
-import { expect, test } from './app'
+import { readFileSync } from 'node:fs'
+import type { Page } from '@playwright/test'
+import { App, expect, file, test } from './app'
 
 /** PL-2000/7 → PL-1992 (gdaltransform). */
 const P = [
@@ -13,7 +15,7 @@ for (const file of ['nmt.asc', 'nmt.tif']) {
   test(`${file}: wysokości punktów z rastra`, async ({ app, page }) => {
     await app.open({ points })
     const panel = await app.layers()
-    await app.pick(() => panel.getByRole('button', { name: 'Wczytaj NMT z pliku' }).click(), file)
+    await app.pick(() => panel.getByRole('button', { name: 'Wczytaj raster albo chmurę punktów z pliku' }).click(), file)
     await expect(panel.getByRole('checkbox', { name: `Widoczny: ${file}` })).toBeChecked()
     await page.getByTitle(/Wysokość H z rastra/).click()
     await app.toast(/Wysokość z/)
@@ -25,9 +27,130 @@ for (const file of ['nmt.asc', 'nmt.tif']) {
 test('profil terenu', async ({ app, page }) => {
   await app.open({ points, calcs: [{ type: 'profile', data: { rows: [{ id: '1' }, { id: '2' }], step: '10' } }] })
   const panel = await app.layers()
-  await app.pick(() => panel.getByRole('button', { name: 'Wczytaj NMT z pliku' }).click(), 'nmt.asc')
+  await app.pick(() => panel.getByRole('button', { name: 'Wczytaj raster albo chmurę punktów z pliku' }).click(), 'nmt.asc')
   await page.getByRole('button', { name: 'Zapisz w raporcie' }).click()
   const text = JSON.stringify((await app.project()).report[0], null, 1)
   for (const p of P) expect(text).toContain(H(p.e, p.n).toFixed(2))
   expect(text + '\n').toMatchSnapshot('profil.json')
+})
+
+// --- Rastry i chmury punktów z silnika (pliki z crates/pikieta-grid/tests/data) ---
+
+const LOAD = 'Wczytaj raster albo chmurę punktów z pliku'
+async function add(app: App, ...names: string[]) {
+  const panel = await app.layers()
+  for (const n of names) {
+    await app.pick(() => panel.getByRole('button', { name: LOAD }).click(), n)
+    await expect(app.page.locator('strong.title')).toHaveText(n)
+  }
+}
+/** Kolor środka mapy. */
+async function middle(page: Page): Promise<number[]> {
+  const b = (await page.locator('.map').boundingBox())!
+  const shot = await page.screenshot({ clip: { x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2), width: 1, height: 1 } })
+  return page.evaluate(async (src) => {
+    const img = new Image()
+    img.src = src
+    await img.decode()
+    const g = document.createElement('canvas').getContext('2d')!
+    g.drawImage(img, 0, 0)
+    return [...g.getImageData(0, 0, 1, 1).data.slice(0, 3)]
+  }, `data:image/png;base64,${shot.toString('base64')}`)
+}
+
+test('raster: kafle na mapie, zmiana stylu, dane o pliku', async ({ app, page }) => {
+  // Środek komórki, w której zdjęcie ma kolor 200, 100, 50 (EPSG:2180: 637300, 486850).
+  await app.open({ crs: 'EPSG:2180' }, App.view(637300, 486850, 0.5, 2180))
+  await add(app, 'zdjecie.tif')
+  await expect(page.locator('.raster')).toContainText('40 × 30')
+  await expect.poll(() => middle(page)).toEqual([200, 100, 50])
+  await add(app, 'teren.tif')
+  await expect.poll(async () => (await middle(page)).join()).not.toBe('200,100,50')
+  const relief = await middle(page)
+  await page.locator('.raster').getByLabel('Rodzaj').selectOption('shade')
+  await expect.poll(async () => new Set(await middle(page)).size, 'cieniowanie jest szare').toBe(1)
+  expect(relief).not.toEqual(await middle(page))
+})
+
+test('analizy terenu: spadki, warstwice i kalkulator dają nowe warstwy', async ({ app, page }) => {
+  await app.open({ crs: 'EPSG:2180' }, App.view(637300, 486800, 1, 2180))
+  await add(app, 'teren.tif')
+  const run = async (op: string) => {
+    await page.locator('.raster').getByLabel('Operacja').selectOption(op)
+    await page.locator('.raster').getByRole('button', { name: 'Wykonaj' }).click()
+  }
+  await run('slope')
+  await app.toast(/Spadki: gotowe, warstwa teren_slope\.tif/)
+  await run('calc')
+  await expect(page.locator('.raster')).toContainText('A = teren.tif')
+  await app.toast(/Kalkulator rastrów: gotowe/)
+  await page.locator('.raster').getByLabel('Operacja').selectOption('contour')
+  await page.locator('.raster').getByLabel('Odstęp [m]').fill('2.5')
+  await page.locator('.raster').getByRole('button', { name: 'Wykonaj' }).click()
+  // gdal_contour: 57 linii.
+  expect(await app.classes()).toEqual({ teren_contour: 57 })
+  await app.layers()
+  await expect(page.locator('.tree .name')).toContainText(['teren_contour.fgb'])
+})
+
+test('błąd operacji zostaje w panelu', async ({ app, page }) => {
+  await app.open({ crs: 'EPSG:2180' }, App.view(0, 0, 1, 2180))
+  await add(app, 'teren.tif')
+  const r = page.locator('.raster')
+  await r.getByLabel('Operacja').selectOption('clip')
+  await r.getByRole('button', { name: 'Wykonaj' }).click()
+  await expect(r.getByRole('alert')).toContainText('Obszar leży poza rastrem')
+  await r.getByLabel('Operacja').selectOption('contour')
+  await r.getByLabel('Odstęp [m]').fill('0.0001')
+  await r.getByRole('button', { name: 'Wykonaj' }).click()
+  await expect(r.getByRole('alert')).toContainText('ponad 5000')
+})
+
+test('chmura punktów: klasy, kolory i model terenu pod dachem', async ({ app, page }) => {
+  // Środek dachu: E 637025, N 487025; grunt pod nim ma H = 102,5.
+  await app.open({ crs: 'EPSG:2180', points: [{ id: '1', x: 487025, y: 637025, h: null, code: '' }], ui: { pointsVisible: false } }, App.view(637025, 487025, 0.1, 2180))
+  await add(app, 'chmura.las')
+  const r = page.locator('.raster')
+  await expect(r).toContainText('3700')
+  await expect(r).toContainText('6 budynki')
+  await r.getByLabel('Wielkość punktu').fill('12')
+  await r.getByLabel('Wielkość punktu').press('Enter')
+  await expect.poll(() => middle(page), 'dach w kolorze ze zdjęć').toEqual([255, 0, 0])
+  await r.getByRole('checkbox', { name: '6 budynki' }).uncheck()
+  await expect.poll(() => middle(page), 'grunt po ukryciu budynków').toEqual([90, 60, 30])
+  await r.getByRole('combobox', { name: 'Kolor' }).selectOption('class')
+  await expect.poll(() => middle(page)).toEqual([166, 118, 73])
+  await r.getByRole('button', { name: 'Wykonaj' }).click()
+  await app.toast(/Model wysokościowy z punktów: gotowe/)
+  await page.getByTitle(/Wysokość H z rastra/).click()
+  await app.toast(/Wysokość z chmura_dtm/)
+  expect((await app.project()).points[0].h).toBeCloseTo(102.5, 1)
+})
+
+test('GeoTIFF spod adresu: pobierane są kawałki, warstwa wraca po przeładowaniu', async ({ app, page }) => {
+  const bytes = readFileSync(file('teren.tif'))
+  let ranges = 0
+  await page.route('https://dane.example/teren.tif', (route) => {
+    const m = /bytes=(\d+)-(\d+)/.exec(route.request().headers().range ?? '')
+    if (!m) return route.fulfill({ body: bytes })
+    ranges++
+    const [a, b] = [Number(m[1]), Math.min(Number(m[2]), bytes.length - 1)]
+    return route.fulfill({
+      status: 206,
+      body: bytes.subarray(a, b + 1),
+      headers: { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'content-range', 'content-range': `bytes ${a}-${b}/${bytes.length}` },
+    })
+  })
+  await app.open({ crs: 'EPSG:2180' }, App.view(637300, 486800, 1, 2180))
+  await app.tab('Mapa')
+  await page.locator('#ribbon-panel').getByRole('button', { name: 'Z adresu' }).click()
+  const dlg = page.getByRole('dialog')
+  await dlg.getByLabel('Adres usługi').fill('https://dane.example/teren.tif')
+  await dlg.getByRole('button', { name: 'Sprawdź usługę' }).click()
+  await expect(page.locator('strong.title')).toHaveText('teren.tif')
+  await expect.poll(async () => (await middle(page)).join()).not.toBe('255,255,255')
+  expect(ranges).toBeGreaterThan(0)
+  await app.reload()
+  await app.layers()
+  await expect(page.locator('.tree .name')).toContainText(['teren.tif'])
 })

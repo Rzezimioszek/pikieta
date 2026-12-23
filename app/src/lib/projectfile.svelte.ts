@@ -42,7 +42,7 @@ type Doc = Partial<Saved> & { format?: string; version?: number; gml?: ProjectLa
 
 export async function saveProjectFile() {
   const used = new Set([ui.basemap, ...ui.layers.map((l) => l.id)])
-  const lost = rasters.layers.filter((l) => !l.path)
+  const lost = rasters.layers.filter((l) => 'blob' in l.source)
   if (lost.length) {
     notify(T('Rastry wczytane w przeglądarce nie trafią do pliku projektu ({0}); po otwarciu wczytaj je osobno.', lost.map((l) => l.name).join(', ')), 'error')
   }
@@ -114,10 +114,10 @@ async function applyMap(map: Partial<MapPart>, files: Map<string, string>) {
   if (base === 'none' || basemapChoices().some((s) => s.id === base)) ui.basemap = base
 
   for (const r of [...rasters.layers]) removeRaster(r)
-  const grids = (Array.isArray(map.rasters) ? map.rasters : []).filter((r) => typeof r?.path === 'string')
-  if (grids.length && !isTauri()) {
-    notify(T('Rastry z dysku otworzy tylko wersja na komputer: {0}.', grids.map((r) => r.name).join(', ')), 'error')
-  } else await loadRasters(grids)
+  const grids = (Array.isArray(map.rasters) ? map.rasters : []).filter((r) => typeof r?.path === 'string' || (typeof r?.url === 'string' && /^https?:/i.test(r.url)))
+  const local = isTauri() ? [] : grids.filter((r) => r.path)
+  if (local.length) notify(T('Rastry z dysku otworzy tylko wersja na komputer: {0}.', local.map((r) => r.name).join(', ')), 'error')
+  await loadRasters(grids)
 
   ui.tree = cleanTree(map.tree, (ref) => {
     const id = ref.slice(2)

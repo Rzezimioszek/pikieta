@@ -42,6 +42,14 @@ pub trait Source: Send {
         }
         Ok(out.into_iter().map(|(i, _)| i).collect())
     }
+    /// Dodaje na końcu pole bez wartości; w pliku powstaje dopiero przy zapisie.
+    fn add_field(&mut self, field: &Field);
+    /// Czy nazwę zajmuje kolumna, która nie jest polem (klucz, geometria).
+    fn taken(&self, _name: &str) -> bool {
+        false
+    }
+    /// Usuwa ostatnie pole, którego jeszcze nie ma w pliku; `false`, gdy już tam jest.
+    fn drop_field(&mut self) -> bool;
     /// Czy zmiany da się zapisać w pliku źródłowym.
     fn can_save(&self) -> bool {
         false
@@ -127,6 +135,8 @@ pub struct Memory {
     /// Skrót treści i numer kolejny wśród wierszy o tej samej treści.
     ids: OnceLock<Vec<(u64, u32)>>,
     lookup: OnceLock<HashMap<(u64, u32), usize>>,
+    /// Pola dodane po otwarciu.
+    extra: usize,
 }
 
 impl Memory {
@@ -135,6 +145,7 @@ impl Memory {
             rows,
             ids: OnceLock::new(),
             lookup: OnceLock::new(),
+            extra: 0,
         }
     }
 
@@ -187,6 +198,22 @@ impl Source for Memory {
             .cloned()
             .ok_or_else(|| "nie ma takiego obiektu".into())
     }
+    fn add_field(&mut self, _field: &Field) {
+        // Identyfikator jest skrótem treści z pliku, więc musi powstać przed zmianą wierszy.
+        self.ids();
+        self.rows
+            .iter_mut()
+            .for_each(|r| r.values.push(Value::Null));
+        self.extra += 1;
+    }
+    fn drop_field(&mut self) -> bool {
+        let own = self.extra > 0;
+        if own {
+            self.extra -= 1;
+            self.rows.iter_mut().for_each(|r| drop(r.values.pop()));
+        }
+        own
+    }
     fn bbox(&self, i: usize) -> Option<[f64; 4]> {
         self.rows.get(i)?.geom.as_ref()?.bbox()
     }
@@ -217,13 +244,20 @@ mod tests {
             geom: Some(Geom::single(Part::Point([1.0, 2.0, f64::NAN]))),
             values: vec![Value::Int(n), Value::Text("ą".into())],
         };
-        let m = Memory::new(vec![row(1), row(2), row(1)]);
+        let mut m = Memory::new(vec![row(1), row(2), row(1)]);
         // Identyfikatory trafiają do zapisanych projektów, więc skrót nie może się zmienić.
         assert_eq!(m.id(0), "tc276b4a6475287af");
         assert_eq!(m.id(2), format!("{}.1", m.id(0)));
         for i in 0..3 {
             assert_eq!(m.find(&m.id(i)), Some(i));
         }
+        let before = m.id(1);
+        m.add_field(&Field {
+            name: "nowe".into(),
+            kind: crate::model::Kind::Text,
+        });
+        assert_eq!((m.id(1), m.row(1).unwrap().values.len()), (before, 3));
+        assert!(m.drop_field() && !m.drop_field());
         // Ten sam obiekt w innym miejscu pliku ma ten sam identyfikator.
         assert_eq!(Memory::new(vec![row(2), row(1)]).find(&m.id(0)), Some(1));
         assert_eq!(m.find("t0"), None);

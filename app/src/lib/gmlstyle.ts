@@ -30,6 +30,8 @@ export interface PointStyle {
   /** Promień kropki w środku w px. */
   dot?: number
   dotColor?: Rgba
+  /** Kształt: numer z `SHAPES` w `style.ts`; brak oznacza koło. */
+  shape?: number
 }
 
 export interface LabelStyle {
@@ -37,6 +39,8 @@ export interface LabelStyle {
   /** Opisy widoczne przy rozdzielczości nie większej niż ta [m/px]. */
   maxRes: number
   font: string
+  /** Otoczka; `null` bez otoczki, brak oznacza białą obwódkę. */
+  halo?: { color: string; width: number } | null
 }
 
 export interface ClassStyle {
@@ -44,6 +48,8 @@ export interface ClassStyle {
   order: number
   /** Obiekt widoczny przy rozdzielczości nie większej niż ta [m/px]. */
   maxRes: number
+  /** Obiekt widoczny przy rozdzielczości nie mniejszej niż ta. */
+  minRes?: number
   line?: LineStyle
   fill?: Rgba
   point?: PointStyle

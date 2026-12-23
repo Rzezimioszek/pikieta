@@ -37,6 +37,16 @@ export interface GmlIndex {
   saves?: boolean
 }
 
+export interface LookReply {
+  /** Klasa stylu: dla wszystkich numerów obiektów albo dla `list`. */
+  style?: number[]
+  /** Numer obiektu i etykieta. */
+  labels?: [number, string][]
+  list?: number[]
+  /** Liczba obiektów odrzuconych przez filtr. */
+  hidden: number
+}
+
 export interface GmlIssue {
   severity: 'error' | 'warning' | 'info'
   feature: number | null
@@ -267,6 +277,20 @@ export const engine = {
   /** Numery obiektów stykających się z obiektami `selected`. */
   neighbours: (id: string, epsg: number, selected: number[], tolerance: number) =>
     call<number[]>(id, 'neighbours', { epsg, selected, tolerance }),
+  /** Ustawia wygląd (`looks`) i podaje klasy stylu oraz etykiety; z `list` tylko dla podanych obiektów. */
+  look: (id: string, epsg: number, looks: Record<string, object>, job?: Job) => call<LookReply | null>(id, 'look', { epsg, looks }, job),
+  lookOf: (id: string, epsg: number, list: number[]) => call<LookReply | null>(id, 'look', { epsg, list }),
+  /** Sprawdza wyrażenie: pola, których warstwa nie ma, i wynik dla pierwszego obiektu. */
+  check: (id: string, cls: string, expr: string, epsg: number) => call<{ missing: string[]; sample: string | null }>(id, 'check', { class: cls, expr, epsg }),
+  distinct: (id: string, cls: string, expr: string, epsg: number) => call<{ values: [string, number][]; total: number }>(id, 'distinct', { class: cls, expr, epsg }),
+  breaks: (id: string, cls: string, expr: string, epsg: number, method: string, n: number) =>
+    call<{ breaks: number[]; counts: number[]; count: number; skipped: number }>(id, 'breaks', { class: cls, expr, epsg, method, n }),
+  /** Nowe wartości pola: numer, było, będzie, identyfikator. Niczego nie zapisuje. */
+  calculate: (id: string, cls: string, key: string, expr: string, epsg: number, list?: number[], job?: Job) =>
+    call<{ changes: [number, string, string, string][]; seen: number }>(id, 'calculate', { class: cls, key, expr, epsg, list }, job),
+  setMany: (id: string, key: string, values: [number, string][], job?: Job) => call<{ failed: number[]; why: string }>(id, 'setMany', { key, values }, job),
+  addField: (id: string, cls: string, name: string, type: string) => call<null>(id, 'addField', { class: cls, name, type }),
+  dropField: (id: string, cls: string, name: string) => call<null>(id, 'dropField', { class: cls, name }),
   /** Tylko natywnie: zapis zmian w pliku źródłowym; GML także do pliku `path`. */
   save: (id: string, path?: string, job?: Job) => call<null>(id, 'save', { path }, job),
   /** Tylko natywnie: rozmiar i data zmiany pliku. */

@@ -8,7 +8,7 @@
   import { azimuthDistance, type Pt } from '../core'
   import type { Sketch } from '../mapapi'
   import { addReport, findPoint, project, selection } from '../project.svelte'
-  import { heightAt, rasters } from '../raster.svelte'
+  import { hasHeights, heightsAt, rasters } from '../raster.svelte'
   import type { Column } from '../table'
   import { fc, fl, isBlank, keepTrailing, moveRow, num, reportTable } from './util'
 
@@ -44,33 +44,64 @@
   const empty = (): Src => ({ id: '' })
   const vertices = $derived(data.rows.map((r) => findPoint(r.id)).filter((p): p is Pt => !!p))
   const step = $derived(Math.max(0.1, num(data.step) ?? 1))
-  const hAt = (p: { x: number; y: number }) => heightAt(p.y, p.x, project.crs)
 
+  interface Profile {
+    samples: Sample[]
+    valid: Sample[]
+    atVertex: number[]
+    /** Wysokości wierzchołków w kolejności `vertices`. */
+    vertexH: (number | undefined)[]
+    total: number
+    step: number
+    source: string
+  }
   /** Próbki co `step` metrów na każdym odcinku (z wierzchołkami), wysokość `NaN` poza rastrem. */
-  const profile = $derived.by(() => {
-    void rasters.layers.length
-    if (vertices.length < 2) return null
-    const segs = vertices.slice(1).map((b, i) => ({ a: vertices[i], b, len: azimuthDistance(vertices[i], b)?.distance ?? 0 }))
+  let profile = $state.raw<Profile | null>(null)
+  $effect(() => {
+    // Zależności: rastry, ich widoczność i układ; wierzchołki i krok czytane niżej.
+    for (const l of rasters.layers) void [l.on, l.rev]
+    void project.crs
+    const v = vertices.map((p) => ({ x: p.x, y: p.y }))
+    const st0 = step
+    let stale = false
+    compute(v, st0).then(
+      (p) => !stale && (profile = p),
+      () => !stale && (profile = null),
+    )
+    return () => (stale = true)
+  })
+
+  async function compute(v: { x: number; y: number }[], wanted: number): Promise<Profile | null> {
+    if (v.length < 2) return null
+    const segs = v.slice(1).map((b, i) => ({ a: v[i], b, len: azimuthDistance(v[i], b)?.distance ?? 0 }))
     const total = segs.reduce((s, g) => s + g.len, 0)
-    const st = Math.max(step, total / MAX_SAMPLES)
-    const samples: Sample[] = []
+    const st = Math.max(wanted, total / MAX_SAMPLES)
+    const at: { d: number; x: number; y: number }[] = []
     const atVertex: number[] = [0]
+    const vertexAt: number[] = [0]
     let base = 0
-    let source = ''
     for (const g of segs) {
       const n = Math.max(1, Math.ceil(g.len / st))
-      for (let k = samples.length ? 1 : 0; k <= n; k++) {
+      for (let k = at.length ? 1 : 0; k <= n; k++) {
         const t = k / n
-        const r = hAt({ x: g.a.x + (g.b.x - g.a.x) * t, y: g.a.y + (g.b.y - g.a.y) * t })
-        if (r) source = r.layer.name
-        samples.push({ d: base + g.len * t, h: r ? r.h : NaN })
+        at.push({ d: base + g.len * t, x: g.a.x + (g.b.x - g.a.x) * t, y: g.a.y + (g.b.y - g.a.y) * t })
       }
       base += g.len
       atVertex.push(base)
+      vertexAt.push(at.length - 1)
     }
-    const valid = samples.filter((s) => Number.isFinite(s.h))
-    return { samples, valid, atVertex, total, step: st, source }
-  })
+    const found = await heightsAt(at)
+    const samples = at.map((p, i) => ({ d: p.d, h: found[i]?.h ?? NaN }))
+    return {
+      samples,
+      valid: samples.filter((s) => Number.isFinite(s.h)),
+      atVertex,
+      vertexH: vertexAt.map((i) => found[i]?.h),
+      total,
+      step: st,
+      source: found.findLast((f) => f)?.layer.name ?? '',
+    }
+  }
 
   const stats = $derived.by(() => {
     const v = profile?.valid
@@ -96,9 +127,9 @@
       if (!p) return { src, status: T('brak punktu'), tone: 'error' }
       const i = k++
       const at = profile?.atVertex[i]
-      const h = hAt(p)?.h
+      const h = profile?.vertexH[i]
       const next = vertices[i + 1]
-      const hn = next ? hAt(next)?.h : undefined
+      const hn = profile?.vertexH[i + 1]
       const len = profile && next ? profile.atVertex[i + 1] - profile.atVertex[i] : 0
       const slope = h !== undefined && hn !== undefined && len > 0 ? ((hn - h) / len) * 100 : undefined
       return { src, p, at, h, slope, status: h === undefined ? T('poza rastrem') : '', tone: h === undefined ? 'muted' : undefined }
@@ -136,10 +167,11 @@
   const PAD = { l: 48, r: 10, t: 10, b: 24 }
   const chart = $derived.by(() => {
     if (!profile || !stats) return null
+    const { total } = profile
     const span = Math.max(0.5, stats.hi.h - stats.lo.h)
     const lo = stats.lo.h - span * 0.08
     const hi = stats.hi.h + span * 0.08
-    const sx = (d: number) => PAD.l + (d / Math.max(profile.total, 1e-9)) * (W - PAD.l - PAD.r)
+    const sx = (d: number) => PAD.l + (d / Math.max(total, 1e-9)) * (W - PAD.l - PAD.r)
     const sy = (h: number) => PAD.t + (1 - (h - lo) / (hi - lo)) * (H - PAD.t - PAD.b)
     // Linia przerwana tam, gdzie brak danych.
     let d = ''
@@ -197,7 +229,7 @@
 </script>
 
 <div class="calc">
-  {#if !rasters.layers.length}
+  {#if !hasHeights()}
     <p class="warn" role="status">
       {POLAND
         ? T('Brak rastra wysokościowego. Pobierz NMT w „Pobierz dane GUGiK” (karta Usługi sieciowe) albo wczytaj plik w panelu Warstwy.')

@@ -1,0 +1,198 @@
+// Silnik rastrów i chmur punktów: w przeglądarce osobny wątek roboczy z WASM, w aplikacji na komputer
+// natywny Rust. Lista poleceń: `GRID_COMMANDS` w `crates/pikieta-engine`.
+import { invoke, isTauri } from '@tauri-apps/api/core'
+import { coreText, T } from './i18n'
+import { request } from './net.svelte'
+
+export interface RasterBand {
+  type: string
+  nodata: number | null
+  name: string | null
+}
+export interface RasterInfo {
+  kind: 'raster'
+  width: number
+  height: number
+  bands: RasterBand[]
+  epsg: number | null
+  crs: string | null
+  /** Plik nie podaje układu; można go zmienić. */
+  assumed: boolean
+  extent: number[]
+  cell: [number, number]
+  overviews: number
+  palette: boolean
+  alpha: number | null
+  format: string
+}
+export interface CloudInfo {
+  kind: 'cloud'
+  count: number
+  epsg: number | null
+  crs: string | null
+  assumed: boolean
+  extent: number[]
+  z: [number, number]
+  density: number
+  format: string
+  /** Podgląd to próbka: plik bez indeksu przestrzennego ma więcej punktów. */
+  sampled: boolean
+  classes: [number, number][]
+  rgb: boolean
+  heights: [number, number] | null
+  intensities: [number, number] | null
+}
+export type GridInfo = RasterInfo | CloudInfo
+
+export type GridSource = { path: string } | { url: string } | { blob: Blob }
+
+interface Transport {
+  open(name: string, src: GridSource, options: object): Promise<string>
+  call(ids: string[], op: string, args: object, many: boolean): Promise<unknown>
+  close(id: string): void
+}
+
+function workerTransport(): Transport {
+  let worker: Worker | null = null
+  let seq = 0
+  const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>()
+  const start = () => {
+    const w = new Worker(new URL('./grid.worker.ts', import.meta.url), { type: 'module' })
+    w.onmessage = (e: MessageEvent<{ seq: number; ok: boolean; result?: unknown; error?: string }>) => {
+      const p = pending.get(e.data.seq)
+      pending.delete(e.data.seq)
+      if (e.data.ok) p?.resolve(e.data.result)
+      else p?.reject(new Error(coreText(e.data.error ?? '')))
+    }
+    // Modułu nie udało się pobrać: wszystkie zadania kończą się błędem, a następne próbuje od nowa.
+    w.onerror = () => {
+      worker = null
+      for (const p of pending.values()) p.reject(new Error(T('Nie udało się pobrać modułu rastrów. Sprawdź połączenie.')))
+      pending.clear()
+    }
+    return w
+  }
+  const send = (op: string, args: unknown[]) =>
+    new Promise<unknown>((resolve, reject) => {
+      const n = ++seq
+      pending.set(n, { resolve, reject })
+      worker ??= start()
+      worker.postMessage({ seq: n, op, args })
+    })
+  return {
+    open: (name, src, options) => send('open', [name, src, JSON.stringify(options)]) as Promise<string>,
+    call: (ids, op, args, many) => (many ? send('callMany', [ids, op, JSON.stringify(args)]) : send('call', [ids[0], op, JSON.stringify(args)])),
+    close: (id) => void send('close', [id]),
+  }
+}
+
+/** Komputer: plik z dysku czyta Rust. Adres i treść spoza dysku dociąga interfejs, kawałkami. */
+function tauriTransport(): Transport {
+  type Reader = (offset: number, length: number) => Promise<Uint8Array>
+  const files = new Map<string, { key: string; read: Reader }>()
+  const fail = (e: unknown) => (e instanceof Error ? e : new Error(coreText(String(e))))
+  async function complete<R>(f: { key: string; read: Reader }, run: () => Promise<R>): Promise<R> {
+    for (let i = 0; i < 200; i++) {
+      let result: R | undefined
+      let error: unknown
+      try {
+        result = await run()
+      } catch (e) {
+        error = e
+      }
+      const missing = await invoke<[number, number][]>('sparse_missing', { key: f.key })
+      if (!missing.length) {
+        if (error) throw error
+        return result as R
+      }
+      for (let k = 0; k < missing.length; k += 6) {
+        await Promise.all(
+          missing.slice(k, k + 6).map(async ([o, n]) => invoke('sparse_insert', await f.read(o, n), { headers: { key: f.key, offset: String(o) } })),
+        )
+      }
+    }
+    throw new Error(T('Nie udało się odczytać pliku kawałkami.'))
+  }
+  async function remote(url: string): Promise<{ size: number; read: Reader }> {
+    const part = async (o: number, n: number) => {
+      const r = await request(url, { kind: 'other', binary: true, headers: { Range: `bytes=${o}-${o + n - 1}` } })
+      if (!r.ok) throw new Error(`HTTP ${r.status}`)
+      return r
+    }
+    const first = await part(0, 65536)
+    const total = Number(first.headers?.['content-range']?.split('/')[1])
+    if (first.status !== 206 || !Number.isFinite(total)) {
+      const all = first.data!
+      return { size: all.length, read: async (o, n) => all.subarray(o, o + n) }
+    }
+    return { size: total, read: async (o, n) => (await part(o, Math.min(n, total - o))).data! }
+  }
+  return {
+    async open(name, src, options) {
+      try {
+        if ('path' in src) return await invoke<string>('grid_open', { path: src.path, options })
+        const { size, read } =
+          'url' in src ? await remote(src.url) : { size: src.blob.size, read: async (o: number, n: number) => new Uint8Array(await src.blob.slice(o, o + n).arrayBuffer()) }
+        const key = await invoke<string>('sparse_new', { len: size })
+        const f = { key, read }
+        const id = await complete(f, () => invoke<string>('grid_open', { key, name, options }))
+        files.set(id, f)
+        return id
+      } catch (e) {
+        throw fail(e)
+      }
+    },
+    async call(ids, op, args, many) {
+      const run = () => invoke<unknown>('grid_call', { ids, op, args, many })
+      try {
+        let go = run
+        for (const f of ids.map((i) => files.get(i)).filter((f) => !!f)) {
+          const inner = go
+          go = () => complete(f, inner)
+        }
+        return await go()
+      } catch (e) {
+        throw fail(e)
+      }
+    },
+    close(id) {
+      void invoke('grid_close', { id })
+      const f = files.get(id)
+      if (f) void invoke('sparse_close', { key: f.key })
+      files.delete(id)
+    },
+  }
+}
+
+const native = isTauri() && !/android/i.test(navigator.userAgent)
+const transport = native ? tauriTransport() : workerTransport()
+const call = <R>(id: string, op: string, args: object = {}) => transport.call([id], op, args, false) as Promise<R>
+
+/** Wynik operacji: rozszerzenie pliku i treść (pusta, gdy silnik zapisał plik sam). */
+function made(buf: ArrayBuffer): { ext: string; bytes: Uint8Array } {
+  const n = new DataView(buf).getUint32(0, true)
+  const [ext] = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as string[]
+  return { ext, bytes: new Uint8Array(buf, 4 + n) }
+}
+
+export const grids = {
+  /** Rust czyta i zapisuje pliki po ścieżkach. */
+  native,
+  open: (name: string, src: GridSource, epsg: number) => transport.open(name, src, { epsg }),
+  info: (id: string) => call<GridInfo>(id, 'info'),
+  /** Styl domyślny świeżo wczytanego rastra. */
+  paint: (id: string) => call<object>(id, 'paint'),
+  stats: (id: string, band: number) => call<{ min: number; max: number; low: number; high: number; exact: boolean }>(id, 'stats', { band }),
+  /** Kafel RGBA albo `null` poza zasięgiem. */
+  async tile(id: string, epsg: number, bbox: number[], width: number, height: number, style: object): Promise<ImageData | null> {
+    const b = await call<ArrayBuffer>(id, 'tile', { epsg, bbox, width, height, style })
+    return b.byteLength ? new ImageData(new Uint8ClampedArray(b), width, height) : null
+  },
+  /** Wartości kanału w punktach (wschód, północ po kolei) układu `epsg`; `NaN` poza rastrem. */
+  values: async (id: string, band: number, points: number[], epsg: number) => new Float64Array(await call<ArrayBuffer>(id, 'values', { band, points, epsg })),
+  setEpsg: (id: string, epsg: number) => call<null>(id, 'setEpsg', { epsg }),
+  /** Operacja na jednym pliku; `out` to ścieżka wyniku (tylko komputer). */
+  process: async (id: string, op: string, args: object, out?: string) => made(await call<ArrayBuffer>(id, 'process', { op, args, out })),
+  processMany: async (ids: string[], op: string, args: object, out?: string) => made((await transport.call(ids, op, { args, out }, true)) as ArrayBuffer),
+  close: (id: string) => transport.close(id),
+}
