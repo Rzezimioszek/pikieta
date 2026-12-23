@@ -36,6 +36,7 @@ type Methods =
   | 'overlayExport'
   | 'identify'
   | 'clearIdentify'
+  | 'layersReady'
 
 export interface MapStack {
   methods: Pick<MapHandle, Methods>
@@ -64,6 +65,13 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
     if (slot.layer) map.removeLayer(slot.layer)
   }
   const overlays = new globalThis.Map<string, Slot>()
+  /** Warstwy w budowie: opis usługi pobiera się przed pierwszym obrazem. */
+  const building = new Set<Promise<unknown>>()
+  const track = <P>(p: Promise<P>): Promise<P> => {
+    building.add(p)
+    p.then(() => building.delete(p), () => building.delete(p))
+    return p
+  }
   const crsNow = () => map.getView().getProjection().getCode()
   /** Klucz źródła: zmiana układu albo definicji usługi wymaga zbudowania warstwy od nowa. */
   const keyOf = (s: WmsService) => [crsNow(), s.kind ?? 'wms', s.url, s.layers, s.color ?? '', s.axis ?? 'auto', JSON.stringify(s.where ?? [])].join('|')
@@ -78,7 +86,7 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
       basemap = null
       return
     }
-    const layer = await buildLayer(s, crsNow(), true, status(s.id))
+    const layer = await track(buildLayer(s, crsNow(), true, status(s.id)))
     if (wantedBase !== s) return
     layer.setZIndex(0)
     if (basemap) map.removeLayer(basemap.layer)
@@ -103,7 +111,7 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
         const fresh: Slot = { layer: null, key }
         slot = fresh
         overlays.set(id, fresh)
-        buildLayer(o.service, crsNow(), false, status(id)).then(
+        track(buildLayer(o.service, crsNow(), false, status(id))).then(
           (layer) => {
             if (overlays.get(id) !== fresh) return
             fresh.layer = layer
@@ -374,6 +382,9 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
         }
       }
       return n
+    },
+    async layersReady() {
+      while (building.size) await Promise.allSettled([...building])
     },
     clearIdentify() {
       identifyCtrl?.abort()

@@ -64,6 +64,11 @@ test('główne widoki po angielsku', async ({ app, page }) => {
   await page.keyboard.press('Escape')
   await page.locator('#ribbon-panel').getByRole('button', { name: 'Layers', exact: true }).click()
   await look('warstwy')
+  await page.locator('#ribbon-panel').getByRole('button', { name: 'Layouts', exact: true }).click()
+  await look('wydruki: wzory')
+  await page.getByRole('dialog', { name: 'Layouts' }).getByRole('button', { name: /^Map for design/ }).click()
+  await page.waitForTimeout(800)
+  await look('wydruki: arkusz')
   expect(left).toEqual({})
 })
 

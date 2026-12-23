@@ -1,0 +1,98 @@
+// Obraz mapy na arkusz: osobna, niewidoczna mapa w skali i rozdzielczości wydruku, z tymi samymi warstwami
+// co na ekranie. Znaki i napisy mają na papierze tę samą wielkość co na ekranie w tej samej skali.
+import { epsgOf } from '../crs'
+import { engine } from '../gml-engine'
+import { gml } from '../gml.svelte'
+import { decode } from '../gmlbuf'
+import { T } from '../i18n'
+import { mapStack, serviceOf } from '../layers.svelte'
+import { createMap } from '../map'
+import { layerData, overlaySpecs, rasterSpecs } from '../mapdata.svelte'
+import type { LayerStatus } from '../maplayers'
+import { nativeHttp } from '../net.svelte'
+import { project, ui } from '../project.svelte'
+import { isRaster, type WmsService } from '../services'
+import { groupOn, POINTS } from '../tree.svelte'
+import type { Shot } from './sheet'
+
+const MM_PX = 96 / 25.4
+/** Największy bok obrazu: tyle mieszczą płótna przeglądarek i karty graficzne. */
+const MAX_SIDE = 8192
+/** Tyle najdłużej czekamy na usługi. */
+const TIMEOUT = 60_000
+
+export interface ShotResult extends Shot {
+  /** Usługi, których nie ma na obrazie, z powodem. */
+  missing: string[]
+  /** Rozdzielczość po ograniczeniu rozmiaru obrazu. */
+  dpi: number
+}
+
+/** Usługa do wydruku: obraz musi się dać odczytać, więc zawsze prosimy o zgodę (CORS) albo pobiera go aplikacja. */
+const printable = (s: WmsService): WmsService => (isRaster(s.kind ?? 'wms') ? { ...s, ...(nativeHttp && !s.cors ? { viaApp: true } : { cors: true }) } : s)
+
+export async function shootMap(o: { center: [number, number]; scale: number; w: number; h: number; dpi: number; signal?: AbortSignal }): Promise<ShotResult> {
+  // Całkowita liczba pikseli, a rozdzielczość dokładnie taka, jak wynika ze skali: obraz wystaje o ułamek piksela.
+  const [w, h] = [Math.ceil(o.w * MM_PX), Math.ceil(o.h * MM_PX)]
+  const res = o.scale / 1000 / MM_PX
+  const ratio = Math.min(o.dpi / 96, MAX_SIDE / Math.max(w, h))
+  const target = document.createElement('div')
+  target.style.cssText = `position:fixed;left:-${w + 10_000}px;top:0;width:${w}px;height:${h}px;pointer-events:none`
+  target.setAttribute('aria-hidden', 'true')
+  document.body.append(target)
+  const states = new Map<string, LayerStatus>()
+  const crs = project.crs
+  const map = createMap(target, crs, { onPointer() {}, onClick() {}, onMoveEnd() {}, onLayerStatus: (id, s) => states.set(id, s) }, { still: true, pixelRatio: ratio })
+  const missing: string[] = []
+  try {
+    map.setViewState(o.center, res, crs)
+    const ground: [number, number] = [w * res, h * res]
+    const [hw, hh] = [ground[0] / 2, ground[1] / 2]
+    const bbox = [o.center[0] - hw, o.center[1] - hh, o.center[0] + hw, o.center[1] + hh]
+
+    const base = ui.basemap === 'none' ? undefined : serviceOf(ui.basemap)
+    if (base) {
+      states.set(base.id, { state: 'ok' })
+      map.setBasemap(printable($state.snapshot(base) as WmsService)).catch((e: Error) => states.set(base.id, { state: 'error', text: e.message }))
+    }
+    const overlays = overlaySpecs().filter((s) => s.visible)
+    map.setOverlays(overlays.map((s) => ({ ...s, service: printable(s.service) })))
+    map.setRasters(rasterSpecs().filter((r) => r.visible))
+    for (const l of gml.layers) {
+      if (!l.on || l.released || l.status !== 'ready' || !l.index || !l.decoded) continue
+      // Duża warstwa: osobny wycinek dla arkusza, a nie ten z ekranu.
+      const part = l.index.windowed ? decode(await engine.window(l.doc, epsgOf(crs), bbox, res)) : undefined
+      map.setGmlLayer(l.id, layerData(l, part), true, [...l.hidden])
+    }
+    map.setPoints(project.points)
+    map.setPointsVisible(ui.pointsVisible && groupOn(POINTS))
+    map.setStack(mapStack())
+
+    const start = Date.now()
+    await map.layersReady()
+    for (let calm = 0; calm < 2; ) {
+      if (o.signal?.aborted) throw new Error(T('Przerwano.'))
+      await map.refreshSize(5000)
+      calm = [...states.values()].some((s) => s.state === 'loading') ? 0 : calm + 1
+      if (Date.now() - start > TIMEOUT) break
+      await new Promise((r) => setTimeout(r, 60))
+    }
+    for (const [id, s] of states) {
+      if (s.state === 'ok') continue
+      const name = serviceOf(id)?.label ?? id
+      missing.push(`${name}: ${s.state === 'loading' ? T('serwer nie odpowiedział na czas') : (s.text ?? T('serwer nie pozwala na zapis obrazu'))}`)
+    }
+    const canvas = map.snapshot()
+    const photo = !!base || overlays.some((s) => isRaster(s.service.kind ?? 'wms')) || rasterSpecs().some((r) => r.visible)
+    let href: string
+    try {
+      href = photo ? canvas.toDataURL('image/jpeg', 0.92) : canvas.toDataURL('image/png')
+    } catch {
+      throw new Error(T('Któraś z usług nie pozwala na zapis obrazu mapy. Wyłącz ją na czas wydruku albo użyj wersji na komputer.'))
+    }
+    return { href, ground, missing, dpi: Math.round(ratio * 96) }
+  } finally {
+    map.destroy()
+    target.remove()
+  }
+}

@@ -17,6 +17,7 @@
   import type { IconName } from './icons'
   import { catalog } from './layers.svelte'
   import { measure } from './measure.svelte'
+  import { openPrints } from './print/open.svelte'
   import { printView } from './print.svelte'
   import { openTool } from './toolpick.svelte'
   import { copyViewLink } from './viewlink.svelte'
@@ -158,6 +159,7 @@
     project.points = []
     project.calcs = []
     project.report = []
+    project.layouts = []
     selection.clear()
     ui.active = null
     projectFile.name = ''
@@ -414,7 +416,10 @@
         </div>
         <div class="group">
           <div class="btns">
-            {@render big('printer', T('Drukuj'), () => printView(), {
+            {@render big('printer', T('Wydruki'), openPrints, {
+              title: T('Arkusze do druku i PDF: mapa w skali, siatka, legenda, tabelka, seria arkuszy'),
+            })}
+            {@render big('map', T('Szybki druk'), () => printView(), {
               title: T('Drukuj widok mapy (A4 poziomo, z nagłówkiem i podziałką); w oknie drukowania można zapisać PDF'),
             })}
             {@render big('link', T('Odnośnik'), () => copyViewLink(), {

@@ -39,6 +39,7 @@
     type Sheet,
   } from './lib/project.svelte'
   import { openProjectFile, saveProjectFile } from './lib/projectfile.svelte'
+  import { prints } from './lib/print/open.svelte'
   import { restoreRasters } from './lib/raster.svelte'
   import Ribbon from './lib/Ribbon.svelte'
   import TableDock from './lib/TableDock.svelte'
@@ -163,6 +164,9 @@
 <ImportPreview {crsLabel} />
 <LayerCatalog />
 <GpkgDialog />
+{#if prints.open}
+  {#await import('./lib/print/PrintEditor.svelte') then { default: PrintEditor }}<PrintEditor />{/await}
+{/if}
 
 {#snippet docPane()}
           <ToolPanel

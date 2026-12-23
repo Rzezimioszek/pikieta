@@ -11,3 +11,4 @@ __pycache__/
 # Prawdziwe pliki GML do testów (tylko lokalnie)
 /test_gml/
 /app/src/lib/wasm-grid/
+/app/src/lib/wasm-print/

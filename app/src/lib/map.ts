@@ -15,7 +15,7 @@ import VectorSource from 'ol/source/Vector'
 import { Circle, Fill, Stroke, Style, Text } from 'ol/style'
 import { isPolish } from './crs'
 import { GmlMapLayers } from './gmlmap'
-import { toGeo, toOl, type Callbacks, type MapHandle, type MapPoint } from './mapapi'
+import { toGeo, toOl, type Callbacks, type MapHandle, type MapOptions, type MapPoint } from './mapapi'
 import { createStack } from './mapstack'
 import { createTools } from './maptools'
 
@@ -37,7 +37,7 @@ function labelled(radius: number, color: string, font: string): Style {
   })
 }
 
-export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapHandle {
+export function createMap(target: HTMLElement, crs: string, cb: Callbacks, o: MapOptions = {}): MapHandle {
   // Jeden styl na warstwę, z podmienianą etykietą: tani nawet dla tysięcy punktów.
   const pointStyle = labelled(4.5, '#38bdf8', '12px sans-serif')
   const selectedStyle = labelled(7, '#fbbf24', 'bold 13px sans-serif')
@@ -88,7 +88,8 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
     target,
     // Domyślnie OpenLayers przesuwa mapę z `tabindex` dopiero, gdy ma fokus, więc po dotknięciu
     // czegokolwiek obok pierwsze przeciągnięcie (i kółko myszy) nic nie robiło.
-    interactions: defaultInteractions({ onFocusOnly: false }),
+    interactions: o.still ? [] : defaultInteractions({ onFocusOnly: false }),
+    pixelRatio: o.pixelRatio,
     // Palec zawsze trochę drga: dopiero wyraźny ruch jest przesuwaniem, a nie dotknięciem.
     moveTolerance: navigator.maxTouchPoints > 0 ? 5 : 1,
     layers: [sketchLayer, pointLayer, searchLayer],
@@ -97,7 +98,7 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
       center: transform([21.0122, 52.2297], 'EPSG:4326', crs),
       resolution: 2,
     }),
-    controls: defaultControls().extend([new ScaleLine({ units: 'metric', bar: true, steps: 4, text: false, minWidth: 110 })]),
+    controls: o.still ? [] : defaultControls().extend([new ScaleLine({ units: 'metric', bar: true, steps: 4, text: false, minWidth: 110 })]),
   })
 
   map.on('pointermove', (e) => cb.onPointer(toGeo(e.coordinate)))
@@ -158,6 +159,10 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
   return {
     ...stack.methods,
     ...tools.methods,
+    async layersReady() {
+      await stack.methods.layersReady()
+      while (gmlLayers.labelling.size) await new Promise((r) => setTimeout(r, 20))
+    },
     setCrs(code) {
       const old = map.getView()
       const from = old.getProjection()
@@ -257,6 +262,30 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
       const ext = crs === crsNow() ? extent : transformExtent(extent, crs, crsNow())
       if (!ext.every(Number.isFinite)) return
       view.fit(ext, { padding: [40, 40, 40, 40], maxZoom: view.getZoomForResolution(0.25), duration: 300 })
+    },
+    snapshot() {
+      // Płótno WebGL można odczytać tylko w tej samej klatce, w której powstało.
+      map.renderSync()
+      const [w, h] = map.getSize() ?? [1, 1]
+      const pr = o.pixelRatio ?? window.devicePixelRatio
+      const out = document.createElement('canvas')
+      out.width = Math.round(w * pr)
+      out.height = Math.round(h * pr)
+      const g = out.getContext('2d')!
+      g.fillStyle = '#fff'
+      g.fillRect(0, 0, out.width, out.height)
+      for (const c of target.querySelectorAll<HTMLCanvasElement>('.ol-layers canvas')) {
+        if (!c.width || !c.height) continue
+        g.globalAlpha = Number((c.parentElement as HTMLElement).style.opacity || c.style.opacity || 1)
+        const m = /^matrix\(([^)]*)\)$/.exec(c.style.transform)?.[1].split(',').map(Number)
+        // Bez przekształcenia płótno wypełnia mapę (warstwy z plików, rozmiar w procentach).
+        const t = m ?? [w / c.width, 0, 0, h / c.height, 0, 0]
+        g.setTransform(t[0] * pr, t[1] * pr, t[2] * pr, t[3] * pr, t[4] * pr, t[5] * pr)
+        g.drawImage(c, 0, 0)
+      }
+      g.setTransform(1, 0, 0, 1, 0, 0)
+      g.globalAlpha = 1
+      return out
     },
     refreshSize(timeout = 4000) {
       return new Promise<void>((resolve) => {

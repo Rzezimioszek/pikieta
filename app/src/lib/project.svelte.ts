@@ -8,6 +8,7 @@ import type { Pt } from './core'
 import type { SavedRaster } from './raster.svelte'
 import type { TreeNode } from './tree.svelte'
 import type { BasemapId, Sketch } from './mapapi'
+import { cleanLayouts, type Layout } from './print/layout'
 import { POLAND } from './poland'
 import { DEFAULT_BASEMAP, findService, type Condition, type WmsService } from './services'
 
@@ -61,6 +62,8 @@ export interface Saved {
   report: ReportEntry[]
   calcs: CalcSession[]
   precision: Precision
+  /** Kompozycje wydruku. */
+  layouts: Layout[]
 }
 
 /** Nakładka na mapie: usługa z katalogu albo dodana po adresie. */
@@ -163,6 +166,7 @@ export const project = $state<Saved>({
   report: Array.isArray(saved.report) ? saved.report : [],
   calcs: Array.isArray(saved.calcs) ? saved.calcs.filter((s) => s.type in CALCS) : [],
   precision: { ...DEFAULT_PRECISION, ...saved.precision },
+  layouts: cleanLayouts(saved.layouts),
 })
 
 // Zapis projektu odroczony: po 400 ms bez zmian, najpóźniej 2 s po pierwszej niezapisanej
@@ -192,6 +196,7 @@ export function trackProject() {
   touch(project.precision)
   touch(project.calcs)
   touch(project.report)
+  touch(project.layouts)
   void project.points.length
   void pointsRev.n
   scheduleProjectSave()
@@ -218,6 +223,7 @@ interface Parts {
   calcs: string
   calcsKey: string
   report: string
+  layouts: string
 }
 const PART_LABEL: Record<Exclude<keyof Parts, 'calcs'>, string> = {
   crs: T('układ współrzędnych'),
@@ -225,6 +231,7 @@ const PART_LABEL: Record<Exclude<keyof Parts, 'calcs'>, string> = {
   points: T('punkty'),
   calcsKey: T('obliczenia'),
   report: T('raport'),
+  layouts: T('wydruki'),
 }
 
 function partsOf(prev: Parts | null): Parts {
@@ -237,6 +244,7 @@ function partsOf(prev: Parts | null): Parts {
     calcs,
     calcsKey: JSON.stringify(project.calcs, (k, v) => (k === 'open' || k === 'updated' ? undefined : v)),
     report: s(project.report),
+    layouts: s(project.layouts),
   }
   // Te same napisy co w poprzedniej migawce: pamięć zajmują raz.
   if (prev) for (const k of Object.keys(p) as (keyof Parts)[]) if (p[k] === prev[k]) p[k] = prev[k]
@@ -255,6 +263,7 @@ function restoreParts(p: Parts) {
   if (!cur || cur.crs !== p.crs) project.crs = JSON.parse(p.crs)
   if (!cur || cur.precision !== p.precision) project.precision = JSON.parse(p.precision)
   if (!cur || cur.report !== p.report) project.report = JSON.parse(p.report)
+  if (!cur || cur.layouts !== p.layouts) project.layouts = JSON.parse(p.layouts)
   if (!cur || cur.points !== p.points) {
     project.points = JSON.parse(p.points)
     const ids = new Set(project.points.map((x) => x.id))
@@ -279,7 +288,7 @@ export function flushProjectSave() {
   const parts = timed('migawka projektu', () => partsOf(prev))
   writeRaw(
     PROJECT_KEY,
-    `{"crs":${parts.crs},"points":${parts.points},"report":${parts.report},"calcs":${parts.calcs},"precision":${parts.precision}}`,
+    `{"crs":${parts.crs},"points":${parts.points},"report":${parts.report},"calcs":${parts.calcs},"precision":${parts.precision},"layouts":${parts.layouts}}`,
   )
   lastParts = parts
   const changed = prev ? changedParts(prev, parts) : []

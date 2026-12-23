@@ -57,6 +57,12 @@ export interface OverlayExport {
   rows: { props: Record<string, string>; wkt: string }[]
 }
 
+/** Mapa do wydruku: bez kontrolek i gestów, z podaną liczbą pikseli obrazu na piksel CSS. */
+export interface MapOptions {
+  still?: boolean
+  pixelRatio?: number
+}
+
 export interface MapHandle {
   setCrs(code: string): void
   /** Odrzuca obietnicę, gdy podkładu nie da się wczytać; poprzedni podkład zostaje. `null`: bez podkładu. */
@@ -159,6 +165,10 @@ export interface MapHandle {
    */
   identify(p: GeoPoint, onItem: (item: IdentifyItem) => void): number
   clearIdentify(): void
+  /** Czeka, aż wszystkie warstwy usług powstaną, a etykiety zostaną rozmieszczone (obrazy doczytują się dalej). */
+  layersReady(): Promise<void>
+  /** Mapa jako obraz, w rozdzielczości `pixelRatio`; błąd, gdy któraś usługa nie pozwala na odczyt obrazu. */
+  snapshot(): HTMLCanvasElement
   destroy(): void
 }
 

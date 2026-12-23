@@ -18,6 +18,7 @@ default-members = [
     "crates/pikieta-expr",
     "crates/pikieta-grid",
     "crates/pikieta-tools",
+    "crates/pikieta-print",
 ]
 
 [workspace.package]

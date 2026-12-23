@@ -20,6 +20,7 @@ import {
 } from './project.svelte'
 import { loadRasters, rasters, removeRaster, savedRasters, type SavedRaster } from './raster.svelte'
 import { OVERLAYS, type WmsService } from './services'
+import { cleanLayouts } from './print/layout'
 import { cleanTree, type TreeNode } from './tree.svelte'
 import { currentView, showView } from './viewlink.svelte'
 
@@ -163,6 +164,7 @@ export async function openProjectFile(): Promise<Pt[] | null> {
   project.calcs = Array.isArray(doc.calcs) ? doc.calcs : []
   project.report = Array.isArray(doc.report) ? doc.report : []
   project.precision = { ...DEFAULT_PRECISION, ...doc.precision }
+  project.layouts = cleanLayouts(doc.layouts)
   const files = replaceLayers(Array.isArray(doc.gml) ? doc.gml : [])
   selection.clear()
   ui.active = null

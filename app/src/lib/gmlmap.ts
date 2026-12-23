@@ -216,7 +216,7 @@ function labelAnchor(d: Decoded, i: number): number[] | null {
   return m > 0 ? [x / m, y / m] : null
 }
 
-interface Entry {
+export interface Entry {
   data: GmlLayerData
   index: GridIndex
   styles: ClassStyle[]
@@ -247,6 +247,8 @@ export class GmlMapLayers {
   private labelLayer: VectorLayer
   private selSource = new VectorSource()
   private selected: string[] = []
+  /** Warstwy, których etykiety są jeszcze w budowie. */
+  readonly labelling = new Set<Entry>()
   private labelStyles = new globalThis.Map<string, Style>()
 
   constructor(private map: Map) {
@@ -380,8 +382,9 @@ export class GmlMapLayers {
     for (const t of texts) if (t.t !== null) described.add(t.t)
     let i = 0
     let k = 0
+    this.labelling.add(entry)
     const step = () => {
-      if (this.entries.get(id) !== entry) return
+      if (this.entries.get(id) !== entry) return void this.labelling.delete(entry)
       const endText = Math.min(texts.length, k + 20000)
       for (; k < endText; k++) {
         const t = texts[k]
@@ -423,7 +426,10 @@ export class GmlMapLayers {
         entry.labels.push(f)
       }
       if (i < d.count || k < texts.length) setTimeout(step)
-      else this.refreshLabels()
+      else {
+        this.labelling.delete(entry)
+        this.refreshLabels()
+      }
     }
     setTimeout(step)
   }

@@ -2,6 +2,9 @@
 // Features. Każda warstwa zgłasza swój stan (wczytywanie, błąd, za mała skala), który pokazuje panel warstw.
 import { T } from './i18n'
 import type { Extent } from 'ol/extent'
+import type ImageWrapper from 'ol/Image'
+import type ImageTile from 'ol/ImageTile'
+import type Tile from 'ol/Tile'
 import type BaseLayer from 'ol/layer/Base'
 import ImageLayer from 'ol/layer/Image'
 import TileLayer from 'ol/layer/Tile'
@@ -52,6 +55,21 @@ function allLayers(url: string): Promise<string> {
   return p
 }
 
+/** Obraz pobrany przez aplikację i podany jako adres `blob:`, więc mapę da się zapisać jako obraz. */
+async function viaApp(img: HTMLImageElement, src: string) {
+  try {
+    const r = await request(src, { kind: 'other', binary: true })
+    if (!r.ok || !r.data || !/^image\//.test(r.contentType)) throw new Error(`HTTP ${r.status}`)
+    const url = URL.createObjectURL(new Blob([r.data as BlobPart], { type: r.contentType }))
+    img.addEventListener('load', () => URL.revokeObjectURL(url), { once: true })
+    img.src = url
+  } catch {
+    img.dispatchEvent(new Event('error'))
+  }
+}
+const imageLoad = (s: WmsService) => (s.viaApp ? { imageLoadFunction: (i: ImageWrapper, src: string) => void viaApp(i.getImage() as HTMLImageElement, src) } : {})
+const tileLoad = (s: WmsService) => (s.viaApp ? { tileLoadFunction: (t: Tile, src: string) => void viaApp((t as ImageTile).getImage() as HTMLImageElement, src) } : {})
+
 /** Licznik kafli lub obrazów: błąd tylko wtedy, gdy od ostatniego udanego wczytania nic się nie udało. */
 function tracker(status: StatusFn) {
   let pending = 0
@@ -96,6 +114,7 @@ async function wmsLayer(s: WmsService, crs: string, mapCrs: string, base: boolea
     ratio: 1,
     crossOrigin: s.cors ? 'anonymous' : undefined,
     attributions: s.attribution,
+    ...imageLoad(s),
   })
   const t = tracker(status)
   source.on('imageloadstart', () => t.start())
@@ -194,6 +213,7 @@ async function wmtsLayer(s: WmsService, crs: string, status: StatusFn) {
     crossOrigin: s.cors ? 'anonymous' : undefined,
     attributions: s.attribution,
     wrapX: false,
+    ...tileLoad(s),
   })
   const t = tracker(status)
   source.on('tileloadstart', () => t.start())
@@ -204,7 +224,7 @@ async function wmtsLayer(s: WmsService, crs: string, status: StatusFn) {
 }
 
 function xyzLayer(s: WmsService, status: StatusFn) {
-  const source = new XYZ({ url: s.url, crossOrigin: 'anonymous', attributions: s.attribution, maxZoom: s.maxZoom ?? 19 })
+  const source = new XYZ({ url: s.url, crossOrigin: 'anonymous', attributions: s.attribution, maxZoom: s.maxZoom ?? 19, ...tileLoad(s) })
   const t = tracker(status)
   source.on('tileloadstart', () => t.start())
   source.on('tileloadend', () => t.end(true))

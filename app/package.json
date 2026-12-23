@@ -5,7 +5,7 @@
   "license": "GPL-3.0-or-later",
   "type": "module",
   "scripts": {
-    "wasm": "wasm-pack build ../crates/pikieta-wasm --target web --out-dir ../../app/src/lib/wasm --out-name pikieta && wasm-pack build ../crates/pikieta-data-wasm --target web --out-dir ../../app/src/lib/wasm-data --out-name dane && wasm-pack build ../crates/pikieta-geo-wasm --target web --out-dir ../../app/src/lib/wasm-geo --out-name uklady && wasm-pack build ../crates/pikieta-grid-wasm --target web --out-dir ../../app/src/lib/wasm-grid --out-name rastry",
+    "wasm": "wasm-pack build ../crates/pikieta-wasm --target web --out-dir ../../app/src/lib/wasm --out-name pikieta && wasm-pack build ../crates/pikieta-data-wasm --target web --out-dir ../../app/src/lib/wasm-data --out-name dane && wasm-pack build ../crates/pikieta-geo-wasm --target web --out-dir ../../app/src/lib/wasm-geo --out-name uklady && wasm-pack build ../crates/pikieta-grid-wasm --target web --out-dir ../../app/src/lib/wasm-grid --out-name rastry && wasm-pack build ../crates/pikieta-print-wasm --target web --out-dir ../../app/src/lib/wasm-print --out-name wydruk",
     "dev": "npm run wasm && vite",
     "build": "npm run wasm && vite build",
     "preview": "vite preview",

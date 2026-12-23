@@ -55,6 +55,8 @@ export interface WmsService {
    * w GIS), `ne` (północ, wschód, jak w definicji EPSG). Serwery powiatowe często się mylą.
    */
   axis?: 'auto' | 'en' | 'ne'
+  /** Obrazy pobiera aplikacja, a nie okno (wydruk na komputerze): serwer nie musi zezwalać na CORS. */
+  viaApp?: boolean
   /** WFS i OGC API Features: warunki na atrybuty (wszystkie naraz), stosowane na serwerze. */
   where?: Condition[]
 }
