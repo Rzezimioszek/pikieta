@@ -165,13 +165,17 @@ fn calculations() -> Value {
         },
         {
             "name": "wyrownanie_sieci",
-            "description": "Wyrównanie ścisłe sieci poziomej metodą najmniejszych kwadratów z kierunków, kątów i długości. Punkty stałe (staly=true) nawiązują sieć, bez nich wyrównanie jest swobodne i wszystkie punkty muszą mieć współrzędne przybliżone. Wynik: współrzędne, błędy średnie i elipsy [m], poprawki v [cc, mm], części nadliczbowe r, poprawki standaryzowane w (ponad 3,29: podejrzenie błędu grubego; podejrzana to numer obserwacji), m0 z przedziałem 95%.",
+            "description": "Wyrównanie ścisłe sieci poziomej metodą najmniejszych kwadratów z kierunków, kątów, długości, wektorów i pozycji GNSS. Punkty stałe (staly=true) nawiązują sieć, bez nich wyrównanie jest swobodne i wszystkie punkty muszą mieć współrzędne przybliżone. Wynik: współrzędne, błędy średnie i elipsy [m], poprawki v [cc, mm], części nadliczbowe r, poprawki standaryzowane w (ponad 3,29: podejrzenie błędu grubego; podejrzana to numer obserwacji), m0 z przedziałem 95%.",
             "inputSchema": { "type": "object", "properties": {
-                "punkty": { "type": "array", "items": { "type": "object", "properties": { "id": { "type": "string" }, "x": { "type": "number" }, "y": { "type": "number" }, "staly": { "type": "boolean" } }, "required": ["id"] }, "description": "punkty stałe i znane przybliżenia; pozostałe punkty biorą się z obserwacji" },
+                "punkty": { "type": "array", "items": { "type": "object", "properties": { "id": { "type": "string" }, "x": { "type": "number" }, "y": { "type": "number" }, "h": { "type": "number" }, "staly": { "type": "boolean" } }, "required": ["id"] }, "description": "punkty stałe i znane przybliżenia; pozostałe punkty biorą się z obserwacji; h [m] potrzebne tylko wektorom GNSS" },
+                "wektory": { "type": "array", "items": { "type": "object", "properties": { "od": { "type": "string" }, "do": { "type": "string" }, "d": { "type": "array", "items": { "type": "number" } }, "s": { "type": "array", "items": { "type": "number" } }, "cov": { "type": "array", "items": { "type": "number" } } }, "required": ["od", "do", "d"] }, "description": "wektory GNSS: d = [dX, dY, dZ] geocentryczne [m], s = 3 błędy średnie [m] albo cov = [xx, xy, xz, yy, yz, zz] [m²]; wymagają epsg" },
+                "pozycje": { "type": "array", "items": { "type": "object", "properties": { "id": { "type": "string" }, "x": { "type": "number" }, "y": { "type": "number" }, "mm": { "type": "number" } }, "required": ["id", "x", "y"] }, "description": "współrzędne z RTK albo RTN jako obserwacje, mm: błąd średni współrzędnej" },
+                "gnss_dopasuj": { "type": "boolean", "description": "wyznacza obrót i skalę wektorów względem punktów stałych" },
+                "geoida": { "type": "number", "description": "odstęp quasi-geoidy od elipsoidy [m], domyślnie 34" },
                 "obserwacje": { "type": "array", "items": { "type": "object", "properties": { "st": { "type": "string" }, "cel": { "type": "string" }, "kierunek": { "type": "number" }, "dlugosc": { "type": "number" }, "seria": { "type": "string" }, "wstecz": { "type": "string" }, "kat": { "type": "number" } }, "required": ["st", "cel"] }, "description": "kierunek: odczyt koła [g]; kat: w prawo od punktu wstecz do celu [g]; dlugosc pozioma [m]; seria: osobna orientacja na tym samym stanowisku" },
-                "bledy": { "type": "object", "properties": { "kierunek_cc": { "type": "number" }, "dlugosc_mm": { "type": "number" }, "ppm": { "type": "number" } }, "description": "błędy średnie; domyślnie 10 cc, 5 mm, 0 mm/km" },
-                "epsg": { "type": ["integer", "string"], "description": "układ punktów: włącza redukcję odwzorowawczą długości" }
-            }, "required": ["obserwacje"] }
+                "bledy": { "type": "object", "properties": { "kierunek_cc": { "type": "number" }, "dlugosc_mm": { "type": "number" }, "ppm": { "type": "number" }, "gnss_mm": { "type": "number" }, "gnss_ppm": { "type": "number" }, "gnss_mnoznik": { "type": "number" }, "pozycja_mm": { "type": "number" } }, "description": "błędy średnie; domyślnie 10 cc, 5 mm, 0 mm/km, wektor bez własnej dokładności 5 mm + 1 mm/km, pozycja 20 mm; gnss_mnoznik powiększa podane błędy wektorów" },
+                "epsg": { "type": ["integer", "string"], "description": "układ punktów: włącza redukcję odwzorowawczą długości, potrzebny wektorom GNSS" }
+            } }
         },
         {
             "name": "wyrownanie_niwelacji",
@@ -389,9 +393,10 @@ fn call(name: &str, a: &Value) -> Result<Value, String> {
             } else {
                 Some(crs(&a["epsg"])?)
             };
-            pikieta_calc::network_json::network_json(a, &|p, q| {
-                system.map_or(1.0, |c| c.line_scale(p, q))
-            })
+            let shift = system.map(|c| move |p, h, d| c.vector(p, h, d));
+            let vector = shift.as_ref().map(|f| f as pikieta_calc::network::ToPlane);
+            let scale = |p, q| system.map_or(1.0, |c| c.line_scale(p, q));
+            pikieta_calc::network_json::network_json(a, &scale, vector)
         }
         "wyrownanie_niwelacji" => pikieta_calc::network_json::levelling_json(a),
         "czytaj_wykaz" => {
@@ -534,6 +539,18 @@ mod tests {
             (p["y"].as_f64().unwrap() - 7500399.969).abs() < 0.001,
             "{p}"
         );
+        // Wektor pionowy nie przesuwa punktu na mapie, a pozycja z RTN go tylko sprawdza.
+        let r = tool(
+            "wyrownanie_sieci",
+            json!({ "epsg": 2178,
+                "punkty": [{ "id": "A", "x": 5788000, "y": 7500000, "h": 100, "staly": true }],
+                "wektory": [{ "od": "A", "do": "P", "d": [5.718684, 2.195197, 7.904288] }],
+                "pozycje": [{ "id": "P", "x": 5788000, "y": 7500000 }] }),
+        );
+        let p = &r["structuredContent"]["punkty"][1];
+        assert_eq!(r["structuredContent"]["ocena"]["nadliczbowe"], 2, "{r}");
+        assert!((p["x"].as_f64().unwrap() - 5_788_000.0).abs() < 1e-5, "{p}");
+        assert!((p["y"].as_f64().unwrap() - 7_500_000.0).abs() < 1e-5, "{p}");
         let r = tool(
             "wyrownanie_niwelacji",
             json!({ "repery": [{ "id": "R", "h": 100, "staly": true }], "odcinki": [{ "od": "R", "do": "1", "dh": 1.5 }] }),

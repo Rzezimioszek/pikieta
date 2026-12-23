@@ -104,6 +104,15 @@ da się wykryć.
 Współrzędne przybliżone nowych punktów program liczy sam. Gdy się nie da, poda, dla których punktów, i trzeba je wpisać do projektu.
 Długości muszą być już poziome i, jeśli to potrzebne, zredukowane na poziom odniesienia; program dodaje tylko redukcję odwzorowawczą.
 
+**Pomiary GNSS** (rozwijana część zadania „Wyrównanie sieci”) wyrównują się razem z tachimetrią:
+
+- **Wektory:** numer początku i końca oraz ΔX, ΔY, ΔZ geocentryczne z programu do obróbki. Dokładność to trzy błędy średnie albo sześć kowariancji. Programy podają zwykle błędy
+  zbyt małe, więc jest mnożnik. Wektory działają w PL-2000, PL-1992 i UTM. Punkt początkowy powinien mieć H, bo 100 m błędu wysokości zmienia wektor o 16 mm na kilometr.
+- **Pozycje (RTK, RTN):** współrzędne z odbiornika jako obserwacja z błędem, a nie punkt stały. Dwie pozycje wystarczą, żeby nawiązać sieć.
+- **Wyznacz obrót i skalę wektorów**, gdy punkty stałe są ze starszej osnowy i nie pasują do GNSS. Potrzebne są co najmniej dwa punkty nawiązania.
+
+Wyrównanie jest poziome: z GNSS nie powstają wysokości.
+
 ## Nowa warstwa
 
 **Mapa → Nowa** albo **Nowa warstwa** w panelu warstw. Wybierz nazwę, rodzaj geometrii, pola i format zapisu, a potem rysuj.

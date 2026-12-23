@@ -7,7 +7,7 @@ fn data() -> Value {
     serde_json::from_str(include_str!("data/siec.json")).unwrap()
 }
 fn plain(v: &Value) -> Result<Value, String> {
-    network_json(v, &|_, _| 1.0)
+    network_json(v, &|_, _| 1.0, None)
 }
 fn near(got: &Value, want: f64, tol: f64, what: &str) {
     let g = got.as_f64().unwrap();
@@ -83,7 +83,7 @@ fn projection_scale_reduces_distances() {
             "st": "P", "cel": id, "dlugosc": f64::hypot(a - x, b - y) / k})).collect::<Vec<_>>(),
         "bledy": {},
     });
-    let r = network_json(&v, &|_, _| k).unwrap();
+    let r = network_json(&v, &|_, _| k, None).unwrap();
     let p = r["punkty"]
         .as_array()
         .unwrap()
@@ -167,4 +167,98 @@ fn levelling_weights_by_length() {
     // m₀² = (2/5)² + (8/10)² = 0,8; mH = m₀·5·√0,8 = 4 mm.
     near(&r["ocena"]["m0"], 0.8f64.sqrt(), 1e-9, "m0");
     near(&r["punkty"][2]["mh"], 0.004, 1e-9, "mh");
+}
+
+/// Wektory GNSS z kowariancją, pozycje i tachimetria razem; współrzędne geocentryczne policzył PROJ.
+#[test]
+fn gnss_matches_numpy() {
+    let crs = pikieta_crs::Crs::from_epsg(2178).unwrap();
+    let vector = |a, h, d| crs.vector(a, h, d);
+    for kind in ["gnss", "gnss_dopasowany"] {
+        let d = &data()[kind];
+        let r = network_json(&d["dane"], &|_, _| 1.0, Some(&vector)).unwrap();
+        let want = &d["wynik"];
+        near(&r["ocena"]["m0"], want["m0"].as_f64().unwrap(), 1e-4, "m0");
+        assert_eq!(r["ocena"]["nadliczbowe"], want["dof"], "{kind}");
+        for (id, w) in want["punkty"].as_object().unwrap() {
+            let list = r["punkty"].as_array().unwrap();
+            let p = list.iter().find(|p| p["id"] == json!(id)).unwrap();
+            for (k, key) in ["x", "y", "mx", "my", "a", "b"].iter().enumerate() {
+                near(
+                    &p[*key],
+                    w[k].as_f64().unwrap(),
+                    1e-5,
+                    &format!("{kind} {id} {key}"),
+                );
+            }
+        }
+        for (k, key) in ["v", "r", "w"].iter().enumerate() {
+            for (i, o) in r["obserwacje"].as_array().unwrap().iter().enumerate() {
+                let angle = k == 0 && o["rodzaj"] == "kierunek";
+                let unit = match k {
+                    0 if angle => 200.0 / std::f64::consts::PI * 1e4,
+                    0 => 1000.0,
+                    _ => 1.0,
+                };
+                let tol = [0.02, 1e-4, 2e-3][k];
+                near(
+                    &o[*key],
+                    want[*key][i].as_f64().unwrap() * unit,
+                    tol,
+                    &format!("{kind} {key} {i}"),
+                );
+            }
+        }
+        if kind == "gnss_dopasowany" {
+            near(
+                &r["gnss"]["skala_ppm"],
+                want["skala_ppm"].as_f64().unwrap(),
+                0.02,
+                "skala",
+            );
+            near(
+                &r["gnss"]["obrot_cc"],
+                want["obrot_cc"].as_f64().unwrap(),
+                0.02,
+                "obrót",
+            );
+        }
+    }
+}
+
+#[test]
+fn gnss_datum_and_errors() {
+    let crs = pikieta_crs::Crs::from_epsg(2178).unwrap();
+    let vector = |a, h, d| crs.vector(a, h, d);
+    let run = |v: &Value| network_json(v, &|_, _| 1.0, Some(&vector));
+    // Jeden punkt stały i trójkąt wektorów wystarczą: wektory mają kierunek i skalę.
+    let v = json!({
+        "punkty": [{ "id": "A", "x": 5788000, "y": 7500000, "h": 100, "staly": true }],
+        "wektory": [{ "od": "A", "do": "B", "d": [100, 200, 300] }, { "od": "B", "do": "C", "d": [50, -300, 10] },
+            { "od": "C", "do": "A", "d": [-150, 100, -310.004] }],
+    });
+    let r = run(&v).unwrap();
+    assert_eq!(
+        (&r["ocena"]["nadliczbowe"], &r["ocena"]["swobodna"]),
+        (&json!(2), &json!(false))
+    );
+    assert_eq!(r["obserwacje"].as_array().unwrap().len(), 6);
+    // Sama pozycja nawiązuje punkt, a druga na tym samym punkcie go kontroluje.
+    let v = json!({ "pozycje": [{ "id": "P", "x": 10.0, "y": 20.0, "mm": 10 }, { "id": "P", "x": 10.03, "y": 20.0, "mm": 20 }] });
+    let r = plain(&v).unwrap();
+    near(&r["punkty"][0]["x"], 10.006, 1e-9, "średnia ważona");
+    assert_eq!(r["ocena"]["nadliczbowe"], 2);
+    let err = |v: &Value| run(v).unwrap_err();
+    let one = json!({ "gnss_dopasuj": true, "punkty": [{ "id": "A", "x": 5788000, "y": 7500000, "staly": true }], "wektory": [{ "od": "A", "do": "B", "d": [1, 2, 3] }] });
+    assert!(err(&one).contains("dwóch punktach"));
+    assert!(plain(&one).unwrap_err().contains("PL-2000"));
+    let bad = |k: &str, x: Value| {
+        let mut v = one.clone();
+        v["gnss_dopasuj"] = json!(false);
+        v["wektory"][0][k] = x;
+        err(&v)
+    };
+    assert!(bad("d", json!([1, 2])).contains("ΔZ"));
+    assert!(bad("s", json!([1, 2])).contains("dokładność"));
+    assert!(bad("cov", json!([1, 9, 0, 1, 0, 1])).contains("Kowariancja"));
 }

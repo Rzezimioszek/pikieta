@@ -174,6 +174,20 @@ export interface NetworkData {
   reduce: 'yes' | 'no'
   /** Punkty projektu, które są wyznaczane, a nie stałe. */
   loose: string[]
+  /** Obliczenia zapisane przed dodaniem GNSS nie mają pól niżej. */
+  gnss?: {
+    /** Dokładność wektora bez własnych błędów [mm], [mm/km], mnożnik podanych błędów i błąd pozycji [mm]. */
+    mm: string
+    ppm: string
+    times: string
+    pos: string
+    /** Odstęp quasi-geoidy od elipsoidy [m]. */
+    geoid: string
+    fit: boolean
+    /** `q`: 3 błędy średnie [m] albo 6 kowariancji [m²]. */
+    vectors: { from: string; to: string; dx: string; dy: string; dz: string; q: string; skip?: string }[]
+    positions: { id: string; x: string; y: string; mm: string; skip?: string }[]
+  }
   /** `skipHz`, `skipDist`: '1' wyłącza obserwację z wyrównania. Puste stanowisko: jak w wierszu wyżej. */
   rows: { st: string; set: string; to: string; hz: string; dist: string; skipHz?: string; skipDist?: string }[]
 }
@@ -395,7 +409,7 @@ export const CALCS: Record<CalcType, CalcInfo> = {
   network: {
     label: T('Wyrównanie sieci'),
     icon: 'network',
-    hint: T('Sieć kierunków i długości wyrównana ściśle: współrzędne, błędy średnie, elipsy, wykrywanie błędów grubych.'),
+    hint: T('Sieć kierunków, długości i pomiarów GNSS wyrównana ściśle: współrzędne, błędy średnie, elipsy, wykrywanie błędów grubych.'),
     init: (): NetworkData => ({
       sigmaDir: '10',
       sigmaDist: '5',
@@ -405,7 +419,7 @@ export const CALCS: Record<CalcType, CalcInfo> = {
       rows: [{ st: '', set: '', to: '', hz: '', dist: '' }],
     }),
     title: (d: NetworkData) => {
-      const ids = [...new Set(d.rows.map((r) => r.st.trim()).filter(Boolean))]
+      const ids = [...new Set([...d.rows.map((r) => r.st.trim()), ...(d.gnss?.vectors ?? []).map((v) => v.from.trim())].filter(Boolean))]
       return ids.length ? T('Sieć {0}{1}', ids.slice(0, 4).join(', '), ids.length > 4 ? '…' : '') : T('Wyrównanie sieci')
     },
   },

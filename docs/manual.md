@@ -95,6 +95,15 @@ observation cannot be detected.
 The program computes approximate coordinates of new points itself. When it cannot, it names the points, and you have to enter them in the project.
 Distances must already be horizontal and, if needed, reduced to the reference level; the program only adds the projection reduction.
 
+**GNSS measurements** (a collapsible part of the “Network adjustment” task) are adjusted together with total station data:
+
+- **Vectors:** start and end number and geocentric ΔX, ΔY, ΔZ from the processing software. Accuracy is three standard errors or six covariances. Software usually reports errors that
+  are too small, so there is a factor. Vectors work in PL-2000, PL-1992 and UTM. The start point should have a height, because a 100 m height error changes a vector by 16 mm per kilometre.
+- **Positions (RTK, RTN):** receiver coordinates as an observation with an error, not a fixed point. Two positions are enough to tie the network.
+- **Estimate rotation and scale of the vectors** when the fixed points come from an older control network that does not match GNSS. At least two control points are needed.
+
+The adjustment is horizontal: no heights come from GNSS.
+
 ## New layer
 
 **Map → New**, or **New layer** in the layer panel. Choose the name, geometry type, fields and file format, then draw.

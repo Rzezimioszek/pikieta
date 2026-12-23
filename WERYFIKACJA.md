@@ -578,8 +578,17 @@ Sprawdzone automatycznie na małych, przygotowanych plikach: rzędne z odwołani
 - [ ] **[P]** Ten sam plik z NMT: przewody pod terenem widać po zmniejszeniu krycia terenu.
 - [ ] **[P]** GML z geometrią 3D z innego programu: przesunięcie wierzchołka, zapis i odczyt w QGIS (wysokości zostają).
 
+## Etap 17: GNSS w wyrównaniu sieci
+
+Sprawdzone automatycznie: siedem wektorów z kowariancją, pozycja RTN i tachimetria, zgodnie z niezależnym wyrównaniem do 0,01 mm; błędny wektor (5 cm) jest wskazany.
+
+- [ ] **[P]** Prawdziwe wektory z Leica Infinity, Trimble Business Center albo podobnego programu: znaki, kolejność punktów i jednostki błędów; wynik porównany z tym programem.
+- [ ] **[P]** Pomiar RTN razem z tachimetrią na jednym obiekcie: czy domyślne 20 mm dla pozycji daje m₀ bliskie 1.
+- [ ] **[P]** Wektory na punktach starej osnowy: obrót i skala o sensownej wielkości.
+
 ## Błędy znalezione przez testy
 
+- 24.12.2026: część „Położenie” we właściwościach chmury zwijała się po każdej zmianie. Naprawione.
 - 24.12.2026: linie w widoku 3D miały za jasne barwy, a linie warstw GML były białe. Naprawione.
 - 23.12.2026: długie narzędzie wydłużało swoje okno poza ekran i przewijała się cała strona. Naprawione, okno przewija się w środku.
 - 23.12.2026: na telefonie z szeroką czcionką karty menu „Więcej” nachodziły na siebie i „Analiza” nie reagowała na dotyk. Naprawione.

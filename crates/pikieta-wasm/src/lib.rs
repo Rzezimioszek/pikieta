@@ -50,19 +50,24 @@ pub fn to_geodetic(epsg: u32, x: f64, y: f64) -> Option<Vec<f64>> {
     Some(vec![g.lat, g.lon])
 }
 
-/// Wyrównanie sieci poziomej; dane i wynik w JSON (`pikieta_calc::network_json`). `epsg` różny od zera
-/// włącza redukcję odwzorowawczą długości.
+/// Wyrównanie sieci poziomej; dane i wynik w JSON (`pikieta_calc::network_json`). `epsg` to układ
+/// punktów (potrzebny wektorom GNSS), a `reduce` włącza redukcję odwzorowawczą długości.
 #[wasm_bindgen]
-pub fn adjust_network(json: &str, epsg: u32) -> Result<String, JsError> {
+pub fn adjust_network(json: &str, epsg: u32, reduce: bool) -> Result<String, JsError> {
     let v = serde_json::from_str(json).map_err(|e| JsError::new(&e.to_string()))?;
     let crs = match epsg {
         0 => None,
-        c => Some(Crs::from_epsg(c).ok_or_else(|| {
-            JsError::new("Redukcja odwzorowawcza działa tylko w PL-2000, PL-1992 i UTM.")
-        })?),
+        c => Crs::from_epsg(c),
     };
-    let scale = |a, b| crs.map_or(1.0, |c| c.line_scale(a, b));
-    pikieta_calc::network_json::network_json(&v, &scale)
+    if reduce && crs.is_none() {
+        return Err(JsError::new(
+            "Redukcja odwzorowawcza działa tylko w PL-2000, PL-1992 i UTM.",
+        ));
+    }
+    let scale = |a, b| crs.filter(|_| reduce).map_or(1.0, |c| c.line_scale(a, b));
+    let shift = crs.map(|c| move |a, h, d| c.vector(a, h, d));
+    let vector = shift.as_ref().map(|f| f as pikieta_calc::network::ToPlane);
+    pikieta_calc::network_json::network_json(&v, &scale, vector)
         .map(|r| r.to_string())
         .map_err(|e| JsError::new(&e))
 }

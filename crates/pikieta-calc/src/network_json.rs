@@ -7,7 +7,8 @@ use pikieta_core::{grad_to_rad, rad_to_grad, Point2};
 use serde_json::{json, Value};
 
 use crate::network::{
-    adjust_levelling, adjust_network, Bench, Checked, Levelled, NetPoint, Observation, Quality,
+    adjust_levelling, adjust_network_in, Bench, Checked, Levelled, NetPoint, Observation, Plane,
+    Quality, ToPlane, VectorError,
 };
 
 fn text(v: &Value) -> Option<String> {
@@ -62,13 +63,20 @@ fn quality(q: &Quality, defect: usize) -> Value {
 const CC: f64 = 1e4;
 
 /// Sieć pozioma. Wejście: `punkty` `[{id, x, y, staly}]`, `obserwacje` `[{st, cel, kierunek, dlugosc, seria}]`
-/// albo `[{st, wstecz, cel, kat}]`, `bledy` `{kierunek_cc, dlugosc_mm, ppm}`. `scale` jak w
-/// [`adjust_network`]. Wynik: punkty z błędami, ocena każdej obserwacji i całej sieci.
-pub fn network_json(v: &Value, scale: &dyn Fn(Point2, Point2) -> f64) -> Result<Value, String> {
+/// albo `[{st, wstecz, cel, kat}]`, `bledy` `{kierunek_cc, dlugosc_mm, ppm}`. GNSS: `wektory`
+/// `[{od, do, d: [ΔX, ΔY, ΔZ], s: [3 błędy średnie] albo cov: [xx, xy, xz, yy, yz, zz]}]` i `pozycje`
+/// `[{id, x, y, mm}]`, w `bledy` także `{gnss_mm, gnss_ppm, gnss_mnoznik, pozycja_mm}`, a obok `gnss_dopasuj`
+/// (obrót i skala wektorów) i `geoida` (odstęp dodawany do wysokości `h` punktów). `scale` i `vector` jak w
+/// [`Plane`]. Wynik: punkty z błędami, ocena każdej obserwacji i całej sieci.
+pub fn network_json(
+    v: &Value,
+    scale: &dyn Fn(Point2, Point2) -> f64,
+    vector: Option<ToPlane>,
+) -> Result<Value, String> {
     let e = &v["bledy"];
     let positive = |k: &str, default: f64| -> Result<f64, String> {
         let x = number(&e[k], k)?.unwrap_or(default);
-        if x > 0.0 || (k == "ppm" && x == 0.0) {
+        if x > 0.0 || (k.ends_with("ppm") && x == 0.0) {
             Ok(x)
         } else {
             Err("Błąd średni obserwacji musi być dodatni.".into())
@@ -81,12 +89,16 @@ pub fn network_json(v: &Value, scale: &dyn Fn(Point2, Point2) -> f64) -> Result<
         at: HashMap::new(),
     };
     let mut given: Vec<(bool, Option<Point2>)> = Vec::new();
+    let mut heights: HashMap<usize, f64> = HashMap::new();
     for p in v["punkty"].as_array().into_iter().flatten() {
         let id = text(&p["id"]).ok_or("Punkt sieci musi mieć numer.")?;
         if names.at.contains_key(&id) {
             return Err(format!("Punkt {id} jest na liście dwa razy."));
         }
         let (x, y) = (number(&p["x"], &id)?, number(&p["y"], &id)?);
+        if let Some(h) = number(&p["h"], &id)? {
+            heights.insert(given.len(), h);
+        }
         names.id(id);
         given.push((
             p["staly"].as_bool().unwrap_or(false),
@@ -144,6 +156,65 @@ pub fn network_json(v: &Value, scale: &dyn Fn(Point2, Point2) -> f64) -> Result<
             return Err(format!("{label}: brak kierunku, kąta i długości."));
         }
     }
+    let (gmm, gppm) = (positive("gnss_mm", 5.0)?, positive("gnss_ppm", 1.0)?);
+    let (times, pmm) = (
+        positive("gnss_mnoznik", 1.0)?,
+        positive("pozycja_mm", 20.0)?,
+    );
+    let geoid = number(&v["geoida"], "geoida")?.unwrap_or(34.0);
+    // Punkt bez wysokości: średnia ze znanych.
+    let middle = heights.values().sum::<f64>() / heights.len().max(1) as f64;
+    for (row, o) in v["wektory"].as_array().into_iter().flatten().enumerate() {
+        let label = format!("Wektor {}", row + 1);
+        let need = |k: &str| text(&o[k]).ok_or_else(|| format!("{label}: brak punktu ({k})."));
+        let list = |k: &str| -> Result<Vec<f64>, String> {
+            o[k].as_array()
+                .into_iter()
+                .flatten()
+                .map(|x| number(x, &label)?.ok_or_else(|| format!("{label}: to nie jest liczba.")))
+                .collect()
+        };
+        let d: [f64; 3] = list("d")?
+            .try_into()
+            .map_err(|_| format!("{label}: potrzeba ΔX, ΔY, ΔZ."))?;
+        let km = d.iter().map(|x| x * x).sum::<f64>().sqrt() / 1000.0;
+        let k = times * times;
+        let error = match (list("cov")?.as_slice(), list("s")?.as_slice()) {
+            (&[xx, xy, xz, yy, yz, zz], _) => {
+                VectorError::Geocentric([xx, xy, xz, yy, yz, zz].map(|c| c * k))
+            }
+            ([], &[x, y, z]) => {
+                VectorError::Geocentric([x * x, 0.0, 0.0, y * y, 0.0, z * z].map(|c| c * k))
+            }
+            ([], []) => VectorError::Plane((gmm + gppm * km) / 1000.0),
+            _ => {
+                return Err(format!(
+                    "{label}: dokładność to 3 błędy średnie albo 6 kowariancji."
+                ))
+            }
+        };
+        let (a, b) = (names.id(need("od")?), names.id(need("do")?));
+        obs.push(Observation::Vector {
+            a,
+            b,
+            d,
+            h: heights.get(&a).copied().unwrap_or(middle) + geoid,
+            error,
+        });
+        from.extend([(row, "dx", 1000.0), (row, "dy", 1000.0)]);
+    }
+    for (row, o) in v["pozycje"].as_array().into_iter().flatten().enumerate() {
+        let label = format!("Pozycja {}", row + 1);
+        let id = text(&o["id"]).ok_or_else(|| format!("{label}: brak punktu (id)."))?;
+        let xy = number(&o["x"], &label)?.zip(number(&o["y"], &label)?);
+        let (x, y) = xy.ok_or_else(|| format!("{label}: brak współrzędnych."))?;
+        obs.push(Observation::Position {
+            p: names.id(id),
+            at: Point2::new(x, y),
+            sigma: number(&o["mm"], &label)?.unwrap_or(pmm) / 1000.0,
+        });
+        from.extend([(row, "x", 1000.0), (row, "y", 1000.0)]);
+    }
     let points: Vec<NetPoint> = names
         .list
         .iter()
@@ -159,24 +230,23 @@ pub fn network_json(v: &Value, scale: &dyn Fn(Point2, Point2) -> f64) -> Result<
         .collect();
     // Punkt z listy bez żadnej obserwacji zepsułby układ równań.
     let mut used = vec![false; points.len()];
-    for o in &obs {
-        match *o {
-            Observation::Direction { at, to, .. } => (used[at], used[to]) = (true, true),
-            Observation::Angle { at, back, fore, .. } => {
-                (used[at], used[back], used[fore]) = (true, true, true)
-            }
-            Observation::Distance { a, b, .. } => (used[a], used[b]) = (true, true),
-        }
+    for p in obs.iter().flat_map(Observation::points) {
+        used[p] = true;
     }
     if let Some(i) = (0..points.len()).find(|&i| !used[i] && !points[i].fixed) {
         return Err(format!("Punkt {} nie ma obserwacji.", points[i].name));
     }
-    let r = adjust_network(&points, &obs, scale)?;
+    let plane = Plane {
+        scale,
+        vector,
+        fit: v["gnss_dopasuj"].as_bool().unwrap_or(false),
+    };
+    let r = adjust_network_in(&points, &obs, &plane)?;
     let degrees = |c: f64, kind: &str| {
-        if kind == "dlugosc" {
-            c
-        } else {
+        if kind == "kierunek" || kind == "kat" {
             rad_to_grad(1.0) * c
+        } else {
+            c
         }
     };
     Ok(json!({
@@ -192,6 +262,10 @@ pub fn network_json(v: &Value, scale: &dyn Fn(Point2, Point2) -> f64) -> Result<
         }).collect::<Vec<_>>(),
         "ocena": quality(&r.quality, r.defect),
         "iteracje": r.iterations,
+        "gnss": r.fit.map(|[turn, scale]| json!({
+            "obrot_cc": rad_to_grad(turn.0) * CC, "m_obrot_cc": rad_to_grad(turn.1) * CC,
+            "skala_ppm": scale.0 * 1e6, "m_skala_ppm": scale.1 * 1e6,
+        })),
     }))
 }
 

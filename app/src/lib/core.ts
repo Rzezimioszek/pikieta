@@ -303,7 +303,7 @@ export function resection(obs: { p: XY; reading: number }[]) {
 /** Ocena obserwacji po wyrównaniu sieci: poprawka i błąd założony w cc albo mm. */
 export interface NetCheck {
   wiersz: number
-  rodzaj?: 'kierunek' | 'kat' | 'dlugosc'
+  rodzaj?: 'kierunek' | 'kat' | 'dlugosc' | 'dx' | 'dy' | 'x' | 'y'
   v: number
   sigma: number
   /** Część nadliczbowa 0–1. */
@@ -323,6 +323,8 @@ export interface NetworkResult {
   punkty: (XY & { id: string; staly: boolean; mx: number; my: number; mp: number; a: number; b: number; azymut: number })[]
   obserwacje: NetCheck[]
   ocena: NetQuality
+  /** Obrót i skala wektorów GNSS, gdy były wyznaczane. */
+  gnss: { obrot_cc: number; m_obrot_cc: number; skala_ppm: number; m_skala_ppm: number } | null
 }
 export interface LevellingResult {
   punkty: { id: string; staly: boolean; h: number; mh: number }[]
@@ -330,16 +332,22 @@ export interface LevellingResult {
   ocena: NetQuality
 }
 
-/** Wyrównanie sieci poziomej; `epsg` włącza redukcję odwzorowawczą długości. Rzuca wyjątek z opisem błędu. */
+/** Wyrównanie sieci poziomej; `epsg` to układ punktów, `reduce` włącza redukcję odwzorowawczą długości. Rzuca wyjątek z opisem błędu. */
 export function adjustNetwork(
   input: {
-    punkty: { id: string; x?: number; y?: number; staly: boolean }[]
+    punkty: { id: string; x?: number; y?: number; h?: number | null; staly: boolean }[]
     obserwacje: { st: string; cel: string; seria: string; kierunek: number | null; dlugosc: number | null }[]
-    bledy: { kierunek_cc: number; dlugosc_mm: number; ppm: number }
+    /** Wektory GNSS: ΔX, ΔY, ΔZ geocentryczne [m] i ich dokładność (3 błędy średnie [m] albo 6 kowariancji [m²]). */
+    wektory: { od: string; do: string; d: number[]; s?: number[]; cov?: number[] }[]
+    pozycje: { id: string; x: number; y: number; mm?: number }[]
+    bledy: { kierunek_cc: number; dlugosc_mm: number; ppm: number; gnss_mm: number; gnss_ppm: number; gnss_mnoznik: number; pozycja_mm: number }
+    gnss_dopasuj: boolean
+    geoida: number
   },
-  epsg: number | null,
+  epsg: number,
+  reduce: boolean,
 ): NetworkResult {
-  return JSON.parse(w.adjust_network(JSON.stringify(input), epsg ?? 0))
+  return JSON.parse(w.adjust_network(JSON.stringify(input), epsg, reduce))
 }
 
 /** Położenie warstwy z wpasowania: `at` to wschód, północ i wysokość, kąty w gradach, odchyłki w metrach. */

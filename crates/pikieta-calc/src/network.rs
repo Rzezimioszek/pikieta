@@ -1,4 +1,5 @@
-//! Wyrównanie ścisłe sieci metodą najmniejszych kwadratów: pozioma (kierunki, kąty, długości) i niwelacyjna.
+//! Wyrównanie ścisłe sieci metodą najmniejszych kwadratów: pozioma (kierunki, kąty, długości, wektory
+//! i pozycje GNSS) i niwelacyjna.
 //!
 //! Punkty stałe się nie zmieniają. Sieć bez nawiązania jest wyrównana swobodnie: suma kwadratów przesunięć
 //! punktów względem współrzędnych przybliżonych jest najmniejsza. Poprawka `v` to wartość wyrównana minus
@@ -33,6 +34,26 @@ struct Row {
     a: Vec<(usize, f64)>,
     l: f64,
     sigma: f64,
+    /// Kowariancja z następnym równaniem: para przyrostów jednego wektora.
+    cov: Option<f64>,
+}
+
+/// Macierz wag kolejnych obserwacji: pojedynczych albo par skorelowanych.
+fn weights(rows: &[Row]) -> impl Iterator<Item = (usize, usize, [[f64; 2]; 2])> + '_ {
+    let mut i = 0;
+    std::iter::from_fn(move || {
+        let r = rows.get(i)?;
+        let at = i;
+        let xx = r.sigma * r.sigma;
+        let Some((c, next)) = r.cov.zip(rows.get(i + 1)) else {
+            i += 1;
+            return Some((at, 1, [[1.0 / xx, 0.0], [0.0, 0.0]]));
+        };
+        i += 2;
+        let yy = next.sigma * next.sigma;
+        let det = xx * yy - c * c;
+        Some((at, 2, [[yy / det, -c / det], [-c / det, xx / det]]))
+    })
 }
 
 /// Macierz symetryczna, pełna.
@@ -115,12 +136,16 @@ impl Matrix {
 fn solve(rows: &[Row], n: usize, free: &[Vec<f64>]) -> Result<(Vec<f64>, Matrix), usize> {
     let mut normal = Matrix::new(n);
     let mut right = vec![0.0; n];
-    for r in rows {
-        let p = 1.0 / (r.sigma * r.sigma);
-        for &(i, a) in &r.a {
-            right[i] += p * a * r.l;
-            for &(j, b) in &r.a {
-                normal.add(i, j, p * a * b);
+    for (at, k, w) in weights(rows) {
+        for (s, r) in rows[at..at + k].iter().enumerate() {
+            for (t, c) in rows[at..at + k].iter().enumerate() {
+                let p = w[s][t];
+                for &(i, a) in &r.a {
+                    right[i] += p * a * c.l;
+                    for &(j, b) in &c.a {
+                        normal.add(i, j, p * a * b);
+                    }
+                }
             }
         }
     }
@@ -179,30 +204,47 @@ pub struct Quality {
 }
 
 fn check(rows: &[Row], v: &[f64], q: &Matrix, defect: usize) -> (Vec<Checked>, Quality) {
-    let list: Vec<Checked> = rows
-        .iter()
-        .zip(v)
-        .map(|(r, &v)| {
-            let mut s = 0.0;
-            for &(i, a) in &r.a {
-                for &(j, b) in &r.a {
-                    s += a * b * q.at(i, j);
+    let mut list: Vec<Checked> = Vec::with_capacity(rows.len());
+    let mut sum = 0.0;
+    for (at, k, w) in weights(rows) {
+        let part = &rows[at..at + k];
+        // Kowariancja poprawek: C − A·Q·Aᵀ.
+        let mut qv = [[0.0; 2]; 2];
+        for s in 0..k {
+            for t in 0..k {
+                for &(i, a) in &part[s].a {
+                    for &(j, b) in &part[t].a {
+                        qv[s][t] -= a * b * q.at(i, j);
+                    }
                 }
             }
-            let redundancy = (1.0 - s / (r.sigma * r.sigma)).clamp(0.0, 1.0);
+            qv[s][s] += part[s].sigma * part[s].sigma;
+        }
+        if k == 2 {
+            let c = part[0].cov.unwrap_or(0.0);
+            qv[0][1] += c;
+            qv[1][0] += c;
+        }
+        let dot = |x: &[f64; 2], y: [f64; 2]| x[0] * y[0] + x[1] * y[1];
+        let vv = [v[at], if k == 2 { v[at + 1] } else { 0.0 }];
+        for s in 0..k {
+            let (row, pv) = (&w[s], dot(&w[s], vv));
+            sum += vv[s] * pv;
+            // Część nadliczbowa to element przekątnej P·Qv, a w mianowniku testu stoi P·Qv·P.
+            let redundancy = dot(row, [qv[0][s], qv[1][s]]).clamp(0.0, 1.0);
+            let pqp = dot(row, [dot(&qv[0], *row), dot(&qv[1], *row)]);
             // Obserwacja bez kontroli ma część nadliczbową równą zeru z dokładnością obliczeń.
-            let root = (redundancy > 1e-6).then(|| redundancy.sqrt());
-            Checked {
-                v,
-                sigma: r.sigma,
+            let root = (redundancy > 1e-6 && pqp > 1e-6 * row[s]).then(|| pqp.sqrt());
+            list.push(Checked {
+                v: vv[s],
+                sigma: part[s].sigma,
                 redundancy,
-                w: root.map(|k| v.abs() / (r.sigma * k)),
-                detectable: root.map(|k| DETECTABLE * r.sigma / k),
-            }
-        })
-        .collect();
+                w: root.map(|k| pv.abs() / k),
+                detectable: root.map(|k| DETECTABLE / k),
+            });
+        }
+    }
     let dof = (rows.len() + defect).saturating_sub(q.n);
-    let sum: f64 = list.iter().map(|c| (c.v / c.sigma).powi(2)).sum();
     let m0 = (dof > 0).then(|| (sum / dof as f64).sqrt());
     let expected = (dof > 0).then(|| {
         let k = dof as f64;
@@ -322,6 +364,52 @@ pub enum Observation {
         value: f64,
         sigma: f64,
     },
+    /// Wektor GNSS od `a` do `b`: ΔX, ΔY, ΔZ geocentryczne [m]. Dwie obserwacje: przyrosty północny i wschodni.
+    Vector {
+        a: usize,
+        b: usize,
+        d: [f64; 3],
+        /// Wysokość elipsoidalna początku; błąd 10 m zmienia przyrosty o 1,6 mm na kilometr.
+        h: f64,
+        error: VectorError,
+    },
+    /// Współrzędne z pomiaru GNSS (RTK, RTN). Dwie obserwacje: x i y.
+    Position { p: usize, at: Point2, sigma: f64 },
+}
+
+impl Observation {
+    /// Punkty, których dotyczy obserwacja.
+    pub fn points(&self) -> Vec<usize> {
+        match *self {
+            Observation::Direction { at, to, .. } => vec![at, to],
+            Observation::Angle { at, back, fore, .. } => vec![at, back, fore],
+            Observation::Distance { a, b, .. } | Observation::Vector { a, b, .. } => vec![a, b],
+            Observation::Position { p, .. } => vec![p],
+        }
+    }
+}
+
+/// Dokładność wektora GNSS.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum VectorError {
+    /// Błąd średni przyrostu płaskiego [m].
+    Plane(f64),
+    /// Kowariancja ΔX, ΔY, ΔZ [m²]: xx, xy, xz, yy, yz, zz.
+    Geocentric([f64; 6]),
+}
+
+/// Przyrosty płaskie wektora geocentrycznego i ich pochodne: punkt początkowy, jego wysokość elipsoidalna, wektor.
+pub type ToPlane<'a> = &'a dyn Fn(Point2, f64, [f64; 3]) -> ([f64; 2], [[f64; 3]; 2]);
+
+/// Odwzorowanie, w którym wyrównuje się sieć.
+#[derive(Clone, Copy)]
+pub struct Plane<'a> {
+    /// Skala boku: długość w układzie dzielona przez zmierzoną (1 bez redukcji).
+    pub scale: &'a dyn Fn(Point2, Point2) -> f64,
+    /// Potrzebne tylko wektorom GNSS.
+    pub vector: Option<ToPlane<'a>>,
+    /// Wyznacza wspólny obrót i skalę wektorów względem punktów nawiązania.
+    pub fit: bool,
 }
 
 /// Punkt po wyrównaniu.
@@ -351,41 +439,62 @@ pub struct Network {
     /// Ile stopni swobody nawiązania zastąpiły warunki sieci swobodnej (0: sieć nawiązana).
     pub defect: usize,
     pub iterations: usize,
+    /// Obrót w prawo [rad] i zmiana skali wektorów GNSS z błędami średnimi, gdy były wyznaczane.
+    pub fit: Option<[(f64, f64); 2]>,
 }
 
-/// Wyrównuje sieć poziomą. `scale` to skala odwzorowania boku: długość w układzie dzielona przez długość
-/// zmierzoną (1 bez redukcji).
+/// Wyrównuje sieć poziomą bez wektorów GNSS. `scale` to skala odwzorowania boku: długość w układzie dzielona
+/// przez długość zmierzoną (1 bez redukcji).
 pub fn adjust_network(
     points: &[NetPoint],
     obs: &[Observation],
     scale: &dyn Fn(Point2, Point2) -> f64,
 ) -> Result<Network, String> {
+    let plane = Plane {
+        scale,
+        vector: None,
+        fit: false,
+    };
+    adjust_network_in(points, obs, &plane)
+}
+
+/// Wyrównuje sieć poziomą w podanym odwzorowaniu.
+pub fn adjust_network_in(
+    points: &[NetPoint],
+    obs: &[Observation],
+    plane: &Plane,
+) -> Result<Network, String> {
     if obs.is_empty() {
         return Err("Sieć nie ma obserwacji.".into());
     }
     for o in obs {
-        let (a, b, c, s) = match *o {
-            Observation::Direction { at, to, sigma, .. } => (at, to, to, sigma),
-            Observation::Angle {
-                at,
-                back,
-                fore,
-                sigma,
-                ..
-            } => (at, back, fore, sigma),
-            Observation::Distance { a, b, sigma, .. } => (a, b, b, sigma),
-        };
-        if a == b || a == c {
+        let list = o.points();
+        if list[1..].contains(&list[0]) {
             return Err(format!(
                 "Obserwacja z punktu {} na ten sam punkt.",
-                points[a].name
+                points[list[0]].name
             ));
         }
-        if s.is_nan() || s <= 0.0 {
+        let ok = match *o {
+            Observation::Direction { sigma, .. }
+            | Observation::Angle { sigma, .. }
+            | Observation::Distance { sigma, .. }
+            | Observation::Position { sigma, .. } => sigma > 0.0,
+            Observation::Vector { error, .. } => match error {
+                VectorError::Plane(s) => s > 0.0,
+                VectorError::Geocentric(c) => c[0] > 0.0 && c[3] > 0.0 && c[5] > 0.0,
+            },
+        };
+        if !ok {
             return Err("Błąd średni obserwacji musi być dodatni.".into());
         }
+        if matches!(o, Observation::Vector { .. }) && plane.vector.is_none() {
+            return Err("Wektory GNSS wymagają układu PL-2000, PL-1992 albo UTM.".into());
+        }
     }
-    let mut at = approximate(points, obs)?;
+    let vectors = obs.iter().any(|o| matches!(o, Observation::Vector { .. }));
+    let fit = plane.fit && vectors;
+    let mut at = approximate(points, obs, plane)?;
     let free: Vec<usize> = (0..points.len()).filter(|&i| !points[i].fixed).collect();
     if free.is_empty() {
         return Err("Wszystkie punkty są stałe, nie ma czego wyrównywać.".into());
@@ -402,7 +511,9 @@ pub fn adjust_network(
         }
     }
     let first = 2 * free.len();
-    let n = first + sets.len();
+    // Obrót i skala wektorów GNSS na końcu.
+    let extra = first + sets.len();
+    let n = extra + if fit { 2 } else { 0 };
     if n > MAX_UNKNOWNS {
         return Err(format!(
             "Sieć ma {n} niewiadomych, a najwięcej może być {MAX_UNKNOWNS}."
@@ -417,27 +528,40 @@ pub fn adjust_network(
     let any_distance = obs
         .iter()
         .any(|o| matches!(o, Observation::Distance { .. }));
-    // Punkt stały bez obserwacji niczego nie nawiązuje.
-    let seen = |p: usize| {
-        obs.iter().any(|o| match *o {
-            Observation::Direction { at, to, .. } => p == at || p == to,
-            Observation::Angle { at, back, fore, .. } => p == at || p == back || p == fore,
-            Observation::Distance { a, b, .. } => p == a || p == b,
+    // Nawiązują punkty stałe z obserwacjami i punkty o współrzędnych z GNSS.
+    let ties: Vec<usize> = (0..points.len())
+        .filter(|&i| {
+            obs.iter().any(|o| match *o {
+                Observation::Position { p, .. } => p == i,
+                _ => points[i].fixed && o.points().contains(&i),
+            })
         })
-    };
-    let fixed: Vec<usize> = (0..points.len())
-        .filter(|&i| points[i].fixed && seen(i))
         .collect();
+    if fit && ties.len() < 2 {
+        return Err(
+            "Obrót i skalę wektorów GNSS da się wyznaczyć przy co najmniej dwóch punktach nawiązania.".into(),
+        );
+    }
+    let mut shift = [0.0; 2];
 
     let mut iterations = 0;
     loop {
-        let rows = equations(obs, &at, &turn, &place, first, &of, scale)?;
-        let datum = conditions(&fixed, &free, &at, n, any_distance);
+        let rows = equations(
+            obs,
+            &at,
+            &turn,
+            &place,
+            first,
+            &of,
+            plane,
+            fit.then_some((extra, shift)),
+        )?;
+        let datum = conditions(&ties, &free, &at, n, any_distance, vectors);
         let (x, q) = solve(&rows, n, &datum).map_err(|k| {
-            let name = if k < first {
-                &points[free[k / 2]].name
-            } else {
-                &points[sets[k - first].0].name
+            let name = match k {
+                k if k < first => &points[free[k / 2]].name,
+                k if k < extra => &points[sets[k - first].0].name,
+                _ => return "Obserwacje nie wyznaczają obrotu i skali wektorów GNSS.".to_string(),
             };
             format!("Obserwacje nie wyznaczają sieci w okolicy punktu {name}. Dodaj obserwacje albo punkt stały.")
         })?;
@@ -449,6 +573,9 @@ pub fn adjust_network(
         }
         for (k, t) in turn.iter_mut().enumerate() {
             *t += x[first + k];
+        }
+        if fit {
+            (shift[0], shift[1]) = (shift[0] + x[extra], shift[1] + x[extra + 1]);
         }
         if step.is_nan() || step > 1e7 {
             return Err("Wyrównanie się rozbiega: sprawdź numery punktów i obserwacje.".into());
@@ -463,7 +590,16 @@ pub fn adjust_network(
             continue;
         }
         // Poprawki z ostatecznych współrzędnych.
-        let last = equations(obs, &at, &turn, &place, first, &of, scale)?;
+        let last = equations(
+            obs,
+            &at,
+            &turn,
+            &place,
+            first,
+            &of,
+            plane,
+            fit.then_some((extra, shift)),
+        )?;
         let v: Vec<f64> = last.iter().map(|r| -r.l).collect();
         let (observations, quality) = check(&last, &v, &q, datum.len());
         let m = quality.m0.unwrap_or(1.0);
@@ -499,11 +635,15 @@ pub fn adjust_network(
             quality,
             defect: datum.len(),
             iterations,
+            fit: fit.then(|| {
+                [0, 1].map(|k| (shift[k], m * q.at(extra + k, extra + k).max(0.0).sqrt()))
+            }),
         });
     }
 }
 
-/// Równania poprawek w punkcie rozwinięcia.
+/// Równania poprawek w punkcie rozwinięcia. `fit`: numer niewiadomej obrotu (za nią skala) i dotychczasowe wartości.
+#[allow(clippy::too_many_arguments)]
 fn equations(
     obs: &[Observation],
     at: &[Point2],
@@ -511,7 +651,8 @@ fn equations(
     place: &[usize],
     first: usize,
     of: &dyn Fn(usize, usize) -> usize,
-    scale: &dyn Fn(Point2, Point2) -> f64,
+    plane: &Plane,
+    fit: Option<(usize, [f64; 2])>,
 ) -> Result<Vec<Row>, String> {
     // Pochodne po współrzędnych końca; po współrzędnych początku są przeciwne.
     let put = |a: &mut Vec<(usize, f64)>, i: usize, j: usize, dx: f64, dy: f64| {
@@ -528,7 +669,7 @@ fn equations(
     let mut out = Vec::with_capacity(obs.len());
     for o in obs {
         let mut a = Vec::with_capacity(6);
-        out.push(match *o {
+        let row = match *o {
             Observation::Direction {
                 at: s,
                 to,
@@ -544,6 +685,7 @@ fn equations(
                     a,
                     l: signed(value + turn[k] - z),
                     sigma,
+                    cov: None,
                 }
             }
             Observation::Angle {
@@ -560,6 +702,7 @@ fn equations(
                     a,
                     l: signed(value - (z2 - z1)),
                     sigma,
+                    cov: None,
                 }
             }
             Observation::Distance {
@@ -569,15 +712,80 @@ fn equations(
                 sigma,
             } => {
                 let (z, d) = line(i, j)?;
-                let k = scale(at[i], at[j]);
+                let k = (plane.scale)(at[i], at[j]);
                 put(&mut a, i, j, z.cos() / k, z.sin() / k);
                 Row {
                     a,
                     l: value - d / k,
                     sigma,
+                    cov: None,
                 }
             }
-        });
+            Observation::Vector {
+                a: i,
+                b: j,
+                d,
+                h,
+                error,
+            } => {
+                let to_plane = plane.vector.ok_or("brak odwzorowania")?;
+                let ([ox, oy], jac) = to_plane(at[i], h, d);
+                let c = match error {
+                    VectorError::Plane(s) => [s * s, 0.0, s * s],
+                    VectorError::Geocentric([xx, xy, xz, yy, yz, zz]) => {
+                        let c = [[xx, xy, xz], [xy, yy, yz], [xz, yz, zz]];
+                        let q = |r: usize, s: usize| -> f64 {
+                            (0..3)
+                                .flat_map(|k| (0..3).map(move |l| (k, l)))
+                                .map(|(k, l)| jac[r][k] * c[k][l] * jac[s][l])
+                                .sum()
+                        };
+                        [q(0, 0), q(0, 1), q(1, 1)]
+                    }
+                };
+                if !(c[0] > 0.0 && c[2] > 0.0 && c[0] * c[2] - c[1] * c[1] > 1e-9 * c[0] * c[2]) {
+                    return Err("Kowariancja wektora GNSS jest niepoprawna.".into());
+                }
+                let (mut lx, mut ly) = (ox - (at[j].x - at[i].x), oy - (at[j].y - at[i].y));
+                let mut b = Vec::with_capacity(6);
+                put(&mut a, i, j, 1.0, 0.0);
+                put(&mut b, i, j, 0.0, 1.0);
+                if let Some((k, [turn, scale])) = fit {
+                    lx += ox * scale - oy * turn;
+                    ly += oy * scale + ox * turn;
+                    a.extend([(k, oy), (k + 1, -ox)]);
+                    b.extend([(k, -ox), (k + 1, -oy)]);
+                }
+                out.push(Row {
+                    a,
+                    l: lx,
+                    sigma: c[0].sqrt(),
+                    cov: Some(c[1]),
+                });
+                Row {
+                    a: b,
+                    l: ly,
+                    sigma: c[2].sqrt(),
+                    cov: None,
+                }
+            }
+            Observation::Position { p, at: q, sigma } => {
+                let k = place[p];
+                let row = |d: usize, l: f64| Row {
+                    a: if k == usize::MAX {
+                        Vec::new()
+                    } else {
+                        vec![(k + d, 1.0)]
+                    },
+                    l,
+                    sigma,
+                    cov: None,
+                };
+                out.push(row(0, q.x - at[p].x));
+                row(1, q.y - at[p].y)
+            }
+        };
+        out.push(row);
     }
     // Ta sama niewiadoma może wystąpić w równaniu dwa razy (kąt ma stanowisko w obu ramionach).
     for r in &mut out {
@@ -593,14 +801,15 @@ fn equations(
     Ok(out)
 }
 
-/// Warunki sieci swobodnej: bez punktów stałych przesunięcie i obrót, z jednym sam obrót; bez długości także
-/// zmiana skali.
+/// Warunki sieci swobodnej: bez punktów nawiązania przesunięcie i obrót, z jednym sam obrót; bez długości także
+/// zmiana skali. Przy wektorach GNSS brakuje najwyżej przesunięcia.
 fn conditions(
     fixed: &[usize],
     free: &[usize],
     at: &[Point2],
     n: usize,
     any_distance: bool,
+    vectors: bool,
 ) -> Vec<Vec<f64>> {
     if fixed.len() > 1 {
         return Vec::new();
@@ -627,10 +836,16 @@ fn conditions(
         out.push(make(&|_, _| (1.0, 0.0)));
         out.push(make(&|_, _| (0.0, 1.0)));
     }
+    // Wektory GNSS mają kierunek i skalę.
+    if vectors {
+        return out;
+    }
     out.push(make(&|x, y| (-y, x)));
     if !any_distance {
         out.push(make(&|x, y| (x, y)));
     }
+    // Sieć z samym punktem nawiązania nie ma czego obracać.
+    out.retain(|c| c.iter().any(|x| *x != 0.0));
     out
 }
 
@@ -666,7 +881,11 @@ fn orientation(
 
 /// Współrzędne przybliżone: od punktów znanych kolejno biegunowo, wcięciami i ze stanowisk swobodnych.
 /// Punkty, do których nie da się dojść, biorą współrzędne podane przez wołającego.
-fn approximate(points: &[NetPoint], obs: &[Observation]) -> Result<Vec<Point2>, String> {
+fn approximate(
+    points: &[NetPoint],
+    obs: &[Observation],
+    plane: &Plane,
+) -> Result<Vec<Point2>, String> {
     // Kąt to dwa kierunki osobnej serii.
     let mut list: Vec<Observation> = Vec::with_capacity(obs.len());
     let mut next = usize::MAX;
@@ -697,12 +916,17 @@ fn approximate(points: &[NetPoint], obs: &[Observation]) -> Result<Vec<Point2>, 
         .iter()
         .map(|p| if p.fixed { p.at } else { None })
         .collect();
+    for o in obs {
+        if let Observation::Position { p, at: q, .. } = *o {
+            at[p] = at[p].or(Some(q));
+        }
+    }
     if let Some(p) = points.iter().find(|p| p.fixed && p.at.is_none()) {
         return Err(format!("Punkt stały {} nie ma współrzędnych.", p.name));
     }
     // Bez dwóch punktów stałych nie ma od czego zacząć: sieć opiera się na podanych przybliżeniach.
-    if points.iter().filter(|p| p.fixed).count() < 2 {
-        at = points.iter().map(|p| p.at).collect();
+    if at.iter().flatten().count() < 2 {
+        at.iter_mut().zip(points).for_each(|(a, p)| *a = a.or(p.at));
     }
     let distance = |a: usize, b: usize| {
         list.iter().find_map(|o| match *o {
@@ -716,7 +940,9 @@ fn approximate(points: &[NetPoint], obs: &[Observation]) -> Result<Vec<Point2>, 
         let mut moved = false;
         for p in 0..points.len() {
             if at[p].is_none() {
-                if let Some(q) = locate(p, &list, &at, &distance) {
+                if let Some(q) =
+                    by_vector(p, &list, &at, plane).or_else(|| locate(p, &list, &at, &distance))
+                {
                     at[p] = Some(q);
                     moved = true;
                 }
@@ -744,6 +970,30 @@ fn approximate(points: &[NetPoint], obs: &[Observation]) -> Result<Vec<Point2>, 
         ));
     }
     Ok(at.into_iter().flatten().collect())
+}
+
+/// Punkt z wektora GNSS od albo do punktu znanego.
+fn by_vector(
+    p: usize,
+    obs: &[Observation],
+    at: &[Option<Point2>],
+    plane: &Plane,
+) -> Option<Point2> {
+    let to_plane = plane.vector?;
+    obs.iter().find_map(|o| match *o {
+        Observation::Vector { a, b, d, h, .. } if b == p => {
+            let q = at[a]?;
+            let [x, y] = to_plane(q, h, d).0;
+            Some(Point2::new(q.x + x, q.y + y))
+        }
+        // Wektor odwrócony zaczyna się na wysokości różniącej się o przewyższenie, co tu nie ma znaczenia.
+        Observation::Vector { a, b, d, h, .. } if a == p => {
+            let q = at[b]?;
+            let [x, y] = to_plane(q, h, d.map(|v| -v)).0;
+            Some(Point2::new(q.x + x, q.y + y))
+        }
+        _ => None,
+    })
 }
 
 fn locate(
@@ -963,6 +1213,7 @@ pub fn adjust_levelling(points: &[Bench], obs: &[Levelled]) -> Result<Levelling,
                     a,
                     l: o.dh - (h[o.to] - h[o.from]),
                     sigma: o.sigma,
+                    cov: None,
                 })
             })
             .collect()

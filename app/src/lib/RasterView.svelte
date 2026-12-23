@@ -32,6 +32,8 @@
   const info = $derived(layer.info)
   const rs = $derived(layer.style as RasterStyle)
   const cs = $derived(layer.style as CloudStyle)
+  // svelte-ignore state_referenced_locally
+  let showPlace = $state(layer.info.kind === 'cloud' && layer.info.local)
   const PLANAR = $derived((void project.crs, KNOWN_CRS.filter((c) => c !== 'EPSG:4326' && c !== 'EPSG:3857')))
   const f = (v: number, d = 2) => v.toLocaleString(LOCALE, { maximumFractionDigits: d })
 
@@ -354,7 +356,7 @@
   </section>
 
   {#if info.kind === 'cloud'}
-    <details open={info.local}>
+    <details bind:open={showPlace}>
       <summary>{T('Położenie')}</summary>
       <section><PlaceEdit {layer} /></section>
     </details>

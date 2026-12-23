@@ -25,6 +25,41 @@ impl Geodetic {
     }
 }
 
+/// Półoś wielka i kwadrat mimośrodu elipsoidy GRS80.
+const GRS80: (f64, f64) = {
+    let f = 1.0 / 298.257_222_101;
+    (6_378_137.0, f * (2.0 - f))
+};
+
+/// Współrzędne geocentryczne X, Y, Z [m] punktu o wysokości elipsoidalnej `h`.
+pub fn geocentric(g: Geodetic, h: f64) -> [f64; 3] {
+    let (a, e2) = GRS80;
+    let ((sb, cb), (sl, cl)) = (g.lat.to_radians().sin_cos(), g.lon.to_radians().sin_cos());
+    let n = a / (1.0 - e2 * sb * sb).sqrt();
+    [
+        (n + h) * cb * cl,
+        (n + h) * cb * sl,
+        (n * (1.0 - e2) + h) * sb,
+    ]
+}
+
+/// Współrzędne geodezyjne i wysokość elipsoidalna ze współrzędnych geocentrycznych.
+pub fn geodetic([x, y, z]: [f64; 3]) -> (Geodetic, f64) {
+    let (a, e2) = GRS80;
+    let p = x.hypot(y);
+    let mut lat = z.atan2(p * (1.0 - e2));
+    let mut n = a;
+    // Blisko powierzchni Ziemi zbiega się o trzy rzędy wielkości na krok.
+    for _ in 0..8 {
+        let s = lat.sin();
+        n = a / (1.0 - e2 * s * s).sqrt();
+        lat = (z + e2 * n * s).atan2(p);
+    }
+    let (s, c) = lat.sin_cos();
+    let h = p * c + z * s - a * a / n;
+    (Geodetic::new(lat.to_degrees(), y.atan2(x).to_degrees()), h)
+}
+
 /// Układ współrzędnych płaskich.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Crs {
@@ -125,6 +160,26 @@ impl Crs {
     /// średnią skalę. Nie uwzględnia redukcji na poziom terenu.
     pub fn ellipsoidal_distance(self, a: Point2, b: Point2) -> f64 {
         (b.x - a.x).hypot(b.y - a.y) / self.line_scale(a, b)
+    }
+
+    /// Przyrosty płaskie (północ, wschód) wektora geocentrycznego `d` = ΔX, ΔY, ΔZ [m] zaczepionego w punkcie `a`
+    /// o wysokości elipsoidalnej `h`, i ich pochodne po ΔX, ΔY, ΔZ.
+    pub fn vector(self, a: Point2, h: f64, d: [f64; 3]) -> ([f64; 2], [[f64; 3]; 2]) {
+        let start = geocentric(self.inverse(a), h);
+        let to = |d: [f64; 3]| {
+            let g = geodetic(std::array::from_fn(|k| start[k] + d[k])).0;
+            self.forward(g)
+        };
+        let b = to(d);
+        let mut j = [[0.0; 3]; 2];
+        for k in 0..3 {
+            let mut e = d;
+            e[k] += 1.0;
+            let q = to(e);
+            j[0][k] = q.x - b.x;
+            j[1][k] = q.y - b.y;
+        }
+        ([b.x - a.x, b.y - a.y], j)
     }
 
     /// Pole wieloboku na elipsoidzie: pole ze współrzędnych podzielone przez kwadrat
@@ -395,5 +450,36 @@ mod tests {
         assert_eq!(Crs::pl2000_for_longitude(16.6), Crs::Pl2000 { zone: 6 });
         assert_eq!(Crs::pl2000_for_longitude(21.0), Crs::Pl2000 { zone: 7 });
         assert_eq!(Crs::pl2000_for_longitude(24.1), Crs::Pl2000 { zone: 8 });
+    }
+
+    /// Współrzędne geocentryczne porównane z PROJ (`+proj=cart +ellps=GRS80`).
+    #[test]
+    fn geocentric_round_trip_and_vector() {
+        let g = Geodetic::new(52.25, 21.0);
+        let v = geocentric(g, 150.0);
+        for (a, b) in v.iter().zip([3653188.4976, 1402327.6774, 5020000.1922]) {
+            assert!((a - b).abs() < 1e-4, "{v:?}");
+        }
+        let (b, h) = geodetic(v);
+        assert!((b.lat - g.lat).abs() < 1e-12 && (b.lon - g.lon).abs() < 1e-12);
+        assert!((h - 150.0).abs() < 1e-8);
+        // Wektor między dwoma punktami wraca do różnicy ich współrzędnych.
+        let c = Crs::from_epsg(2178).unwrap();
+        let (p, q) = (
+            Point2::new(5_788_000.0, 7_530_000.0),
+            Point2::new(5_792_000.0, 7_533_000.0),
+        );
+        let (a, e) = (
+            geocentric(c.inverse(p), 120.0),
+            geocentric(c.inverse(q), 260.0),
+        );
+        let ([dx, dy], j) = c.vector(p, 120.0, std::array::from_fn(|k| e[k] - a[k]));
+        assert!(
+            (dx - 4000.0).abs() < 1e-6 && (dy - 3000.0).abs() < 1e-6,
+            "{dx} {dy}"
+        );
+        // Pochodne to obrót: wiersze jednostkowe (razy skala) i prostopadłe.
+        let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        assert!((dot(j[0], j[0]) - 1.0).abs() < 3e-4 && dot(j[0], j[1]).abs() < 1e-5);
     }
 }

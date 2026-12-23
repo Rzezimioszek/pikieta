@@ -4,7 +4,7 @@ Otwarty kalkulator geodezyjny z mapą, pisany w Ruście. Działa w przeglądarce
 
 **[Uruchom w przeglądarce](https://rzezimioszek.github.io/pikieta/)** · [Podręcznik](docs/podrecznik.md) · [Manual in English](docs/manual.md)
 
-- **Obliczenia geodezyjne:** 20 zadań z raportem, od azymutu po ciąg poligonowy, ścisłe wyrównanie sieci, transformacje i podział działki.
+- **Obliczenia geodezyjne:** 20 zadań z raportem, od azymutu po ciąg poligonowy, ścisłe wyrównanie sieci (tachimetria i GNSS razem), transformacje i podział działki.
 - **Mapa i warstwy:** GML (EGiB, GESUT, BDOT500) z zapisem bajt w bajt, GeoPackage, Shapefile, DXF i inne formaty, usługi GUGiK i powiatów, rastry i chmury punktów.
 - **3D:** teren z mapą, bryły (CityGML, CityJSON, OBJ, DXF, LandXML), modele z teksturami (OBJ, glTF, GLB, PLY), chmury punktów (LAS, LAZ, E57, PLY) z wpasowaniem skanów na punkty, rysowanie i pomiar na powierzchni, TIN i objętości.
 - **Analiza:** 61 narzędzi na warstwach i rastrach, własne modele z kilku kroków i praca na wielu plikach; także w wierszu poleceń i jako serwer MCP dla agentów AI.

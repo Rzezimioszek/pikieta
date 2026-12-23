@@ -616,7 +616,7 @@ są pod drzewem warstw (`SidePanel.svelte`, `LayerDoc.svelte`), a tabela pod map
 | Agenci AI | `wyrownanie_sieci` (także kąty) i `wyrownanie_niwelacji` w serwerze MCP, na tym samym kodzie |
 | Sprawdzenie | wyniki zgodne z osobnym wyrównaniem w numpy (`tests/data/siec.py`), nawiązanym i swobodnym |
 
-**Ograniczenia:** punkty nawiązania są bezbłędne; najwyżej 2000 niewiadomych; bez wektorów GNSS i sieci 3D; błąd centrowania i redukcja długości na poziom
+**Ograniczenia:** punkty nawiązania są bezbłędne; najwyżej 2000 niewiadomych; bez sieci 3D; błąd centrowania i redukcja długości na poziom
 odniesienia nie są liczone; długości skośnych nie da się podać.
 
 ### Etap 13. Modele z teksturami, skany i LandXML (zrobiony 23.12.2026)
@@ -666,3 +666,15 @@ obiektu i zmiana liczby pierścieni nie zmieniają sąsiadów.
 
 **Ograniczenia:** nazwy elementu z powiązaniem rzędnej i przewodu nie sprawdzono w schemacie XSD, więc program bierze każde odwołanie `xlink:href`; wysokości z rzędnych są tylko w widoku 3D, a eksport zawiera wysokości z geometrii;
 same zera w trzeciej współrzędnej są traktowane jako brak wysokości; przewody nie mają średnicy (są liniami); obiekty EGiB i BDOT500 z wysokością w atrybutach zostają płaskie.
+
+### Etap 17. GNSS w wyrównaniu sieci (zrobiony 24.12.2026)
+
+| Zadanie | Stan |
+|---|---|
+| Rdzeń | wektory geocentryczne z pełną kowariancją (przyrosty płaskie jako obserwacje skorelowane), pozycje RTK i RTN, wyznaczany obrót i skala wektorów, ocena obserwacji skorelowanych |
+| Układy | `pikieta-crs`: współrzędne geocentryczne i `Crs::vector`, porównane z PROJ |
+| Program i MCP | część „Pomiary GNSS” w zadaniu „Wyrównanie sieci”, `wektory` i `pozycje` w narzędziu `wyrownanie_sieci` |
+| Sprawdzenie | zgodność z osobnym wyrównaniem w numpy z geometrią z PROJ (`tests/data/siec.py`), z obrotem i skalą oraz bez nich |
+
+**Ograniczenia:** tylko położenie poziome, bez wysokości z GNSS; odstęp quasi-geoidy jest jedną liczbą dla całej sieci; korelacje między wektorami jednej sesji nie są uwzględniane; wektory wkleja się jako tekst,
+bez odczytu plików programów producentów; różnica między ITRF a ETRF nie jest poprawiana.
