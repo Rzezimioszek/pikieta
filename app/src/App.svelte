@@ -38,7 +38,7 @@
     ui,
     type Sheet,
   } from './lib/project.svelte'
-  import { openProjectFile, saveProjectFile } from './lib/projectfile.svelte'
+  import { openProjectFile, openStartupProject, saveProjectFile } from './lib/projectfile.svelte'
   import { converting } from './lib/gdal.svelte'
   import { prints } from './lib/print/open.svelte'
   import { restoreRasters } from './lib/raster.svelte'
@@ -109,7 +109,11 @@
     if (perfEnabled) Object.assign(window, { pikieta: { project, selection, addPoints, pointsChanged, gml, addLayer } })
     coreReady.then((v) => {
       coreVersion = v
-      Promise.all([restoreLayers(), restoreRasters()]).finally(() => (restored.done = true))
+      Promise.all([restoreLayers(), restoreRasters()]).finally(async () => {
+        restored.done = true
+        const pts = await openStartupProject()
+        if (pts?.length) zoomTo(pts)
+      })
     })
 
     if (env.narrow && !env.phone) ui.sidebar = false

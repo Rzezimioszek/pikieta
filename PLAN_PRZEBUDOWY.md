@@ -330,9 +330,17 @@ Rozmiar jest względny: S, M, L, XL. Nie podaję tygodni, bo zależą od tego, i
 - PostGIS tylko do odczytu, jeśli będzie potrzebny. Hasła w systemowym magazynie haseł.
 - Instalatory, dokumentacja po polsku i angielsku, przykładowe projekty.
 
+### Etap 9. Więcej analizy (M)
+
+Kolejność ustalona 23.12.2026: po etapach 7 i 8.
+
+- Ok. 20 najczęściej używanych narzędzi QGIS, których nie ma: łączenie warstw, siatka kwadratów, Voronoi, punkty wzdłuż linii, podział linii, duplikaty, interpolacja wysokości z punktów, zmiana układu do pliku, kontrola topologii.
+- Przetwarzanie wsadowe: jedno narzędzie na wielu warstwach albo plikach.
+- Modele: kroki z historii zapisane jako własne narzędzie, także w wierszu poleceń.
+
 ### Później
 
-Modele przetwarzania (łańcuchy narzędzi), wtyczki WASM, praca w terenie z GNSS, edycja topologiczna, wyrównanie sieci MNK i pozostałe zadania z PLAN.md (etapy 4b, 5 i 7).
+Wtyczki WASM, praca w terenie z GNSS, edycja topologiczna, wyrównanie sieci MNK i pozostałe zadania z PLAN.md (etapy 4b, 5 i 7).
 
 ### Zależności
 
@@ -524,3 +532,35 @@ z uwagą w wyniku. Na komputerze dane nie opuszczają silnika; w przeglądarce p
 - FlatGeobuf nie zna daty bez godziny, więc takie pole w wyniku ma typ daty z godziną.
 - Przerwać można obliczenia w wersji na komputer, i to między obiektami; pojedyncza operacja biblioteki liczy się do końca.
 - Historia jest na urządzeniu, a nie w pliku projektu.
+
+### Etap 7 (zrobiony 23.12.2026, bez układu 1965)
+
+| Zadanie | Stan |
+|---|---|
+| Kompozycja wydruku | edytor arkuszy: mapa w skali z siatką, legenda, podziałka, strzałka północy, tabelka, teksty ze zmiennymi, logo |
+| PDF | `pikieta-print` (krilla): linie, teksty i siatka wektorowe, krój pisma osadzony, prawdziwy rozmiar strony; mapa jako obraz 100–300 dpi |
+| Seria arkuszy | podział obszaru z zakładką albo osobny arkusz dla każdego obiektu, z jego polami w tekstach |
+| Raport i wykaz punktów | elementy arkusza; długie przechodzą na następne strony |
+| Wzory | mapa z legendą, sama mapa, wykaz, raport; polskie: do celów projektowych, ewidencyjna, karta działki, szkic tyczenia |
+| Zestawy danych dla jednostki | cztery zestawy usług po kodzie TERYT, ze strefą PL-2000 w pustym projekcie |
+| Wzory GUGiK dla układu 1965 | **do zrobienia**: potrzebna siatka korekt z programu TRANSPOL 2.06 |
+
+Podgląd i PDF powstają z tego samego SVG w milimetrach. Mapę na arkusz rysuje druga, niewidoczna mapa z tymi samymi warstwami,
+w skali i rozdzielczości wydruku. Dużą warstwę silnik wycina osobno dla każdego arkusza.
+
+**Ograniczenia:** mapa nie obraca się na arkuszu; legenda usług to sama nazwa; bok obrazu mapy ma najwyżej 8192 piksele, więc na
+arkuszu A0 rozdzielczość spada do ok. 175 dpi. W przeglądarce usługi bez zgody na odczyt (CORS) nie trafią na wydruk, o czym
+mówi komunikat.
+
+### Etap 8 (zrobiony 23.12.2026, poza punktami niżej)
+
+| Zadanie | Stan |
+|---|---|
+| GDAL | `pikieta-gdal`: wykrycie w systemie (także z QGIS), zamiana w osobnym procesie na GeoPackage albo GeoTIFF we wskazanym miejscu, postęp i przerwanie; geobaza Esri, DGN, DWG, OSM, S-57, IMG, JP2, NetCDF, GRIB |
+| Instalatory | Windows (NSIS, MSI), Linux (deb, rpm, AppImage); pliki `.pikieta` otwierają się dwuklikiem |
+| Wydanie | przepływ na znacznik `v*`: szkic wydania z sumami kontrolnymi, publikowany ręcznie |
+| Dokumentacja | podręcznik po polsku i angielsku (`docs/`), przycisk w programie |
+| Przykłady | dwa projekty na ekranie startowym |
+
+**Co zostało:** PostGIS (w planie „jeśli będzie potrzebny”), podpisanie instalatorów (wymaga certyfikatu) i APK podpisany kluczem
+wydawcy; CI buduje APK tylko do testów.

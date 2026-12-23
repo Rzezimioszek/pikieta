@@ -35,6 +35,36 @@
     ],
     "android": {
       "debugApplicationIdSuffix": ".debug"
+    },
+    "category": "Utility",
+    "shortDescription": "Kalkulator geodezyjny i GIS",
+    "longDescription": "Obliczenia geodezyjne, mapa, warstwy GML, GeoPackage i Shapefile, rastry, analizy przestrzenne oraz wydruki w skali. Interfejs po polsku i po angielsku.",
+    "license": "GPL-3.0-or-later",
+    "homepage": "https://github.com/Rzezimioszek/pikieta",
+    "fileAssociations": [
+      {
+        "ext": [
+          "pikieta"
+        ],
+        "name": "Projekt Pikiety",
+        "description": "Projekt Pikiety",
+        "mimeType": "application/x-pikieta",
+        "role": "Editor"
+      }
+    ],
+    "linux": {
+      "deb": {
+        "section": "science"
+      }
+    },
+    "windows": {
+      "nsis": {
+        "languages": [
+          "Polish",
+          "English"
+        ],
+        "displayLanguageSelector": false
+      }
     }
   }
 }

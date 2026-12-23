@@ -1,6 +1,38 @@
 mod engine;
 mod raster;
 
+#[derive(serde::Serialize)]
+struct Startup {
+    name: String,
+    text: String,
+}
+
+/// Projekt z wiersza poleceń: system podaje tak plik otwarty dwuklikiem. Tylko pierwsze pytanie dostaje
+/// odpowiedź, żeby przeładowanie okna nie zastąpiło projektu, nad którym trwa praca.
+#[tauri::command]
+fn startup_project() -> Result<Option<Startup>, String> {
+    static ASKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if ASKED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+        return Ok(None);
+    }
+    let Some(path) = std::env::args_os().nth(1).map(std::path::PathBuf::from) else {
+        return Ok(None);
+    };
+    if path
+        .extension()
+        .is_none_or(|e| !e.eq_ignore_ascii_case("pikieta"))
+    {
+        return Ok(None);
+    }
+    let text = std::fs::read_to_string(&path)
+        .map_err(|e| format!("Nie można odczytać pliku: {e}"))?;
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    Ok(Some(Startup { name, text }))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -31,6 +63,7 @@ pub fn run() {
             engine::sparse_insert,
             engine::sparse_close,
             raster::raster_read,
+            startup_project,
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {

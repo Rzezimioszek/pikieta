@@ -1,0 +1,81 @@
+# Podręcznik Pikiety
+
+[English version](manual.md)
+
+Pikieta to kalkulator geodezyjny z mapą i narzędziami GIS. Działa w przeglądarce, na Windows, Linux i Androidzie.
+
+| | Przeglądarka | Komputer |
+|---|---|---|
+| Obliczenia, mapa, warstwy, analizy, wydruki do PDF | tak | tak |
+| Duże pliki | wczytywane do pamięci | czytane z dysku |
+| Zapis zmian wprost w GeoPackage i GML | nie, eksport do nowego pliku | tak |
+| Geobazy Esri, DGN i inne formaty przez GDAL | nie | tak, gdy w systemie jest QGIS albo GDAL |
+| Usługi, które nie zezwalają na dostęp ze stron | nie | tak |
+
+Dane zostają na urządzeniu. Do sieci trafiają tylko zapytania do włączonych usług mapowych i wyszukiwarki.
+
+## Pierwsze kroki
+
+1. Na ekranie startowym otwórz przykład **Pomiar działki** albo wczytaj własny wykaz: karta **Projekt**, **Wczytaj**.
+2. Wybierz układ współrzędnych na karcie **Mapa**. Na liście są układy polskie, a „Inny układ…” przeszukuje bazę EPSG.
+3. Obliczenie otwiera **Ctrl+K**. Wynik dodasz do punktów albo do raportu.
+4. Projekt zapisuje **Ctrl+S** do pliku `.pikieta`. Zmiany cofa **Ctrl+Z**.
+
+W całym programie **X to północ, Y to wschód**, kąty są w gradach, a długości w metrach.
+
+## Warstwy
+
+**Projekt → Wczytaj warstwę** otwiera GML (EGiB, GESUT, BDOT500), GeoPackage, Shapefile, GeoJSON, DXF, KML, GPX, FlatGeobuf, GeoParquet, MapInfo i CSV z WKT, także w archiwum ZIP. Shapefile w przeglądarce wybierz razem z plikami `.dbf` i `.prj`.
+
+Rastry (GeoTIFF, siatka ASCII) i chmury punktów (LAS, LAZ) wczytuje przycisk **Raster, LAS** w panelu **Warstwy**. GeoTIFF i COPC można też otworzyć spod adresu.
+
+Kolejność warstw zmienisz, przeciągając je w panelu. Kliknięcie nazwy pokazuje właściwości: styl, filtr, etykiety i eksport. Styl wczytasz też z pliku QML albo SLD.
+
+Zmiana w tabeli trafia do pliku źródłowego dopiero po **Zapisz zmiany w pliku** (komputer) albo po eksporcie.
+
+## Usługi w Polsce
+
+Karta **Usługi sieciowe**:
+- **Z katalogu**: ortofotomapa, działki, sieci uzbrojenia, plany miejscowe i inne usługi GUGiK.
+- **EZiUDP**: usługi powiatów i gmin. Po wpisaniu kodu TERYT **Wczytaj zestaw** włącza gotową grupę usług dla jednostki, przybliża mapę i w pustym projekcie ustawia strefę PL-2000.
+- **Pobierz dane**: działki, budynki i granice z usług zbiorczych.
+
+Bez polskich usług działa po odznaczeniu **Polska** na górnym pasku.
+
+## Analiza
+
+Karta **Analiza** ma narzędzia na warstwach i rastrach. Wynik jest zawsze nową warstwą.
+
+Przykład: działki w strefie 50 m od gazociągu z powierzchnią.
+1. **Bufor**: warstwa gazociągu, odległość 50, „Połącz w jeden obszar”.
+2. **Przycięcie**: warstwa działek, obszar z kroku 1.
+3. **Powierzchnia i długość**: wynik kroku 2.
+
+**Historia** pamięta wykonane analizy z parametrami. Narzędzia liczą na płaszczyźnie układu projektu.
+
+## Wydruki
+
+**Mapa → Wydruki**. Wybierz papier i wzór, a potem przesuwaj elementy myszą albo strzałkami (Shift: co 10 mm).
+
+- **Skala** mapy jest dokładna w PDF. Przy druku ustaw w oknie drukarki 100%, bez dopasowania do strony.
+- W tekstach i tabelce działają zmienne, np. `{skala}`, `{uklad}`, `{data}`.
+- **Seria arkuszy** dzieli obszar na arkusze albo tworzy osobny arkusz dla każdego obiektu. Pola obiektu wstawiasz nazwą, np. `{numer}`.
+- Wykaz punktów i raport same przechodzą na następne strony.
+
+Wzory polskich map to punkt wyjścia. Pola tabelki sprawdź z wymaganiami ośrodka.
+
+## Wiersz poleceń i agenci AI
+
+```bash
+pikieta narzedzia
+pikieta narzedzie bufor --warstwa gaz.gpkg --odleglosc 50 --polacz --wynik strefa.gpkg
+```
+
+`pikieta mcp` to serwer MCP: te same obliczenia i analizy dla Claude Code i innych agentów. Konfiguracja jest w [README](../README.md).
+
+## Gdy coś nie działa
+
+- **Usługa się nie wyświetla:** **Usługi sieciowe → Debuger** pokazuje zapytanie i odpowiedź serwera.
+- **Warstwa jest w złym miejscu:** plik może nie podawać układu. Zmień go we właściwościach warstwy albo układ projektu.
+- **Na wydruku brakuje usługi:** serwer nie pozwala na zapis obrazu z przeglądarki. Użyj wersji na komputer.
+- **Błąd:** zgłoś go na [stronie projektu](https://github.com/Rzezimioszek/pikieta/issues) z opisem kroków. Nie dołączaj danych osobowych z ewidencji.

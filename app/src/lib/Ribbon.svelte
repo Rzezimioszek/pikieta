@@ -23,7 +23,7 @@
   import { openTool } from './toolpick.svelte'
   import { copyViewLink } from './viewlink.svelte'
   import { nativeHttp, netLog } from './net.svelte'
-  import { choosePortal, pin, PORTALS } from './portals.svelte'
+  import { choosePortal, openExternal, pin, PORTALS } from './portals.svelte'
   import CrsChange from './CrsChange.svelte'
   import CrsPicker from './CrsPicker.svelte'
   import { POLAND, setPoland } from './poland'
@@ -130,6 +130,8 @@
       if (!env.phone) ui.ribbonCollapsed = false
     }
   }
+
+  const MANUAL = `https://github.com/Rzezimioszek/pikieta/blob/main/docs/${lang === 'pl' ? 'podrecznik' : 'manual'}.md`
 
   const TOOL_HINTS: Record<string, string> = {
     '': T('Lista wszystkich narzędzi analizy'),
@@ -332,6 +334,12 @@
             {/each}
           </div>
           <span class="cap">{T('Miejsca po przecinku (zaokrąglanie do parzystej)')}</span>
+        </div>
+        <div class="group">
+          <div class="btns">
+            {@render big('info', T('Podręcznik'), () => openExternal(MANUAL).catch((e: Error) => notify(e.message, 'error')), { title: T('Podręcznik użytkownika w przeglądarce') })}
+          </div>
+          <span class="cap">{T('Pomoc')}</span>
         </div>
       {:else if tab === 'calc'}
         <div class="group">

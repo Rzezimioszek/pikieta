@@ -1,9 +1,9 @@
 // Plik projektu `.pikieta` (JSON), wersja 2: punkty, obliczenia i raport jak w wersji 1, a do tego cała mapa:
 // drzewo warstw z grupami, usługi z warunkami, podkład, rastry z dysku i położenie widoku.
 // Pliki w wersji 1 przechodzą przez `upgrade` i otwierają się bez strat; zapis jest zawsze w wersji 2.
-import { T } from './i18n'
+import { coreText, T } from './i18n'
 import { tick } from 'svelte'
-import { isTauri } from '@tauri-apps/api/core'
+import { invoke, isTauri } from '@tauri-apps/api/core'
 import { ensureCrs } from './crs'
 import { openText, PROJECT, projectFile, saveText } from './files.svelte'
 import { gml, layersForProject, replaceLayers, type ProjectLayer } from './gml.svelte'
@@ -12,6 +12,7 @@ import type { Pt } from './core'
 import {
   DEFAULT_PRECISION,
   notify,
+  openCalc,
   project,
   selection,
   ui,
@@ -133,7 +134,35 @@ async function applyMap(map: Partial<MapPart>, files: Map<string, string>) {
  */
 export async function openProjectFile(): Promise<Pt[] | null> {
   const file = await openText(PROJECT)
-  if (!file) return null
+  return file && openProjectText(file)
+}
+
+/** Projekt podany przy uruchomieniu (dwuklik na pliku `.pikieta`), tylko w wersji na komputer. */
+export async function openStartupProject(): Promise<Pt[] | null> {
+  if (!isTauri()) return null
+  const file = await invoke<{ name: string; text: string } | null>('startup_project').catch((e) => (notify(coreText(String(e)), 'error'), null))
+  return file && openProjectText(file)
+}
+
+/** Przykładowe projekty dołączone do programu (dane zmyślone). */
+export const EXAMPLES: [string, string, string][] = [
+  ['dzialka', T('Pomiar działki'), T('Punkty, pole i azymut, wykaz współrzędnych i mapa do druku')],
+  ['gazociag', T('Działki przy gazociągu'), T('Dwie warstwy ze stylem i karta działki; wypróbuj bufor i przycięcie na karcie „Analiza”')],
+]
+export async function openExample(id: string): Promise<Pt[] | null> {
+  try {
+    const r = await fetch(`${import.meta.env.BASE_URL}przyklady/${id}.pikieta`)
+    if (!r.ok) throw new Error(`HTTP ${r.status}`)
+    const pts = await openProjectText({ name: `${id}.pikieta`, text: await r.text() })
+    if (pts && project.calcs.length) openCalc(project.calcs[0].id)
+    return pts
+  } catch (e) {
+    notify(T('Nie udało się otworzyć przykładu: {0}', e instanceof Error ? e.message : String(e)), 'error')
+    return null
+  }
+}
+
+async function openProjectText(file: { name: string; text: string }): Promise<Pt[] | null> {
   let doc: Doc
   try {
     doc = JSON.parse(file.text)

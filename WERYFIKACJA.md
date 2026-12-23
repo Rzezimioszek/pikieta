@@ -270,6 +270,25 @@ Wiedza i inne programy:
 - [ ] **[P]** Karta „Analiza” i formularze na telefonie.
 - [ ] Serwer MCP: poproś agenta o bufor i przycięcie na plikach z dysku (`claude mcp add`, patrz README). Pliki zapisuje tam, gdzie mu wskażesz; istniejących bez zgody nie zastępuje.
 
+## Wydruki (etap 7)
+
+- [x] (automat) Skala i położenie warstw na arkuszu, rozmiar strony PDF, seria po obiektach i na siatce, wykaz na kilku stronach, usługi z CORS i bez.
+- [ ] **[P]** **Zmierz linijką** wydruk PDF w 100%: krzyże siatki co 10 cm i podziałka.
+- [ ] **[P]** Ortofotomapa i działki KIEG na arkuszu A3 w 200 dpi: obraz ostry, serwery odpowiadają na tak duże zapytanie.
+- [ ] **[D]** „Drukuj” i „Zapisz PDF” w aplikacji na komputer; usługa bez CORS jest na wydruku.
+- [ ] **[P]** Tabelki polskich wzorów: czy pola odpowiadają temu, czego wymaga Twój ośrodek.
+- [ ] **[P]** Karty działek dla obrębu EGiB (seria po obiektach) z numerem i polami z ewidencji.
+- [ ] **[P]** Zestaw danych dla Twojego powiatu: karta Usługi sieciowe, EZiUDP, kod TERYT, „Wczytaj zestaw”.
+
+## GDAL i instalatory (etap 8)
+
+- [x] (automat, tylko na komputerze z GDAL) Zamiana geobazy, DGN i IMG; błąd i przerwanie nie ruszają istniejących plików.
+- [ ] **[D]** Projekt → Geobaza: prawdziwy katalog `.gdb` z urzędu; polskie nazwy pól i układ.
+- [ ] **[D]** Plik DGN: warstwa w dobrym miejscu (format nie podaje układu).
+- [ ] **[D] Windows:** GDAL znajduje się sam, gdy jest zainstalowany tylko QGIS.
+- [ ] **[D]** Instalator na czystym Windows i Linux; dwuklik na pliku `.pikieta` otwiera projekt.
+- [ ] Wydanie próbne: znacznik `v…` tworzy szkic wydania z kompletem plików.
+
 ## Tabele
 
 - [ ] **[P]** Tabele punktów, warstw i usług wyglądają i działają jak dotąd (mają teraz wspólną ramę), także na telefonie.

@@ -4,6 +4,7 @@
   import Icon from './Icon.svelte'
   import type { XY } from './core'
   import { importPoints } from './files.svelte'
+  import { EXAMPLES, openExample } from './projectfile.svelte'
   import { env, openTaskPicker, project, showReport, ui } from './project.svelte'
 
   let { onzoom }: { onzoom: (points: XY[]) => void } = $props()
@@ -18,6 +19,10 @@
   async function load() {
     const pts = await importPoints()
     if (pts.length) onzoom(pts)
+  }
+  async function example(id: string) {
+    const pts = await openExample(id)
+    if (pts?.length) onzoom(pts)
   }
 </script>
 
@@ -73,7 +78,35 @@
   </li>
 </ol>
 
+<section class="examples" aria-label={T('Przykłady')}>
+  <h3>{T('Przykłady')}</h3>
+  {#each EXAMPLES as [id, name, about] (id)}
+    <button onclick={() => example(id)}><strong>{name}</strong><span>{about}</span></button>
+  {/each}
+</section>
+
 <style>
+  .examples {
+    display: grid;
+    gap: 8px;
+    margin-top: 18px;
+  }
+  .examples h3 {
+    margin: 0;
+    font-size: 0.9rem;
+  }
+  .examples button {
+    display: grid;
+    gap: 2px;
+    padding: 9px 13px;
+    text-align: left;
+    border-radius: 14px;
+    font-weight: 400;
+  }
+  .examples span {
+    font-size: 0.8rem;
+    color: var(--ink-soft);
+  }
   .steps {
     display: grid;
     gap: 10px;

@@ -1,0 +1,72 @@
+# Pikieta manual
+
+[Wersja polska](podrecznik.md)
+
+Pikieta is a surveying calculator with a map and GIS tools. It runs in the browser, on Windows, Linux and Android.
+
+| | Browser | Desktop |
+|---|---|---|
+| Calculations, map, layers, analysis, PDF layouts | yes | yes |
+| Large files | loaded into memory | read from disk |
+| Saving edits directly to GeoPackage and GML | no, export to a new file | yes |
+| Esri geodatabases, DGN and other formats through GDAL | no | yes, if QGIS or GDAL is installed |
+| Services that do not allow access from web pages | no | yes |
+
+Your data stays on your device. Only requests to the map services and search you turn on go to the network.
+
+## First steps
+
+1. On the start screen open the **Parcel survey** example or load your own list: **Project** tab, **Load**.
+2. Choose the coordinate system on the **Map** tab. “Other system…” searches the EPSG database.
+3. **Ctrl+K** opens a calculation. Add the result to the points or to the report.
+4. **Ctrl+S** saves the project to a `.pikieta` file. **Ctrl+Z** undoes changes.
+
+Throughout the program **X is north and Y is east**, angles are in gradians and lengths in metres.
+
+## Layers
+
+**Project → Load layer** opens GML, GeoPackage, Shapefile, GeoJSON, DXF, KML, GPX, FlatGeobuf, GeoParquet, MapInfo and CSV with WKT, also inside a ZIP archive. In the browser select a Shapefile together with its `.dbf` and `.prj` files.
+
+Rasters (GeoTIFF, ASCII grid) and point clouds (LAS, LAZ) are loaded with the raster button in the **Layers** panel. GeoTIFF and COPC can also be opened from a URL.
+
+Drag layers in the panel to change their order. Click a name to see its properties: style, filter, labels and export. Styles can be read from QML and SLD files.
+
+A change in the table reaches the source file only after you save changes to the file (desktop) or export the layer.
+
+## Analysis
+
+The **Analysis** tab has tools for layers and rasters. The result is always a new layer.
+
+Example: parcels within 50 m of a gas pipeline, with their area.
+1. **Buffer**: the pipeline layer, distance 50, “Merge into one area”.
+2. **Clip**: the parcel layer, with the area from step 1.
+3. **Area and length**: the result of step 2.
+
+**History** keeps past analyses with their parameters. Tools compute on the plane of the project coordinate system.
+
+## Layouts
+
+**Map → Layouts**. Choose the paper and a template, then move elements with the mouse or arrow keys (Shift: 10 mm steps).
+
+- The map **scale** is exact in the PDF. When printing, set 100% in the printer dialog, without fitting to the page.
+- Texts and the title block accept variables, e.g. `{skala}` (scale), `{uklad}` (coordinate system), `{data}` (date).
+- A **sheet series** splits an area into sheets or makes a separate sheet for each feature. Insert feature fields by name, e.g. `{numer}`.
+- The point list and the report continue on further pages by themselves.
+
+## Command line and AI agents
+
+The command-line tool is in Polish only.
+
+```bash
+pikieta narzedzia
+pikieta narzedzie bufor --warstwa gas.gpkg --odleglosc 50 --polacz --wynik zone.gpkg
+```
+
+`pikieta mcp` is an MCP server with the same calculations and analyses for Claude Code and other agents. See the [README](../README.md) for setup.
+
+## Troubleshooting
+
+- **A service does not show:** **Web services → Debugger** shows the request and the server response.
+- **A layer is in the wrong place:** the file may not state its coordinate system. Change it in the layer properties or change the project system.
+- **A service is missing from a layout:** the server does not allow the image to be saved from a browser. Use the desktop version.
+- **A bug:** report it on the [project page](https://github.com/Rzezimioszek/pikieta/issues) with the steps to reproduce. Do not attach personal data from land registers.

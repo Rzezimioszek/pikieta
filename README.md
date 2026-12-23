@@ -2,7 +2,15 @@
 
 Otwarty kalkulator geodezyjny z mapą, pisany w Ruście. Działa w przeglądarce, na Windows, Linux i Androidzie z jednego kodu.
 
-Projekt jest na wczesnym etapie. Interfejs ma wstążkę z obliczeniami, listę otwartych i ostatnich obliczeń, mapę z ortofotomapą lub BDOT10k z Geoportalu (obok obliczeń albo podzieloną 50/50) i tabelę punktów w stylu tabeli atrybutów QGIS. Pliki GML (np. EGiB) wczytują się jako warstwy z tabelą obiektów i walidacją, a eksport bez zmian daje plik identyczny z wczytanym. Projekt zapisuje się do pliku `.pikieta`, a raport do TXT, HTML lub PDF (przez druk). Działa import i eksport wykazów TXT, siedem zadań obliczeniowych (część wsadowo, w tabelach) z raportem oraz przeliczenia między PL-2000, PL-1992 i UTM. Interfejs jest po polsku i po angielsku. Dalsze kroki opisuje [PLAN.md](PLAN.md).
+**[Uruchom w przeglądarce](https://rzezimioszek.github.io/pikieta/)** · [Podręcznik](docs/podrecznik.md) · [Manual in English](docs/manual.md)
+
+- **Obliczenia geodezyjne:** 18 zadań z raportem, od azymutu po ciąg poligonowy, transformacje i podział działki.
+- **Mapa i warstwy:** GML (EGiB, GESUT, BDOT500) z zapisem bajt w bajt, GeoPackage, Shapefile, DXF i inne formaty, usługi GUGiK i powiatów, rastry i chmury punktów.
+- **Analiza:** 26 narzędzi na warstwach i rastrach, także w wierszu poleceń i jako serwer MCP dla agentów AI.
+- **Wydruki:** arkusze w skali z legendą, siatką i tabelką, seria arkuszy, PDF.
+- Interfejs po polsku i po angielsku.
+
+Projekt jest przed pierwszym wydaniem. Plan i stan prac: [PLAN_PRZEBUDOWY.md](PLAN_PRZEBUDOWY.md), lista rzeczy do sprawdzenia: [WERYFIKACJA.md](WERYFIKACJA.md).
 
 ## Struktura
 
@@ -68,3 +76,11 @@ Android wymaga Android SDK i NDK oraz JDK 17: `npm run tauri android init`, pote
 Crate'y w `crates/` są dostępne na licencji MIT ([LICENSE-MIT](LICENSE-MIT)) albo Apache 2.0 ([LICENSE-APACHE](LICENSE-APACHE)), do wyboru. Aplikacja w `app/` jest na licencji GPL 3.0 lub nowszej ([app/LICENSE](app/LICENSE)).
 
 Ortofotomapa pochodzi z usługi WMS Głównego Urzędu Geodezji i Kartografii (geoportal.gov.pl).
+
+## Wydanie
+
+1. Podnieś wersję w `app/src-tauri/tauri.conf.json`, `app/src-tauri/Cargo.toml`, `app/package.json` i `Cargo.toml`.
+2. Wypchnij znacznik, np. `git tag v0.2.0 && git push origin v0.2.0`.
+3. Przepływ „Wydanie” zbuduje instalatory (Windows, Linux) i wersję przeglądarkową w szkicu wydania na GitHubie. Szkic publikuje się ręcznie.
+
+Instalatory nie są podpisane, więc Windows pokaże ostrzeżenie SmartScreen. Podpis wymaga certyfikatu wydawcy.

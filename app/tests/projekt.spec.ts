@@ -85,3 +85,23 @@ test('raport: podgląd, TXT i HTML', async ({ app, page }) => {
   const html = (await app.save(() => page.getByRole('button', { name: 'HTML', exact: true }).click())).bytes.toString('utf8')
   expect(html).toContain('<svg')
 })
+
+test('przykłady otwierają się z danymi, stylem i wydrukiem', async ({ app, page }) => {
+  await app.open()
+  await page.getByRole('button', { name: /^Pomiar działki/ }).click()
+  await app.toast(/Otwarto projekt dzialka\.pikieta: 10 pkt, 3 obliczeń/)
+  await expect(page.getByText('Pole ze współrzędnych').first()).toBeVisible()
+  await app.tab('Mapa')
+  await page.locator('#ribbon-panel').getByRole('button', { name: 'Wydruki' }).click()
+  await expect(page.getByRole('dialog', { name: 'Wydruki' }).locator('.sheet')).toContainText('5788402.18')
+  await page.keyboard.press('Escape')
+
+  page.on('dialog', (d) => d.accept())
+  await app.tab('Projekt')
+  await page.getByRole('button', { name: 'Nowy', exact: true }).click()
+  await page.getByRole('button', { name: /^Działki przy gazociągu/ }).click()
+  await app.toast(/2 warstw/)
+  await app.openLayer('Działki')
+  expect(await app.classes()).toEqual({ dzialki: 96 })
+  await expect(page.locator('.tree')).toContainText('Obręb B')
+})
