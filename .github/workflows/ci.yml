@@ -27,7 +27,15 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
       - run: cargo clippy -- -D warnings
-      - run: cargo test
+      # Nieudane testy także jako adnotacje: widać je bez pobierania logu.
+      - name: cargo test
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test --no-fail-fast 2>&1 | tee test.log || {
+            grep -aE "panicked at|^test .*FAILED" -A3 test.log | head -40 | while read -r l; do echo "::error::$l"; done
+            exit 1
+          }
 
   web:
     name: Web (WASM)

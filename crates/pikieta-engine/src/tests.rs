@@ -410,6 +410,8 @@ fn new_field_calculated_and_saved_in_geopackage() {
             .unwrap(),
     );
     assert_eq!(cells[0][4][k], values[0][1]);
+    // Windows nie usunie pliku, który silnik ma otwarty.
+    drop(e);
     std::fs::remove_file(&path).unwrap();
 }
 
