@@ -1,7 +1,7 @@
 // Wersja angielska: żadnych polskich napisów w głównych widokach, komunikaty rdzenia przetłumaczone,
 // a przełącznik języka działa w obie strony i nie rusza projektu.
 import type { Page } from '@playwright/test'
-import { App, expect, test } from './app'
+import { expect, test } from './app'
 
 const POINTS = [
   { id: '1', x: 5788400, y: 7500800, h: 100.5, code: 'a' },
