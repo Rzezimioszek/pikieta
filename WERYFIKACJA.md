@@ -260,6 +260,20 @@ Wiedza i inne programy:
 - [ ] **[D]** Operacje pytają o plik wyniku; w przeglądarce wynik jest warstwą, a do pliku zapisuje „Zapisz plik”.
 - [ ] **[P]** Kafle na telefonie.
 
+## Analiza (etap 6)
+
+- [x] (automat) Formularz, zaznaczone obiekty, błędy, historia z ponowieniem, SQL, punkty projektu z rastrem; wyniki jak w QGIS i GDAL.
+- [ ] **[P]** Twoje typowe zadanie na prawdziwych danych, np. działki EGiB i sieć GESUT: bufor, przycięcie, „Powierzchnia i długość”; wynik porównany z QGIS.
+- [ ] **[D]** To samo na dużej warstwie z dysku; „Przerwij” zatrzymuje pracę.
+- [ ] **[D]** Raster wynikowy: pytanie o plik, warstwa na mapie po zapisaniu.
+- [ ] **[P]** Nazwy narzędzi i opisy parametrów są zrozumiałe bez instrukcji.
+- [ ] **[P]** Karta „Analiza” i formularze na telefonie.
+- [ ] Serwer MCP: poproś agenta o bufor i przycięcie na plikach z dysku (`claude mcp add`, patrz README). Pliki zapisuje tam, gdzie mu wskażesz; istniejących bez zgody nie zastępuje.
+
+## Tabele
+
+- [ ] **[P]** Tabele punktów, warstw i usług wyglądają i działają jak dotąd (mają teraz wspólną ramę), także na telefonie.
+
 ## Bez modułu „Polska” (etap 3)
 
 - [x] (automat) Wyłączenie chowa usługi GUGiK, polskie portale, katalog i układy; żadnych zapytań do polskich serwerów; wyszukiwanie miejsca

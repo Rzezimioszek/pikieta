@@ -29,6 +29,11 @@ pub fn connect_crs() {
     });
 }
 
+/// Czy układ jest płaski, w metrach; `None` dla nieznanego kodu.
+pub fn is_planar(epsg: u32) -> Option<bool> {
+    Some(pikieta_geo::Crs::epsg(epsg).ok()?.is_planar())
+}
+
 /// Warstwa w pliku, do wyboru przed otwarciem.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Listed {

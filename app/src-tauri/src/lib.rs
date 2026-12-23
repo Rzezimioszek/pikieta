@@ -22,6 +22,7 @@ pub fn run() {
             engine::engine_stamp,
             engine::grid_open,
             engine::grid_call,
+            engine::engine_tool,
             engine::grid_close,
             engine::sparse_new,
             engine::sparse_missing,

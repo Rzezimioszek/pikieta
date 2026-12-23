@@ -17,6 +17,7 @@ default-members = [
     "crates/pikieta-engine",
     "crates/pikieta-expr",
     "crates/pikieta-grid",
+    "crates/pikieta-tools",
 ]
 
 [workspace.package]
@@ -35,6 +36,7 @@ pikieta-geo = { path = "crates/pikieta-geo", version = "0.1.0" }
 
 pikieta-expr = { path = "crates/pikieta-expr", version = "0.1.0" }
 pikieta-grid = { path = "crates/pikieta-grid", version = "0.1.0" }
+pikieta-tools = { path = "crates/pikieta-tools", version = "0.1.0" }
 pikieta-data = { path = "crates/pikieta-data", version = "0.1.0" }
 pikieta-engine = { path = "crates/pikieta-engine", version = "0.1.0", default-features = false }
 

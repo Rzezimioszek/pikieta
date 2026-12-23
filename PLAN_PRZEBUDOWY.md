@@ -448,7 +448,7 @@ na komputerze przyjmował tylko ścieżkę do GML, więc według kodu nie wczyty
 | Redukcje, zbieżność i pole na elipsoidzie poza Polską | zrobione z linii geodezyjnej; dla układów polskich zgodne z dotychczasowymi wzorami |
 | Kolejność osi w GML | według definicji układu: polskie północ–wschód, np. UTM wschód–północ |
 | Drzewo warstw z grupami, jeden panel | zrobione: punkty, pliki, usługi i rastry w jednej kolejności; przeciąganie myszą i palcem, strzałki, krycie |
-| Jedna tabela | częściowo: wspólne miejsce z kartami dla punktów, plików i usług, ale trzy osobne komponenty |
+| Jedna tabela | zrobione: wspólna rama (`TableFrame`) i siatka (`DataTable`) dla punktów, plików i usług; osobne zostają tylko kolumny i narzędzia właściwe dla rodzaju danych |
 | Punkty i usługi jako warstwy | zrobione w drzewie i na mapie; stan nadal w osobnych listach (`ui.layers`, `gml.layers`, `rasters.layers`) |
 | Plik projektu w wersji 2 | zrobione: drzewo, usługi z warunkami, podkład, ścieżki rastrów, widok; wersja 1 otwiera się jak dotąd |
 | Słowniki polski i angielski | zrobione: ok. 1650 tekstów interfejsu i ok. 230 komunikatów rdzenia; kompletność interfejsu pilnuje `npm run i18n` w CI |
@@ -498,3 +498,29 @@ Wyniki operacji porównane z GDAL 3.12 (`crates/pikieta-grid/tests`). Nowy modu�
 
 Kryterium 10 GB: silnik rysuje cały ekran w 0,4–0,7 s i zajmuje do 96 MB (`POMIARY.md`). Bez piramidy pierwsze otwarcie trwa ok. 22 s. Płynność w oknie programu jest do sprawdzenia.
 
+### Etap 6 (zrobiony 23.12.2026, poza punktami niżej)
+
+| Zadanie | Stan |
+|---|---|
+| Rejestr narzędzi | `pikieta-tools`: 26 narzędzi z opisem parametrów; z tego samego opisu powstaje formularz (`tools.json`), pomoc wiersza poleceń i schemat MCP |
+| Historia i ponowienie | 50 ostatnich analiz na tym urządzeniu, także nieudanych; ponowienie jednym kliknięciem albo ze zmienionymi parametrami |
+| Wektor | bufor (także z pola), przycięcie, część wspólna, suma, różnice, rozpuszczenie, naprawa, uproszczenie (także ze wspólnymi granicami), otoczka, centroidy, rozbicie, wierzchołki, powierzchnia i długość |
+| Złączenia | po polu, po położeniu (pierwszy, największy, każdy, podsumowanie), wybór po położeniu, najbliższy obiekt |
+| Raster | statystyki strefowe, próbkowanie, wektoryzacja, rasteryzacja, warstwice, analiza terenu, kalkulator |
+| SQL | `SELECT` z wczytanych warstw, tylko do odczytu |
+| CLI i MCP | `pikieta narzedzia`, `pikieta narzedzie <nazwa>` i narzędzia MCP `gis_…` na plikach |
+| Zgodność | wyniki porównane z QGIS i GDAL (`crates/pikieta-tools/tests/zgodnosc.rs`) |
+
+Kryterium etapu (działki w strefie 50 m od gazociągu z powierzchnią) jest testem w programie i w wierszu poleceń; liczba
+działek jest taka sama jak w QGIS.
+
+Narzędzia liczą w układzie projektu, na płaszczyźnie. Dostają warstwę z niezapisanymi zmianami i filtrem, na życzenie tylko
+zaznaczone obiekty; źródeł nie zmieniają, a wynik jest nową warstwą. Obiekty z błędną geometrią są naprawiane na czas obliczeń,
+z uwagą w wyniku. Na komputerze dane nie opuszczają silnika; w przeglądarce przechodzą między modułami jako FlatGeobuf.
+
+**Ograniczenia:**
+- SQL to podzbiór z biblioteki terrio: `JOIN` tylko po polu. Złączenie po położeniu jest osobnym narzędziem.
+- Rozpuszczanie granic działa na wielobokach, nie na liniach.
+- FlatGeobuf nie zna daty bez godziny, więc takie pole w wyniku ma typ daty z godziną.
+- Przerwać można obliczenia w wersji na komputer, i to między obiektami; pojedyncza operacja biblioteki liczy się do końca.
+- Historia jest na urządzeniu, a nie w pliku projektu.

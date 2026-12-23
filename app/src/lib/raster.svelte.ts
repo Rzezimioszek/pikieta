@@ -7,6 +7,7 @@ import { epsgOf } from './core'
 import { engine as layerEngine } from './gml-engine'
 import { grids, type GridInfo, type GridSource } from './grid-engine'
 import { notify, project, ui } from './project.svelte'
+import { RAMPS } from './style'
 import { groupOn } from './tree.svelte'
 
 export type RasterMode = 'rgb' | 'ramp' | 'palette' | 'shade' | 'relief'
@@ -177,6 +178,16 @@ export function setRasterStyle(layer: RasterLayer, style: RasterStyle | CloudSty
   layer.style = style
   layer.rev++
   remember()
+}
+
+/** Kolory wyniku analizy terenu; inne operacje zostają przy stylu domyślnym. */
+export async function showTerrain(l: RasterLayer, op: string) {
+  const paint = (colors: string[], range: [number, number]) => setRasterStyle(l, { mode: 'ramp', bands: [1], range: [range], colors })
+  if (op === 'aspect') paint(['#d7191c', '#ffffbf', '#2b83ba', '#abdda4', '#d7191c'], [0, 360])
+  if (['slope', 'tri', 'roughness', 'tpi'].includes(op)) {
+    const s = await grids.stats(l.doc, 1)
+    paint(RAMPS.heat, [s.low, s.high])
+  }
 }
 
 // --- Wysokości ---

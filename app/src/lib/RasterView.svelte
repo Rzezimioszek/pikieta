@@ -17,6 +17,7 @@
     removeRaster,
     setRasterCrs,
     setRasterStyle,
+    showTerrain,
     type CloudStyle,
     type RasterLayer,
     type RasterMode,
@@ -220,8 +221,7 @@
       if (vector) await addLayer(`${base}.fgb`, { files: [{ name: `${base}.fgb`, file: new Blob([r.bytes as BlobPart]) }] })
       else {
         const l = await addRaster(out ? baseOf(out) : `${base}.tif`, out ? { path: out } : { blob: new Blob([r.bytes as BlobPart]) }, { quiet: true })
-        if (l && (op === 'slope' || op === 'tri' || op === 'roughness' || op === 'tpi')) await showAs(l, RAMPS.heat)
-        if (l && op === 'aspect') await showAs(l, ['#d7191c', '#ffffbf', '#2b83ba', '#abdda4', '#d7191c'], [0, 360])
+        if (l) await showTerrain(l, op)
         if (l) notify(T('{0}: gotowe, warstwa {1}.', title, l.name))
       }
     } catch (e) {
@@ -230,11 +230,6 @@
       busy = false
     }
   }
-  async function showAs(l: RasterLayer, colors: string[], range?: [number, number]) {
-    const s = range ? null : await grids.stats(l.doc, 1)
-    setRasterStyle(l, { mode: 'ramp', bands: [1], range: [range ?? [s!.low, s!.high]], colors })
-  }
-
   /** Zapis wyniku z przeglądarki do pliku. */
   async function download() {
     if (!('blob' in layer.source)) return

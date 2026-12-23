@@ -29,7 +29,12 @@ pub(crate) struct Gml {
 
 /// Bajty pliku i uwagi o zapisie: `u32` długość uwag, JSON z uwagami, potem plik.
 pub(crate) fn with_notes(bytes: Vec<u8>, notes: &[String]) -> Vec<u8> {
-    let head = json!(notes).to_string();
+    with_head(bytes, &json!(notes))
+}
+
+/// Opis w JSON przed treścią pliku: `u32` długość opisu, opis, plik.
+pub(crate) fn with_head(bytes: Vec<u8>, head: &Value) -> Vec<u8> {
+    let head = head.to_string();
     let mut out = Vec::with_capacity(4 + head.len() + bytes.len());
     out.extend((head.len() as u32).to_le_bytes());
     out.extend(head.into_bytes());
@@ -44,6 +49,33 @@ impl Gml {
             table: None,
             ids: None,
         }
+    }
+
+    /// Obiekty jednej klasy dla narzędzi analizy (FlatGeobuf); por. `pikieta_data::export::features`.
+    pub(crate) fn features(
+        &self,
+        class: &str,
+        epsg: u32,
+        only: Option<&[usize]>,
+        hides: &dyn Fn(usize) -> bool,
+    ) -> Result<Vec<u8>, String> {
+        let mut others: Vec<String> = self.doc.features.iter().map(|f| f.class.clone()).collect();
+        others.sort_unstable();
+        others.dedup();
+        others.retain(|c| c != class);
+        let (list, _, index) =
+            pikieta_formats::from_gml::features_indexed(&self.doc, epsg, &others)?;
+        let list: Vec<_> = list
+            .into_iter()
+            .zip(index)
+            .filter(|(_, n)| {
+                !self.doc.is_deleted(*n)
+                    && !hides(*n)
+                    && only.is_none_or(|o| o.binary_search(n).is_ok())
+            })
+            .map(|(f, _)| f)
+            .collect();
+        Ok(pikieta_formats::fgb::write(&list, epsg, "warstwa"))
     }
 
     /// Czy geometrię da się przeliczyć do układu `to` (plik bez układu rysuje się bez przeliczenia).

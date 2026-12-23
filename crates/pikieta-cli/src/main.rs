@@ -1,6 +1,7 @@
-//! `pikieta`: transformacje układów i obliczenia geodezyjne z wiersza poleceń.
+//! `pikieta`: transformacje układów i obliczenia geodezyjne i analizy warstw z wiersza poleceń.
 
 mod mcp;
+mod tools;
 
 use pikieta_calc::{area, azimuth_distance};
 use pikieta_core::{rad_to_grad, Point2};
@@ -17,6 +18,9 @@ Użycie:
   pikieta skala <EPSG> <X> <Y>                     skala odwzorowania i zbieżność południków (grady)
   pikieta redukcja <EPSG> <Xa> <Ya> <Xb> <Yb>      długość z XY, skala odcinka, długość na elipsoidzie
   pikieta pole-elipsoida <EPSG> <X1> <Y1> ...      pole wieloboku zredukowane na elipsoidę
+  pikieta narzedzia [nazwa]                        lista narzędzi analizy albo parametry jednego z nich
+  pikieta narzedzie <nazwa> --parametr wartość ... --wynik plik [--uklad EPSG] [--nadpisz]
+                                                   analiza warstw i rastrów z plików
   pikieta mcp                                      serwer MCP dla agentów AI (stdin/stdout)
 
 X to północ, Y to wschód. Układy: 2176-2179 (PL-2000), 2180 (PL-1992), 25833-25835 (UTM).
@@ -48,6 +52,9 @@ fn numbers(args: &[String]) -> Result<Vec<f64>, String> {
 fn run(args: &[String]) -> Result<String, String> {
     let (command, rest) = args.split_first().ok_or("brak polecenia")?;
     match (command.as_str(), rest) {
+        ("narzedzia", []) => Ok(tools::list()),
+        ("narzedzia", [name]) => tools::help(name),
+        ("narzedzie", [name, args @ ..]) => tools::run(name, args),
         ("transformuj", [from, to, x, y]) => {
             let p = transform(Point2::new(number(x)?, number(y)?), crs(from)?, crs(to)?);
             Ok(format!("{:.4} {:.4}", p.x, p.y))
@@ -124,6 +131,11 @@ fn main() -> ExitCode {
         Ok(out) => {
             println!("{out}");
             ExitCode::SUCCESS
+        }
+        // Pomoc do narzędzia jest w `pikieta narzedzia <nazwa>`.
+        Err(e) if args[0].starts_with("narzedzi") => {
+            eprintln!("Błąd: {e}");
+            ExitCode::FAILURE
         }
         Err(e) => {
             eprintln!("Błąd: {e}\n\n{USAGE}");

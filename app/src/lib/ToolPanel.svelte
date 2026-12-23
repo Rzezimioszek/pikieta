@@ -176,6 +176,12 @@
         <strong class="title">{T('Debuger usług')}</strong>
         <span class="sub">{T('Zapytania do usług sieciowych{0}', netLog.errors ? ' ' + T('· błędy: {0}', netLog.errors) : '')}</span>
       </div>
+    {:else if ui.active?.kind === 'tools'}
+      <span class="ic"><Icon name="gear" size={20} /></span>
+      <div class="titles">
+        <strong class="title">{T('Narzędzia analizy')}</strong>
+        <span class="sub">{T('Wynik jest nową warstwą; dane wejściowe się nie zmieniają')}</span>
+      </div>
     {:else if ui.active?.kind === 'download'}
       <span class="ic"><Icon name="download" size={20} /></span>
       <div class="titles">
@@ -215,7 +221,7 @@
         <button class="close" title={T('Zamknij (zostaje w historii)')} onclick={() => closeCalc(session.id)}>
           <Icon name="x" />
         </button>
-      {:else if ui.active?.kind === 'report' || ui.active?.kind === 'net' || ui.active?.kind === 'download' || ui.active?.kind === 'eziudp' || gmlLayer || raster}
+      {:else if ui.active?.kind === 'report' || ui.active?.kind === 'net' || ui.active?.kind === 'tools' || ui.active?.kind === 'download' || ui.active?.kind === 'eziudp' || gmlLayer || raster}
         <button class="close" title={T('Zamknij')} onclick={() => (ui.active = null)}><Icon name="x" /></button>
       {/if}
     </div>
@@ -232,6 +238,8 @@
       <ReportView {crsLabel} />
     {:else if ui.active?.kind === 'net'}
       <NetView />
+    {:else if ui.active?.kind === 'tools'}
+      {#await import('./ToolsView.svelte') then { default: ToolsView }}<ToolsView />{/await}
     {:else if ui.active?.kind === 'download'}
       {#await import('./pl/DownloadView.svelte') then { default: DownloadView }}<DownloadView />{/await}
     {:else if ui.active?.kind === 'eziudp'}

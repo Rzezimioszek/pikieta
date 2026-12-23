@@ -1,4 +1,4 @@
-// Wątek roboczy z silnikiem rastrów i chmur punktów (osobny moduł, pobierany przy pierwszym takim pliku).
+// Wątek roboczy z silnikiem rastrów, chmur punktów i narzędzi analizy (osobny moduł, pobierany przy pierwszym takim pliku).
 // GeoTIFF i COPC czyta kawałkami: polecenie, któremu zabrakło bajtów, mówi których, a wątek je dociąga
 // z pliku albo z adresu i powtarza polecenie. Pozostałe formaty trafiają do pamięci w całości.
 import init, { GridEngine } from './wasm-grid/rastry.js'
@@ -35,13 +35,13 @@ const ROUNDS = 200
 /** Tyle zakresów naraz pobiera się z sieci. */
 const PARALLEL = 6
 
-async function complete<R>(engine: GridEngine, src: { key: string; read: Reader } | null, run: () => R): Promise<R> {
+async function complete<R>(engine: GridEngine, src: { key: string; read: Reader } | null, run: () => R | Promise<R>): Promise<R> {
   if (!src) return run()
   for (let i = 0; i < ROUNDS; i++) {
     let result: R | undefined
     let error: unknown
     try {
-      result = run()
+      result = await run()
     } catch (e) {
       error = e
     }
@@ -56,6 +56,16 @@ async function complete<R>(engine: GridEngine, src: { key: string; read: Reader 
     }
   }
   throw new Error('Nie udało się odczytać pliku kawałkami.')
+}
+
+/** Polecenie na kilku plikach: każdemu może brakować bajtów. */
+function across(engine: GridEngine, ids: string[], op: () => unknown): Promise<unknown> {
+  let run = async () => op()
+  for (const f of ids.map((i) => docs.get(i)).filter((f) => !!f)) {
+    const inner = run
+    run = () => complete(engine, f, inner)
+  }
+  return run()
 }
 
 const parse = (r: unknown) => (typeof r === 'string' ? JSON.parse(r) : (r as Uint8Array).buffer)
@@ -94,31 +104,11 @@ const ops: Record<string, (engine: GridEngine, ...args: never[]) => unknown> = {
     return parse(await complete(engine, docs.get(id) ?? null, () => engine.call(id, op, args)))
   },
   async callMany(engine: GridEngine, ids: string[], op: string, args: string) {
-    // Każdemu rastrowi może brakować bajtów z innego pliku.
-    const files = ids.map((i) => docs.get(i)).filter((f) => !!f)
-    let run = () => Promise.resolve(engine.call_many(ids, op, args))
-    for (const f of files) {
-      const inner = run
-      run = async () => {
-        for (let i = 0; i < ROUNDS; i++) {
-          let result: unknown
-          let error: unknown
-          try {
-            result = await inner()
-          } catch (e) {
-            error = e
-          }
-          const m = engine.sparse_missing(f.key)
-          if (!m.length) {
-            if (error) throw error
-            return result
-          }
-          for (let k = 0; k < m.length; k += 2) engine.sparse_insert(f.key, m[k], await f.read(m[k], m[k + 1]))
-        }
-        throw new Error('Nie udało się odczytać pliku kawałkami.')
-      }
-    }
-    return parse(await run())
+    return parse(await across(engine, ids, () => engine.call_many(ids, op, args)))
+  },
+  /** Narzędzie analizy; `files` to warstwy jako FlatGeobuf. */
+  async tool(engine: GridEngine, name: string, args: string, ids: string[], files: Uint8Array[]) {
+    return parse(await across(engine, ids, () => engine.tool(name, args, files)))
   },
   close(engine: GridEngine, id: string) {
     engine.close(id)

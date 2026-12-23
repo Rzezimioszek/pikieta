@@ -43,7 +43,7 @@ test('główne widoki po angielsku', async ({ app, page }) => {
     if (p.length) left[where] = p
   }
   await look('start')
-  for (const t of ['Project', 'Calculations', 'Map', 'Web services']) {
+  for (const t of ['Project', 'Calculations', 'Map', 'Analysis', 'Web services']) {
     await app.tab(t)
     await look(`karta ${t}`)
   }
@@ -64,6 +64,25 @@ test('główne widoki po angielsku', async ({ app, page }) => {
   await page.keyboard.press('Escape')
   await page.locator('#ribbon-panel').getByRole('button', { name: 'Layers', exact: true }).click()
   await look('warstwy')
+  expect(left).toEqual({})
+})
+
+test('narzędzia analizy po angielsku', async ({ app, page }) => {
+  await english(page)
+  await app.open({ points: POINTS })
+  const left: Record<string, string[]> = {}
+  await app.tab('Analysis')
+  await page.locator('#ribbon-panel').getByRole('button', { name: 'All', exact: true }).click()
+  const items = page.locator('.analysis button.item')
+  await expect(items.first()).toBeVisible()
+  const n = await items.count()
+  expect(n).toBeGreaterThan(20)
+  for (let i = 0; i <= n; i++) {
+    const p = await polish(page)
+    if (p.length) left[i ? `narzędzie ${i}` : 'lista'] = p
+    if (i) await page.locator('.analysis').getByRole('button', { name: 'All', exact: true }).click()
+    if (i < n) await items.nth(i).click()
+  }
   expect(left).toEqual({})
 })
 

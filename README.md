@@ -20,9 +20,10 @@ Projekt jest na wczesnym etapie. Interfejs ma wstążkę z obliczeniami, listę 
 | `crates/pikieta-expr` | wyrażenia na atrybutach i geometrii (składnia QGIS) | MIT OR Apache-2.0 |
 | `crates/pikieta-grid` | rastry i chmury punktów: kafle, analizy terenu | MIT OR Apache-2.0 |
 | `crates/pikieta-engine` | silnik warstw: jeden protokół dla komputera i przeglądarki | MIT OR Apache-2.0 |
+| `crates/pikieta-tools` | narzędzia analizy z rejestrem: warstwy, rastry, SQL | MIT OR Apache-2.0 |
 | `crates/pikieta-cli` | polecenie `pikieta` | MIT OR Apache-2.0 |
 | `crates/pikieta-wasm` | wiązania WebAssembly rdzenia | MIT OR Apache-2.0 |
-| `crates/pikieta-data-wasm`, `crates/pikieta-grid-wasm` | moduły formatów i rastrów dla przeglądarki, pobierane na żądanie | MIT OR Apache-2.0 |
+| `crates/pikieta-data-wasm`, `crates/pikieta-grid-wasm` | moduły formatów oraz rastrów i analizy dla przeglądarki, pobierane na żądanie | MIT OR Apache-2.0 |
 | `app` | interfejs (TypeScript, Svelte, OpenLayers) | GPL-3.0-or-later |
 | `app/src-tauri` | powłoka Tauri 2 (desktop, Android) | GPL-3.0-or-later |
 
@@ -45,9 +46,11 @@ Wiersz poleceń:
 ```bash
 cargo run -p pikieta-cli -- transformuj 2178 2180 5788456.49 7500833.51
 cargo run -p pikieta-cli -- pomoc
+cargo run -p pikieta-cli -- narzedzia
+cargo run -p pikieta-cli -- narzedzie bufor --warstwa gaz.gpkg --odleglosc 50 --polacz --wynik strefa.gpkg
 ```
 
-Serwer MCP dla agentów AI (Claude Code, Claude Desktop, Cursor): obliczenia Pikiety jako narzędzia
+Serwer MCP dla agentów AI (Claude Code, Claude Desktop, Cursor): obliczenia Pikiety i analizy warstw z plików jako narzędzia
 (przeliczenia układów, azymuty, pola, metoda biegunowa, ciąg poligonowy, transformacja Helmerta i afiniczna,
 wcięcia, odczyt wykazu). Klucz API nie jest potrzebny, model daje klient.
 

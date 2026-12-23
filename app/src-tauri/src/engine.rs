@@ -260,6 +260,25 @@ pub async fn grid_call(
     .await
 }
 
+/// Narzędzie analizy: warstwy i rastry wskazane numerami otwartych dokumentów.
+#[tauri::command]
+pub async fn engine_tool(
+    name: String,
+    args: Value,
+    job: u32,
+    progress: Progress,
+    state: State<'_, Layers>,
+) -> Result<Response, String> {
+    if let Some(out) = args["out"].as_str() {
+        check_ext(out, &["tif", "tiff"])?;
+    }
+    state
+        .run(job, progress, move |e, j| {
+            e.tool(&name, &args, Vec::new(), j).map(response)
+        })
+        .await
+}
+
 #[tauri::command]
 pub fn grid_close(id: String, state: State<'_, Layers>) {
     engine_close(id, state);

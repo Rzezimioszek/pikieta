@@ -74,13 +74,14 @@ export interface OverlayEntry {
 }
 
 export type ViewMode = 'map' | 'split' | 'calc'
-export type RibbonTab = 'project' | 'calc' | 'map' | 'net'
+export type RibbonTab = 'project' | 'calc' | 'map' | 'tools' | 'net'
 export type ActiveDoc =
   | { kind: 'calc'; id: string }
   | { kind: 'report' }
   | { kind: 'gml'; id: string }
   | { kind: 'raster'; id: string }
   | { kind: 'net' }
+  | { kind: 'tools' }
   | { kind: 'download' }
   | { kind: 'eziudp' }
   | null
@@ -341,7 +342,7 @@ if (!Array.isArray(ui.services)) ui.services = []
 if (!Array.isArray(ui.layers)) ui.layers = []
 if (!Array.isArray(ui.rasters)) ui.rasters = []
 // Ustawienia zapisane przez starszą wersję mogą wskazywać kartę albo widok, których już nie ma.
-if (!['project', 'calc', 'map', 'net'].includes(ui.ribbonTab)) ui.ribbonTab = UI_DEFAULTS.ribbonTab
+if (!['project', 'calc', 'map', 'tools', 'net'].includes(ui.ribbonTab)) ui.ribbonTab = UI_DEFAULTS.ribbonTab
 if (!['map', 'split', 'calc'].includes(ui.view)) ui.view = UI_DEFAULTS.view
 if (!['pan', 'select', 'info'].includes(ui.mapTool)) ui.mapTool = UI_DEFAULTS.mapTool
 if (ui.active?.kind === 'calc' && !project.calcs.some((s) => s.id === (ui.active as { id: string }).id)) {
@@ -598,6 +599,10 @@ export function showReport() {
 
 export function showNetLog() {
   show({ kind: 'net' })
+}
+
+export function showTools() {
+  show({ kind: 'tools' })
 }
 
 export function showDownload() {

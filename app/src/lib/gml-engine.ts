@@ -272,6 +272,8 @@ export const engine = {
    */
   exportAs: async (id: string, format: string, epsg: number, hidden: string[], name: string, textHeight = 1, job?: Job) =>
     fileOf(await call<ArrayBuffer>(id, 'export', { format, epsg, hidden, name, textHeight }, job)),
+  /** Obiekty klasy dla narzędzi analizy: FlatGeobuf w układzie `epsg`, z filtrem warstwy; `list` ogranicza do podanych. */
+  features: async (id: string, cls: string, epsg: number, list?: number[]) => new Uint8Array(await call<ArrayBuffer>(id, 'features', { class: cls, epsg, list })),
   /** Kontrola jakości wieloboków (działek) w układzie `epsg`. */
   quality: (id: string, epsg: number, hidden: string[], tolerance: number) => call<QualityReport>(id, 'quality', { epsg, hidden, tolerance }),
   /** Numery obiektów stykających się z obiektami `selected`. */

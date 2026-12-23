@@ -14,4 +14,6 @@ pikieta-core.workspace = true
 pikieta-calc.workspace = true
 pikieta-crs.workspace = true
 pikieta-io.workspace = true
-serde_json = "1"
+pikieta-engine = { workspace = true, features = ["gpkg", "rasters"] }
+pikieta-tools.workspace = true
+serde_json = { version = "1", features = ["preserve_order"] }

@@ -751,15 +751,15 @@ async function importZip(name: string, src: GmlSource): Promise<GmlLayer | null>
   }
 }
 
-/** Dodaje warstwę ze źródła; `table` wybiera warstwę pliku. */
-export async function addLayer(name: string, src: GmlSource, table?: string): Promise<GmlLayer | null> {
+/** Dodaje warstwę ze źródła; `table` wybiera warstwę pliku, a bez `show` otwarty panel się nie zmienia. */
+export async function addLayer(name: string, src: GmlSource, table?: string, show = true): Promise<GmlLayer | null> {
   const epsg = epsgOf(project.crs)
   const file = 'files' in src && !['gml', 'xml'].includes(ext(src.files[0].name)) ? src.files[0].name : undefined
   const origin: Origin = 'path' in src ? { path: src.path, table, epsg } : { stored: true, file, table, epsg }
   const layer = new GmlLayer(newId(), name, origin)
   layer.zoomOnLoad = true
   gml.layers.push(layer)
-  ui.active = { kind: 'gml', id: layer.id }
+  if (show) ui.active = { kind: 'gml', id: layer.id }
   ui.tableTab = layer.id
   if ('files' in src) storeCopy(layer, file ? src.files : src.files[0].file)
   if ('text' in src) storeCopy(layer, new Blob([src.text], { type: 'application/gml+xml' }))

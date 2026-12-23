@@ -1,0 +1,15 @@
+[package]
+name = "pikieta-tools"
+description = "Narzędzia analizy Pikiety: rejestr z opisem parametrów i operacje na warstwach i rastrach (na bibliotece terrio)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+pikieta-grid.workspace = true
+# Ta sama przypięta wersja co w pikieta-data.
+terrio = { version = "=0.15.0", default-features = false, features = ["geotiff", "flatgeobuf", "vector-ops"] }
+flatgeobuf = { version = "=6.0.1", default-features = false }
+geo = { version = "0.34", default-features = false }
+rstar = "0.14"
+serde_json = { version = "1", features = ["preserve_order"] }

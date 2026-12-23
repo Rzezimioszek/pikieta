@@ -145,6 +145,12 @@ impl GridEngine {
         reply(self.0.call_grids(&ids, op, &json(args)?))
     }
 
+    /// Narzędzie analizy; `files` to warstwy (FlatGeobuf) w kolejności z `args`.
+    pub fn tool(&self, name: &str, args: &str, files: Array) -> Result<JsValue, JsError> {
+        let files = files.iter().map(|b| Uint8Array::new(&b).to_vec()).collect();
+        reply(self.0.tool(name, &json(args)?, files, &Job::NONE))
+    }
+
     pub fn close(&self, id: &str) {
         self.0.close(id);
     }

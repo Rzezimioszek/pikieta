@@ -1,7 +1,8 @@
 // Silnik rastrów i chmur punktów: w przeglądarce osobny wątek roboczy z WASM, w aplikacji na komputer
 // natywny Rust. Lista poleceń: `GRID_COMMANDS` w `crates/pikieta-engine`.
-import { invoke, isTauri } from '@tauri-apps/api/core'
+import { Channel, invoke, isTauri } from '@tauri-apps/api/core'
 import { coreText, T } from './i18n'
+import type { Job } from './gml-engine'
 import { request } from './net.svelte'
 
 export interface RasterBand {
@@ -46,9 +47,27 @@ export type GridInfo = RasterInfo | CloudInfo
 
 export type GridSource = { path: string } | { url: string } | { blob: Blob }
 
+/** Wejście narzędzia analizy: warstwa z silnika (`doc`, tylko natywnie) albo kolejny z plików. */
+export interface ToolCall {
+  params: Record<string, unknown>
+  epsg: number
+  layers: { param: string; name: string; doc?: string; class?: string; list?: number[] }[]
+  rasters: { param: string; name: string; id: string }[]
+  /** Ścieżka wyniku rastrowego (tylko komputer). */
+  out?: string
+}
+export interface ToolResult {
+  ext: string
+  name: string
+  count: number
+  notes: string[]
+  bytes: Uint8Array
+}
+
 interface Transport {
   open(name: string, src: GridSource, options: object): Promise<string>
   call(ids: string[], op: string, args: object, many: boolean): Promise<unknown>
+  tool(name: string, args: ToolCall, files: Uint8Array[], job?: Job): Promise<unknown>
   close(id: string): void
 }
 
@@ -82,6 +101,7 @@ function workerTransport(): Transport {
   return {
     open: (name, src, options) => send('open', [name, src, JSON.stringify(options)]) as Promise<string>,
     call: (ids, op, args, many) => (many ? send('callMany', [ids, op, JSON.stringify(args)]) : send('call', [ids[0], op, JSON.stringify(args)])),
+    tool: (name, args, files) => send('tool', [name, JSON.stringify(args), args.rasters.map((r) => r.id), files]),
     close: (id) => void send('close', [id]),
   }
 }
@@ -113,6 +133,21 @@ function tauriTransport(): Transport {
     }
     throw new Error(T('Nie udało się odczytać pliku kawałkami.'))
   }
+  /** Polecenie na kilku plikach: każdemu może brakować bajtów. */
+  async function across(ids: string[], run: () => Promise<unknown>) {
+    try {
+      let go = run
+      for (const f of ids.map((i) => files.get(i)).filter((f) => !!f)) {
+        const inner = go
+        go = () => complete(f, inner)
+      }
+      return await go()
+    } catch (e) {
+      throw fail(e)
+    }
+  }
+  /** Numery zadań z innego zakresu niż w `gml-engine.ts`: lista trwających jest wspólna. */
+  let jobs = 1 << 30
   async function remote(url: string): Promise<{ size: number; read: Reader }> {
     const part = async (o: number, n: number) => {
       const r = await request(url, { kind: 'other', binary: true, headers: { Range: `bytes=${o}-${o + n - 1}` } })
@@ -142,17 +177,17 @@ function tauriTransport(): Transport {
         throw fail(e)
       }
     },
-    async call(ids, op, args, many) {
-      const run = () => invoke<unknown>('grid_call', { ids, op, args, many })
+    call: (ids, op, args, many) => across(ids, () => invoke<unknown>('grid_call', { ids, op, args, many })),
+    async tool(name, args, _, job) {
+      const id = ++jobs
+      const progress = new Channel<[number, number, string]>()
+      progress.onmessage = ([done, total, stage]) => job?.onprogress?.(done, total, coreText(stage))
+      const stop = () => void invoke('engine_cancel', { job: id })
+      job?.signal?.addEventListener('abort', stop)
       try {
-        let go = run
-        for (const f of ids.map((i) => files.get(i)).filter((f) => !!f)) {
-          const inner = go
-          go = () => complete(f, inner)
-        }
-        return await go()
-      } catch (e) {
-        throw fail(e)
+        return await across(args.rasters.map((r) => r.id), () => invoke<unknown>('engine_tool', { name, args, job: id, progress }))
+      } finally {
+        job?.signal?.removeEventListener('abort', stop)
       }
     },
     close(id) {
@@ -168,11 +203,15 @@ const native = isTauri() && !/android/i.test(navigator.userAgent)
 const transport = native ? tauriTransport() : workerTransport()
 const call = <R>(id: string, op: string, args: object = {}) => transport.call([id], op, args, false) as Promise<R>
 
+/** Opis (JSON) i treść pliku z odpowiedzi silnika. */
+function split<H>(buf: ArrayBuffer): { head: H; bytes: Uint8Array } {
+  const n = new DataView(buf).getUint32(0, true)
+  return { head: JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as H, bytes: new Uint8Array(buf, 4 + n) }
+}
 /** Wynik operacji: rozszerzenie pliku i treść (pusta, gdy silnik zapisał plik sam). */
 function made(buf: ArrayBuffer): { ext: string; bytes: Uint8Array } {
-  const n = new DataView(buf).getUint32(0, true)
-  const [ext] = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as string[]
-  return { ext, bytes: new Uint8Array(buf, 4 + n) }
+  const { head, bytes } = split<string[]>(buf)
+  return { ext: head[0], bytes }
 }
 
 export const grids = {
@@ -194,5 +233,10 @@ export const grids = {
   /** Operacja na jednym pliku; `out` to ścieżka wyniku (tylko komputer). */
   process: async (id: string, op: string, args: object, out?: string) => made(await call<ArrayBuffer>(id, 'process', { op, args, out })),
   processMany: async (ids: string[], op: string, args: object, out?: string) => made((await transport.call(ids, op, { args, out }, true)) as ArrayBuffer),
+  /** Narzędzie analizy z `pikieta-tools` (opisy: `tools.json`). */
+  async tool(name: string, args: ToolCall, files: Uint8Array[], job?: Job): Promise<ToolResult> {
+    const { head, bytes } = split<Omit<ToolResult, 'bytes'>>((await transport.tool(name, args, files, job)) as ArrayBuffer)
+    return { ...head, notes: head.notes.map(coreText), bytes }
+  },
   close: (id: string) => transport.close(id),
 }

@@ -73,8 +73,17 @@ fn xy(p: Point2) -> Value {
     json!({ "x": r4(p.x), "y": r4(p.y) })
 }
 
-/// Opis narzędzi (nazwa, opis, schemat wejścia).
+/// Opis narzędzi: obliczenia i analizy warstw z rejestru `pikieta-tools`.
 fn tools() -> Value {
+    let mut all = calculations();
+    if let Value::Array(a) = &mut all {
+        a.extend(crate::tools::mcp_tools());
+    }
+    all
+}
+
+/// Obliczenia geodezyjne (nazwa, opis, schemat wejścia).
+fn calculations() -> Value {
     let point = json!({ "type": "object", "properties": { "id": { "type": "string" }, "x": { "type": "number", "description": "X (północ) [m]" }, "y": { "type": "number", "description": "Y (wschód) [m]" } }, "required": ["x", "y"] });
     let epsg = json!({ "type": "integer", "description": "EPSG: 2176–2179 PL-2000 strefy 5–8, 2180 PL-1992, 25833–25835 UTM" });
     json!([
@@ -351,7 +360,10 @@ fn call(name: &str, a: &Value) -> Result<Value, String> {
                 "bledy": parsed.errors.iter().map(|e| format!("wiersz {}: {}", e.line, e.message)).collect::<Vec<_>>()
             }))
         }
-        other => Err(format!("nieznane narzędzie {other}")),
+        other => match other.strip_prefix(crate::tools::PREFIX) {
+            Some(tool) => crate::tools::mcp_call(tool, a),
+            None => Err(format!("nieznane narzędzie {other}")),
+        },
     }
 }
 
@@ -364,7 +376,7 @@ pub fn handle(msg: &Value) -> Option<Value> {
             "protocolVersion": msg["params"]["protocolVersion"].as_str().unwrap_or(PROTOCOL),
             "capabilities": { "tools": {} },
             "serverInfo": { "name": "pikieta", "version": env!("CARGO_PKG_VERSION") },
-            "instructions": "Obliczenia geodezyjne Pikiety. X to północ, Y wschód, kąty w gradach (400 g), długości w metrach. Układy: PL-2000 (EPSG 2176–2179), PL-1992 (2180), UTM (25833–25835)."
+            "instructions": "Obliczenia geodezyjne Pikiety. X to północ, Y wschód, kąty w gradach (400 g), długości w metrach. Układy: PL-2000 (EPSG 2176–2179), PL-1992 (2180), UTM (25833–25835). Narzędzia gis_… czytają i zapisują pliki warstw i rastrów na tym komputerze: gis_bufor, gis_czesc_wspolna itd.; wynik jednego może być wejściem następnego."
         })),
         "ping" => Ok(json!({})),
         "tools/list" => Ok(json!({ "tools": tools() })),
@@ -437,6 +449,7 @@ mod tests {
             .map(|t| t["name"].as_str().unwrap())
             .collect();
         assert!(names.contains(&"przelicz_uklad") && names.contains(&"ciag_poligonowy"));
+        assert!(names.contains(&"gis_bufor") && names.contains(&"gis_sql"));
     }
 
     #[test]

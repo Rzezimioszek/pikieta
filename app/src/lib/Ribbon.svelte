@@ -18,6 +18,7 @@
   import { catalog } from './layers.svelte'
   import { measure } from './measure.svelte'
   import { printView } from './print.svelte'
+  import { openTool } from './toolpick.svelte'
   import { copyViewLink } from './viewlink.svelte'
   import { nativeHttp, netLog } from './net.svelte'
   import { choosePortal, pin, PORTALS } from './portals.svelte'
@@ -93,6 +94,7 @@
     ['project', T('Projekt')],
     ['calc', T('Obliczenia')],
     ['map', T('Mapa')],
+    ['tools', T('Analiza')],
     ['net', T('Usługi sieciowe')],
   ]
 
@@ -126,6 +128,21 @@
       if (!env.phone) ui.ribbonCollapsed = false
     }
   }
+
+  const TOOL_HINTS: Record<string, string> = {
+    '': T('Lista wszystkich narzędzi analizy'),
+    historia: T('Wykonane analizy: podgląd parametrów i ponowienie'),
+    bufor: T('Strefa o podanej szerokości wokół obiektów'),
+    czesc_wspolna: T('Nakładanie dwóch warstw z atrybutami obu'),
+    przytnij: T('Przytnij warstwę do obszaru drugiej'),
+    zlacz_przestrzennie: T('Dopisz pola z obiektów, które leżą w tym samym miejscu'),
+    wybierz: T('Wybierz obiekty według położenia względem drugiej warstwy'),
+    sql: T('Zapytanie SELECT do wczytanych warstw'),
+    statystyki_strefowe: T('Statystyki rastra w wielobokach'),
+    probkuj: T('Wartości rastra w punktach, np. wysokości z NMT'),
+    teren: T('Spadki, ekspozycja i cieniowanie z NMT'),
+  }
+  const toolTitle = (name: string) => TOOL_HINTS[name]
 
   const PRECISION: [keyof Precision, string, number][] = [
     ['coord', T('Współrzędne'), 4],
@@ -406,6 +423,22 @@
           </div>
           <span class="cap">{T('Widok')}</span>
         </div>
+      {:else if tab === 'tools'}
+        {#each [
+          [T('Narzędzia'), [['list', T('Wszystkie'), ''], ['clock', T('Historia'), 'historia']]],
+          [T('Warstwy'), [['polar', T('Bufor'), 'bufor'], ['intersect', T('Część wspólna'), 'czesc_wspolna'], ['division', T('Przycięcie'), 'przytnij']]],
+          [T('Tabela i położenie'), [['link', T('Złączenie'), 'zlacz_przestrzennie'], ['filter', T('Wybór'), 'wybierz'], ['table', 'SQL', 'sql']]],
+          [T('Rastry'), [['sigma', T('Statystyki'), 'statystyki_strefowe'], ['point', T('Wartości'), 'probkuj'], ['mountain', T('Teren'), 'teren']]],
+        ] as [string, [IconName, string, string][]][] as [cap, list] (cap)}
+          <div class="group">
+            <div class="btns">
+              {#each list as [icon, label, name] (name)}
+                {@render big(icon, label, () => openTool(name), { title: toolTitle(name) })}
+              {/each}
+            </div>
+            <span class="cap">{cap}</span>
+          </div>
+        {/each}
       {:else if tab === 'net'}
         <div class="group">
           <div class="btns">

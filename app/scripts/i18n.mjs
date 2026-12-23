@@ -62,7 +62,12 @@ for (const file of files) {
 }
 
 const places = (s) => [...new Set(s.match(/\{\d/g) ?? [])].sort().join()
+// Opisy narzędzi analizy tłumaczy `coreText`; rejestr jest w `crates/pikieta-tools`.
+const tools = JSON.parse(readFileSync('src/lib/tools.json', 'utf8'))
+const shown = tools.flatMap((t) => [t.group, t.title, t.about, ...t.params.flatMap((p) => [p.label, p.help, ...(p.kind.options ?? []).map((o) => o[1])])]).filter(Boolean)
+
 const problems = [
+  ...[...new Set(shown)].filter((k) => !(k in core) && !(k in en)).map((k) => `brak tłumaczenia (narzędzia): ${k}`),
   ...[...used].filter(([k]) => !(k in en)).map(([k, f]) => `brak tłumaczenia (${f}): ${k}`),
   ...Object.keys(en).filter((k) => !used.has(k)).map((k) => `zbędny wpis: ${k}`),
   ...[...Object.entries(en), ...Object.entries(core)].filter(([k, v]) => places(k) !== places(v)).map(([k]) => `inne miejsca na wartości: ${k}`),

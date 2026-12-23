@@ -445,6 +445,34 @@ fn unzip(z: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
     Ok(out)
 }
 
+/// Obiekty jednej klasy dla narzędzi analizy: FlatGeobuf w układzie `epsg`, w kolejności warstwy. `only`
+/// (rosnąco) ogranicza je do podanych numerów, `hides` pomija obiekty odrzucone przez filtr.
+pub fn features(
+    table: &Table,
+    class: &str,
+    epsg: u32,
+    only: Option<&[usize]>,
+    hides: &dyn Fn(usize) -> bool,
+) -> Result<Vec<u8>, String> {
+    let c = table.classes().iter().position(|c| c.name == class);
+    let c = c.ok_or_else(|| format!("nie ma klasy {class}"))?;
+    let project = table.projector(epsg)?;
+    let mut rows = Vec::new();
+    table.each_of(c, true, only, &mut |n, r| {
+        if !hides(n) {
+            rows.push(Row {
+                geom: r.geom.as_ref().and_then(&project),
+                values: r.values.clone(),
+            });
+        }
+        Ok(())
+    })?;
+    let layer = build(table, c, "warstwa", rows, epsg, false);
+    let mut o = terrio::VectorWriteOptions::default();
+    o.flatgeobuf.spatial_index = false;
+    terrio::memory::write_vector_bytes(&[layer], "warstwa.fgb", &o).map_err(|e| e.to_string())
+}
+
 /// Zapisuje warstwę w formacie `format` (kody z `pikieta_formats::EXPORT_FORMATS`); `epsg` to układ
 /// projektu, a GeoJSON, KML i GPX są zawsze w WGS 84.
 pub fn export(

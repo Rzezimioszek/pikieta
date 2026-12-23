@@ -292,6 +292,22 @@ impl Raster {
         Ok(Some(paint(&px, p, self.src.color_table())))
     }
 
+    /// Uchwyt do czytania pasami. Raster bez układu w pliku trzeba wczytać, żeby nadać mu przyjęty układ.
+    pub fn handle(&mut self) -> Result<LazyRaster, String> {
+        if self.assumed {
+            return Ok(LazyRaster::from(self.whole()?));
+        }
+        Ok(self.src.shared())
+    }
+
+    pub fn crs(&self) -> &SpatialRef {
+        &self.crs
+    }
+
+    pub fn band_count(&self) -> usize {
+        self.src.band_count()
+    }
+
     /// Wartości kanału w punktach układu `epsg`: interpolacja dwuliniowa między środkami komórek, a gdy
     /// w sąsiedztwie brakuje danych, wartość komórki z punktem. `NaN` poza rastrem.
     pub fn values(
@@ -299,6 +315,17 @@ impl Raster {
         band: usize,
         points: &[[f64; 2]],
         epsg: u32,
+    ) -> Result<Vec<f64>, String> {
+        self.values_with(band, points, epsg, true)
+    }
+
+    /// Jak [`Self::values`]; bez `smooth` wartość komórki, w której leży punkt.
+    pub fn values_with(
+        &mut self,
+        band: usize,
+        points: &[[f64; 2]],
+        epsg: u32,
+        smooth: bool,
     ) -> Result<Vec<f64>, String> {
         let from = srs(epsg)?;
         let same = from.same_as(&self.crs) || self.crs.is_unknown();
@@ -327,7 +354,7 @@ impl Raster {
             .collect();
         let mut out = vec![f64::NAN; points.len()];
         let idx: Vec<usize> = (0..at.len()).filter(|&i| at[i].is_some()).collect();
-        self.fill_values(band, &at, &idx, &mut out)?;
+        self.fill_values(band, &at, &idx, smooth, &mut out)?;
         Ok(out)
     }
 
@@ -337,6 +364,7 @@ impl Raster {
         band: usize,
         at: &[Option<[f64; 2]>],
         idx: &[usize],
+        smooth: bool,
         out: &mut [f64],
     ) -> Result<(), String> {
         const WINDOW: usize = 1_000_000;
@@ -363,8 +391,8 @@ impl Raster {
         let (x1, y1) = ((b[2] as usize + 2).min(w), (b[3] as usize + 2).min(h));
         if (x1 - x0) * (y1 - y0) > WINDOW && idx.len() > 1 {
             let (l, r) = idx.split_at(idx.len() / 2);
-            self.fill_values(band, at, l, out)?;
-            return self.fill_values(band, at, r, out);
+            self.fill_values(band, at, l, smooth, out)?;
+            return self.fill_values(band, at, r, smooth, out);
         }
         let win = Window::new(x0, y0, x1 - x0, y1 - y0);
         let o = WindowOptions {
@@ -396,7 +424,7 @@ impl Raster {
                 get(c0, r0 + 1),
                 get(c0 + 1, r0 + 1),
             ];
-            out[i] = if v.iter().any(|x| x.is_nan()) {
+            out[i] = if !smooth || v.iter().any(|x| x.is_nan()) {
                 get(
                     (fc.floor() as isize).min(w as isize - 1),
                     (fr.floor() as isize).min(h as isize - 1),
@@ -409,7 +437,7 @@ impl Raster {
     }
 
     /// Cały raster w pamięci, z układem; błąd, gdy jest za duży.
-    pub(crate) fn whole(&mut self) -> Result<RasterDataset, String> {
+    pub fn whole(&mut self) -> Result<RasterDataset, String> {
         let (w, h) = (self.src.width(), self.src.height());
         fits(w, h, self.src.band_count())?;
         let mut ds = self
@@ -421,7 +449,8 @@ impl Raster {
     }
 }
 
-pub(crate) fn fits(w: usize, h: usize, bands: usize) -> Result<(), String> {
+/// Czy raster zmieści się w pamięci.
+pub fn fits(w: usize, h: usize, bands: usize) -> Result<(), String> {
     let cells = w.saturating_mul(h).saturating_mul(bands);
     if cells > MAX_CELLS {
         return Err(format!(

@@ -431,3 +431,82 @@ fn look_works_for_gml() {
     assert_eq!(r["labels"].as_array().unwrap().len(), 2);
     assert_eq!(r["hidden"], 0);
 }
+
+/// Narzędzia dostają warstwę ze zmianami, filtrem i wyborem obiektów, z dokumentu albo z bajtów.
+#[cfg(feature = "rasters")]
+#[test]
+fn tools_read_open_layers() {
+    let e = Engine::default();
+    let gml = e.open_text(EGIB).unwrap();
+    let doc = open(&e, "kwadraty.geojson", &squares());
+    let index = json_of(e.call(&doc, "index", &json!({}), &Job::NONE).unwrap());
+    let class = index["classes"][0].as_str().unwrap().to_string();
+    let run = |layer: Value, files: Vec<Vec<u8>>| {
+        let a =
+            json!({ "epsg": 2178, "params": { "odleglosc": 1 }, "layers": [layer], "rasters": [] });
+        file_of(e.tool("bufor", &a, files, &Job::NONE).unwrap())
+    };
+    let all = json_of(e.call(&doc, "index", &json!({}), &Job::NONE).unwrap())["count"].clone();
+    let whole = json!({ "param": "warstwa", "name": "kwadraty", "doc": doc, "class": class });
+    let (_, head) = run(whole.clone(), Vec::new());
+    assert_eq!((&head["ext"], &head["count"]), (&json!("fgb"), &all));
+    assert_eq!(head["name"], "kwadraty_bufor");
+    // Wybrane obiekty.
+    let mut some = whole.clone();
+    some["list"] = json!([1, 0]);
+    assert_eq!(run(some, Vec::new()).1["count"], 2);
+    // Usunięty obiekt i filtr warstwy.
+    e.call(
+        &doc,
+        "feature",
+        &json!({ "feature": 0, "op": "delete" }),
+        &Job::NONE,
+    )
+    .unwrap();
+    let left = run(whole.clone(), Vec::new()).1["count"].as_u64().unwrap();
+    assert_eq!(left + 1, all.as_u64().unwrap());
+    // Ta sama treść jako bajty: tak przekazuje ją przeglądarka między modułami.
+    let Reply::Bytes(b) = e
+        .call(
+            &doc,
+            "features",
+            &json!({ "class": class, "epsg": 2178 }),
+            &Job::NONE,
+        )
+        .unwrap()
+    else {
+        panic!()
+    };
+    let sent = json!({ "param": "warstwa", "name": "kwadraty" });
+    assert_eq!(run(sent, vec![b]).1["count"], left);
+    // GML: usunięta działka nie trafia do narzędzia, wynik otwiera się jak każda warstwa.
+    let plots = json!({ "param": "warstwa", "name": "egib", "doc": gml, "class": "EGB_DzialkaEwidencyjna" });
+    let (file, head) = run(plots.clone(), Vec::new());
+    assert_eq!(head["count"], 2);
+    let n = json_of(e.call(&gml, "index", &json!({}), &Job::NONE).unwrap());
+    let classes: Vec<&str> = n["classes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    let plot = n["cls"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|c| classes[c.as_u64().unwrap() as usize] == "EGB_DzialkaEwidencyjna")
+        .unwrap();
+    e.call(
+        &gml,
+        "feature",
+        &json!({ "feature": plot, "op": "delete" }),
+        &Job::NONE,
+    )
+    .unwrap();
+    assert_eq!(run(plots, Vec::new()).1["count"], 1);
+    let r = e
+        .open_files(vec![("w.fgb".into(), file)], &json!({}), &Job::NONE)
+        .unwrap();
+    let r = json_of(e.call(&r, "index", &json!({}), &Job::NONE).unwrap());
+    assert_eq!((&r["epsg"], &r["count"]), (&json!(2178), &json!(2)));
+}

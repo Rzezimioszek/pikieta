@@ -3,6 +3,8 @@
 //!
 //! Nowe polecenie dodaje się w jednym miejscu: w [`COMMANDS`] i w `run`.
 
+#[cfg(all(feature = "rasters", feature = "tables", not(target_family = "wasm")))]
+pub mod files;
 mod gml;
 #[cfg(feature = "rasters")]
 mod grid;
@@ -105,6 +107,10 @@ pub const COMMANDS: &[Command] = &[
     edit("dropField", "usunięcie ostatnio dodanego pola"),
     read("export", "zapis w formacie wymiany"),
     read(
+        "features",
+        "obiekty klasy dla narzędzi: FlatGeobuf w układzie epsg, z filtrem warstwy i wyborem list",
+    ),
+    read(
         "look",
         "wygląd: filtr, klasy stylu i etykiety; z argumentem list tylko dla podanych obiektów",
     ),
@@ -205,6 +211,13 @@ impl Open {
                 )?)
             }
             "setMany" => self.set_many(a, job),
+            "features" => self
+                .features(
+                    a.text("class")?,
+                    epsg,
+                    a.0["list"].is_array().then(|| a.nums("list")),
+                )
+                .map(Reply::Bytes),
             "rows" => {
                 let r = self.doc.run(op, a, job, None)?;
                 Ok(match (&self.look, r) {
@@ -238,6 +251,26 @@ impl Open {
                     }
                 }
                 Ok(r)
+            }
+        }
+    }
+
+    fn features(
+        &self,
+        class: &str,
+        epsg: u32,
+        list: Option<Vec<usize>>,
+    ) -> Result<Vec<u8>, String> {
+        let list = list.map(|mut l| {
+            l.sort_unstable();
+            l
+        });
+        let hides = |n: usize| self.look.as_ref().is_some_and(|l| l.hides(n));
+        match &self.doc {
+            Document::Gml(d) => d.features(class, epsg, list.as_deref(), &hides),
+            #[cfg(feature = "tables")]
+            Document::Table(t) => {
+                pikieta_data::export::features(t, class, epsg, list.as_deref(), &hides)
             }
         }
     }
@@ -497,15 +530,16 @@ impl Engine {
         Ok(Value::Array(list).to_string())
     }
 
+    fn doc(&self, id: &str) -> Result<Shared, String> {
+        let docs = self.docs.lock().map_err(|_| "blokada dokumentów")?;
+        docs.get(id)
+            .cloned()
+            .ok_or_else(|| "dokument nie jest wczytany".into())
+    }
+
     /// Wykonuje polecenie na dokumencie.
     pub fn call(&self, id: &str, op: &str, args: &Value, job: &Job) -> Result<Reply, String> {
-        let doc = self
-            .docs
-            .lock()
-            .map_err(|_| "blokada dokumentów")?
-            .get(id)
-            .cloned()
-            .ok_or("dokument nie jest wczytany")?;
+        let doc = self.doc(id)?;
         let mut doc = doc.lock().map_err(|_| "blokada dokumentu")?;
         doc.call(op, &Args(args), job)
     }
@@ -617,15 +651,85 @@ impl Engine {
         g.run(op, &Args(args))
     }
 
-    /// Operacja na kilku rastrach w podanej kolejności (A, B, C…).
-    pub fn call_grids(&self, ids: &[String], op: &str, args: &Value) -> Result<Reply, String> {
-        let list: Vec<_> = ids.iter().map(|i| self.grid(i)).collect::<Result<_, _>>()?;
+    /// Narzędzie analizy (`pikieta-tools`). `args`: `params` parametry, `epsg` układ obliczeń, `out` ścieżka
+    /// wyniku rastrowego, `layers` warstwy (`param`, `name` i `doc` z `class` i `list` albo kolejna pozycja
+    /// `files`), `rasters` rastry (`param`, `name`, `id`). Odpowiedź: opis wyniku w JSON i plik.
+    pub fn tool(
+        &self,
+        name: &str,
+        args: &Value,
+        files: Vec<Vec<u8>>,
+        job: &Job,
+    ) -> Result<Reply, String> {
+        let a = Args(args);
+        let epsg = a.epsg();
+        let mut files = files.into_iter();
+        let mut sources = Vec::new();
+        let entries = |k: &str| args[k].as_array().cloned().unwrap_or_default();
+        for l in &entries("layers") {
+            (job.progress)(sources.len() as u64, 0, "Czytanie warstw");
+            let l = Args(l);
+            let bytes = match l.0["doc"].as_str() {
+                Some(id) => {
+                    let doc = self.doc(id)?;
+                    let doc = doc.lock().map_err(|_| "blokada dokumentu")?;
+                    let list = l.0["list"].is_array().then(|| l.nums("list"));
+                    doc.features(l.text("class")?, epsg, list)?
+                }
+                None => files.next().ok_or("brak treści warstwy")?,
+            };
+            sources.push(pikieta_tools::Source {
+                param: l.text("param")?.into(),
+                name: l.text("name")?.into(),
+                bytes,
+            });
+        }
+        (job.progress)(0, 0, "Obliczenia");
+        let entries = entries("rasters");
+        let ids: Vec<String> = entries
+            .iter()
+            .map(|g| Args(g).text("id").map(str::to_string))
+            .collect::<Result<_, _>>()?;
+        let list = self.grids(&ids)?;
+        let mut locks: Vec<_> = list
+            .iter()
+            .map(|g| g.lock().map_err(|_| "blokada dokumentu"))
+            .collect::<Result<_, _>>()?;
+        let mut grids = Vec::new();
+        for (g, e) in locks.iter_mut().zip(&entries) {
+            let e = Args(e);
+            let grid::Grid::Raster(raster) = &mut **g else {
+                return Err("Ta operacja działa tylko na rastrach.".into());
+            };
+            grids.push(pikieta_tools::Grid {
+                param: e.text("param")?.into(),
+                name: e.text("name")?.into(),
+                raster,
+            });
+        }
+        let stop = || job.cancelled.load(Ordering::Relaxed);
+        let out = args["out"].as_str();
+        let d = pikieta_tools::run(name, &args["params"], epsg, sources, grids, out, &stop)?;
+        let head = serde_json::json!({
+            "ext": d.ext, "name": d.name, "count": d.count, "notes": d.notes
+        });
+        Ok(Reply::Bytes(gml::with_head(d.bytes, &head)))
+    }
+
+    /// Rastry o podanych numerach; każdy tylko raz, bo ma jedną blokadę.
+    fn grids(&self, ids: &[String]) -> Result<Vec<Arc<Mutex<grid::Grid>>>, String> {
         let mut unique: Vec<&String> = ids.iter().collect();
         unique.sort();
         unique.dedup();
         if unique.len() != ids.len() {
             return Err("Każdy raster można podać tylko raz.".into());
         }
+        ids.iter().map(|i| self.grid(i)).collect()
+    }
+
+    /// Operacja na kilku rastrach w podanej kolejności (A, B, C…).
+    pub fn call_grids(&self, ids: &[String], op: &str, args: &Value) -> Result<Reply, String> {
+        let list = self.grids(ids)?;
         let mut locks: Vec<_> = list
             .iter()
             .map(|g| g.lock().map_err(|_| "blokada dokumentu"))

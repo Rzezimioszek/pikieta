@@ -63,3 +63,22 @@ pomaga `gdaladdo`.
 |---|---|
 | Strona startowa | 758 kB |
 | Moduł rastrów i chmur, pobierany przy pierwszym takim pliku | 4,6 MB |
+
+# Po etapie 6
+
+23.12.2026, ten sam komputer. 102 400 działek i 300 linii w GeoPackage; czas całego polecenia `pikieta narzedzie`, razem
+z odczytem i zapisem pliku. Pamięć do 440 MB.
+
+| Narzędzie | Czas |
+|---|---|
+| Przycięcie do 300 stref | 2,3 s |
+| Część wspólna z 300 strefami | 1,9 s |
+| Różnica z 300 strefami | 6,7 s |
+| Rozpuszczenie do 8 obrębów | 0,5 s |
+| Wybór działek nie dalej niż 10 m od linii | 0,6 s |
+| Złączenie warstwy z samą sobą po położeniu | 5,2 s |
+| Najbliższa linia dla każdej działki | 1,6 s |
+| Bufor −2 m | 0,9 s |
+| Uproszczenie ze wspólnymi granicami | 1,3 s |
+
+Moduł rastrów w przeglądarce urósł z 4,6 do 5,1 MB (po gzip), bo zawiera też narzędzia. Strona startowa: 761 kB.

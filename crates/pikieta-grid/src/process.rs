@@ -31,7 +31,7 @@ fn options() -> RasterWriteOptions {
 }
 
 /// Zapisuje raster jako GeoTIFF z kaflami: kolejne odczyty oknami są szybkie.
-fn finish(ds: &RasterDataset, out: Option<&str>) -> Result<Made, String> {
+pub fn finish(ds: &RasterDataset, out: Option<&str>) -> Result<Made, String> {
     let bytes = match out {
         #[cfg(not(target_family = "wasm"))]
         Some(path) => {
