@@ -6,7 +6,7 @@ use pikieta_geo::Crs;
 use terrio::vector::{Coord, Ring};
 use terrio::{Feature, FieldDef, FieldType, FieldValue, Geometry, GeometryType, Layer};
 
-use crate::model::{Geom, Kind, Part, Row, Value, P};
+use crate::model::{same, Geom, Kind, Part, Row, Value, P};
 use crate::table::Table;
 
 fn coord(p: &P) -> Coord {
@@ -20,7 +20,7 @@ fn coord(p: &P) -> Coord {
 /// Pierścień bez powtórzonego wierzchołka: tak trzyma je terrio.
 fn ring(r: &[P]) -> Ring {
     let open = match r {
-        [first, .., last] if first[..2] == last[..2] => &r[..r.len() - 1],
+        [first, .., last] if same(first, last) => &r[..r.len() - 1],
         _ => r,
     };
     Ring::new(open.iter().map(coord).collect())
@@ -525,7 +525,7 @@ pub fn export(
                 .map_err(|e| format!("Zapis nie powiódł się: {e}"))?
             }
         }
-        "kml" | "gpx" | "csv" | "parquet" | "gml" => {
+        "kml" | "gpx" | "csv" | "parquet" | "gml" | "obj" | "dxf3d" => {
             let f = table.features(to, hidden)?;
             if f.list.is_empty() {
                 return Err(empty());
@@ -552,6 +552,8 @@ pub fn export(
                     formats::export::gpx(&f.list, &f.labels).into_bytes()
                 }
                 "csv" => formats::export::csv(&f.list).into_bytes(),
+                "obj" => crate::solid::to_obj(&f.list, &f.labels, to).into_bytes(),
+                "dxf3d" => crate::solid::to_dxf(&f.list),
                 "parquet" => formats::parquet::write(&f.list, to, name),
                 _ => formats::model::to_gml(&f.list, to, "w").into_bytes(),
             }

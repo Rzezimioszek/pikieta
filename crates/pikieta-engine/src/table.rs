@@ -174,7 +174,23 @@ pub(crate) fn run(
             let found: Vec<Option<usize>> = a.texts("ids").iter().map(|i| t.find(i)).collect();
             Reply::json(json!(found))
         }
-        "geometry" => t.geometry(a.num("feature")?, a.epsg()).map(Reply::Json),
+        "geometry" => t
+            .geometry(a.num("feature")?, a.epsg(), a.0["z"] == true)
+            .map(Reply::Json),
+        "add" => Reply::json(t.add(a.text("class")?, a.text("geojson")?, a.epsg())?),
+        "solid" => {
+            let b: Vec<f64> = a.reals("bbox");
+            let hidden = a.texts("hidden");
+            let off: Vec<bool> = t
+                .classes()
+                .iter()
+                .map(|c| hidden.contains(&c.name))
+                .collect();
+            pikieta_data::solid::buffer(t, a.epsg(), b.try_into().ok(), &|n, c| {
+                off[c] || look.is_some_and(|l| l.hides(n))
+            })
+            .map(Reply::Bytes)
+        }
         "set" => Reply::json(t.set(a.num("feature")?, a.text("key")?, a.text("value")?)?),
         "setGeometry" => {
             Reply::json(t.set_geometry(a.num("feature")?, a.text("geojson")?, a.epsg())?)
@@ -204,7 +220,9 @@ pub(crate) fn run(
             let format = a.text("format")?;
             let (epsg, hidden, name) = (a.epsg(), a.texts("hidden"), a.text("name")?);
             // Znaki mapy zasadniczej w DXF ma tylko nasz pisarz, który pracuje na dokumencie GML.
-            let e = if format == "dxf" {
+            let e = if format == "dxf" && a.0["z"] == true {
+                export::export(t, "dxf3d", epsg, &hidden, name)?
+            } else if format == "dxf" {
                 let gml = export::export(t, "gml", epsg, &hidden, name)?;
                 let doc = GmlDocument::parse_bytes(&gml.bytes).map_err(|e| e.to_string())?;
                 let bytes = doc.to_dxf(None, a.real("textHeight")?, &[]);

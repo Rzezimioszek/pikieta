@@ -157,6 +157,20 @@ impl DxfWriter {
         self.count += 1;
     }
 
+    /// Ściana (`3DFACE`) z trzech albo czterech wierzchołków.
+    pub fn face(&mut self, layer: &str, pts: &[[f64; 3]]) {
+        let (Some(last), true) = (pts.last(), matches!(pts.len(), 3 | 4)) else {
+            return;
+        };
+        self.group(0, "3DFACE");
+        self.group(8, layer);
+        for k in 0..4 {
+            let p = pts.get(k).unwrap_or(last);
+            self.xyz(10 + k as i32, p[0], p[1], p[2]);
+        }
+        self.count += 1;
+    }
+
     /// Liczba zapisanych obiektów.
     pub fn len(&self) -> usize {
         self.count

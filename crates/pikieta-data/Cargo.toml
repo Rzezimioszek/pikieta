@@ -16,6 +16,7 @@ pikieta-formats.workspace = true
 terrio = { version = "=0.15.0", default-features = false, features = ["flatgeobuf", "sqlite"] }
 # Nieużywane wprost: trzyma wersję, z którą terrio 0.15.0 się kompiluje (z 6.1.0 nie).
 flatgeobuf = { version = "=6.0.1", default-features = false }
+geo = { version = "0.34", default-features = false, features = ["earcut"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 rusqlite = { version = "0.43", features = ["bundled", "functions"], optional = true }
 

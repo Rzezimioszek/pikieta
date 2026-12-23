@@ -94,7 +94,15 @@ pub const COMMANDS: &[Command] = &[
         "find",
         "numery obiektów o podanych stałych identyfikatorach",
     ),
-    read("geometry", "geometria obiektu jako GeoJSON"),
+    read(
+        "geometry",
+        "geometria obiektu jako GeoJSON; z argumentem z także wysokości",
+    ),
+    read(
+        "solid",
+        "geometria z wysokościami dla widoku 3D, w prostokącie bbox (nie GML)",
+    ),
+    edit("add", "nowy obiekt klasy z geometrią (nie GML)"),
     edit("set", "zmiana atrybutu"),
     edit("setGeometry", "zmiana geometrii"),
     edit("feature", "usunięcie, przywrócenie albo powielenie obiektu"),
@@ -242,7 +250,7 @@ impl Open {
                         ("set" | "setGeometry", _) => {
                             l.refresh(self.doc.rows(), Some(&[a.num("feature")?]))?
                         }
-                        ("feature", Reply::Json(n)) => {
+                        ("feature" | "add", Reply::Json(n)) => {
                             let n: usize = n.parse().unwrap_or(0);
                             l.refresh(self.doc.rows(), Some(&[n]))?;
                         }
@@ -345,6 +353,10 @@ pub const GRID_COMMANDS: &[Command] = &[
     read("stats", "zakres wartości kanału"),
     read("tile", "kafel RGBA w układzie epsg; puste bajty poza zasięgiem"),
     read("values", "wartości kanału w punktach układu epsg (f64)"),
+    read(
+        "points",
+        "punkty chmury w prostokącie bbox z wysokością i kolorem, najwyżej max",
+    ),
     edit("setEpsg", "układ pliku, który go nie podaje"),
     read("process", "operacja z wynikiem w pliku: przeliczenie, przycięcie, analiza terenu, warstwice, siatka z chmury"),
 ];
@@ -378,7 +390,7 @@ impl Args<'_> {
         list.filter_map(|v| v.as_str().map(str::to_string))
             .collect()
     }
-    #[cfg(feature = "rasters")]
+    #[cfg(any(feature = "rasters", feature = "tables"))]
     fn reals(&self, k: &str) -> Vec<f64> {
         let list = self.0[k].as_array().into_iter().flatten();
         list.filter_map(Value::as_f64).collect()
@@ -484,7 +496,7 @@ impl Engine {
         job: &Job,
     ) -> Result<String, String> {
         if let [(name, bytes)] = files.as_slice() {
-            if is_gml(name) {
+            if is_gml(name) && !city(bytes) {
                 let d = GmlDocument::parse_bytes(bytes).map_err(|e| format!("Błąd XML w {e}"))?;
                 return self.insert(Document::Gml(Box::new(gml::Gml::new(d))));
             }
@@ -504,7 +516,8 @@ impl Engine {
         if is_gml(path) {
             let bytes =
                 std::fs::read(path).map_err(|e| format!("Nie można odczytać pliku: {e}"))?;
-            return self.open_files(vec![(path.into(), bytes)], options, job);
+            let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
+            return self.open_files(vec![(name.into(), bytes)], options, job);
         }
         #[cfg(feature = "tables")]
         return self.open_table(pikieta_data::Input::Path(path.into()), options, job);
@@ -775,6 +788,17 @@ fn free_path(path: &str) -> String {
         .chain((2..).map(|i| format!("{stem}_{i}.{ext}")))
         .find(|p| !std::path::Path::new(p).exists())
         .unwrap_or_default()
+}
+
+/// CityGML czyta moduł danych, jak pozostałe formaty z tabelą atrybutów.
+fn city(bytes: &[u8]) -> bool {
+    #[cfg(feature = "tables")]
+    return pikieta_data::solid::is_citygml(bytes);
+    #[cfg(not(feature = "tables"))]
+    {
+        let _ = bytes;
+        false
+    }
 }
 
 /// Pliki GML otwiera nasz sterownik: bezstratny zapis i polskie profile.

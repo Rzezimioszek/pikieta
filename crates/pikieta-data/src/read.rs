@@ -40,6 +40,10 @@ pub const EXTENSIONS: &[&str] = &[
     "dxf",
     "mif",
     "tab",
+    "gml",
+    "xml",
+    "obj",
+    "pikw",
 ];
 
 pub fn extension(name: &str) -> String {
@@ -502,6 +506,14 @@ fn dbf_encoding(dbf: Option<Vec<u8>>, cpg: bool, notes: &mut Vec<String>) -> Opt
     Some(enc.into())
 }
 
+/// CityJSON ma ten sam kształt co GeoJSON: obiekt z polem `type`.
+fn is_cityjson(bytes: &[u8]) -> bool {
+    bytes
+        .windows(10)
+        .take(1 << 20)
+        .any(|w| w == b"\"CityJSON\"")
+}
+
 /// Wszystkie warstwy pliku.
 pub fn read(input: Input, only: &[String]) -> Result<Loaded, String> {
     let mut options = terrio::VectorOpenOptions {
@@ -518,7 +530,8 @@ pub fn read(input: Input, only: &[String]) -> Result<Loaded, String> {
             let name = path.rsplit(['/', '\\']).next().unwrap_or(&path).to_string();
             let ext = extension(&name);
             match ext.as_str() {
-                "dxf" | "parquet" | "geoparquet" | "csv" => {
+                "dxf" | "parquet" | "geoparquet" | "csv" | "json" | "geojson" | "gml" | "xml"
+                | "obj" | "pikw" => {
                     let bytes = std::fs::read(&path)
                         .map_err(|e| format!("Nie można odczytać pliku {name}: {e}"))?;
                     return read(Input::Files(vec![(name, bytes)]), only);
@@ -572,6 +585,16 @@ pub fn read(input: Input, only: &[String]) -> Result<Loaded, String> {
                 let (name, bytes) = files.swap_remove(main);
                 match ext.as_str() {
                     "dxf" => from_dxf(&bytes)?,
+                    "obj" => crate::solid::from_obj(&bytes, stem(&name))?,
+                    // Zwykły GML ma własny silnik, tu trafia tylko CityGML.
+                    "gml" | "xml" => crate::solid::from_citygml(&bytes)?,
+                    // Nowa warstwa jest pusta, więc nie przechodzi przez sprawdzenie na końcu.
+                    crate::solid::NEW_LAYER => return crate::solid::from_schema(&bytes),
+                    "json" if is_cityjson(&bytes) => {
+                        let v = serde_json::from_slice(&bytes)
+                            .map_err(|e| format!("Nie udało się odczytać {name}: {e}"))?;
+                        crate::solid::from_cityjson(&v)?
+                    }
                     "parquet" | "geoparquet" => from_parquet(&bytes, &name)?,
                     _ => {
                         let bytes = if ext == "csv" {

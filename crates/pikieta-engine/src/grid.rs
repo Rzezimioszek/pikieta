@@ -102,6 +102,15 @@ impl Grid {
                     v.iter().flat_map(|x| x.to_le_bytes()).collect(),
                 ))
             }
+            ("points", Grid::Cloud(c)) => {
+                let b: Vec<f64> = a.reals("bbox");
+                let b = b.try_into().map_err(|_| "brak argumentu bbox")?;
+                let (xyz, rgb) = c.points(a.epsg(), b, a.num("max")?, style)?;
+                let mut out: Vec<u8> = (rgb.len() as u64 / 3).to_le_bytes().to_vec();
+                out.extend(xyz.iter().flat_map(|v| v.to_le_bytes()));
+                out.extend(rgb);
+                Ok(Reply::Bytes(out))
+            }
             ("process", Grid::Raster(r)) => {
                 process::one(r, a.text("op")?, &a.0["args"], a.0["out"].as_str()).map(made)
             }

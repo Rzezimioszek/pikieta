@@ -330,6 +330,21 @@ fn read_entities(p: &[Pair<'_>], report: &mut DxfReport) -> Result<Vec<Entity>, 
                 }
                 push("LWPOLYLINE", poly(&verts, closed), String::new(), 0.0)
             }
+            "3DFACE" => {
+                let mut v = vec![at(10), at(11), at(12)];
+                if at(13) != at(12) {
+                    v.push(at(13));
+                }
+                push("3DFACE", Geom::Polygon(v), String::new(), 0.0)
+            }
+            "POLYLINE" if (get(70).map(f).unwrap_or(0.0) as i64) & 64 != 0 => {
+                let (faces, next) = polyface(&heads, body, i);
+                i = next;
+                for v in faces {
+                    push("3DFACE", Geom::Polygon(v), String::new(), 0.0);
+                }
+                continue;
+            }
             "POLYLINE" => {
                 let closed = (get(70).map(f).unwrap_or(0.0) as i64) & 1 == 1;
                 let mut verts: Vec<([f64; 3], f64)> = Vec::new();
@@ -378,6 +393,36 @@ fn read_entities(p: &[Pair<'_>], report: &mut DxfReport) -> Result<Vec<Entity>, 
 
 /// Obrysy HATCH: ścieżki z linii łamanej (z wybrzuszeniami) albo z krawędzi (odcinki i łuki).
 /// Elipsy i krzywe sklejane w obrysie są pomijane (ścieżka bez nich może być niedomknięta).
+/// Siatka ścian (`POLYLINE` z bitem 64): wierzchołki, a po nich ściany z ich numerami. Drugi wynik to miejsce
+/// za siatką.
+fn polyface(heads: &[usize], body: &[Pair<'_>], i: usize) -> (Vec<Vec<[f64; 3]>>, usize) {
+    let (mut at, mut faces): (Vec<[f64; 3]>, Vec<Vec<[f64; 3]>>) = Default::default();
+    let mut j = i + 1;
+    while j + 1 < heads.len() && body[heads[j]].1.trim() == "VERTEX" {
+        let g = &body[heads[j] + 1..heads[j + 1]];
+        let num = |code: i32| {
+            g.iter()
+                .find(|(c, _)| *c == code)
+                .map_or(0.0, |(_, v)| f(v))
+        };
+        if num(70) as i64 & 64 != 0 {
+            at.push([num(10), num(20), num(30)]);
+        } else {
+            let v: Vec<[f64; 3]> = (71..=74)
+                .filter_map(|c| at.get((num(c).abs() as usize).checked_sub(1)?).copied())
+                .collect();
+            if v.len() > 2 {
+                faces.push(v);
+            }
+        }
+        j += 1;
+    }
+    if j + 1 < heads.len() && body[heads[j]].1.trim() == "SEQEND" {
+        j += 1;
+    }
+    (faces, j)
+}
+
 fn hatch_rings(g: &[Pair<'_>]) -> Vec<Vec<[f64; 3]>> {
     let Some(start) = g.iter().position(|(c, _)| *c == 91) else {
         return Vec::new();

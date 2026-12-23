@@ -374,3 +374,21 @@ fn damaged_files_are_refused() {
         }
     }
 }
+
+#[test]
+fn cloud_points_for_3d_view() {
+    let mut c = Cloud::open_path(&data("chmura.las"), Some(2180)).unwrap();
+    let e = c.extent();
+    let (xyz, rgb) = c.points(2180, e, 1_000_000, &json!({})).unwrap();
+    assert_eq!((xyz.len(), rgb.len()), (3700 * 3, 3700 * 3));
+    let h: Vec<f64> = xyz.chunks(3).map(|p| p[2]).collect();
+    assert!(h.iter().all(|h| (90.0..200.0).contains(h)));
+    let half = [e[0], e[1], (e[0] + e[2]) / 2.0, e[3]];
+    let (xyz, _) = c
+        .points(2180, half, 500, &json!({ "classes": [2] }))
+        .unwrap();
+    assert_eq!(xyz.len(), 1500);
+    assert!(xyz.chunks(3).all(|p| p[0] <= half[2]));
+    let away = [0.0, 0.0, 1.0, 1.0];
+    assert!(c.points(2180, away, 10, &json!({})).unwrap().0.is_empty());
+}

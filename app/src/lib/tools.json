@@ -2545,5 +2545,444 @@
         "optional": false
       }
     ]
+  },
+  {
+    "name": "wysokosci",
+    "group": "Wysokości i 3D",
+    "title": "Wysokości wierzchołków",
+    "about": "Rzutuje obiekty na powierzchnię albo wpisuje im wysokość. Wynik ma współrzędną H w każdym wierzchołku.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa",
+        "kind": {
+          "type": "layer",
+          "shape": "any"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "skad",
+        "label": "Wysokość z",
+        "kind": {
+          "type": "choice",
+          "options": [
+            [
+              "raster",
+              "rastra (NMT)"
+            ],
+            [
+              "warstwa",
+              "warstwy 3D: TIN, bryły"
+            ],
+            [
+              "pole",
+              "pola"
+            ],
+            [
+              "stala",
+              "podanej wartości"
+            ],
+            [
+              "obecna",
+              "obecnej wysokości, z poprawką"
+            ],
+            [
+              "brak",
+              "nikąd: usuń wysokości"
+            ]
+          ]
+        },
+        "default": "raster",
+        "optional": false
+      },
+      {
+        "name": "raster",
+        "label": "Raster",
+        "kind": {
+          "type": "raster"
+        },
+        "default": null,
+        "optional": true,
+        "when": [
+          "skad",
+          [
+            "raster"
+          ]
+        ]
+      },
+      {
+        "name": "powierzchnia",
+        "label": "Warstwa z powierzchnią",
+        "kind": {
+          "type": "layer",
+          "shape": "polygon"
+        },
+        "default": null,
+        "optional": true,
+        "help": "Bierze najwyższą powierzchnię nad punktem i dodaje wierzchołki na jej krawędziach.",
+        "when": [
+          "skad",
+          [
+            "warstwa"
+          ]
+        ]
+      },
+      {
+        "name": "pole",
+        "label": "Pole",
+        "kind": {
+          "type": "field",
+          "of": "warstwa",
+          "numeric": true
+        },
+        "default": null,
+        "optional": true,
+        "when": [
+          "skad",
+          [
+            "pole"
+          ]
+        ]
+      },
+      {
+        "name": "wysokosc",
+        "label": "Wysokość [m]",
+        "kind": {
+          "type": "number",
+          "min": null,
+          "max": null
+        },
+        "default": 0,
+        "optional": false,
+        "when": [
+          "skad",
+          [
+            "stala"
+          ]
+        ]
+      },
+      {
+        "name": "odstep",
+        "label": "Dodaj wierzchołki co [m]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 0,
+        "optional": false,
+        "help": "0 zostawia same wierzchołki obiektu; linia między nimi może przechodzić pod terenem.",
+        "when": [
+          "skad",
+          [
+            "raster",
+            "warstwa"
+          ]
+        ]
+      },
+      {
+        "name": "dodaj",
+        "label": "Dodaj do wysokości [m]",
+        "kind": {
+          "type": "number",
+          "min": null,
+          "max": null
+        },
+        "default": 0,
+        "optional": false,
+        "when": [
+          "skad",
+          [
+            "raster",
+            "warstwa",
+            "pole",
+            "stala",
+            "obecna"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "name": "tin",
+    "group": "Wysokości i 3D",
+    "title": "Model TIN",
+    "about": "Trójkąty z wysokościami z punktów pomiaru i linii nieciągłości (skarpy, krawędzie).",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa punktów",
+        "kind": {
+          "type": "layer",
+          "shape": "point"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "pole",
+        "label": "Wysokość z pola",
+        "kind": {
+          "type": "field",
+          "of": "warstwa",
+          "numeric": true
+        },
+        "default": null,
+        "optional": true,
+        "help": "Bez wyboru: wysokość zapisana w geometrii."
+      },
+      {
+        "name": "linie",
+        "label": "Linie nieciągłości",
+        "kind": {
+          "type": "layer",
+          "shape": "line"
+        },
+        "default": null,
+        "optional": true,
+        "help": "Muszą mieć wysokości w wierzchołkach."
+      },
+      {
+        "name": "obszar",
+        "label": "Tylko w obszarze",
+        "kind": {
+          "type": "layer",
+          "shape": "polygon"
+        },
+        "default": null,
+        "optional": true
+      }
+    ]
+  },
+  {
+    "name": "bryly",
+    "group": "Wysokości i 3D",
+    "title": "Bryły z obrysów",
+    "about": "Podnosi wieloboki do brył ze ścianami i dachem, np. budynki z obrysów.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa wieloboków",
+        "kind": {
+          "type": "layer",
+          "shape": "polygon"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "pole",
+        "label": "Wysokość bryły z pola",
+        "kind": {
+          "type": "field",
+          "of": "warstwa",
+          "numeric": true
+        },
+        "default": null,
+        "optional": true
+      },
+      {
+        "name": "wysokosc",
+        "label": "Wysokość, gdy nie wybrano pola [m]",
+        "kind": {
+          "type": "number",
+          "min": null,
+          "max": null
+        },
+        "default": 6,
+        "optional": false
+      },
+      {
+        "name": "podstawa",
+        "label": "Dół bryły",
+        "kind": {
+          "type": "choice",
+          "options": [
+            [
+              "stala",
+              "na podanym poziomie"
+            ],
+            [
+              "raster",
+              "na rastrze (NMT)"
+            ],
+            [
+              "pole",
+              "z pola"
+            ],
+            [
+              "geometria",
+              "z wysokości w geometrii"
+            ]
+          ]
+        },
+        "default": "stala",
+        "optional": false
+      },
+      {
+        "name": "poziom",
+        "label": "Poziom dołu [m]",
+        "kind": {
+          "type": "number",
+          "min": null,
+          "max": null
+        },
+        "default": 0,
+        "optional": false,
+        "when": [
+          "podstawa",
+          [
+            "stala"
+          ]
+        ]
+      },
+      {
+        "name": "raster",
+        "label": "Raster",
+        "kind": {
+          "type": "raster"
+        },
+        "default": null,
+        "optional": true,
+        "when": [
+          "podstawa",
+          [
+            "raster"
+          ]
+        ]
+      },
+      {
+        "name": "pole_podstawy",
+        "label": "Pole z wysokością dołu",
+        "kind": {
+          "type": "field",
+          "of": "warstwa",
+          "numeric": true
+        },
+        "default": null,
+        "optional": true,
+        "when": [
+          "podstawa",
+          [
+            "pole"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "name": "pomiary_3d",
+    "group": "Wysokości i 3D",
+    "title": "Pomiary przestrzenne",
+    "about": "Dodaje długość i powierzchnię liczone w przestrzeni oraz najniższą i najwyższą wysokość.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa",
+        "kind": {
+          "type": "layer",
+          "shape": "any"
+        },
+        "default": null,
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "objetosc",
+    "group": "Wysokości i 3D",
+    "title": "Objętość mas ziemnych",
+    "about": "Wykop i nasyp w każdym wieloboku: różnica między rastrem a poziomem albo drugim rastrem.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa wieloboków",
+        "kind": {
+          "type": "layer",
+          "shape": "polygon"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "raster",
+        "label": "Raster",
+        "kind": {
+          "type": "raster"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "odniesienie",
+        "label": "Względem",
+        "kind": {
+          "type": "choice",
+          "options": [
+            [
+              "poziom",
+              "podanego poziomu"
+            ],
+            [
+              "raster",
+              "drugiego rastra"
+            ]
+          ]
+        },
+        "default": "poziom",
+        "optional": false
+      },
+      {
+        "name": "poziom",
+        "label": "Poziom [m]",
+        "kind": {
+          "type": "number",
+          "min": null,
+          "max": null
+        },
+        "default": 0,
+        "optional": false,
+        "when": [
+          "odniesienie",
+          [
+            "poziom"
+          ]
+        ]
+      },
+      {
+        "name": "drugi",
+        "label": "Drugi raster",
+        "kind": {
+          "type": "raster"
+        },
+        "default": null,
+        "optional": true,
+        "help": "Wykop to miejsca, gdzie pierwszy raster jest wyżej niż drugi.",
+        "when": [
+          "odniesienie",
+          [
+            "raster"
+          ]
+        ]
+      },
+      {
+        "name": "krok",
+        "label": "Krok siatki [m]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 1,
+        "optional": false
+      }
+    ]
   }
 ]

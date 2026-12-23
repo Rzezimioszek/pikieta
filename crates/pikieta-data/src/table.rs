@@ -181,8 +181,15 @@ impl Buffer {
     }
 }
 
-fn geojson(g: &Geom) -> Json {
-    let c = |p: &P| json!([p[0], p[1]]);
+/// `z`: także wysokości (mapa 2D ich nie potrzebuje).
+fn geojson(g: &Geom, z: bool) -> Json {
+    let c = |p: &P| {
+        if z && p[2].is_finite() {
+            json!([p[0], p[1], p[2]])
+        } else {
+            json!([p[0], p[1]])
+        }
+    };
     let line = |l: &[P]| Json::Array(l.iter().map(c).collect());
     let part = |p: &Part| match p {
         Part::Point(q) => c(q),
@@ -208,7 +215,10 @@ fn geojson(g: &Geom) -> Json {
 }
 
 fn from_geojson(g: &Json) -> Option<Vec<Part>> {
-    let pt = |v: &Json| -> Option<P> { Some([v.get(0)?.as_f64()?, v.get(1)?.as_f64()?, f64::NAN]) };
+    let pt = |v: &Json| -> Option<P> {
+        let z = v.get(2).and_then(Json::as_f64).unwrap_or(f64::NAN);
+        Some([v.get(0)?.as_f64()?, v.get(1)?.as_f64()?, z])
+    };
     let line = |v: &Json| -> Option<Vec<P>> { v.as_array()?.iter().map(pt).collect() };
     let long = |v: &Json| line(v).filter(|l| l.len() > 1).map(Part::Line);
     let poly = |v: &Json| -> Option<Part> {
@@ -465,11 +475,15 @@ impl Table {
             "editable": true,
             "saves": self.classes.iter().all(|c| c.source.can_save()),
         });
+        // Czy warstwa ma wysokości: dla dużej warstwy z pierwszych obiektów.
+        let tall = |r: &Row| r.geom.as_ref().is_some_and(Geom::has_z);
+        let mut z = self.windowed() && (0..200).any(|n| self.row(n).is_ok_and(|r| tall(&r)));
         let mut lists = Lists::default();
         if !self.windowed() {
             let n = self.len();
             lists.fill(n);
             self.each(true, &mut |i, c, r| {
+                z |= tall(r);
                 lists.set(i, c, self.id(i), r.geom.as_ref(), self.describe(c, r));
                 Ok(())
             })?;
@@ -478,6 +492,7 @@ impl Table {
                 lists.id[d] = self.id(d);
             }
         }
+        out["z"] = json!(z);
         lists.write(&mut out);
         Ok(out.to_string())
     }
@@ -957,16 +972,16 @@ impl Table {
     }
 
     /// Geometria jako GeoJSON w układzie `epsg`.
-    pub fn geometry(&self, n: usize, epsg: u32) -> Result<String, String> {
+    pub fn geometry(&self, n: usize, epsg: u32, z: bool) -> Result<String, String> {
         let mut g = self.row(n)?.geom.ok_or("obiekt nie ma geometrii")?;
         if !self.re(epsg)?.apply(&mut g) {
             return Err("obiektu nie da się przeliczyć do układu projektu".into());
         }
-        Ok(geojson(&g).to_string())
+        Ok(geojson(&g, z).to_string())
     }
 
     /// Nowa geometria (GeoJSON w układzie `epsg`). Wierzchołki, których nie ruszono, zachowują dokładne
-    /// współrzędne i wysokości z pliku. Zwraca uwagę dla użytkownika albo pusty tekst.
+    /// współrzędne i wysokości z pliku; wysokość podana w GeoJSON ma pierwszeństwo. Zwraca uwagę dla użytkownika albo pusty tekst.
     pub fn set_geometry(&mut self, n: usize, text: &str, epsg: u32) -> Result<String, String> {
         let mut row = self.row(n)?;
         let json: Json = serde_json::from_str(text).map_err(|e| format!("błędny GeoJSON: {e}"))?;
@@ -1017,9 +1032,14 @@ impl Table {
         let mut guessed = 0;
         new.each_mut(&mut |p| match it.next().flatten() {
             Some(s) => {
+                let given = p[2];
                 *p = s;
-                last_z = s[2];
+                if given.is_finite() {
+                    p[2] = given;
+                }
+                last_z = p[2];
             }
+            None if p[2].is_finite() => last_z = p[2],
             None if has_z => {
                 p[2] = last_z;
                 guessed += 1;
@@ -1062,6 +1082,24 @@ impl Table {
         } else {
             Err("obiekt nie jest usunięty".into())
         }
+    }
+
+    /// Nowy obiekt klasy z geometrią (GeoJSON w układzie `epsg`) i pustymi atrybutami; zwraca jego numer.
+    pub fn add(&mut self, class: &str, text: &str, epsg: u32) -> Result<usize, String> {
+        let c = self.class_index(class)?;
+        self.added.push(Added {
+            class: c,
+            row: Row {
+                geom: None,
+                values: vec![Value::Null; self.classes[c].fields.len()],
+            },
+        });
+        let n = self.len() - 1;
+        if let Err(e) = self.set_geometry(n, text, epsg) {
+            self.added.pop();
+            return Err(e);
+        }
+        Ok(n)
     }
 
     /// Powiela obiekt; zwraca numer kopii.

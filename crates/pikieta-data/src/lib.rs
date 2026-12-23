@@ -7,6 +7,7 @@ pub mod export;
 pub mod gpkg;
 pub mod model;
 pub mod read;
+pub mod solid;
 pub mod source;
 pub mod table;
 

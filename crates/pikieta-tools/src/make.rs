@@ -29,7 +29,7 @@ fn positive(r: &Run, k: &str, label: &str) -> Result<f64, String> {
     }
 }
 
-fn limit(n: f64) -> Result<(), String> {
+pub fn limit(n: f64) -> Result<(), String> {
     if n > MAX as f64 {
         return Err(format!(
             "Wynik miałby {:.0} mln obiektów, a najwięcej może być {}. Zwiększ odstęp.",

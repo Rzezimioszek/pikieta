@@ -174,9 +174,15 @@ pub struct Geom {
     pub multi: bool,
 }
 
+/// Ten sam wierzchołek. Sama zgodność położenia nie wystarcza: ściana pionowa zaczyna się i kończy nad tym
+/// samym punktem.
+pub fn same(a: &P, b: &P) -> bool {
+    a[..2] == b[..2] && (a[2] == b[2] || a[2].is_nan() || b[2].is_nan())
+}
+
 /// Domyka pierścień.
 pub fn close(mut ring: Vec<P>) -> Vec<P> {
-    if ring.len() > 1 && ring[0][..2] != ring[ring.len() - 1][..2] {
+    if ring.len() > 1 && !same(&ring[0], &ring[ring.len() - 1]) {
         ring.push(ring[0]);
     }
     ring

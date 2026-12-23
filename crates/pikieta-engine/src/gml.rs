@@ -302,6 +302,8 @@ impl Gml {
                 &a.nums("selected"),
                 a.real("tolerance")?
             )?)),
+            "add" => Err("Do warstwy GML nowy obiekt dodaje się na wzór istniejącego.".into()),
+            "solid" => Err("Ta warstwa GML nie ma wysokości.".into()),
             other => Err(format!("nieznane polecenie {other}")),
         }
     }

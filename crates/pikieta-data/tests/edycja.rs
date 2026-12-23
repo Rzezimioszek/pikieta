@@ -60,7 +60,7 @@ fn edits_are_saved_in_place() {
 
     // Przesunięcie jednego wierzchołka w innym układzie: reszta zostaje co do bitu.
     let before = t.row(1).unwrap().geom.unwrap();
-    let mut g: Json = serde_json::from_str(&t.geometry(1, 2178).unwrap()).unwrap();
+    let mut g: Json = serde_json::from_str(&t.geometry(1, 2178, false).unwrap()).unwrap();
     let x = g["coordinates"][0][0][1][0].as_f64().unwrap();
     g["coordinates"][0][0][1][0] = Json::from(x + 5.0);
     assert_eq!(t.set_geometry(1, &g.to_string(), 2178).unwrap(), "");
@@ -147,7 +147,7 @@ fn cancelled_save_leaves_file_untouched() {
 fn heights_survive_geometry_edit() {
     let f = Copy::of("linie.gpkg");
     let mut t = f.open("linie");
-    let mut g: Json = serde_json::from_str(&t.geometry(0, 0).unwrap()).unwrap();
+    let mut g: Json = serde_json::from_str(&t.geometry(0, 0, false).unwrap()).unwrap();
     let c = g["coordinates"].as_array_mut().unwrap();
     c.insert(1, serde_json::json!([500050.0, 5600025.0]));
     assert!(t

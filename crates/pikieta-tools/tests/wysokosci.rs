@@ -1,0 +1,303 @@
+//! Wysokości i bryły: wyniki porównane ze wzorami dla prostych kształtów.
+
+use pikieta_grid::Raster;
+use pikieta_tools::{run, Done, Grid, Source};
+use serde_json::{json, Value};
+use terrio::vector::Coord;
+use terrio::{FieldDef, FieldType, FieldValue, Geometry, Layer};
+
+fn source(param: &str, l: Layer) -> Source {
+    let mut o = terrio::VectorWriteOptions::default();
+    o.flatgeobuf.spatial_index = false;
+    Source {
+        param: param.into(),
+        name: param.into(),
+        bytes: terrio::memory::write_vector_bytes(&[l], "x.fgb", &o).unwrap(),
+    }
+}
+fn read(d: &Done) -> Layer {
+    let ds = terrio::memory::open_vector_bytes(d.bytes.clone(), "w.fgb", &Default::default());
+    ds.unwrap().into_resolved_layers().remove(0)
+}
+fn go(name: &str, a: Value, s: Vec<Source>, g: Vec<Grid>) -> Result<(Done, Layer), String> {
+    let d = run(name, &a, 2180, s, g, None, &|| false)?;
+    let l = read(&d);
+    Ok((d, l))
+}
+fn layer(list: Vec<(Geometry, f64)>) -> Layer {
+    let mut l = Layer::new("d").with_epsg(2180);
+    l.add_field(FieldDef::new("h", FieldType::Float));
+    for (g, h) in list {
+        l.add_feature(Some(g), &[("h", FieldValue::Float(h))])
+            .unwrap();
+    }
+    l
+}
+fn c(p: &[f64]) -> Coord {
+    match p {
+        [x, y, z] => Coord::xyz(*x, *y, *z),
+        p => Coord::xy(p[0], p[1]),
+    }
+}
+fn line(p: &[&[f64]]) -> Geometry {
+    Geometry::LineString(p.iter().map(|p| c(p)).collect())
+}
+fn poly(p: &[&[f64]]) -> Geometry {
+    Geometry::polygon(p.iter().map(|p| c(p)).collect(), Vec::new())
+}
+fn points(p: &[[f64; 3]]) -> Layer {
+    layer(p.iter().map(|p| (Geometry::Point(c(p)), p[2])).collect())
+}
+fn zs(l: &Layer, i: usize) -> Vec<f64> {
+    let g = l.features[i].geometry.as_ref().unwrap();
+    g.all_coords().iter().map(|c| c.z.unwrap()).collect()
+}
+fn num(l: &Layer, i: usize, k: &str) -> f64 {
+    l.features[i].attributes[l.schema.field_index(k).unwrap()]
+        .as_f64()
+        .unwrap()
+}
+/// Płaszczyzna H = 100 + 0,1·x + 0,2·y jako raster 1 m na kwadracie 0–40.
+fn plane() -> Raster {
+    let h = |x: f64, y: f64| 100.0 + 0.1 * x + 0.2 * y;
+    let p: Vec<[f64; 3]> = [(0.0, 0.0), (40.0, 0.0), (40.0, 40.0), (0.0, 40.0)]
+        .iter()
+        .map(|(x, y)| [*x, *y, h(*x, *y)])
+        .collect();
+    let a = json!({ "komorka": 1 });
+    let s = vec![source("warstwa", points(&p))];
+    let d = run("interpoluj", &a, 2180, s, vec![], None, &|| false).unwrap();
+    Raster::open_bytes(d.bytes, "nmt.tif", None).unwrap()
+}
+fn grid<'a>(param: &str, raster: &'a mut Raster) -> Grid<'a> {
+    Grid {
+        param: param.into(),
+        name: "nmt.tif".into(),
+        raster,
+    }
+}
+
+#[test]
+fn heights_from_raster_with_extra_vertices() {
+    let mut r = plane();
+    let l = layer(vec![(line(&[&[5.0, 5.0], &[25.0, 5.0]]), 1.0)]);
+    let a = json!({ "odstep": 5, "dodaj": 0.5 });
+    let (_, out) = go(
+        "wysokosci",
+        a,
+        vec![source("warstwa", l)],
+        vec![grid("raster", &mut r)],
+    )
+    .unwrap();
+    let z = zs(&out, 0);
+    assert_eq!(z.len(), 5);
+    for (i, z) in z.iter().enumerate() {
+        let want = 100.0 + 0.1 * (5.0 + 5.0 * i as f64) + 1.0 + 0.5;
+        assert!((z - want).abs() < 1e-3, "{z} {want}");
+    }
+}
+
+/// Dach dwuspadowy o kalenicy x = 10 na wysokości 5 i okapach na 2.
+fn roof() -> Layer {
+    layer(vec![
+        (
+            poly(&[
+                &[0.0, 0.0, 2.0],
+                &[10.0, 0.0, 5.0],
+                &[10.0, 20.0, 5.0],
+                &[0.0, 20.0, 2.0],
+            ]),
+            0.0,
+        ),
+        (
+            poly(&[
+                &[10.0, 0.0, 5.0],
+                &[20.0, 0.0, 2.0],
+                &[20.0, 20.0, 2.0],
+                &[10.0, 20.0, 5.0],
+            ]),
+            0.0,
+        ),
+        // Ściana pionowa i podłoga nie mogą przesłonić dachu.
+        (
+            poly(&[
+                &[0.0, 0.0, 0.0],
+                &[0.0, 20.0, 0.0],
+                &[0.0, 20.0, 2.0],
+                &[0.0, 0.0, 2.0],
+            ]),
+            0.0,
+        ),
+        (
+            poly(&[
+                &[0.0, 0.0, 0.0],
+                &[20.0, 0.0, 0.0],
+                &[20.0, 20.0, 0.0],
+                &[0.0, 20.0, 0.0],
+            ]),
+            0.0,
+        ),
+    ])
+}
+
+#[test]
+fn projection_onto_3d_layer_follows_its_edges() {
+    let l = layer(vec![
+        (line(&[&[5.0, 7.0], &[15.0, 7.0]]), 1.0),
+        (
+            poly(&[&[4.0, 4.0], &[8.0, 4.0], &[8.0, 8.0], &[4.0, 8.0]]),
+            2.0,
+        ),
+        (line(&[&[15.0, 3.0], &[25.0, 3.0]]), 3.0),
+    ]);
+    let a = json!({ "skad": "warstwa" });
+    let s = vec![source("warstwa", l), source("powierzchnia", roof())];
+    let (d, out) = go("wysokosci", a, s, vec![]).unwrap();
+    let near = |a: f64, b: f64| (a - b).abs() < 1e-6;
+    let g = out.features[0]
+        .geometry
+        .as_ref()
+        .unwrap()
+        .all_coords()
+        .into_iter()
+        .cloned()
+        .collect::<Vec<_>>();
+    // Linia dostaje wierzchołek na kalenicy i nigdzie nie odstaje od dachu.
+    assert!(
+        g.iter().any(|p| near(p.x, 10.0) && near(p.z.unwrap(), 5.0)),
+        "{g:?}"
+    );
+    for p in &g {
+        assert!(near(p.z.unwrap(), 5.0 - 0.3 * (p.x - 10.0).abs()), "{p:?}");
+    }
+    for p in out.features[1].geometry.as_ref().unwrap().all_coords() {
+        assert!(near(p.z.unwrap(), 2.0 + 0.3 * p.x), "{p:?}");
+    }
+    assert!(zs(&out, 2).iter().all(|z| z.is_finite()));
+    assert!(
+        d.notes.iter().any(|n| n.contains("bez wysokości: 1")),
+        "{:?}",
+        d.notes
+    );
+}
+
+#[test]
+fn heights_from_field_shift_and_removal() {
+    let l = || layer(vec![(line(&[&[0.0, 0.0], &[3.0, 4.0]]), 12.5)]);
+    let set = |a: Value, l: Layer| go("wysokosci", a, vec![source("warstwa", l)], vec![]);
+    let (_, a) = set(json!({ "skad": "pole", "pole": "h" }), l()).unwrap();
+    assert_eq!(zs(&a, 0), [12.5, 12.5]);
+    let (_, b) = set(json!({ "skad": "obecna", "dodaj": -2.5 }), a).unwrap();
+    assert_eq!(zs(&b, 0), [10.0, 10.0]);
+    let (_, n) = set(json!({ "skad": "brak" }), b).unwrap();
+    let g = n.features[0].geometry.as_ref().unwrap();
+    assert!(g.all_coords().iter().all(|c| c.z.is_none()));
+    assert!(set(json!({ "skad": "obecna" }), l())
+        .unwrap_err()
+        .contains("Żaden wierzchołek"));
+    assert_eq!(set(json!({}), l()).unwrap_err(), "Wybierz raster.");
+}
+
+#[test]
+fn tin_respects_breaklines_and_area() {
+    // Kwadrat z grzbietem na przekątnej: bez linii nieciągłości triangulacja może wybrać drugą przekątną.
+    let p = points(&[
+        [0.0, 0.0, 10.0],
+        [10.0, 0.0, 0.0],
+        [10.0, 10.0, 10.0],
+        [0.0, 10.0, 0.0],
+    ]);
+    let height_at_center = |ridge: &[&[f64]]| {
+        let s = vec![
+            source("warstwa", p.clone()),
+            source("linie", layer(vec![(line(ridge), 0.0)])),
+        ];
+        let (_, t) = go("tin", json!({}), s, vec![]).unwrap();
+        assert_eq!(t.features.len(), 2);
+        let l = layer(vec![(Geometry::Point(c(&[5.0, 5.0])), 0.0)]);
+        let s = vec![source("warstwa", l), source("powierzchnia", t)];
+        zs(
+            &go("wysokosci", json!({ "skad": "warstwa" }), s, vec![])
+                .unwrap()
+                .1,
+            0,
+        )[0]
+    };
+    assert_eq!(
+        height_at_center(&[&[0.0, 0.0, 10.0], &[10.0, 10.0, 10.0]]),
+        10.0
+    );
+    assert_eq!(
+        height_at_center(&[&[10.0, 0.0, 0.0], &[0.0, 10.0, 0.0]]),
+        0.0
+    );
+    let s = vec![
+        source("warstwa", p.clone()),
+        source(
+            "obszar",
+            layer(vec![(poly(&[&[0.0, 0.0], &[5.0, 0.0], &[0.0, 5.0]]), 0.0)]),
+        ),
+    ];
+    let one = go("tin", json!({}), s, vec![]);
+    assert!(one.map(|r| r.1.features.len()).unwrap_or(0) < 2);
+}
+
+#[test]
+fn solids_have_walls_floor_and_roof() {
+    let hole = Geometry::polygon(
+        [[0.0, 0.0], [10.0, 0.0], [10.0, 8.0], [0.0, 8.0]]
+            .iter()
+            .map(|p| c(p))
+            .collect(),
+        vec![[[2.0, 2.0], [4.0, 2.0], [4.0, 4.0], [2.0, 4.0]]
+            .iter()
+            .map(|p| c(p))
+            .collect()],
+    );
+    let l = layer(vec![(hole, 5.0)]);
+    let a = json!({ "pole": "h", "poziom": 100 });
+    let (_, b) = go("bryly", a, vec![source("warstwa", l)], vec![]).unwrap();
+    let Some(Geometry::MultiPolygon(f)) = &b.features[0].geometry else {
+        panic!()
+    };
+    assert_eq!(f.len(), 2 + 4 + 4);
+    assert_eq!((num(&b, 0, "h_dolu"), num(&b, 0, "h_gory")), (100.0, 105.0));
+    let (_, m) = go("pomiary_3d", json!({}), vec![source("warstwa", b)], vec![]).unwrap();
+    // Dwie podstawy po 76 m² i ściany: (36 + 8) m · 5 m.
+    assert!((num(&m, 0, "pow_3d") - (2.0 * 76.0 + 220.0)).abs() < 1e-6);
+    assert_eq!(num(&m, 0, "h_roznica"), 5.0);
+    // Na stoku dół bryły jest w najniższym narożniku.
+    let mut r = plane();
+    let l = layer(vec![(
+        poly(&[&[10.0, 10.0], &[20.0, 10.0], &[20.0, 20.0], &[10.0, 20.0]]),
+        3.0,
+    )]);
+    let a = json!({ "pole": "h", "podstawa": "raster" });
+    let (_, b) = go(
+        "bryly",
+        a,
+        vec![source("warstwa", l)],
+        vec![grid("raster", &mut r)],
+    )
+    .unwrap();
+    assert!((num(&b, 0, "h_dolu") - 103.0).abs() < 1e-3);
+}
+
+#[test]
+fn volumes_match_the_formula() {
+    let mut r = plane();
+    // Płaszczyzna nad kwadratem 10–30 ma średnio 106 m; poziom 106 dzieli bryłę na równe części.
+    let area = || {
+        let p = poly(&[&[10.0, 10.0], &[30.0, 10.0], &[30.0, 30.0], &[10.0, 30.0]]);
+        vec![source("warstwa", layer(vec![(p, 0.0)]))]
+    };
+    let a = json!({ "poziom": 100, "krok": 0.5 });
+    let (_, v) = go("objetosc", a, area(), vec![grid("raster", &mut r)]).unwrap();
+    assert!((num(&v, 0, "wykop_m3") - 400.0 * 6.0).abs() < 0.5);
+    assert_eq!(num(&v, 0, "nasyp_m3"), 0.0);
+    let a = json!({ "poziom": 106, "krok": 0.5 });
+    let (_, v) = go("objetosc", a, area(), vec![grid("raster", &mut r)]).unwrap();
+    assert!(num(&v, 0, "bilans_m3").abs() < 0.5);
+    assert!(num(&v, 0, "wykop_m3") > 100.0);
+    assert!((num(&v, 0, "pow_m2") - 400.0).abs() < 1e-6);
+}

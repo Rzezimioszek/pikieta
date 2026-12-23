@@ -12,7 +12,7 @@ pikieta-grid.workspace = true
 # Ta sama przypięta wersja co w pikieta-data.
 terrio = { version = "=0.15.0", default-features = false, features = ["geotiff", "flatgeobuf", "vector-ops"] }
 flatgeobuf = { version = "=6.0.1", default-features = false }
-geo = { version = "0.34", default-features = false }
+geo = { version = "0.34", default-features = false, features = ["earcut"] }
 rstar = "0.14"
 spade = "2.15"
 serde_json = { version = "1", features = ["preserve_order"] }

@@ -419,6 +419,75 @@ impl Cloud {
         Ok(Some(out))
     }
 
+    /// Punkty w prostokącie `bbox` układu `epsg` dla widoku 3D: najwyżej `max`, równomiernie przerzedzone,
+    /// z kolorami według stylu. Zwraca współrzędne (wschód, północ, wysokość) i kolory RGB.
+    pub fn points(
+        &mut self,
+        epsg: u32,
+        bbox: [f64; 4],
+        max: usize,
+        style: &Value,
+    ) -> Result<(Vec<f64>, Vec<u8>), String> {
+        let to = srs(epsg)?;
+        let dots = Dots::read(style);
+        let Some(area) = rebox(bbox, &to, &self.crs).filter(|a| overlap(a, &self.extent())) else {
+            return Ok(Default::default());
+        };
+        let read;
+        let (points, mut list): (&Points, Vec<usize>) = if self.copc {
+            let size = ((area[2] - area[0]) * (area[3] - area[1])).max(1e-9);
+            let cloud = self
+                .reader
+                .read(&PointReadOptions {
+                    filter: PointFilter {
+                        bounds: Some(area),
+                        ..Default::default()
+                    },
+                    resolution: Some((size / max.max(1) as f64).sqrt()),
+                    ..Default::default()
+                })
+                .map_err(err)?;
+            read = Points::from(&cloud);
+            let n = read.x.len();
+            (&read, (0..n).collect())
+        } else {
+            match &self.preview {
+                Some(p) => (&p.points, p.within(&area)),
+                None => return Ok(Default::default()),
+            }
+        };
+        list.retain(|&i| {
+            let (x, y) = (points.x[i], points.y[i]);
+            x >= area[0]
+                && x <= area[2]
+                && y >= area[1]
+                && y <= area[3]
+                && (dots.classes.is_empty()
+                    || points
+                        .class
+                        .get(i)
+                        .is_some_and(|c| dots.classes.contains(c)))
+        });
+        if list.len() > max {
+            // Kolejność w pliku bywa liniami lotu, więc co któryś punkt z listy posortowanej po komórkach.
+            let step = list.len() as f64 / max as f64;
+            list = (0..max).map(|k| list[(k as f64 * step) as usize]).collect();
+        }
+        let mut xy: Vec<(f64, f64)> = list.iter().map(|&i| (points.x[i], points.y[i])).collect();
+        if !to.same_as(&self.crs) && !self.crs.is_unknown() {
+            terrio::crs::Transformer::new(&exact(&self.crs), &exact(&to))
+                .and_then(|t| t.transform_slice(&mut xy))
+                .map_err(err)?;
+        }
+        Ok((
+            xy.iter()
+                .zip(&list)
+                .flat_map(|(p, &i)| [p.0, p.1, f64::from(points.z[i])])
+                .collect(),
+            list.iter().flat_map(|&i| dots.color(points, i)).collect(),
+        ))
+    }
+
     /// Siatka wysokości z punktów wybranych klas, w układzie chmury. Granice są wielokrotnościami komórki.
     pub fn grid(&mut self, o: &ToGrid) -> Result<RasterDataset, String> {
         if !(o.cell.is_finite() && o.cell > 0.0) {

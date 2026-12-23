@@ -3,6 +3,7 @@
 
 mod fields;
 mod graph;
+mod heights;
 mod join;
 mod make;
 pub mod model;
@@ -572,6 +573,11 @@ fn vector_tool(r: &mut Run, name: &str) -> Result<Layer, String> {
         "przeciecia" => make::intersections(r),
         "duplikaty" => make::duplicates(r),
         "topologia" => make::check(r),
+        "wysokosci" => heights::assign(r),
+        "tin" => heights::tin(r),
+        "bryly" => heights::extrude(r),
+        "pomiary_3d" => heights::measures(r),
+        "objetosc" => heights::volume(r),
         "filtruj" => fields::filter(r),
         "oblicz_pole" => fields::calculate(r),
         "zmien_uklad" => {
