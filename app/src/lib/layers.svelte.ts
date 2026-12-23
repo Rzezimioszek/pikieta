@@ -11,7 +11,7 @@ import { persistRaster, rasters } from './raster.svelte'
 import { byTree, groupOn, POINTS, syncTree, treeOrder } from './tree.svelte'
 import { countText } from './vectorshared'
 import { probe, unionBbox } from './ogc'
-import { BASEMAPS, OVERLAYS, isRaster, unavailable, type WmsService, type ServiceKind } from './services'
+import { BASEMAPS, DEFAULT_BASEMAP, OVERLAYS, isRaster, unavailable, type WmsService, type ServiceKind } from './services'
 
 /** Zaznaczone obiekty nakładek wektorowych (identyfikatory obiektów na mapie, nie zapisywane). */
 const overlaySets = new globalThis.Map<string, SvelteSet<string>>()
@@ -164,7 +164,7 @@ export function addService(s: Omit<WmsService, 'id' | 'user'>, as: 'overlay' | '
 export function removeService(id: string) {
   ui.services = ui.services.filter((s) => s.id !== id)
   removeOverlay(id)
-  if (ui.basemap === id) ui.basemap = 'orto'
+  if (ui.basemap === id) ui.basemap = DEFAULT_BASEMAP
 }
 
 /** Kolory kolejnych warstw wektorowych: dobrze widoczne na ortofotomapie i na mapie. */

@@ -2,7 +2,8 @@
 // adres albo miejscowość (UUG GUGiK). Wszystkie usługi wysyłają nagłówki CORS, więc działa też
 // w przeglądarce. Geometria wyników w EPSG:2180 jako WKT (wschód, północ).
 import { T } from './i18n'
-import { findUnit } from './gugik.svelte'
+import { findUnit } from './pl/gugik.svelte'
+import { POLAND } from './poland'
 import { request } from './net.svelte'
 
 export interface SearchHit {
@@ -15,6 +16,8 @@ export interface SearchHit {
   extent: number[]
   /** Punkt (wschód, północ) w EPSG:2180, gdy wynik jest punktem. */
   point?: [number, number]
+  /** Układ geometrii wyniku. */
+  crs?: string
   /** Identyfikator, np. numer działki albo adresu (dla punktu projektu). */
   id: string
 }
@@ -96,6 +99,20 @@ async function addresses(q: string, signal?: AbortSignal): Promise<SearchHit[]> 
   })
 }
 
+/** Dowolne miejsce na świecie (Nominatim, OpenStreetMap): jedno zapytanie na zatwierdzone wyszukiwanie. */
+async function worldwide(q: string, signal?: AbortSignal): Promise<SearchHit[]> {
+  const url = withQuery('https://nominatim.openstreetmap.org/search', { format: 'jsonv2', limit: '10', q })
+  const res = await request(url, { kind: 'features', service: 'Nominatim (OpenStreetMap)', signal })
+  if (!res.ok) throw new Error(`Nominatim: HTTP ${res.status}`)
+  const list = JSON.parse(res.text) as { display_name: string; name?: string; lat: string; lon: string; boundingbox: string[] }[]
+  return list.map((r) => {
+    const [s, n, w, e] = r.boundingbox.map(Number)
+    const at: [number, number] = [Number(r.lon), Number(r.lat)]
+    const title = r.name || r.display_name.split(',')[0]
+    return { kind: 'miejscowość', title, detail: r.display_name, wkt: `POINT(${at[0]} ${at[1]})`, extent: [w, s, e, n], point: at, crs: 'EPSG:4326', id: title }
+  })
+}
+
 const TERYT = /^(\d{2}|\d{4}|\d{7}|\d{6}_\d|\d{6}_\d\.\d{4})$/
 const PARCEL_ID = /^\d{6}_\d\.\d{4}\.\S+$/
 
@@ -103,6 +120,7 @@ const PARCEL_ID = /^\d{6}_\d\.\d{4}\.\S+$/
 export async function search(query: string, signal?: AbortSignal): Promise<SearchHit[]> {
   const q = query.trim()
   if (!q) return []
+  if (!POLAND) return worldwide(q, signal)
   if (PARCEL_ID.test(q)) return parcelById(q, signal)
   if (TERYT.test(q)) {
     const u = await findUnit(q, signal)

@@ -5,7 +5,7 @@
   import { onMount } from 'svelte'
   import { epsgOf, toGeodetic, type XY } from './core'
   import { gmlSelection, mapView, viewChanged } from './gml.svelte'
-  import { gugik, setSelectionSource, setViewSource } from './gugik.svelte'
+  import { gugik, setSelectionSource, setViewSource } from './pl/gugik.svelte'
   import { history } from './history.svelte'
   import Icon from './Icon.svelte'
   import IdentifyPanel from './IdentifyPanel.svelte'

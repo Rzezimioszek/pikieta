@@ -94,8 +94,8 @@ export interface MapHandle {
   setRectTool(onDone: ((extent: number[], crs: string) => void) | null): void
   /** Pokazuje obszar (zasięg w układzie `crs`, oś wschód, północ) albo go chowa. */
   showArea(extent: number[] | null, crs: string): void
-  /** Wynik wyszukiwania (WKT w EPSG:2180) wyróżniony na mapie; `null` czyści. */
-  showSearch(wkt: string | null): void
+  /** Wynik wyszukiwania (WKT w układzie `crs`, domyślnie EPSG:2180) wyróżniony na mapie; `null` czyści. */
+  showSearch(wkt: string | null, crs?: string): void
   /** Znaczniki kontroli jakości (punkty i obrysy luk, wschód, północ w układzie `crs`); pusta lista czyści. */
   showMarks(marks: { at: number[]; ring: number[][] | null; error: boolean }[], crs: string): void
   /** Obiekty nakładki wektorowej wczytane w widoku (`null`, gdy nakładka nie jest wektorowa). */

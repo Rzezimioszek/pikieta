@@ -6,6 +6,7 @@
   import { transform } from 'ol/proj'
   import { addPoints, nextId, notify, project } from './project.svelte'
   import { search, searchState, type SearchHit } from './search.svelte'
+  import { POLAND } from './poland'
   import { openViewLink } from './viewlink.svelte'
 
   let query = $state('')
@@ -42,12 +43,12 @@
 
   function pick(h: SearchHit) {
     searchState.hit = h
-    fitTo(h.extent, 'EPSG:2180')
+    fitTo(h.extent, h.crs ?? 'EPSG:2180')
   }
 
   function addPoint(h: SearchHit) {
     if (!h.point) return
-    const [y, x] = transform(h.point, 'EPSG:2180', project.crs)
+    const [y, x] = transform(h.point, h.crs ?? 'EPSG:2180', project.crs)
     const id = nextId()
     addPoints([{ id, x, y, h: null, code: h.id }])
     notify(T('Dodano punkt {0} ({1}).', id, h.title))
@@ -75,9 +76,9 @@
     <Icon name="search" size={16} />
     <input
       bind:value={query}
-      placeholder={T('Działka, adres, miejscowość, TERYT')}
-      aria-label={T('Znajdź działkę, adres albo jednostkę')}
-      title={T('Np. 120907_4.0001.374/3, „Sułkowice 374/3”, „Kraków, Rynek Główny 1”, „Wieliczka”, 1209')}
+      placeholder={POLAND ? T('Działka, adres, miejscowość, TERYT') : T('Miejsce albo adres')}
+      aria-label={POLAND ? T('Znajdź działkę, adres albo jednostkę') : T('Znajdź miejsce albo adres')}
+      title={!POLAND ? T('Wyszukiwanie w OpenStreetMap (Nominatim) po naciśnięciu Enter') : T('Np. 120907_4.0001.374/3, „Sułkowice 374/3”, „Kraków, Rynek Główny 1”, „Wieliczka”, 1209')}
       onfocus={() => hits.length && (open = true)}
       onkeydown={(e) => e.key === 'Escape' && (open = false)}
     />
@@ -91,7 +92,7 @@
         <li class:on={searchState.hit === h}>
           <button class="hit" onclick={() => pick(h)}>
             <span class="t">{h.title}</span>
-            <small>{KINDS[h.kind]} · {h.detail}</small>
+            <small>{h.crs ? '' : `${KINDS[h.kind]} · `}{h.detail}</small>
           </button>
           {#if h.point}
             <button class="ib" title={T('Dodaj jako punkt projektu')} aria-label={T('Dodaj punkt: {0}', h.title)} onclick={() => addPoint(h)}>

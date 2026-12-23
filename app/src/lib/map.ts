@@ -121,6 +121,12 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
   target.addEventListener('pointerleave', () => cb.onPointer(null))
   const gmlLayers = new GmlMapLayers(map)
   map.on('moveend', () => cb.onMoveEnd())
+  /** Widok spoza obszaru układu (np. z Polski na układ brytyjski): pokazuje obszar, dla którego układ jest. */
+  const showArea = (code: string) => {
+    const area = getProjection(code)?.getExtent()
+    if (area && !isPolish(code) && !containsCoordinate(area, map.getView().getCenter() ?? [])) map.getView().fit(area)
+  }
+  showArea(crs)
   const stack = createStack(map, pointLayer, gmlLayers, cb)
   const tools = createTools(map, pointSource, gmlLayers, stack.hits)
   const crsNow = () => map.getView().getProjection().getCode()
@@ -156,7 +162,6 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
       const old = map.getView()
       const from = old.getProjection()
       if (from.getCode() === code) return
-      const area = getProjection(code)?.getExtent()
       const center = transform(old.getCenter()!, from, code)
       map.setView(
         new View({
@@ -166,8 +171,7 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
           padding: viewPadding,
         }),
       )
-      // Widok spoza obszaru układu (np. z Polski na układ brytyjski): pokazujemy obszar, dla którego układ jest.
-      if (area && !isPolish(code) && !containsCoordinate(area, center)) map.getView().fit(area)
+      showArea(code)
       stack.rebuild()
     },
     setPointsVisible(visible) {
@@ -306,11 +310,11 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks): MapH
         }),
       )
     },
-    showSearch(wkt) {
+    showSearch(wkt, crs = 'EPSG:2180') {
       searchSource.clear()
       if (!wkt) return
       try {
-        const f = new WKT().readFeature(wkt.replace(/^SRID=\d+;/, ''), { dataProjection: 'EPSG:2180', featureProjection: crsNow() })
+        const f = new WKT().readFeature(wkt.replace(/^SRID=\d+;/, ''), { dataProjection: crs, featureProjection: crsNow() })
         if (f) searchSource.addFeature(f)
       } catch {
         /* nieczytelny WKT: bez wyróżnienia */

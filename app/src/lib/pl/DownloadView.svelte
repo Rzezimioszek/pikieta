@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { LOCALE, T, decimal } from './i18n'
-  import Icon from './Icon.svelte'
-  import { addLayer, gmlSelection } from './gml.svelte'
-  import { saveBytes, saveText, type FileType } from './files.svelte'
-  import { cellCount, extensionOf, fetchCoverage } from './wcs'
-  import { addRaster } from './raster.svelte'
+  import { LOCALE, T, decimal } from '../i18n'
+  import Icon from '../Icon.svelte'
+  import { addLayer, gmlSelection } from '../gml.svelte'
+  import { saveBytes, saveText, type FileType } from '../files.svelte'
+  import { cellCount, extensionOf, fetchCoverage } from '../wcs'
+  import { addRaster } from '../raster.svelte'
   import { isTauri } from '@tauri-apps/api/core'
   import {
     bboxArea,
@@ -25,10 +25,10 @@
     TERYT_HINT,
     type Area,
   } from './gugik.svelte'
-  import { nativeHttp } from './net.svelte'
-  import { openExternal } from './portals.svelte'
-  import { notify, project, showNetLog, ui } from './project.svelte'
-  import { epsgOf, isPolish } from './crs'
+  import { nativeHttp } from '../net.svelte'
+  import { openExternal } from '../portals.svelte'
+  import { notify, project, showNetLog, ui } from '../project.svelte'
+  import { epsgOf, isPolish } from '../crs'
 
   /** Największy wycinek modelu wysokościowego (komórek), ok. 4 × 4 km przy 1 m. */
   const MAX_CELLS = 16_000_000

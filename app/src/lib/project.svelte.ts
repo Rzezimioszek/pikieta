@@ -8,7 +8,8 @@ import type { Pt } from './core'
 import type { SavedRaster } from './raster.svelte'
 import type { TreeNode } from './tree.svelte'
 import type { BasemapId, Sketch } from './mapapi'
-import { findService, type Condition, type WmsService } from './services'
+import { POLAND } from './poland'
+import { DEFAULT_BASEMAP, findService, type Condition, type WmsService } from './services'
 
 /** Pozycja raportu; układ odpowiada `pikieta_report::Entry`. */
 export interface ReportEntry {
@@ -155,7 +156,7 @@ function writeRaw(key: string, text: string) {
 
 const saved = read<Saved>(PROJECT_KEY)
 export const project = $state<Saved>({
-  crs: typeof saved.crs === 'string' ? saved.crs : 'EPSG:2178',
+  crs: typeof saved.crs === 'string' ? saved.crs : POLAND ? 'EPSG:2178' : 'EPSG:25832',
   points: Array.isArray(saved.points) ? saved.points : [],
   report: Array.isArray(saved.report) ? saved.report : [],
   calcs: Array.isArray(saved.calcs) ? saved.calcs.filter((s) => s.type in CALCS) : [],
@@ -301,7 +302,7 @@ const UI_DEFAULTS: Ui = {
   ribbonCollapsed: false,
   active: null,
   yx: false,
-  basemap: 'orto',
+  basemap: DEFAULT_BASEMAP,
   layers: [],
   services: [],
   pointsVisible: true,

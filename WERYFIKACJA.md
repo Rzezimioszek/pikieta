@@ -243,6 +243,13 @@ Wiedza i inne programy:
 - [ ] **[P]** Druk mapy, gdy usługa leży nad warstwą z pliku.
 - Adres usługi zapisuje się w projekcie i w odnośniku do widoku w całości. Jeśli zawiera klucz dostępu, trafi do odbiorcy pliku.
 
+## Bez modułu „Polska” (etap 3)
+
+- [x] (automat) Wyłączenie chowa usługi GUGiK, polskie portale, katalog i układy; żadnych zapytań do polskich serwerów; wyszukiwanie miejsca
+  trafia do punktów w EPSG:25832.
+- [ ] **[P]** Podkład OpenStreetMap w EPSG:25832 i w układzie brytyjskim (EPSG:27700): obraz we właściwym miejscu, czytelne napisy.
+- Wyszukiwarka bez modułu wysyła wpisany tekst do Nominatim (OpenStreetMap), jedno zapytanie po naciśnięciu Enter.
+
 ## Język angielski (etap 3)
 
 - [x] (automat) Główne karty, katalog usług, wszystkie okna obliczeń i widok warstwy bez polskich napisów; przełącznik w obie strony

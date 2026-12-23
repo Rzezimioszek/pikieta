@@ -1,11 +1,11 @@
 // Stan programu → mapa: efekty, które przenoszą warstwy, punkty, zaznaczenia i narzędzia na `MapHandle`.
 import { T } from './i18n'
 import { untrack } from 'svelte'
-import { eziudp } from './eziudp.svelte'
+import { eziudp } from './pl/eziudp.svelte'
 import { drawn, editing, geometryChanged } from './geomedit.svelte'
 import { gml, gmlHooks, gmlSelection, render as renderGml, viewChanged, type GmlLayer } from './gml.svelte'
 import type { GmlLayerData } from './gmlmap'
-import { bboxExtent, gugik, viewBbox } from './gugik.svelte'
+import { bboxExtent, gugik, viewBbox } from './pl/gugik.svelte'
 import { arrangeLayers, mapStack, overlayOn, overlaySelection, serviceOf, shapeTool } from './layers.svelte'
 import type { OverlaySpec } from './mapapi'
 import { measure, measureLabel } from './measure.svelte'
@@ -15,6 +15,7 @@ import { env, notify, project, selection, ui } from './project.svelte'
 import { quality, qualityMarks } from './quality.svelte'
 import { rasters } from './raster.svelte'
 import { searchState } from './search.svelte'
+import { DEFAULT_BASEMAP } from './services'
 import { groupOn, POINTS } from './tree.svelte'
 import { onPinPick, onUnitPick, tableOverlays, workspace, zoomToGml } from './workspace.svelte'
 
@@ -127,11 +128,11 @@ export function syncMap() {
   })
   $effect(() => {
     const id = ui.basemap
-    const service = id === 'none' ? null : (serviceOf(id) ?? serviceOf('orto')!)
+    const service = id === 'none' ? null : (serviceOf(id) ?? serviceOf(DEFAULT_BASEMAP)!)
     workspace.map?.setBasemap(service).catch((e: Error) => {
       if (ui.basemap !== id || !service) return
       notify(T('Nie udało się wczytać podkładu {0}. {1}', service.label, e.message), 'error')
-      ui.basemap = 'orto'
+      ui.basemap = id === DEFAULT_BASEMAP ? 'none' : DEFAULT_BASEMAP
     })
   })
   $effect(() => {
@@ -151,7 +152,7 @@ export function syncMap() {
     for (const l of gml.layers) void l.on
     untrack(viewChanged)
   })
-  $effect(() => workspace.map?.showSearch(searchState.hit?.wkt ?? null))
+  $effect(() => workspace.map?.showSearch(searchState.hit?.wkt ?? null, searchState.hit?.crs))
   $effect(() =>
     workspace.map?.setRasters(
       rasters.layers.map((l) => ({ id: l.id, canvas: l.canvas, extent: l.extent, crs: l.crs, visible: l.on, opacity: l.opacity })),

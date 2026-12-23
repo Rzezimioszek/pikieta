@@ -3,7 +3,7 @@
 import { T } from './i18n'
 import { crsLabel } from './crs'
 import { epsgOf, transformXY, type XY } from './core'
-import { eziudp, unitsAt } from './eziudp.svelte'
+import { eziudp, unitsAt } from './pl/eziudp.svelte'
 import { featureKey, findLayer, gmlSelection, gmlTableClass, type GmlLayer } from './gml.svelte'
 import { engine } from './gml-engine'
 import { hasTable, identify, overlaySelection, serviceOf } from './layers.svelte'

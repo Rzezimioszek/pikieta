@@ -1,10 +1,10 @@
 // Usługi powiatów i gmin z ewidencji zbiorów i usług danych przestrzennych (EZiUDP),
 // jak wtyczka QGIS Power EZiUDP: wyszukiwanie po TERYT, organie i zbiorze, TERYT z kliknięcia na mapie,
 // kopia całej listy na urządzeniu do pracy bez sieci.
-import { T } from './i18n'
+import { T } from '../i18n'
 import { transform } from 'ol/proj'
 import { unitsAtPoint } from './gugik.svelte'
-import { request } from './net.svelte'
+import { request } from '../net.svelte'
 
 /** Lista w JSON, z nagłówkiem CORS (strona `index.php` go nie ma). Bez parametrów zwraca wszystkie zbiory. */
 export const EZIUDP = 'https://integracja.gugik.gov.pl/eziudp/api.php'

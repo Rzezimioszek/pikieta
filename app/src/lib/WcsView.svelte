@@ -5,7 +5,7 @@
   import { saveBytes, type FileType } from './files.svelte'
   import { addRaster } from './raster.svelte'
   import { isTauri } from '@tauri-apps/api/core'
-  import { bboxArea, bboxExtent, currentView, currentViewBbox, gugik } from './gugik.svelte'
+  import { bboxArea, bboxExtent, currentView, currentViewBbox, gugik } from './pl/gugik.svelte'
   import { showNetLog } from './project.svelte'
   import {
     cellCount,

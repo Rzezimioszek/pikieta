@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { POLAND } from './poland'
   import { T } from './i18n'
   import { untilFrame } from './perf'
   import DataTable from './DataTable.svelte'
@@ -199,7 +200,9 @@
         class="ib"
         title={rasters.layers.length
           ? T('Wysokość H z rastra wysokościowego ({0})', selection.size ? T('zaznaczone punkty') : T('wszystkie punkty'))
-          : T('Wysokość H z NMT: najpierw wczytaj raster (panel Warstwy albo Pobierz dane GUGiK)')}
+          : POLAND
+            ? T('Wysokość H z NMT: najpierw wczytaj raster (panel Warstwy albo Pobierz dane GUGiK)')
+            : T('Wysokość H z NMT: najpierw wczytaj raster (panel Warstwy)')}
         disabled={!rasters.layers.length || !project.points.length}
         onclick={heightsFromRaster}
       >

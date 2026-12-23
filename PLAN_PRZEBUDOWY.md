@@ -439,7 +439,7 @@ Przerwanie działa w wersji na komputer. W przeglądarce trwającego polecenia W
 **Znalezione przy okazji:** nasze pliki FlatGeobuf miały źle wyrównane liczby i ściślejsze czytniki je odrzucały; silnik
 na komputerze przyjmował tylko ścieżkę do GML, więc według kodu nie wczytywał SHP, DXF, GeoJSON ani ZIP. Naprawione.
 
-### Etap 3 (w toku od 22.12.2026)
+### Etap 3 (zrobiony 23.12.2026)
 
 | Zadanie | Stan |
 |---|---|
@@ -453,7 +453,7 @@ na komputerze przyjmował tylko ścieżkę do GML, więc według kodu nie wczyty
 | Plik projektu w wersji 2 | zrobione: drzewo, usługi z warunkami, podkład, ścieżki rastrów, widok; wersja 1 otwiera się jak dotąd |
 | Słowniki polski i angielski | zrobione: ok. 1650 tekstów interfejsu i ok. 230 komunikatów rdzenia; kompletność interfejsu pilnuje `npm run i18n` w CI |
 | Podział `App.svelte` i `map.ts` | zrobiony: 1230 → 466 i 1150 → 325 linii; praca na mapie w `workspace`, `mapsync`, `MapPane`, `TableDock`, mapa w `mapapi`, `mapstack`, `maptools` |
-| `pikieta-pl` wydzielone | do zrobienia |
+| `pikieta-pl` wydzielone | zrobione: kod w `app/src/lib/pl/`, wyłącznik „Polska” na wstążce; bez modułu podkład OpenStreetMap, wyszukiwarka Nominatim i żadnych zapytań do polskich serwerów |
 
 Drzewo (`tree.svelte.ts`) trzyma tylko odnośniki do warstw; listy warstw są sortowane według niego. Warstwy z plików rysuje
 jedno płótno WebGL, więc gdy między nimi leży usługa albo raster, niższe ciągi dostają kopię obrazu. Etykiety

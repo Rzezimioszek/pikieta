@@ -23,6 +23,7 @@
   import { choosePortal, pin, PORTALS } from './portals.svelte'
   import CrsChange from './CrsChange.svelte'
   import CrsPicker from './CrsPicker.svelte'
+  import { POLAND, setPoland } from './poland'
   import { CRS_LIST, ensureCrs, recentCrs } from './crs'
   import { history } from './history.svelte'
   import {
@@ -66,7 +67,7 @@
 
   let crsPicker = $state(false)
   /** Polskie układy i ostatnio używane inne. */
-  const crsOptions = $derived((void project.crs, [...CRS_LIST, ...recentCrs()]))
+  const crsOptions = $derived((void project.crs, [...CRS_LIST.filter((c) => POLAND || c.code === project.crs), ...recentCrs()]))
 
   function pickCrs(e: Event & { currentTarget: HTMLSelectElement }) {
     const code = e.currentTarget.value
@@ -204,6 +205,9 @@
     <select class="lang" aria-label="Język / Language" title="Język / Language" value={lang} onchange={(e) => setLanguage(e.currentTarget.value as Lang)}>
       {#each LANGUAGES as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
     </select>
+    <label class="pl" title={T('Polskie usługi, portale, katalog i układy. Zmiana wczytuje program od nowa.')}>
+      <input type="checkbox" checked={POLAND} onchange={(e) => setPoland(e.currentTarget.checked)} /> {T('Polska')}
+    </label>
     <button
       class="fold"
       title={ui.ribbonCollapsed ? T('Rozwiń wstążkę') : T('Zwiń wstążkę')}
@@ -353,7 +357,7 @@
               title: T('Panel warstw: podkład, nakładki, GML i punkty, ich kolejność i widoczność'),
             })}
             {@render big('plus', T('Z katalogu'), () => (catalog.tab = 'catalog'), {
-              title: T('Dodaj nakładkę z katalogu usług GUGiK i innych instytucji'),
+              title: POLAND ? T('Dodaj nakładkę z katalogu usług GUGiK i innych instytucji') : T('Dodaj nakładkę z katalogu usług'),
             })}
             {@render big('globe', T('Z adresu'), () => (catalog.tab = 'url'), {
               title: T('Dodaj usługę WMS, WMTS, WFS, OGC API Features albo kafle XYZ po adresie'),
@@ -406,7 +410,7 @@
         <div class="group">
           <div class="btns">
             {@render big('plus', T('Z katalogu'), () => (catalog.tab = 'catalog'), {
-              title: T('Dodaj nakładkę z katalogu usług GUGiK i innych instytucji'),
+              title: POLAND ? T('Dodaj nakładkę z katalogu usług GUGiK i innych instytucji') : T('Dodaj nakładkę z katalogu usług'),
             })}
             {@render big('globe', T('Z adresu'), () => (catalog.tab = 'url'), {
               title: T('Dodaj usługę WMS, WMTS, WFS, OGC API Features albo kafle XYZ po adresie'),
@@ -414,6 +418,7 @@
           </div>
           <span class="cap">{T('Dodaj usługę')}</span>
         </div>
+        {#if POLAND}
         <div class="group">
           <div class="btns">
             {@render big('search', 'EZiUDP', showEziudp, {
@@ -427,6 +432,7 @@
           </div>
           <span class="cap">GUGiK</span>
         </div>
+        {/if}
         <div class="group">
           <div class="btns">
             {@render big('pulse', netLog.errors ? T('Debuger ({0})', netLog.errors) : T('Debuger'), showNetLog, {
@@ -674,6 +680,19 @@
   }
   :global(.phone) .stack.wide {
     grid-column: 1 / -1;
+  }
+  .pl {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+  .pl input {
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    accent-color: var(--accent);
   }
   .lang {
     width: auto;

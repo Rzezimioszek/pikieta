@@ -1,5 +1,6 @@
 <script lang="ts">
   // Profil terenu: wysokości z rastra wysokościowego (NMT) wzdłuż linii łamanej przez punkty projektu.
+  import { POLAND } from '../poland'
   import { T } from '../i18n'
   import DataTable from '../DataTable.svelte'
   import Icon from '../Icon.svelte'
@@ -198,7 +199,9 @@
 <div class="calc">
   {#if !rasters.layers.length}
     <p class="warn" role="status">
-      {T('Brak rastra wysokościowego. Pobierz NMT w „Pobierz dane GUGiK” (karta Usługi sieciowe) albo wczytaj plik w panelu Warstwy.')}
+      {POLAND
+        ? T('Brak rastra wysokościowego. Pobierz NMT w „Pobierz dane GUGiK” (karta Usługi sieciowe) albo wczytaj plik w panelu Warstwy.')
+        : T('Brak rastra wysokościowego. Wczytaj plik w panelu Warstwy.')}
     </p>
   {/if}
   <div class="actions start">

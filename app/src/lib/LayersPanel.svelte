@@ -1,6 +1,7 @@
 <script lang="ts">
   // Panel warstw: jedno drzewo z grupami dla punktów, warstw z plików, usług i rastrów. Kolejność w drzewie
   // to kolejność rysowania (góra na wierzchu). Zmienia ją przeciąganie za uchwyt albo strzałki w ustawieniach.
+  import { POLAND } from './poland'
   import { LOCALE, T, decimal } from './i18n'
   import Icon from './Icon.svelte'
   import type { IconName } from './icons'
@@ -409,7 +410,7 @@
     <button class="add" aria-label={T('Wczytaj warstwę z pliku')} title={T('Wczytaj warstwę z pliku')} onclick={() => importGml()}><Icon name="upload" size={15} /> {T('Z pliku')}</button>
     <button class="add" aria-label={T('Dodaj z katalogu')} title={T('Dodaj z katalogu')} onclick={() => (catalog.tab = 'catalog')} aria-haspopup="dialog"><Icon name="plus" size={15} /> {T('Z katalogu')}</button>
     <button class="add" aria-label={T('Dodaj usługę z adresu')} title={T('Dodaj usługę z adresu')} onclick={() => (catalog.tab = 'url')} aria-haspopup="dialog"><Icon name="globe" size={15} /> {T('Z adresu')}</button>
-    <button class="add" aria-label={T('Wczytaj NMT z pliku')} onclick={importRaster} title={T('GeoTIFF albo siatka ASCII; NMT pobierzesz też w „Pobierz dane GUGiK”')}><Icon name="mountain" size={15} /> {T('NMT z pliku')}</button>
+    <button class="add" aria-label={T('Wczytaj NMT z pliku')} onclick={importRaster} title={POLAND ? T('GeoTIFF albo siatka ASCII; NMT pobierzesz też w „Pobierz dane GUGiK”') : T('GeoTIFF albo siatka ASCII')}><Icon name="mountain" size={15} /> {T('NMT z pliku')}</button>
     <button class="add" onclick={() => newGroup()}><Icon name="folder" size={15} /> {T('Nowa grupa')}</button>
   </div>
 

@@ -1,6 +1,7 @@
 // „Pokaż w portalu” (jak wtyczka QGIS Power Pin): wskazane miejsce otwiera się w Geoportalu,
 // Google Maps, StreetView i innych serwisach. Szablony adresów jak w `portals.json` wtyczki.
 import { T } from './i18n'
+import { POLAND } from './poland'
 import { transform, transformExtent } from 'ol/proj'
 
 export interface Portal {
@@ -18,7 +19,7 @@ export interface Portal {
   angle?: boolean
 }
 
-export const PORTALS: Portal[] = [
+const ALL: Portal[] = [
   { id: 'geoportal', name: T('Geoportal krajowy'), crs: 'EPSG:2180', url: 'https://mapy.geoportal.gov.pl/?bbox={xmin},{ymin},{xmax},{ymax}&variant=KATASTER' },
   { id: 'geoportalgik', name: T('Geoportal: geodezja i kartografia'), crs: 'EPSG:4326', url: 'https://mapy.geoportal.gov.pl/imapnext/imap/index.html?moduleId=modulGiK&mapview={y},{x},{scale}s' },
   { id: 'geoportal2', name: 'Geoportal2', crs: 'EPSG:2180', url: 'https://polska.geoportal2.pl/map/www/mapa.php?CFGF=wms&mylayers=%20OSM%20wmts1:ORTOFOTOMAPA@EPSG:2180%20g1:dzialki%20g1:numery_dzialek%20g1:budynki&bbox={xmin},{ymin},{xmax},{ymax}&markery=0,{x},{y}' },
@@ -38,6 +39,9 @@ export const PORTALS: Portal[] = [
   { id: 'apple', name: 'Apple Maps', crs: 'EPSG:4326', url: 'https://beta.maps.apple.com/?ll={y},{x}' },
   { id: 'yandex', name: 'Yandex Maps', crs: 'EPSG:4326', url: 'https://yandex.eu/maps/?ll={x}%2C{y}&z={zoom}' },
 ]
+/** Polskie portale działają tylko w Polsce. */
+const POLISH_ONLY = ['geoportal', 'geoportalgik', 'geoportal2', 'c-geo', 'emapa', 'g360', 'geologia', 'internet.gov', 'ump']
+export const PORTALS: Portal[] = POLAND ? ALL : ALL.filter((p) => !POLISH_ONLY.includes(p.id))
 
 /** Wskazanie na mapie: współrzędne OpenLayers `[wschód, północ]` w układzie mapy. */
 export interface PinPick {
@@ -101,7 +105,7 @@ const storedPortal = (): string => {
   } catch {
     /* brak localStorage */
   }
-  return 'geoportal'
+  return PORTALS[0].id
 }
 
 /** Wybrany portal, włączone narzędzie i ostatni otwarty adres. */

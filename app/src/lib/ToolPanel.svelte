@@ -5,8 +5,6 @@
   import Icon from './Icon.svelte'
   import ReportView from './ReportView.svelte'
   import NetView from './NetView.svelte'
-  import DownloadView from './DownloadView.svelte'
-  import EziudpView from './EziudpView.svelte'
   import { netLog } from './net.svelte'
   import StartSteps from './StartSteps.svelte'
   import GmlView from './GmlView.svelte'
@@ -224,9 +222,9 @@
     {:else if ui.active?.kind === 'net'}
       <NetView />
     {:else if ui.active?.kind === 'download'}
-      <DownloadView />
+      {#await import('./pl/DownloadView.svelte') then { default: DownloadView }}<DownloadView />{/await}
     {:else if ui.active?.kind === 'eziudp'}
-      <EziudpView />
+      {#await import('./pl/EziudpView.svelte') then { default: EziudpView }}<EziudpView />{/await}
     {:else if gmlLayer}
       {#key gmlLayer.id}<GmlView layer={gmlLayer} onzoom={onzoomgml} onfocus={onfocusgml} />{/key}
     {:else}

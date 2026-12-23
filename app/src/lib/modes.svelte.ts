@@ -2,8 +2,8 @@
 // i dla telefonu, na którym na czas trybu panel się chowa, a klawisze zastępują przyciski.
 import { T } from './i18n'
 import { editing, stopEditing } from './geomedit.svelte'
-import { gugik } from './gugik.svelte'
-import { eziudp } from './eziudp.svelte'
+import { gugik } from './pl/gugik.svelte'
+import { eziudp } from './pl/eziudp.svelte'
 import { shapeTool } from './layers.svelte'
 import { measure } from './measure.svelte'
 import { pin } from './portals.svelte'

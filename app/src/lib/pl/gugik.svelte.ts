@@ -4,11 +4,11 @@
 //
 // Nagłówki CORS (pole `cors`, sprawdzone 22.12.2026) wysyłają EGiB, RCN, skorowidze LIDAR i OGC API;
 // pozostałe działają tylko w aplikacji desktopowej i na Androidzie (zapytania wysyła Rust, `net.svelte.ts`). Granice jednostek (TERYT) z ULDK mają CORS.
-import { LOCALE, T } from './i18n'
+import { LOCALE, T } from '../i18n'
 import { transformExtent } from 'ol/proj'
-import { fitTo } from './layers.svelte'
-import { geojson_to_gml } from './wasm/pikieta.js'
-import { nativeHttp, request, serviceException } from './net.svelte'
+import { fitTo } from '../layers.svelte'
+import { geojson_to_gml } from '../wasm/pikieta.js'
+import { nativeHttp, request, serviceException } from '../net.svelte'
 
 export { nativeHttp }
 

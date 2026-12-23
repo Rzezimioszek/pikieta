@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { LOCALE, T } from './i18n'
+  import { LOCALE, T } from '../i18n'
   import { onMount } from 'svelte'
-  import Icon from './Icon.svelte'
+  import Icon from '../Icon.svelte'
   import {
     cardUrl,
     eziudp,
@@ -15,10 +15,10 @@
     type Dataset,
     type ServiceLink,
   } from './eziudp.svelte'
-  import { addServiceFromUrl } from './layers.svelte'
+  import { addServiceFromUrl } from '../layers.svelte'
   import { zoomToTeryt } from './gugik.svelte'
-  import { openExternal } from './portals.svelte'
-  import { notify, showNetLog, ui } from './project.svelte'
+  import { openExternal } from '../portals.svelte'
+  import { notify, showNetLog, ui } from '../project.svelte'
 
   let ctrl: AbortController | null = null
   let saved = $state<number | null>(null)
