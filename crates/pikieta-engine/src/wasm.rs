@@ -116,6 +116,23 @@ impl GridEngine {
             .map_err(|e| JsError::new(&e))
     }
 
+    /// Model 3D z plikami towarzyszącymi; pierwszy plik jest główny.
+    pub fn open_files(
+        &self,
+        names: Vec<String>,
+        files: Array,
+        options: &str,
+    ) -> Result<String, JsError> {
+        let main = names.first().cloned().unwrap_or_default();
+        let files = names
+            .into_iter()
+            .zip(files.iter().map(|b| Uint8Array::new(&b).to_vec()))
+            .collect();
+        self.0
+            .open_grid_files(&main, files, &json(options)?)
+            .map_err(|e| JsError::new(&e))
+    }
+
     pub fn sparse_new(&self, len: f64) -> Result<String, JsError> {
         self.0.sparse_new(len as u64).map_err(|e| JsError::new(&e))
     }

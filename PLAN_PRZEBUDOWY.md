@@ -619,3 +619,18 @@ są pod drzewem warstw (`SidePanel.svelte`, `LayerDoc.svelte`), a tabela pod map
 
 **Ograniczenia:** punkty nawiązania są bezbłędne; najwyżej 2000 niewiadomych; bez wektorów GNSS i sieci 3D; błąd centrowania i redukcja długości na poziom
 odniesienia nie są liczone; długości skośnych nie da się podać.
+
+### Etap 13. Modele z teksturami, skany i LandXML (zrobiony 23.12.2026)
+
+| Zadanie | Stan |
+|---|---|
+| Chmury | E57 i PLY obok LAS, LAZ i COPC; chmura bez barw i klas jest kolorowana wysokością |
+| Modele 3D | `pikieta-grid/src/{model_read,model}.rs`: OBJ z MTL, glTF 2, GLB, PLY ze ścianami, ZIP; położenie z pliku obok albo ustawiane ręcznie; trzeci rodzaj dokumentu w silniku rastrów |
+| Model na mapie | widok z góry jako kafle, wysokości z powierzchni, tekstury w widoku 3D, model wysokościowy i ortofotomapa do GeoTIFF |
+| LandXML | odczyt powierzchni TIN, linii nieciągłości, punktów i linii; zapis powierzchni, punktów i linii |
+
+Wydajność w przeglądarce: OBJ z 2 mln trójkątów (108 MB) i teksturą 4096 px wczytuje się w ok. 2 s, a scena 3D powstaje w ok. 4 s.
+
+**Ograniczenia:** bez kompresji Draco i meshopt, bez STL, IFC i 3D Tiles; WebP widać tylko w 3D; tekstury powyżej 8192 px są w 3D pomniejszane;
+model w całości jest w pamięci; z LandXML nie są czytane trasy, działki i przekroje; chmury w układzie lokalnym skanera nie da się przesunąć;
+E57 powyżej 15 mln punktów otwiera tylko wersja na komputer.

@@ -1,11 +1,11 @@
 // Rastry i chmury punktów na mapie. Plik czyta silnik (`grid-engine.ts`), kawałkami, a mapa dostaje kafle
 // w układzie projektu. Warstwy z dysku (komputer) i z adresu wracają po ponownym uruchomieniu; plik
 // wskazany w przeglądarce działa do zamknięcia strony.
-import { LOCALE, T } from './i18n'
+import { coreText, LOCALE, T } from './i18n'
 import { isTauri } from '@tauri-apps/api/core'
 import { epsgOf } from './core'
 import { engine as layerEngine } from './gml-engine'
-import { grids, type GridInfo, type GridSource } from './grid-engine'
+import { grids, type GridInfo, type GridSource, type Place } from './grid-engine'
 import { note1965 } from './crs'
 import { closeLayerDoc, env, notify, openLayerDoc, project, ui } from './project.svelte'
 import { RAMPS } from './style'
@@ -41,8 +41,10 @@ export class RasterLayer {
   crs = $state('EPSG:2180')
   visible = $state(true)
   opacity = $state(1)
-  style = $state.raw<RasterStyle | CloudStyle>({ mode: 'ramp', bands: [1] })
-  info: GridInfo
+  style = $state.raw<RasterStyle | CloudStyle | Place>({ mode: 'ramp', bands: [1] })
+  info = $state.raw<GridInfo>({} as GridInfo)
+  /** Położenie zapisane w pliku modelu 3D. */
+  filePlace: Place | null = null
   /** Dokument w silniku. */
   readonly doc: string
   readonly source: GridSource
@@ -71,9 +73,10 @@ export class RasterLayer {
     return this.visible && groupOn(`r:${this.id}`)
   }
 
-  /** Raster z wysokościami: jeden kanał, który nie jest zdjęciem ani mapą klas. */
+  /** Podaje wysokości: raster z jednym kanałem, który nie jest zdjęciem ani mapą klas, albo model 3D. */
   get heights() {
     const i = this.info
+    if (i.kind === 'model') return true
     return i.kind === 'raster' && !i.palette && i.bands.length - (i.alpha ? 1 : 0) < 3 && i.bands[0]?.type !== 'uint8'
   }
 }
@@ -91,13 +94,13 @@ export interface SavedRaster {
   crs: string
   visible: boolean
   opacity: number
-  style?: RasterStyle | CloudStyle
+  style?: RasterStyle | CloudStyle | Place
 }
 
 /** Rastry, które da się otworzyć ponownie: z dysku i z adresu. */
 export const savedRasters = (): SavedRaster[] =>
   rasters.layers
-    .filter((l) => !('blob' in l.source))
+    .filter((l) => !('blob' in l.source || 'files' in l.source))
     .map((l) => ({
       id: l.id,
       ...('path' in l.source ? { path: l.source.path } : 'url' in l.source ? { url: l.source.url } : {}),
@@ -121,7 +124,7 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
  * a dla siatek i plików LAS w module „Polska” PL-1992 (układ danych GUGiK).
  */
 export async function addRaster(name: string, source: GridSource, o: { crs?: string; quiet?: boolean; saved?: SavedRaster } = {}): Promise<RasterLayer | null> {
-  const crs = o.saved?.crs ?? o.crs ?? 'EPSG:2180'
+  const crs = o.saved?.crs ?? o.crs ?? (isModelFile(name) ? project.crs : 'EPSG:2180')
   rasters.loading = name
   let doc = ''
   try {
@@ -129,14 +132,18 @@ export async function addRaster(name: string, source: GridSource, o: { crs?: str
     const info = await grids.info(doc)
     if (info.assumed && info.epsg !== epsgOf(crs)) await grids.setEpsg(doc, epsgOf(crs))
     const layer = new RasterLayer(name, doc, info, info.epsg ? `EPSG:${info.epsg}` : crs, source, o.saved?.id)
-    layer.style = o.saved?.style ?? (info.kind === 'raster' ? ((await grids.paint(doc)) as RasterStyle) : cloudStyle(info.rgb))
+    if (info.kind === 'model') await placeModel(layer, o.saved?.style as Place | undefined)
+    else layer.style = o.saved?.style ?? (info.kind === 'raster' ? ((await grids.paint(doc)) as RasterStyle) : cloudStyle(info))
     if (o.saved) {
       layer.visible = o.saved.visible
       layer.opacity = o.saved.opacity
     }
     rasters.layers.push(layer)
     remember()
-    if (!o.quiet) notify(`${name}: ${describe(layer)}.`)
+    if (!o.quiet) {
+      const extra = info.kind === 'model' ? [...(info.local ? [T('model ma układ lokalny i stoi na środku mapy, położenie ustawisz w panelu')] : []), ...info.notes.map(coreText)] : []
+      notify([`${name}: ${describe(layer)}`, ...extra].join('; ') + '.')
+    }
     const note = o.quiet ? '' : note1965(layer.crs, project.crs)
     if (note) notify(note)
     return layer
@@ -149,12 +156,53 @@ export async function addRaster(name: string, source: GridSource, o: { crs?: str
   }
 }
 
-export const cloudStyle = (rgb: boolean): CloudStyle => ({ by: rgb ? 'rgb' : 'class', classes: [], size: 2 })
+/** Chmura bez barw i klas (np. ze skanera) jest kolorowana wysokością. */
+export const cloudStyle = (i: { rgb: boolean; classes: [number, number][]; heights: [number, number] | null }): CloudStyle =>
+  !i.rgb && !i.classes.length && i.heights
+    ? { by: 'height', classes: [], size: 2, range: [i.heights], colors: RAMPS.viridis }
+    : { by: i.rgb ? 'rgb' : 'class', classes: [], size: 2 }
+
+/** Ustawia model w miejscu `place`; nowy model w układzie lokalnym staje na środku mapy, dołem na terenie. */
+async function placeModel(layer: RasterLayer, place?: Place) {
+  const i = layer.info
+  if (i.kind !== 'model') return
+  layer.filePlace ??= i.place
+  let to = place ?? i.place
+  if (!place && i.local) {
+    const { mapView } = await import('./gml.svelte')
+    const v = mapView.get?.()
+    if (v?.extent.every(Number.isFinite)) {
+      const mid = (e: number[]) => [(e[0] + e[2]) / 2, (e[1] + e[3]) / 2]
+      const [m, c] = [mid(v.extent), mid(i.extent)]
+      const [ground] = await heightsAt([{ x: m[1], y: m[0] }]).catch(() => [null])
+      const r = (x: number) => Math.round(x * 100) / 100
+      to = { ...to, at: [r(m[0] - c[0]), r(m[1] - c[1]), r(ground ? ground.h - i.z[0] : 0)] }
+    }
+  }
+  if (to !== i.place) {
+    await grids.place(layer.doc, to)
+    // „Lokalny” opisuje plik, więc zostaje także po ustawieniu.
+    layer.info = { ...((await grids.info(layer.doc)) as typeof i), local: i.local }
+  }
+  layer.style = to
+}
+
+/** Zmienia położenie modelu 3D. */
+export async function setPlace(layer: RasterLayer, place: Place) {
+  try {
+    await placeModel(layer, place)
+    layer.rev++
+    remember()
+  } catch (e) {
+    notify(message(e), 'error')
+  }
+}
 
 const n = (v: number, d = 0) => v.toLocaleString(LOCALE, { maximumFractionDigits: d })
 /** Krótki opis do panelu i komunikatu. */
 export function describe(l: RasterLayer): string {
   const i = l.info
+  if (i.kind === 'model') return T('{0} trójkątów, tekstury: {1}, H {2}–{3} m', n(i.faces), i.textures, n(i.z[0], 1), n(i.z[1], 1))
   if (i.kind === 'cloud') return T('{0} punktów, {1} pkt/m², H {2}–{3} m', n(i.count), n(i.density, 1), n(i.z[0], 1), n(i.z[1], 1))
   return T('{0} × {1}, komórka {2}, kanały: {3}', n(i.width), n(i.height), n(i.cell[0], 6), i.bands.length)
 }
@@ -220,17 +268,25 @@ export const hasHeights = () => rasters.layers.some((l) => l.on && l.heights)
 
 // --- Wczytywanie ---
 
-const RASTER_EXT = ['tif', 'tiff', 'asc', 'las', 'laz']
-export const isGridFile = (name: string) => new RegExp(`\\.(${RASTER_EXT.join('|')})$`, 'i').test(name)
+const RASTER_EXT = ['tif', 'tiff', 'asc', 'las', 'laz', 'e57', 'ply']
+const MODEL_EXT = ['obj', 'gltf', 'glb', 'ply', 'zip']
+/** Materiały, tekstury i przesunięcia obok modelu: w przeglądarce wybiera się je razem z nim. */
+const MODEL_SIDE = ['mtl', 'jpg', 'jpeg', 'png', 'webp', 'bin', 'xyz', 'xml']
+const isModelFile = (name: string) => new RegExp(`\\.(${MODEL_EXT.join('|')})$`, 'i').test(name)
 export const baseOf = (path: string) => decodeURIComponent(path.split(/[?#]/)[0].split(/[\\/]/).pop() ?? path)
 
-/** Okno wyboru rastrów i chmur punktów. */
-export async function importRaster() {
+/** Okno wyboru modelu 3D. */
+export const importModel = () => importRaster(true)
+
+/** Okno wyboru rastrów i chmur punktów albo (`model`) modeli 3D. */
+export async function importRaster(model = false) {
   let last: RasterLayer | null = null
   if (isTauri() && layerEngine.native) {
     const { open } = await import('@tauri-apps/plugin-dialog')
-    const gdal = await gdalInfo()
-    const filters = [{ name: T('Rastry i chmury punktów (GeoTIFF, siatka ASCII, LAS, LAZ)'), extensions: RASTER_EXT }]
+    const gdal = model ? null : await gdalInfo()
+    const filters = model
+      ? [{ name: T('Modele 3D (OBJ, glTF, GLB, PLY, ZIP)'), extensions: MODEL_EXT }]
+      : [{ name: T('Rastry i chmury punktów (GeoTIFF, siatka ASCII, LAS, LAZ, E57, PLY)'), extensions: RASTER_EXT }]
     if (gdal) filters.push({ name: T('Inne, przez GDAL (IMG, JP2, NetCDF, GRIB)'), extensions: gdal.raster })
     const picked = await open({ multiple: true, filters })
     for (const path of Array.isArray(picked) ? picked : picked ? [picked] : []) {
@@ -243,9 +299,18 @@ export async function importRaster() {
   const input = document.createElement('input')
   input.type = 'file'
   input.multiple = true
-  input.accept = RASTER_EXT.map((e) => `.${e}`).join(',')
+  input.accept = (model ? [...MODEL_EXT, ...MODEL_SIDE] : RASTER_EXT).map((e) => `.${e}`).join(',')
   input.onchange = async () => {
-    for (const f of input.files ?? []) {
+    const files = [...(input.files ?? [])]
+    if (model) {
+      const main = files.filter((f) => isModelFile(f.name))
+      const side = files.filter((f) => !isModelFile(f.name)).map((file) => ({ name: file.name, file }))
+      if (!main.length) return notify(T('Wśród wybranych plików nie ma modelu (OBJ, glTF, GLB, PLY, ZIP).'), 'error')
+      for (const f of main) last = (await addRaster(f.name, { files: [{ name: f.name, file: f }, ...side] })) ?? last
+      if (last) show(last)
+      return
+    }
+    for (const f of files) {
       if (needsGdal(f.name)) notify(gdalMissing(f.name), 'error')
       else last = (await addRaster(f.name, { blob: f })) ?? last
     }

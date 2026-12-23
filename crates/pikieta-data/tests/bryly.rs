@@ -222,3 +222,86 @@ fn new_layer_schema_is_checked() {
         .contains("Nieznany typ"));
     assert!(empty(json!([["", "int"]])).is_err());
 }
+
+const LAND: &str = r#"<?xml version="1.0"?>
+<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" version="1.2">
+ <Units><Metric linearUnit="meter" areaUnit="squareMeter" volumeUnit="cubicMeter" temperatureUnit="celsius" pressureUnit="HPA"/></Units>
+ <CoordinateSystem epsgCode="2180"/>
+ <CgPoints><CgPoint name="P1" code="dr">486001.5 637002.5 101.25</CgPoint><CgPoint name="P2" pntRef="P1"/><CgPoint name="P3">486003 637004</CgPoint></CgPoints>
+ <Surfaces><Surface name="Teren" desc="istniejący">
+  <SourceData><Breaklines><Breakline name="skarpa"><PntList3D>486000 637000 100 486010 637000 101</PntList3D></Breakline></Breaklines></SourceData>
+  <Definition surfType="TIN"><Pnts><P id="1">486000 637000 100</P><P id="2">486000 637010 100</P><P id="3">486010 637010 102</P><P id="4">486010 637000 101</P></Pnts>
+   <Faces><F>1 2 3</F><F>1 3 4</F><F i="1">1 2 4</F></Faces></Definition></Surface></Surfaces>
+ <Alignments><Alignment name="oś"/></Alignments>
+</LandXML>"#;
+
+#[test]
+fn landxml_surfaces_points_and_breaklines() {
+    assert!(solid::is_citygml(LAND.as_bytes()));
+    let t = table("teren.xml", LAND.as_bytes());
+    assert_eq!(t.crs().and_then(|c| c.epsg_code()), Some(2180));
+    let names: Vec<&str> = t.classes().iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, ["linie_nieciaglosci", "powierzchnie", "punkty"]);
+    let (e, n) = (637_000.0, 486_000.0);
+    let faces = [
+        [
+            [e, n, 100.0],
+            [e + 10.0, n, 100.0],
+            [e + 10.0, n + 10.0, 102.0],
+        ],
+        [
+            [e, n, 100.0],
+            [e + 10.0, n + 10.0, 102.0],
+            [e, n + 10.0, 101.0],
+        ],
+    ];
+    let same = |t: &Table, row: usize| {
+        let got = rings(t, row);
+        assert_eq!(got.len(), 2);
+        for (g, w) in got.iter().zip(&faces) {
+            let mut a = g[..3].to_vec();
+            let mut b = w.to_vec();
+            a.sort_by(|p, q| p.partial_cmp(q).unwrap());
+            b.sort_by(|p, q| p.partial_cmp(q).unwrap());
+            assert_eq!(a, b);
+        }
+    };
+    same(&t, 1);
+    let first = |n: usize| t.row(n).unwrap().geom.unwrap().first().unwrap();
+    assert_eq!(first(2), [637_002.5, 486_001.5, 101.25]);
+    assert!(first(3)[2].is_nan());
+
+    let out = export(&t, "landxml", 2180, &[], "teren").unwrap();
+    let text = String::from_utf8(out.bytes.clone()).unwrap();
+    // Cztery wierzchołki, każdy raz, mimo dwóch trójkątów.
+    assert_eq!(text.matches("<P id=").count(), 4, "{text}");
+    let back = table("teren.xml", &out.bytes);
+    assert_eq!(back.len(), 4);
+    let row = (0..4)
+        .find(|n| {
+            matches!(
+                back.row(*n).unwrap().geom.unwrap().parts[0],
+                Part::Polygon(_)
+            )
+        })
+        .unwrap();
+    same(&back, row);
+}
+
+#[test]
+fn single_triangles_become_one_landxml_surface() {
+    let tri = |a: [f64; 3], b: [f64; 3], c: [f64; 3]| json!({ "type": "Feature", "properties": {}, "geometry": { "type": "Polygon", "coordinates": [[a, b, c, a]] } });
+    let g = json!({ "type": "FeatureCollection", "crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:EPSG::2180" } }, "features": [
+        tri([0.0, 0.0, 1.0], [10.0, 0.0, 1.0], [10.0, 10.0, 2.0]), tri([0.0, 0.0, 1.0], [10.0, 10.0, 2.0], [0.0, 10.0, 3.0])] });
+    let t = table("tin.geojson", g.to_string().as_bytes());
+    let text = String::from_utf8(export(&t, "landxml", 2180, &[], "tin").unwrap().bytes).unwrap();
+    assert_eq!(
+        (
+            text.matches("<Surface ").count(),
+            text.matches("<F>").count(),
+            text.matches("<P id=").count()
+        ),
+        (1, 2, 4),
+        "{text}"
+    );
+}

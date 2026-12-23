@@ -43,9 +43,44 @@ export interface CloudInfo {
   heights: [number, number] | null
   intensities: [number, number] | null
 }
-export type GridInfo = RasterInfo | CloudInfo
+/** Położenie modelu 3D w układzie warstwy: przesunięcie (wschód, północ, wysokość), obrót w prawo [g], skala. */
+export interface Place {
+  at: [number, number, number]
+  turn: number
+  scale: number
+  /** Oś Y modelu pionowa (glTF); inaczej Z. */
+  yUp: boolean
+}
+export interface ModelInfo {
+  kind: 'model'
+  epsg: number | null
+  crs: string | null
+  assumed: boolean
+  extent: number[]
+  z: [number, number]
+  faces: number
+  vertices: number
+  textures: number
+  colors: boolean
+  format: string
+  notes: string[]
+  /** Współrzędne bliskie zera: model trzeba ustawić na mapie. */
+  local: boolean
+  place: Place
+}
+/** Model dla sceny 3D: trójkąty od `origin`, części z barwą i obrazem tekstury. */
+export interface ModelScene {
+  origin: [number, number, number]
+  position: Float32Array
+  uv: Float32Array | null
+  color: Uint8Array | null
+  index: Uint32Array
+  parts: { start: number; count: number; color: [number, number, number, number]; image: number | null }[]
+  images: Blob[]
+}
+export type GridInfo = RasterInfo | CloudInfo | ModelInfo
 
-export type GridSource = { path: string } | { url: string } | { blob: Blob }
+export type GridSource = { path: string } | { url: string } | { blob: Blob } | { files: { name: string; file: Blob }[] }
 
 /** Wejście narzędzia analizy: warstwa z silnika (`doc`, tylko natywnie) albo kolejny z plików. */
 export interface ToolCall {
@@ -182,6 +217,7 @@ function tauriTransport(): Transport {
     async open(name, src, options) {
       try {
         if ('path' in src) return await invoke<string>('grid_open', { path: src.path, options })
+        if ('files' in src) throw new Error(T('Wskaż plik modelu z dysku.'))
         const { size, read } =
           'url' in src ? await remote(src.url) : { size: src.blob.size, read: async (o: number, n: number) => new Uint8Array(await src.blob.slice(o, o + n).arrayBuffer()) }
         const key = await invoke<string>('sparse_new', { len: size })
@@ -251,6 +287,29 @@ export const grids = {
     const b = await call<ArrayBuffer>(id, 'points', { epsg, bbox, max, style })
     const n = b.byteLength ? new DataView(b).getUint32(0, true) : 0
     return { xyz: new Float64Array(b, n ? 8 : 0, 3 * n), rgb: new Uint8Array(b, n ? 8 + 24 * n : 0, 3 * n) }
+  },
+  place: (id: string, place: Place) => call<null>(id, 'place', { place }),
+  async scene(id: string, epsg: number): Promise<ModelScene> {
+    interface Head extends Pick<ModelScene, 'origin' | 'parts'> {
+      vertices: number
+      faces: number
+      uv: boolean
+      colors: boolean
+      images: { mime: string; size: number }[]
+    }
+    const { head, bytes } = split<Head>(await call<ArrayBuffer>(id, 'scene', { epsg }))
+    let at = bytes.byteOffset
+    // Tablice liczb muszą zaczynać się od wielokrotności czterech bajtów, więc są kopiowane.
+    const take = (n: number) => bytes.buffer.slice(at, (at += n)) as ArrayBuffer
+    return {
+      origin: head.origin,
+      parts: head.parts,
+      position: new Float32Array(take(head.vertices * 12)),
+      uv: head.uv ? new Float32Array(take(head.vertices * 8)) : null,
+      color: head.colors ? new Uint8Array(take(head.vertices * 4)) : null,
+      index: new Uint32Array(take(head.faces * 12)),
+      images: head.images.map((i) => new Blob([take(i.size)], { type: i.mime })),
+    }
   },
   setEpsg: (id: string, epsg: number) => call<null>(id, 'setEpsg', { epsg }),
   /** Operacja na jednym pliku; `out` to ścieżka wyniku (tylko komputer). */

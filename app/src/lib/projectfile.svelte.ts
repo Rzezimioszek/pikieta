@@ -44,7 +44,7 @@ type Doc = Partial<Saved> & { format?: string; version?: number; gml?: ProjectLa
 
 export async function saveProjectFile() {
   const used = new Set([ui.basemap, ...ui.layers.map((l) => l.id)])
-  const lost = rasters.layers.filter((l) => 'blob' in l.source)
+  const lost = rasters.layers.filter((l) => 'blob' in l.source || 'files' in l.source)
   if (lost.length) {
     notify(T('Rastry wczytane w przeglądarce nie trafią do pliku projektu ({0}); po otwarciu wczytaj je osobno.', lost.map((l) => l.name).join(', ')), 'error')
   }

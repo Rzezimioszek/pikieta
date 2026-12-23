@@ -3504,9 +3504,12 @@ name = "pikieta-grid"
 version = "0.1.0"
 dependencies = [
  "flatgeobuf",
+ "jpeg-decoder",
  "pikieta-geo",
+ "png",
  "serde_json",
  "terrio",
+ "zip",
 ]
 
 [[package]]

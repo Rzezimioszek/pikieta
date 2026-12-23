@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LandXML xmlns="http://www.landxml.org/schema/LandXML-1.2" version="1.2"><Units><Metric linearUnit="meter" areaUnit="squareMeter" volumeUnit="cubicMeter" temperatureUnit="celsius" pressureUnit="HPA"/></Units><CoordinateSystem epsgCode="2180"/>
+<Surfaces><Surface name="Teren"><Definition surfType="TIN"><Pnts><P id="1">486720 637200 100</P><P id="2">486720 637280 104</P><P id="3">486800 637280 108</P><P id="4">486800 637200 104</P></Pnts><Faces><F>1 2 3</F><F>1 3 4</F></Faces></Definition></Surface></Surfaces></LandXML>

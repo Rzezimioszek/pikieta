@@ -357,8 +357,10 @@ pub const GRID_COMMANDS: &[Command] = &[
         "points",
         "punkty chmury w prostokącie bbox z wysokością i kolorem, najwyżej max",
     ),
+    read("scene", "model 3D dla sceny: opis JSON, wierzchołki, tekstury i ściany"),
     edit("setEpsg", "układ pliku, który go nie podaje"),
-    read("process", "operacja z wynikiem w pliku: przeliczenie, przycięcie, analiza terenu, warstwice, siatka z chmury"),
+    edit("place", "położenie modelu 3D: przesunięcie, obrót, skala, oś pionowa"),
+    read("process", "operacja z wynikiem w pliku: przeliczenie, przycięcie, analiza terenu, warstwice, siatka z chmury, raster z modelu 3D"),
 ];
 
 /// Argumenty polecenia: obiekt JSON z czytelnym błędem, gdy czegoś brakuje.
@@ -613,6 +615,16 @@ impl Engine {
         options: &Value,
     ) -> Result<String, String> {
         self.insert_grid(name, grid::Origin::Bytes(bytes), options)
+    }
+
+    /// Model 3D z materiałami i teksturami; `name` to plik główny.
+    pub fn open_grid_files(
+        &self,
+        name: &str,
+        files: Vec<(String, Vec<u8>)>,
+        options: &Value,
+    ) -> Result<String, String> {
+        self.insert_grid(name, grid::Origin::Files(files), options)
     }
 
     /// Nowy plik czytany kawałkami, o długości `len` bajtów; zwraca jego klucz.

@@ -34,7 +34,7 @@
   import { env, layerDoc, notify, openLayerDoc, openSheet, project, showNetLog, ui, type OverlayEntry } from './project.svelte'
   import { grouped, KIND_LABEL, type WmsService } from './services'
   import { newLayer } from './newlayer.svelte'
-  import { describe, importRaster, persistRaster, rasters, removeRaster, type RasterLayer } from './raster.svelte'
+  import { describe, importModel, importRaster, persistRaster, rasters, removeRaster, type RasterLayer } from './raster.svelte'
   import { legend } from './style'
   import Swatch from './Swatch.svelte'
   import { netLog } from './net.svelte'
@@ -431,7 +431,8 @@
     <button class="add" aria-label={T('Wczytaj warstwę z pliku')} title={T('Wczytaj warstwę z pliku')} onclick={() => importGml()}><Icon name="upload" size={15} /> {T('Z pliku')}</button>
     <button class="add" aria-label={T('Dodaj z katalogu')} title={T('Dodaj z katalogu')} onclick={() => (catalog.tab = 'catalog')} aria-haspopup="dialog"><Icon name="plus" size={15} /> {T('Z katalogu')}</button>
     <button class="add" aria-label={T('Dodaj usługę z adresu')} title={T('Dodaj usługę z adresu')} onclick={() => (catalog.tab = 'url')} aria-haspopup="dialog"><Icon name="globe" size={15} /> {T('Z adresu')}</button>
-    <button class="add" aria-label={T('Wczytaj raster albo chmurę punktów z pliku')} onclick={importRaster} title={POLAND ? T('GeoTIFF, siatka ASCII, LAS i LAZ; NMT pobierzesz też w „Pobierz dane GUGiK”') : T('GeoTIFF, siatka ASCII, LAS i LAZ')}><Icon name="mountain" size={15} /> {T('Raster, LAS')}</button>
+    <button class="add" aria-label={T('Wczytaj raster albo chmurę punktów z pliku')} onclick={() => importRaster()} title={POLAND ? T('GeoTIFF, siatka ASCII, LAS, LAZ, E57 i PLY; NMT pobierzesz też w „Pobierz dane GUGiK”') : T('GeoTIFF, siatka ASCII, LAS, LAZ, E57 i PLY')}><Icon name="mountain" size={15} /> {T('Raster, LAS')}</button>
+    <button class="add" onclick={importModel} title={T('Model z teksturami jako całość: OBJ, glTF, GLB, PLY albo ZIP. W przeglądarce zaznacz razem z OBJ pliki MTL i zdjęcia.')}><Icon name="cube" size={15} /> {T('Model 3D')}</button>
     <button class="add" onclick={() => newGroup()}><Icon name="folder" size={15} /> {T('Nowa grupa')}</button>
   </div>
 

@@ -1,4 +1,4 @@
-//! Chmura punktów (LAS, LAZ, COPC): podgląd jako kafle mapy, filtr klas i siatka terenu.
+//! Chmura punktów (LAS, LAZ, COPC, E57, PLY): podgląd jako kafle mapy, filtr klas i siatka terenu.
 //!
 //! Plik COPC jest czytany kawałkami z drzewa zapisanego w pliku. Zwykły LAS i LAZ nie ma takiego
 //! indeksu, więc podgląd to równomierna próbka trzymana w pamięci; siatka liczy się z całego pliku.
@@ -40,6 +40,14 @@ struct Points {
 impl Points {
     fn from(c: &PointCloud) -> Self {
         let col = |n: &str| c.dim(n).map(|d| d.to_f64()).unwrap_or_default();
+        let intensity = col("intensity");
+        // LAS trzyma liczby całkowite, PLY i skanery bywa że ułamki 0–1.
+        let top = intensity.iter().copied().fold(0.0, f64::max);
+        let shine = if top > 0.0 && top <= 1.0 {
+            65535.0
+        } else {
+            1.0
+        };
         let (r, g, b) = (col("red"), col("green"), col("blue"));
         // Kolory zapisuje się w 16 bitach, ale część programów wpisuje wartości 0–255.
         let deep = r.iter().chain(&g).chain(&b).any(|v| *v > 255.0);
@@ -49,7 +57,7 @@ impl Points {
             y: col("y"),
             z: col("z").iter().map(|v| *v as f32).collect(),
             class: col("classification").iter().map(|v| *v as u8).collect(),
-            intensity: col("intensity").iter().map(|v| *v as u16).collect(),
+            intensity: intensity.iter().map(|v| (*v * shine) as u16).collect(),
             rgb: r
                 .iter()
                 .zip(&g)
@@ -256,6 +264,11 @@ impl Cloud {
         let h = reader.header().clone();
         if h.point_count == 0 {
             return Err("Chmura nie ma punktów.".into());
+        }
+        // Czytnik E57 rozpakowuje cały skan naraz, a pamięć przeglądarki ma sztywną granicę.
+        #[cfg(target_family = "wasm")]
+        if reader.format_name() == "E57" && h.point_count > 15_000_000 {
+            return Err("Tak duży plik E57 otworzy tylko wersja na komputer. Możesz go też zamienić na LAZ.".into());
         }
         let mut crs = reader.crs().clone();
         let assumed = crs.is_unknown();

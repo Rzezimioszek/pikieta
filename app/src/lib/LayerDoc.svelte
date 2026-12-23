@@ -37,7 +37,7 @@
         </span>
       {:else if raster}
         <strong class="title" title={raster.name}>{raster.name}</strong>
-        <span class="sub">{raster.info.kind === 'cloud' ? T('Chmura punktów') : 'Raster'}</span>
+        <span class="sub">{raster.info.kind === 'cloud' ? T('Chmura punktów') : raster.info.kind === 'model' ? T('Model 3D') : 'Raster'}</span>
       {/if}
     </div>
     <button class="close" title={T('Zamknij')} aria-label={T('Zamknij właściwości warstwy')} onclick={() => closeLayerDoc()}><Icon name="x" /></button>

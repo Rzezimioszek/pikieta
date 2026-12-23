@@ -771,6 +771,7 @@
     padding: 6px 2px;
     background: var(--field-bg);
     font-size: 0.66rem;
+    letter-spacing: -0.02em;
     white-space: normal;
     hyphens: auto;
     overflow-wrap: anywhere;

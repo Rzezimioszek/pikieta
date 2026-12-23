@@ -586,8 +586,8 @@ pub fn read(input: Input, only: &[String]) -> Result<Loaded, String> {
                 match ext.as_str() {
                     "dxf" => from_dxf(&bytes)?,
                     "obj" => crate::solid::from_obj(&bytes, stem(&name))?,
-                    // Zwykły GML ma własny silnik, tu trafia tylko CityGML.
-                    "gml" | "xml" => crate::solid::from_citygml(&bytes)?,
+                    // Zwykły GML ma własny silnik, tu trafia tylko CityGML i LandXML.
+                    "gml" | "xml" => crate::solid::from_xml(&bytes)?,
                     // Nowa warstwa jest pusta, więc nie przechodzi przez sprawdzenie na końcu.
                     crate::solid::NEW_LAYER => return crate::solid::from_schema(&bytes),
                     "json" if is_cityjson(&bytes) => {

@@ -313,6 +313,17 @@ pub fn many(
 }
 
 /// Model terenu z chmury punktów.
+/// Raster z modelu 3D: `kind` to `dsm` (wysokości) albo `ortho` (barwy widoku z góry).
+pub fn from_model(
+    m: &mut crate::Model,
+    kind: &str,
+    a: &Value,
+    out: Option<&str>,
+) -> Result<Made, String> {
+    let ds = m.raster(kind, a["cell"].as_f64().unwrap_or(0.1))?;
+    finish(&ds, out)
+}
+
 pub fn from_cloud(c: &mut Cloud, a: &Value, out: Option<&str>) -> Result<Made, String> {
     let ds = c.grid(&ToGrid {
         cell: a["cell"].as_f64().unwrap_or(1.0),

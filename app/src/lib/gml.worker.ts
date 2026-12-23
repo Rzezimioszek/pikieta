@@ -43,8 +43,8 @@ const add = (engine: Engine, id: string) => {
 }
 
 const isGml = (name: string) => /\.(gml|xml)$/i.test(name)
-/** CityGML ma tabelę atrybutów i ściany z wysokościami: czyta go moduł danych, jak pozostałe formaty. */
-const isCity = async (f: Blob) => /citygml/i.test(await f.slice(0, 8192).text())
+/** CityGML i LandXML mają tabelę atrybutów i ściany z wysokościami: czyta je moduł danych, jak pozostałe formaty. */
+const isCity = async (f: Blob) => /citygml|landxml/i.test(await f.slice(0, 8192).text())
 const bytesOf = async (f: Blob) => new Uint8Array(await f.arrayBuffer())
 
 const ops: Record<string, (report: Report, ...args: never[]) => unknown> = {

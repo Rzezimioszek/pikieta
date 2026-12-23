@@ -525,7 +525,7 @@ pub fn export(
                 .map_err(|e| format!("Zapis nie powiódł się: {e}"))?
             }
         }
-        "kml" | "gpx" | "csv" | "parquet" | "gml" | "obj" | "dxf3d" => {
+        "kml" | "gpx" | "csv" | "parquet" | "gml" | "obj" | "dxf3d" | "landxml" => {
             let f = table.features(to, hidden)?;
             if f.list.is_empty() {
                 return Err(empty());
@@ -553,6 +553,7 @@ pub fn export(
                 }
                 "csv" => formats::export::csv(&f.list).into_bytes(),
                 "obj" => crate::solid::to_obj(&f.list, &f.labels, to).into_bytes(),
+                "landxml" => crate::solid::to_landxml(&f.list, &f.labels, to).into_bytes(),
                 "dxf3d" => crate::solid::to_dxf(&f.list),
                 "parquet" => formats::parquet::write(&f.list, to, name),
                 _ => formats::model::to_gml(&f.list, to, "w").into_bytes(),

@@ -508,6 +508,19 @@ powrót układu po przeładowaniu. Obejrzane na zrzutach 1366 × 768, 1600 × 90
 - [ ] **[P]** Przeciąganie bąbelka na kosz myszą i palcem (tablet).
 - [ ] **[D]** Układ w oknie aplikacji na Windows i Linux, także przy skalowaniu ekranu 125% i 150%.
 
+## Etap 13: modele z teksturami, skany, LandXML
+
+Sprawdzone automatycznie: barwy tekstur i wysokości na małych modelach, położenie i obrót, pliki uszkodzone, zapis i odczyt LandXML. Dane są wymyślone,
+a plik E57 do testu zapisała ta sama biblioteka, która go czyta.
+
+- [ ] **[P]** Prawdziwy model z drona (OBJ z MTL i zdjęciami): Pix4D, Metashape, RealityScan, OpenDroneMap. Czy położenie zgadza się z ortofotomapą.
+- [ ] **[P]** Prawdziwy GLB albo glTF, także wyeksportowany z Blendera.
+- [ ] **[P]** Prawdziwy skan E57 (Leica, FARO, Trimble) i PLY: położenie, barwy, intensywność, czas wczytania dużego pliku.
+- [ ] **[P]** LandXML z Civil 3D, Bentley albo C-Geo: wczytanie; oraz nasz plik otwarty w tym programie.
+- [ ] **[P]** Ortofotomapa i model wysokościowy z modelu porównane z tymi z programu fotogrametrycznego.
+- [ ] **[D]** OBJ z dysku: czy materiały i zdjęcia z katalogu wczytują się same.
+- [ ] **[P]** Model 3D na telefonie (pamięć).
+
 ## Etap 12: wyrównanie sieci
 
 Sprawdzone automatycznie: sieć nawiązana i swobodna zgodna z osobnym wyrównaniem w numpy, niwelacja z rachunkiem ręcznym, wskazanie jednego

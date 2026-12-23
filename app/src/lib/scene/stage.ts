@@ -10,12 +10,14 @@ import {
   Group,
   Material,
   Mesh,
+  MeshBasicMaterial,
   MeshLambertMaterial,
   Object3D,
   PerspectiveCamera,
   Points,
   PointsMaterial,
   Raycaster,
+  RepeatWrapping,
   Scene,
   SRGBColorSpace,
   Texture,
@@ -28,6 +30,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
+import type { ModelScene } from '../grid-engine'
 import { heightAt, hitTerrain, range, type HeightGrid, type P3 } from './terrain'
 
 export type Rgb = [number, number, number]
@@ -264,6 +267,71 @@ export class Stage {
       this.layers.set(id, o)
       this.world.add(o)
     }
+    this.render()
+  }
+
+  /** Model z teksturami. Zdjęcia mają już światło, więc części z teksturą nie są cieniowane. */
+  async setModel(id: string, m: ModelScene, opacity: number) {
+    const top = Math.min(8192, this.renderer.capabilities.maxTextureSize)
+    const textures = await Promise.all(
+      m.images.map(async (blob) => {
+        try {
+          let image = await createImageBitmap(blob)
+          const k = top / Math.max(image.width, image.height)
+          if (k < 1) {
+            const small = await createImageBitmap(image, { resizeWidth: Math.floor(image.width * k), resizeHeight: Math.floor(image.height * k), resizeQuality: 'high' })
+            image.close()
+            image = small
+          }
+          const t = new Texture(image)
+          t.flipY = false
+          t.colorSpace = SRGBColorSpace
+          t.wrapS = t.wrapT = RepeatWrapping
+          t.anisotropy = 4
+          t.needsUpdate = true
+          return t
+        } catch {
+          // Uszkodzone zdjęcie: część zostaje w barwie materiału.
+          return null
+        }
+      }),
+    )
+    const g = new BufferGeometry()
+    g.setAttribute('position', new BufferAttribute(m.position, 3))
+    if (m.uv) g.setAttribute('uv', new BufferAttribute(m.uv, 2))
+    const c = new Color()
+    if (m.color) {
+      const color = new Float32Array((m.color.length / 4) * 3)
+      for (let i = 0, k = 0; i < m.color.length; i += 4, k += 3) {
+        c.setRGB(m.color[i] / 255, m.color[i + 1] / 255, m.color[i + 2] / 255, SRGBColorSpace)
+        color[k] = c.r
+        color[k + 1] = c.g
+        color[k + 2] = c.b
+      }
+      g.setAttribute('color', new BufferAttribute(color, 3))
+    }
+    g.setIndex(new BufferAttribute(m.index, 1))
+    g.computeVertexNormals()
+    const materials = m.parts.map((p, i) => {
+      g.addGroup(p.start * 3, p.count * 3, i)
+      const map = p.image === null || !m.uv ? null : textures[p.image]
+      const alpha = opacity * (p.color[3] / 255 || 1)
+      const base = { side: DoubleSide, vertexColors: !!m.color, transparent: alpha < 1, opacity: alpha }
+      if (map) return new MeshBasicMaterial({ ...base, map })
+      // Barwy wierzchołków mnożą się przez barwę materiału, więc przy nich jest biała.
+      c.setRGB(...(m.color ? [1, 1, 1] : p.color.slice(0, 3).map((v) => v / 255)) as Rgb, SRGBColorSpace)
+      return new MeshLambertMaterial({ ...base, color: c.clone() })
+    })
+    const mesh = new Mesh(g, materials)
+    mesh.name = id
+    mesh.position.set(...this.local(m.origin))
+    const old = this.layers.get(id)
+    if (old) Stage.drop(old)
+    const group = new Group()
+    group.name = id
+    group.add(mesh)
+    this.layers.set(id, group)
+    this.world.add(group)
     this.render()
   }
 

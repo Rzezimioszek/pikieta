@@ -34,7 +34,7 @@ Wyniki są w PL-ETRF2000; dla starych opracowań w PL-ETRF89 zmień układ odnie
 
 **Projekt → Wczytaj warstwę** otwiera GML (EGiB, GESUT, BDOT500), GeoPackage, Shapefile, GeoJSON, DXF, KML, GPX, FlatGeobuf, GeoParquet, MapInfo i CSV z WKT, także w archiwum ZIP. Shapefile w przeglądarce wybierz razem z plikami `.dbf` i `.prj`.
 
-Rastry (GeoTIFF, siatka ASCII) i chmury punktów (LAS, LAZ) wczytuje przycisk **Raster, LAS** w panelu **Warstwy**. GeoTIFF i COPC można też otworzyć spod adresu.
+Rastry (GeoTIFF, siatka ASCII) i chmury punktów (LAS, LAZ, E57, PLY) wczytuje przycisk **Raster, LAS** w panelu **Warstwy**. GeoTIFF i COPC można też otworzyć spod adresu.
 
 Kolejność warstw zmienisz, przeciągając je w panelu. Kliknięcie nazwy pokazuje właściwości: styl, filtr, etykiety i eksport. Styl wczytasz też z pliku QML albo SLD.
 
@@ -112,6 +112,18 @@ Długości muszą być już poziome i, jeśli to potrzebne, zredukowane na pozio
 - Warstwa **z wysokościami** ma H w każdym wierzchołku: z rastra (NMT) albo stałe.
 - **Zapisz** używa wybranego formatu. Do tego czasu warstwa jest w programie i w pliku projektu.
 
+## Modele 3D z teksturami
+
+Przycisk **Model 3D** w panelu **Warstwy** wczytuje OBJ, glTF, GLB, PLY ze ścianami oraz ZIP z takim zestawem. Model jest jedną warstwą: ma tekstury, ale nie
+ma tabeli obiektów. Bryły z atrybutami (CityGML, CityJSON, OBJ bez tekstur, LandXML) wczytaj przyciskiem **Z pliku**.
+
+- **OBJ:** w przeglądarce zaznacz razem plik OBJ, MTL i zdjęcia. Na komputerze wystarczy OBJ, resztę program znajdzie w tym samym katalogu.
+- **Położenie:** przesunięcie jest czytane z `offset.xyz` (Pix4D) albo `metadata.xml` obok modelu. Model w układzie lokalnym staje na środku mapy;
+  współrzędne, obrót i skalę ustawisz w jego właściwościach.
+- Na mapie 2D model widać z góry. Wysokości punktów, rysowanie z wysokością i pomiar w widoku 3D działają na jego powierzchni.
+- **Operacje:** model wysokościowy z góry i ortofotomapa, obie jako GeoTIFF.
+- Modeli skompresowanych (Draco, meshopt) program nie czyta. Zapisz je bez kompresji albo jako OBJ.
+
 ## Widok 3D
 
 **Mapa → Widok 3D** pokazuje obszar, który widać na mapie.
@@ -126,7 +138,7 @@ Długości muszą być już poziome i, jeśli to potrzebne, zredukowane na pozio
 
 Obraz na terenie nie zmienia danych. Żeby warstwa 2D naprawdę dostała wysokości, użyj narzędzia **Wysokości wierzchołków**: rzutuje ją na raster albo na warstwę 3D (TIN, bryły).
 
-Wczytasz bryły z CityGML, CityJSON, OBJ i DXF, a zapiszesz do OBJ, DXF, GeoPackage i innych formatów z wysokościami. Pozostałe narzędzia są w grupie „Wysokości i 3D”: model TIN z liniami nieciągłości, bryły z obrysów, pomiary przestrzenne i objętość mas ziemnych.
+Wczytasz bryły i powierzchnie z CityGML, CityJSON, OBJ, DXF i LandXML, a zapiszesz do OBJ, DXF, LandXML (powierzchnie TIN), GeoPackage i innych formatów z wysokościami. Pozostałe narzędzia są w grupie „Wysokości i 3D”: model TIN z liniami nieciągłości, bryły z obrysów, pomiary przestrzenne i objętość mas ziemnych.
 
 ## Wydruki
 

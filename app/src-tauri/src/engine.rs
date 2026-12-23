@@ -227,7 +227,9 @@ pub fn engine_close(id: String, state: State<'_, Layers>) {
 // --- Rastry i chmury punktów ---
 
 /// Rozszerzenia czytane przez `pikieta-grid`.
-const GRID_EXT: &[&str] = &["tif", "tiff", "asc", "las", "laz"];
+const GRID_EXT: &[&str] = &[
+    "tif", "tiff", "asc", "las", "laz", "e57", "ply", "obj", "gltf", "glb", "zip",
+];
 
 /// Otwiera raster albo chmurę z dysku (`path`) lub plik dostarczany kawałkami (`key` i `name`).
 #[tauri::command]

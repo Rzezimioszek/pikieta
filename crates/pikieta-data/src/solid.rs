@@ -1,4 +1,4 @@
-//! Formaty z trzecim wymiarem (CityGML, CityJSON, OBJ, DXF 3D) i opis nowej, pustej warstwy.
+//! Formaty z trzecim wymiarem (CityGML, CityJSON, OBJ, DXF 3D, LandXML) i opis nowej, pustej warstwy.
 //!
 //! Bryła jest wielobokiem wieloczęściowym: jedna część to jedna ściana z wysokościami wierzchołków.
 
@@ -19,12 +19,27 @@ use crate::table::Table;
 pub const NEW_LAYER: &str = "pikw";
 const NEW_FORMAT: &str = "pikieta-warstwa";
 
-/// Czy treść pliku `.gml` albo `.xml` to CityGML (deklaracja przestrzeni nazw jest na początku).
+/// Czy plik `.gml` albo `.xml` czyta moduł danych, czyli CityGML albo LandXML (deklaracja przestrzeni nazw jest na początku).
 pub fn is_citygml(bytes: &[u8]) -> bool {
+    let head = &bytes[..bytes.len().min(8192)];
+    let head = String::from_utf8_lossy(head).to_ascii_lowercase();
+    head.contains("citygml") || head.contains("landxml")
+}
+
+fn is_landxml(bytes: &[u8]) -> bool {
     let head = &bytes[..bytes.len().min(8192)];
     String::from_utf8_lossy(head)
         .to_ascii_lowercase()
-        .contains("citygml")
+        .contains("landxml")
+}
+
+/// CityGML albo LandXML, zależnie od treści.
+pub(crate) fn from_xml(bytes: &[u8]) -> Result<Loaded, String> {
+    if is_landxml(bytes) {
+        from_landxml(bytes)
+    } else {
+        from_citygml(bytes)
+    }
 }
 
 /// Obiekt przed ustaleniem typów pól.
@@ -291,6 +306,326 @@ pub(crate) fn from_citygml(bytes: &[u8]) -> Result<Loaded, String> {
         crs,
         notes,
     })
+}
+
+// --- LandXML ---
+
+/// Punkty z listy liczb; w LandXML północ jest pierwsza.
+fn land_points(text: &str, dim: usize) -> Option<Vec<P>> {
+    let mut v = xyz(text, dim)?;
+    v.iter_mut().for_each(|p| p.swap(0, 1));
+    Some(v)
+}
+
+pub(crate) fn from_landxml(bytes: &[u8]) -> Result<Loaded, String> {
+    let text = pikieta_gml::decode_bytes(bytes);
+    let doc = xml::parse(&text).map_err(|e| format!("Błąd XML w {e}"))?;
+    let root = doc.root().ok_or("Plik LandXML jest pusty.")?;
+    let crs = root
+        .child("CoordinateSystem")
+        .and_then(|c| c.attr("epsgCode")?.trim().parse().ok())
+        .and_then(|c| Crs::epsg(c).ok());
+    let mut notes = Vec::new();
+    if let Some(u) = root
+        .child("Units")
+        .and_then(|u| u.elements().next()?.attr("linearUnit"))
+        .filter(|u| u != "meter")
+    {
+        notes.push(format!("Jednostka pliku to {u}, liczby zostają bez zmian"));
+    }
+    let mut items = Vec::new();
+    let (mut bad, mut hidden) = (0, 0);
+    let mut skipped: BTreeMap<String, usize> = BTreeMap::new();
+    let named = |e: &Element| ("nazwa".to_string(), e.attr("name").unwrap_or_default());
+    let line = |class: &str, name: (String, String), pts: Vec<P>| Item {
+        class: class.into(),
+        geom: Some(Geom::single(Part::Line(pts))),
+        attrs: vec![name],
+    };
+    for group in root.elements() {
+        match group.local_name() {
+            "Surfaces" => {
+                for s in group.elements().filter(|s| s.local_name() == "Surface") {
+                    if let Some(d) = s.child("Definition") {
+                        let mut at: HashMap<String, P> = HashMap::new();
+                        for p in d.child("Pnts").into_iter().flat_map(Element::elements) {
+                            match (p.attr("id"), land_points(&p.text(), 3)) {
+                                (Some(id), Some(v)) if v.len() == 1 => {
+                                    at.insert(id, v[0]);
+                                }
+                                _ => bad += 1,
+                            }
+                        }
+                        let mut parts = Vec::new();
+                        for f in d
+                            .elements()
+                            .filter(|f| f.local_name() == "Faces")
+                            .flat_map(Element::elements)
+                        {
+                            // Trójkąt oznaczony `i="1"` leży poza granicą powierzchni.
+                            if f.attr("i").as_deref() == Some("1") {
+                                hidden += 1;
+                                continue;
+                            }
+                            let ring: Option<Vec<P>> = f
+                                .text()
+                                .split_ascii_whitespace()
+                                .map(|i| at.get(i).copied())
+                                .collect();
+                            match ring {
+                                Some(mut r) if r.len() > 2 => {
+                                    r.push(r[0]);
+                                    parts.push(Part::Polygon(vec![r]));
+                                }
+                                _ => bad += 1,
+                            }
+                        }
+                        let mut attrs = vec![named(s)];
+                        attrs.extend(s.attr("desc").map(|d| ("opis".into(), d)));
+                        attrs.push(("trojkaty".into(), parts.len().to_string()));
+                        if !parts.is_empty() {
+                            items.push(Item {
+                                class: "powierzchnie".into(),
+                                geom: Some(Geom { parts, multi: true }),
+                                attrs,
+                            });
+                        }
+                    }
+                    let source = s.child("SourceData");
+                    for b in source
+                        .and_then(|s| s.child("Breaklines"))
+                        .into_iter()
+                        .flat_map(Element::elements)
+                    {
+                        let list = b.child("PntList3D").map(|l| land_points(&l.text(), 3));
+                        match list.flatten() {
+                            Some(v) if v.len() > 1 => {
+                                items.push(line("linie_nieciaglosci", named(b), v));
+                            }
+                            _ => bad += 1,
+                        }
+                    }
+                }
+            }
+            "CgPoints" => {
+                for p in group.elements().filter(|p| p.local_name() == "CgPoint") {
+                    let text = p.text();
+                    let n = text.split_ascii_whitespace().count();
+                    // Punkt bez współrzędnych odsyła do innego punktu pliku.
+                    if n == 0 {
+                        continue;
+                    }
+                    match land_points(&text, n) {
+                        Some(v) if n < 4 && v.len() == 1 => {
+                            let code = p.attr("code").or_else(|| p.attr("desc"));
+                            items.push(Item {
+                                class: "punkty".into(),
+                                geom: Some(Geom::single(Part::Point(v[0]))),
+                                attrs: std::iter::once(named(p))
+                                    .chain(code.map(|c| ("kod".into(), c)))
+                                    .collect(),
+                            });
+                        }
+                        _ => bad += 1,
+                    }
+                }
+            }
+            "PlanFeatures" => {
+                for f in group.elements() {
+                    for l in f
+                        .elements()
+                        .filter(|g| g.local_name() == "CoordGeom")
+                        .flat_map(Element::elements)
+                    {
+                        let pts = match (l.child("PntList3D"), l.child("PntList2D")) {
+                            (Some(p), _) => land_points(&p.text(), 3),
+                            (None, Some(p)) => land_points(&p.text(), 2),
+                            _ => None,
+                        };
+                        match pts {
+                            Some(v) if v.len() > 1 => items.push(line("linie", named(f), v)),
+                            _ => *skipped.entry(l.local_name().into()).or_default() += 1,
+                        }
+                    }
+                }
+            }
+            "Units" | "CoordinateSystem" | "Project" | "Application" | "FeatureDictionary" => {}
+            other => *skipped.entry(other.into()).or_default() += 1,
+        }
+    }
+    if items.is_empty() {
+        return Err("Plik LandXML nie ma powierzchni, punktów ani linii.".into());
+    }
+    notes.extend(summary(&items));
+    if hidden > 0 {
+        notes.push(format!(
+            "Trójkąty poza granicą powierzchni, pominięte: {hidden}"
+        ));
+    }
+    if bad > 0 {
+        notes.push(format!("Niepoprawne elementy LandXML, pominięte: {bad}"));
+    }
+    if !skipped.is_empty() {
+        let list: Vec<&str> = skipped.keys().map(String::as_str).collect();
+        notes.push(format!(
+            "Elementy LandXML, których program nie czyta: {}",
+            list.join(", ")
+        ));
+    }
+    Ok(Loaded {
+        classes: classes(items),
+        crs,
+        notes,
+    })
+}
+
+/// Data i czas zapisu (UTC) jako atrybuty nagłówka; przeglądarkowy moduł nie ma zegara i je pomija.
+fn now() -> String {
+    #[cfg(target_family = "wasm")]
+    return String::new();
+    #[cfg(not(target_family = "wasm"))]
+    {
+        let s = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        // Dni od 1970 na datę: rok liczony od marca, żeby luty był ostatni.
+        let z = s / 86400 + 719_468;
+        let (era, doe) = (z / 146_097, z % 146_097);
+        let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+        let mp = (5 * doy + 2) / 153;
+        let (d, m) = (doy - (153 * mp + 2) / 5 + 1, (mp + 2) % 12 + 1);
+        let y = yoe + era * 400 + u64::from(m <= 2);
+        format!(
+            " date=\"{y:04}-{m:02}-{d:02}\" time=\"{:02}:{:02}:{:02}\"",
+            s / 3600 % 24,
+            s / 60 % 60,
+            s % 60
+        )
+    }
+}
+
+/// Zapis LandXML 1.2: powierzchnie z trójkątów, punkty i linie. Pojedyncze trójkąty warstwy TIN tworzą jedną
+/// powierzchnię klasy, a obiekt z wieloma ścianami własną.
+pub(crate) fn to_landxml(
+    list: &[pikieta_formats::model::Feature],
+    labels: &[String],
+    epsg: u32,
+) -> String {
+    let esc = xml::escape;
+    let mut surfaces: Vec<(String, Vec<[P; 3]>)> = Vec::new();
+    let mut single: HashMap<&str, usize> = HashMap::new();
+    let (mut points, mut lines) = (String::new(), String::new());
+    for (i, (f, label)) in list.iter().zip(labels).enumerate() {
+        let name = if label.trim().is_empty() {
+            (i + 1).to_string()
+        } else {
+            label.trim().to_string()
+        };
+        let parts = whole(f);
+        let faces = parts
+            .iter()
+            .filter(|p| matches!(p, Part::Polygon(_)))
+            .count();
+        let at = if faces == 1 {
+            *single.entry(f.class.as_str()).or_insert_with(|| {
+                surfaces.push((f.class.clone(), Vec::new()));
+                surfaces.len() - 1
+            })
+        } else {
+            if faces > 1 {
+                surfaces.push((name.clone(), Vec::new()));
+            }
+            surfaces.len().saturating_sub(1)
+        };
+        for p in parts {
+            match p {
+                Part::Point(q) => {
+                    let _ = write!(
+                        points,
+                        "<CgPoint name=\"{}\">{:.4} {:.4}",
+                        esc(&name),
+                        q[1],
+                        q[0]
+                    );
+                    if q[2].is_finite() {
+                        let _ = write!(points, " {:.4}", q[2]);
+                    }
+                    points.push_str("</CgPoint>\n");
+                }
+                Part::Line(l) => {
+                    let text: Vec<String> = l
+                        .iter()
+                        .map(up)
+                        .map(|p| format!("{:.4} {:.4} {:.4}", p[1], p[0], p[2]))
+                        .collect();
+                    let end = |t: Option<&String>| t.cloned().unwrap_or_default();
+                    let _ = writeln!(
+                        lines,
+                        "<PlanFeature name=\"{}\"><CoordGeom><IrregularLine><Start>{}</Start><End>{}</End><PntList3D>{}</PntList3D></IrregularLine></CoordGeom></PlanFeature>",
+                        esc(&name),
+                        end(text.first()),
+                        end(text.last()),
+                        text.join(" ")
+                    );
+                }
+                Part::Polygon(r) => {
+                    let r: Vec<Vec<P>> = r.iter().map(|r| r.iter().map(up).collect()).collect();
+                    surfaces[at].1.extend(triangles(&r));
+                }
+            }
+        }
+    }
+    let mut out = format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<LandXML xmlns=\"http://www.landxml.org/schema/LandXML-1.2\" version=\"1.2\"{}>\n<Units><Metric areaUnit=\"squareMeter\" linearUnit=\"meter\" volumeUnit=\"cubicMeter\" temperatureUnit=\"celsius\" pressureUnit=\"milliBars\"/></Units>\n<CoordinateSystem epsgCode=\"{epsg}\"/>\n<Application name=\"Pikieta\"/>\n",
+        now()
+    );
+    if !points.is_empty() {
+        let _ = write!(out, "<CgPoints>\n{points}</CgPoints>\n");
+    }
+    if !lines.is_empty() {
+        let _ = write!(out, "<PlanFeatures>\n{lines}</PlanFeatures>\n");
+    }
+    surfaces.retain(|s| !s.1.is_empty());
+    if !surfaces.is_empty() {
+        out.push_str("<Surfaces>\n");
+        for (name, faces) in &surfaces {
+            // Wspólny wierzchołek trójkątów jest zapisany raz: z tego programy odtwarzają sąsiedztwo.
+            let mut ids: HashMap<[i64; 3], usize> = HashMap::new();
+            let (mut pnts, mut body) = (String::new(), String::new());
+            for t in faces {
+                let mut f = t.map(|p| {
+                    let next = ids.len() + 1;
+                    *ids.entry(p.map(|v| (v * 1e4).round() as i64))
+                        .or_insert_with(|| {
+                            let _ = writeln!(
+                                pnts,
+                                "<P id=\"{next}\">{:.4} {:.4} {:.4}</P>",
+                                p[1], p[0], p[2]
+                            );
+                            next
+                        })
+                });
+                if f[0] == f[1] || f[1] == f[2] || f[0] == f[2] {
+                    continue;
+                }
+                let turn = (t[1][0] - t[0][0]) * (t[2][1] - t[0][1])
+                    - (t[2][0] - t[0][0]) * (t[1][1] - t[0][1]);
+                if turn < 0.0 {
+                    f.swap(1, 2);
+                }
+                let _ = writeln!(body, "<F>{} {} {}</F>", f[0], f[1], f[2]);
+            }
+            let _ = write!(
+                out,
+                "<Surface name=\"{}\"><Definition surfType=\"TIN\">\n<Pnts>\n{pnts}</Pnts>\n<Faces>\n{body}</Faces>\n</Definition></Surface>\n",
+                esc(name)
+            );
+        }
+        out.push_str("</Surfaces>\n");
+    }
+    out.push_str("</LandXML>\n");
+    out
 }
 
 // --- CityJSON ---

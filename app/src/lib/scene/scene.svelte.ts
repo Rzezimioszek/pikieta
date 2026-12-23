@@ -69,7 +69,7 @@ export class Builder {
   /** Składa klucze części sceny; wołane w efekcie, więc śledzi zmiany warstw. */
   wants(): Record<string, string> {
     const box = this.bbox.join()
-    const heights = view3d.terrain === 'auto' ? rasters.layers.filter((r) => r.on && r.heights).map((r) => `${r.id}/${r.crs}`) : [view3d.terrain]
+    const heights = view3d.terrain === 'auto' ? rasters.layers.filter((r) => r.on && r.heights && r.info.kind === 'raster').map((r) => `${r.id}/${r.crs}`) : [view3d.terrain]
     const surface = view3d.terrain.startsWith('g:') ? findLayer(view3d.terrain.slice(2)) : undefined
     const terrain = [box, project.crs, view3d.quality, heights, surface?.geomRev].join('|')
     const out: Record<string, string> = { teren: terrain }
@@ -83,6 +83,7 @@ export class Builder {
       out[`g:${l.id}`] = [terrain, modeOf(l), l.geomRev, l.attrRev, l.lookRev, l.hidden, JSON.stringify(l.styles), k?.height, k?.field, k?.offset].join('|')
     }
     for (const r of rasters.layers) if (r.on && r.info.kind === 'cloud') out[`r:${r.id}`] = [box, r.rev, r.crs].join('|')
+    for (const r of rasters.layers) if (r.on && r.info.kind === 'model') out[`r:${r.id}`] = [project.crs, r.rev, r.crs, r.opacity].join('|')
     return out
   }
 
@@ -144,7 +145,8 @@ export class Builder {
     } else if (source !== 'flat') {
       const [sx, sy] = [(g.bbox[2] - g.bbox[0]) / (g.cols - 1), (g.bbox[3] - g.bbox[1]) / (g.rows - 1)]
       for (const r of [...rasters.layers].reverse()) {
-        if (!r.on || !r.heights) continue
+        // Model stoi w scenie sam, więc nie jest też terenem.
+        if (!r.on || !r.heights || r.info.kind !== 'raster') continue
         // Po wierszach, żeby jedno zapytanie nie miało milionów liczb.
         const step = Math.max(1, Math.floor(100_000 / g.cols))
         for (let j = 0; j < g.rows; j += step) {
@@ -182,7 +184,7 @@ export class Builder {
       const { bodies } = decodeSolid(await engine.solid(l.doc, epsgOf(project.crs), this.bbox, [...l.hidden]))
       each(bodies, (p) => (low = Math.min(low, Number.isFinite(p[2]) ? p[2] : Infinity)))
     }
-    for (const r of rasters.layers) if (r.on && r.info.kind === 'cloud') low = Math.min(low, r.info.z[0])
+    for (const r of rasters.layers) if (r.on && (r.info.kind === 'cloud' || r.info.kind === 'model')) low = Math.min(low, r.info.z[0])
     return Number.isFinite(low) ? low : 0
   }
 
@@ -211,6 +213,11 @@ export class Builder {
   private async cloud(id: string) {
     const r = rasters.layers.find((x) => x.id === id)
     if (!r) return
+    if (r.info.kind === 'model') {
+      await this.stage.setModel(`r:${id}`, await grids.scene(r.doc, epsgOf(project.crs)), r.opacity)
+      view3d.counts[`r:${id}`] = r.info.faces
+      return
+    }
     const { xyz, rgb } = await grids.points(r.doc, epsgOf(project.crs), this.bbox, MAX_CLOUD, r.style)
     this.stage.setCloud(`r:${id}`, xyz, rgb, Math.max(1.5, (r.style as CloudStyle).size))
     view3d.counts[`r:${id}`] = xyz.length / 3

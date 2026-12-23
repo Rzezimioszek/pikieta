@@ -1,0 +1,103 @@
+// Modele 3D z teksturami, chmura PLY i powierzchnia LandXML.
+import type { Page } from '@playwright/test'
+import { App, expect, test } from './app'
+
+const [E, N] = [637240, 486760]
+const VIEW = App.view(E, N, 0.5, 2180)
+test.slow()
+
+async function model(app: App, ...names: string[]) {
+  const panel = await app.layers()
+  await app.pick(() => panel.getByRole('button', { name: 'Model 3D' }).click(), ...names)
+  await expect(app.page.locator('strong.title')).toHaveText(names[0])
+}
+/** Kolor w punkcie okna. */
+async function color(page: Page, x: number, y: number): Promise<number[]> {
+  const shot = await page.screenshot({ clip: { x: Math.round(x), y: Math.round(y), width: 1, height: 1 } })
+  return page.evaluate(async (src) => {
+    const img = new Image()
+    img.src = src
+    await img.decode()
+    const g = document.createElement('canvas').getContext('2d')!
+    g.drawImage(img, 0, 0)
+    return [...g.getImageData(0, 0, 1, 1).data.slice(0, 3)]
+  }, `data:image/png;base64,${shot.toString('base64')}`)
+}
+const green = (c: number[]) => c[1] > 120 && c[0] < 90 && c[2] < 90
+const red = (c: number[]) => c[0] > 120 && c[1] < 90 && c[2] < 90
+/** Środek pola i odstęp w metrach na północ i południe od środka mapy. */
+async function sides(page: Page, selector: string, meters: number) {
+  const b = (await page.locator(selector).first().boundingBox())!
+  const [x, y] = [b.x + b.width / 2, b.y + b.height / 2]
+  return { north: () => color(page, x + 25, y - meters * 2), south: () => color(page, x + 25, y + meters * 2) }
+}
+
+test('OBJ z teksturą: widok z góry, wysokości, widok 3D i ortofotomapa', async ({ app, page }) => {
+  await app.open({ crs: 'EPSG:2180', points: [{ id: '1', x: N, y: E, h: null, code: '' }] }, VIEW)
+  await model(app, 'model.obj', 'model.mtl', 'foto.png')
+  await expect(page.locator('.raster')).toContainText('tekstury: 1')
+  const map = await sides(page, '.map', 25)
+  await expect.poll(async () => green(await map.north())).toBe(true)
+  await expect.poll(async () => red(await map.south())).toBe(true)
+  // Wysokość punktu z powierzchni modelu.
+  await page.getByTitle(/Wysokość H z rastra/).click()
+  await expect.poll(async () => (await app.project()).points[0].h).toBe(120)
+
+  await app.tab('Mapa')
+  await page.locator('#ribbon-panel').getByRole('button', { name: 'Widok 3D', exact: true }).click()
+  await expect(page.locator('.scene')).toHaveAttribute('data-built', /[1-9]/, { timeout: 40_000 })
+  await page.getByRole('button', { name: /Z góry/ }).click()
+  // Obraz mapy na terenie też pokazuje model, więc zostaje sam model.
+  await page.getByLabel('Mapa na terenie').uncheck()
+  await page.waitForTimeout(800)
+  await page.screenshot({ path: test.info().outputPath('model.png') })
+  const scene = await sides(page, '.scene canvas', 15)
+  expect(green(await scene.north()), String(await scene.north())).toBe(true)
+  expect(red(await scene.south()), String(await scene.south())).toBe(true)
+  await page.getByRole('button', { name: 'Mapa 2D' }).click()
+
+  await page.getByLabel('Operacja').selectOption({ label: 'Ortofotomapa z modelu' })
+  await page.getByLabel('Komórka [m]').fill('0.5')
+  await page.getByRole('button', { name: 'Wykonaj' }).click()
+  await app.toast(/Ortofotomapa z modelu: gotowe/)
+})
+
+test('GLB w układzie lokalnym staje na środku mapy i daje się przesunąć', async ({ app, page }) => {
+  await app.open({ crs: 'EPSG:2180' }, VIEW)
+  await model(app, 'lokalny.glb')
+  const [x, y] = [page.getByLabel('X', { exact: true }), page.getByLabel('Y', { exact: true })]
+  await expect.poll(async () => Math.abs(Number(await x.inputValue()) + 20 - N)).toBeLessThan(1)
+  await expect.poll(async () => Math.abs(Number(await y.inputValue()) + 20 - E)).toBeLessThan(1)
+  const map = await sides(page, '.map', 12)
+  await expect.poll(async () => green(await map.north())).toBe(true)
+  await expect.poll(async () => red(await map.south())).toBe(true)
+  // Przesunięty o 20 m na północ: w dawnej zielonej części jest czerwona.
+  await x.fill(String(Number(await x.inputValue()) + 20))
+  await x.press('Enter')
+  await expect.poll(async () => red(await map.north())).toBe(true)
+  // Bez materiałów nie ma modelu.
+  await app.pick(() => page.locator('section.layers').getByRole('button', { name: 'Model 3D' }).click(), 'model.mtl')
+  await app.toast(/nie ma modelu/)
+})
+
+test('chmura PLY bez barw i klas jest kolorowana wysokością', async ({ app, page }) => {
+  await app.open({ crs: 'EPSG:2180' }, VIEW)
+  const panel = await app.layers()
+  await app.pick(() => panel.getByRole('button', { name: 'Wczytaj raster albo chmurę punktów z pliku' }).click(), 'skan.ply')
+  await expect(page.locator('strong.title')).toHaveText('skan.ply')
+  await expect(page.locator('.raster')).toContainText('400 punktów')
+  await expect(page.getByLabel('Kolor')).toHaveValue('height')
+  await page.getByRole('button', { name: 'Wykonaj' }).click()
+  await app.toast(/Model wysokościowy z punktów: gotowe/)
+})
+
+test('LandXML: powierzchnia jako warstwa i zapis z powrotem', async ({ app, page }) => {
+  await app.open({ crs: 'EPSG:2180' }, VIEW)
+  await app.loadLayer('teren.xml')
+  expect(await app.classes()).toEqual({ powierzchnie: 1 })
+  const { name, bytes } = await app.save(() => page.getByLabel('Zapisz jako').selectOption('landxml'))
+  expect(name).toBe('teren.xml')
+  const text = bytes.toString()
+  expect(text.match(/<P id=/g)).toHaveLength(4)
+  expect(text).toContain('486800.0000 637280.0000 108.0000')
+})

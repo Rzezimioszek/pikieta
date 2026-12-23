@@ -1,7 +1,7 @@
-//! Sterownik rastrów i chmur punktów: opis, kafle mapy, wartości w punktach i operacje.
+//! Sterownik rastrów, chmur punktów i modeli 3D: opis, kafle mapy, wartości w punktach i operacje.
 
 use pikieta_grid::paint::Paint;
-use pikieta_grid::{process, Cloud, Raster, SparseFile, Tile};
+use pikieta_grid::{model::is_model, process, Cloud, Model, Raster, SparseFile, Tile};
 use serde_json::json;
 
 use crate::gml::with_notes;
@@ -16,6 +16,7 @@ fn is_cloud(name: &str) -> bool {
 pub(crate) enum Grid {
     Raster(Box<Raster>),
     Cloud(Box<Cloud>),
+    Model(Box<Model>),
 }
 
 /// Skąd czytać plik.
@@ -23,7 +24,36 @@ pub(crate) enum Origin {
     #[cfg(not(target_family = "wasm"))]
     Path(String),
     Bytes(Vec<u8>),
+    /// Kilka plików: model z materiałami i teksturami.
+    Files(Vec<(String, Vec<u8>)>),
     Sparse(SparseFile),
+}
+
+const MANY: &str = "Kilka plików naraz można otworzyć tylko jako model 3D.";
+
+/// Początek pliku: PLY bywa chmurą albo modelem i rozstrzyga o tym nagłówek.
+fn head(from: &Origin) -> Vec<u8> {
+    const N: usize = 65536;
+    match from {
+        #[cfg(not(target_family = "wasm"))]
+        Origin::Path(p) => {
+            use std::io::Read;
+            let mut out = Vec::new();
+            // Błąd odczytu zgłosi otwieranie pliku.
+            let _ = std::fs::File::open(p).and_then(|f| f.take(N as u64).read_to_end(&mut out));
+            out
+        }
+        Origin::Bytes(b) => b[..b.len().min(N)].to_vec(),
+        Origin::Files(f) => f
+            .iter()
+            .find(|(n, b)| is_model(n, b))
+            .or_else(|| f.first())
+            .map(|(_, b)| b[..b.len().min(N)].to_vec())
+            .unwrap_or_default(),
+        Origin::Sparse(f) => f
+            .read_exact_at(0, N.min(f.len() as usize))
+            .unwrap_or_default(),
+    }
 }
 
 fn made(m: process::Made) -> Reply {
@@ -32,11 +62,30 @@ fn made(m: process::Made) -> Reply {
 
 impl Grid {
     pub(crate) fn open(name: &str, from: Origin, epsg: Option<u32>) -> Result<Self, String> {
+        if is_model(name, &head(&from)) {
+            let m = match from {
+                #[cfg(not(target_family = "wasm"))]
+                Origin::Path(p) => Model::open_path(&p, epsg),
+                Origin::Bytes(b) => Model::open_files(vec![(name.into(), b)], epsg),
+                Origin::Files(f) => Model::open_files(f, epsg),
+                Origin::Sparse(f) => {
+                    let n = f.len();
+                    let b = f.read_exact_at(0, n as usize).map_err(|e| e.to_string())?;
+                    Model::open_files(vec![(name.into(), b)], epsg)
+                }
+            }?;
+            return Ok(Grid::Model(Box::new(m)));
+        }
+        let from = match from {
+            Origin::Files(mut f) if f.len() == 1 => Origin::Bytes(f.remove(0).1),
+            f => f,
+        };
         if is_cloud(name) {
             let c = match from {
                 #[cfg(not(target_family = "wasm"))]
                 Origin::Path(p) => Cloud::open_path(&p, epsg),
                 Origin::Bytes(b) => Cloud::open_bytes(b, name, epsg),
+                Origin::Files(_) => Err(MANY.into()),
                 Origin::Sparse(f) => Cloud::open_sparse(f, name, epsg),
             }?;
             return Ok(Grid::Cloud(Box::new(c)));
@@ -45,6 +94,7 @@ impl Grid {
             #[cfg(not(target_family = "wasm"))]
             Origin::Path(p) => Raster::open_path(&p, epsg),
             Origin::Bytes(b) => Raster::open_bytes(b, name, epsg),
+            Origin::Files(_) => Err(MANY.into()),
             Origin::Sparse(f) => Raster::open_sparse(f, epsg),
         }?;
         Ok(Grid::Raster(Box::new(r)))
@@ -72,6 +122,24 @@ impl Grid {
                 v["kind"] = json!("cloud");
                 Reply::json(v)
             }
+            ("info", Grid::Model(m)) => {
+                let mut v = m.info();
+                v["kind"] = json!("model");
+                Reply::json(v)
+            }
+            ("place", Grid::Model(m)) => {
+                m.set_place(&a.0["place"])?;
+                Reply::json(json!(null))
+            }
+            ("scene", Grid::Model(m)) => {
+                let (head, bytes) = m.scene(a.epsg())?;
+                let head = head.to_string();
+                let mut out = Vec::with_capacity(4 + head.len() + bytes.len());
+                out.extend((head.len() as u32).to_le_bytes());
+                out.extend(head.as_bytes());
+                out.extend(bytes);
+                Ok(Reply::Bytes(out))
+            }
             ("paint", Grid::Raster(r)) => Reply::json(r.default_paint()?),
             ("stats", Grid::Raster(r)) => {
                 let s = r.stats(a.num("band")?)?;
@@ -86,6 +154,11 @@ impl Grid {
             ("tile", Grid::Cloud(c)) => {
                 Ok(Reply::Bytes(c.tile(tile()?, style)?.unwrap_or_default()))
             }
+            ("tile", Grid::Model(m)) => Ok(Reply::Bytes(m.tile(tile()?)?.unwrap_or_default())),
+            ("setEpsg", Grid::Model(m)) => {
+                m.set_epsg(a.epsg())?;
+                Reply::json(json!(null))
+            }
             ("setEpsg", Grid::Raster(r)) => {
                 r.set_epsg(a.epsg())?;
                 Reply::json(json!(null))
@@ -98,6 +171,13 @@ impl Grid {
                 let xy = a.reals("points");
                 let points: Vec<[f64; 2]> = xy.as_chunks::<2>().0.to_vec();
                 let v = r.values(a.num("band")?, &points, a.epsg())?;
+                Ok(Reply::Bytes(
+                    v.iter().flat_map(|x| x.to_le_bytes()).collect(),
+                ))
+            }
+            ("values", Grid::Model(m)) => {
+                let xy = a.reals("points");
+                let v = m.values(xy.as_chunks::<2>().0, a.epsg())?;
                 Ok(Reply::Bytes(
                     v.iter().flat_map(|x| x.to_le_bytes()).collect(),
                 ))
@@ -117,6 +197,9 @@ impl Grid {
             ("process", Grid::Cloud(c)) => {
                 process::from_cloud(c, &a.0["args"], a.0["out"].as_str()).map(made)
             }
+            ("process", Grid::Model(m)) => {
+                process::from_model(m, a.text("op")?, &a.0["args"], a.0["out"].as_str()).map(made)
+            }
             (other, _) => Err(format!("nieznane polecenie {other}")),
         }
     }
@@ -128,7 +211,9 @@ pub(crate) fn many(list: &mut [&mut Grid], op: &str, a: &Args) -> Result<Reply, 
     for g in list {
         match g {
             Grid::Raster(r) => rasters.push(r),
-            Grid::Cloud(_) => return Err("Ta operacja działa tylko na rastrach.".into()),
+            Grid::Cloud(_) | Grid::Model(_) => {
+                return Err("Ta operacja działa tylko na rastrach.".into())
+            }
         }
     }
     process::many(&mut rasters, op, &a.0["args"], a.0["out"].as_str()).map(made)

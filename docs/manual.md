@@ -34,7 +34,7 @@ non-commercial use. Results are in PL-ETRF2000; for old work in PL-ETRF89 change
 
 **Project → Load layer** opens GML, GeoPackage, Shapefile, GeoJSON, DXF, KML, GPX, FlatGeobuf, GeoParquet, MapInfo and CSV with WKT, also inside a ZIP archive. In the browser select a Shapefile together with its `.dbf` and `.prj` files.
 
-Rasters (GeoTIFF, ASCII grid) and point clouds (LAS, LAZ) are loaded with the raster button in the **Layers** panel. GeoTIFF and COPC can also be opened from a URL.
+Rasters (GeoTIFF, ASCII grid) and point clouds (LAS, LAZ, E57, PLY) are loaded with the raster button in the **Layers** panel. GeoTIFF and COPC can also be opened from a URL.
 
 Drag layers in the panel to change their order. Click a name to see its properties: style, filter, labels and export. Styles can be read from QML and SLD files.
 
@@ -103,6 +103,18 @@ Distances must already be horizontal and, if needed, reduced to the reference le
 - A layer **with heights** has H at every vertex: from a raster (DEM) or constant.
 - **Save** uses the chosen format. Until then the layer is kept in the program and in the project file.
 
+## Textured 3D models
+
+The **3D model** button in the **Layers** panel loads OBJ, glTF, GLB, PLY with faces and a ZIP with such a set. A model is a single layer: it has textures but no
+feature table. Load solids with attributes (CityGML, CityJSON, OBJ without textures, LandXML) with the **From file** button.
+
+- **OBJ:** in the browser select the OBJ, the MTL and the images together. On the desktop the OBJ is enough, the program finds the rest in the same folder.
+- **Position:** the offset is read from `offset.xyz` (Pix4D) or `metadata.xml` beside the model. A model with local coordinates is placed at the map centre;
+  set its coordinates, rotation and scale in its properties.
+- The 2D map shows the model from above. Point heights, drawing with heights and measuring in the 3D view work on its surface.
+- **Operations:** a height model from above and an orthophoto, both as GeoTIFF.
+- Compressed models (Draco, meshopt) are not read. Save them without compression or as OBJ.
+
 ## 3D view
 
 **Map → 3D view** shows the area visible on the map.
@@ -117,7 +129,7 @@ Distances must already be horizontal and, if needed, reduced to the reference le
 
 The image on the terrain does not change the data. To give a 2D layer real heights, use the **Vertex heights** tool: it drapes the layer onto a raster or a 3D layer (TIN, solids).
 
-Solids are read from CityGML, CityJSON, OBJ and DXF, and saved to OBJ, DXF, GeoPackage and other formats with heights. The other tools are in the “Heights and 3D” group: TIN model with breaklines, solids from footprints, 3D measurements and earthwork volume.
+Solids are read from CityGML, CityJSON, OBJ, DXF and LandXML, and saved to OBJ, DXF, GeoPackage and other formats with heights. The other tools are in the “Heights and 3D” group: TIN model with breaklines, solids from footprints, 3D measurements and earthwork volume.
 
 ## Layouts
 

@@ -122,7 +122,7 @@
     busy = true
     try {
       // Plik rastra albo COPC: czytany z adresu po kawałku, bez usługi.
-      if (/\.(tiff?|copc\.laz|laz|las)([?#]|$)/i.test(url)) {
+      if (/\.(tiff?|copc\.laz|laz|las|e57|ply|glb)([?#]|$)/i.test(url)) {
         if (await addRasterUrl(url.trim())) catalog.tab = null
         return
       }

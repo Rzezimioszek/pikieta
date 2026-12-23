@@ -1,10 +1,10 @@
 <script lang="ts">
   // Właściwości rastra albo chmury punktów: opis, styl i operacje z wynikiem w nowej warstwie.
-  import { LOCALE, T } from './i18n'
+  import { coreText, LOCALE, T } from './i18n'
   import { crsLabel, epsgOf } from './crs'
   import { engine } from './gml-engine'
   import { addLayer, findLayer, gml, gmlSelection, mapView } from './gml.svelte'
-  import { grids } from './grid-engine'
+  import { grids, type Place } from './grid-engine'
   import Icon from './Icon.svelte'
   import { fitTo } from './layers.svelte'
   import { notify, project } from './project.svelte'
@@ -15,6 +15,7 @@
     describe,
     rasters,
     removeRaster,
+    setPlace,
     setRasterCrs,
     setRasterStyle,
     showTerrain,
@@ -31,6 +32,23 @@
   const info = $derived(layer.info)
   const rs = $derived(layer.style as RasterStyle)
   const cs = $derived(layer.style as CloudStyle)
+  const place = $derived(layer.style as Place)
+  function move(axis: 0 | 1 | 2, text: string) {
+    const v = Number(text.replace(/\s/g, '').replace(',', '.'))
+    if (text.trim() === '' || !Number.isFinite(v)) return
+    const at: Place['at'] = [...place.at]
+    at[axis] = v
+    setPlace(layer, { ...place, at })
+  }
+  function toMiddle() {
+    const v = mapView.get?.()
+    if (!v) return
+    const e = layer.extent
+    // Widok mapy jest w układzie projektu, więc działa wprost tylko dla modelu w tym samym układzie.
+    if (layer.crs !== project.crs) return notify(T('Najpierw ustaw układ modelu taki jak układ projektu.'), 'error')
+    const by = [0, 1].map((k) => (v.extent[k] + v.extent[k + 2] - e[k] - e[k + 2]) / 2)
+    setPlace(layer, { ...place, at: [+(place.at[0] + by[0]).toFixed(3), +(place.at[1] + by[1]).toFixed(3), place.at[2]] })
+  }
   const PLANAR = $derived((void project.crs, KNOWN_CRS.filter((c) => c !== 'EPSG:4326' && c !== 'EPSG:3857')))
   const f = (v: number, d = 2) => v.toLocaleString(LOCALE, { maximumFractionDigits: d })
 
@@ -83,7 +101,7 @@
   function setRange(k: number, side: 0 | 1, text: string) {
     const v = Number(text.replace(/\s/g, '').replace(',', '.'))
     if (!Number.isFinite(v)) return
-    const range = (layer.style.range ?? [[0, 1]]).map((r): [number, number] => [...r])
+    const range = ((layer.style as RasterStyle | CloudStyle).range ?? [[0, 1]]).map((r): [number, number] => [...r])
     range[k][side] = v
     setRasterStyle(layer, { ...layer.style, range } as RasterStyle | CloudStyle)
   }
@@ -125,9 +143,14 @@
 
   // --- Operacje ---
 
-  type Op = 'dtm' | 'slope' | 'aspect' | 'hillshade' | 'tri' | 'tpi' | 'roughness' | 'contour' | 'warp' | 'clip' | 'calc' | 'mosaic'
+  type Op = 'dsm' | 'ortho' | 'dtm' | 'slope' | 'aspect' | 'hillshade' | 'tri' | 'tpi' | 'roughness' | 'contour' | 'warp' | 'clip' | 'calc' | 'mosaic'
   const OPS = $derived.by((): [Op, string][] =>
-    info.kind === 'cloud'
+    info.kind === 'model'
+      ? [
+          ['dsm', T('Model wysokościowy z góry')],
+          ['ortho', T('Ortofotomapa z modelu')],
+        ]
+      : info.kind === 'cloud'
       ? [['dtm', T('Model wysokościowy z punktów')]]
       : [
           ['slope', T('Spadki')],
@@ -144,6 +167,7 @@
         ],
   )
   let picked = $state<Op | ''>('')
+  const niceCell = (v: number) => [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5].find((c) => c >= v) ?? 10
   const op = $derived(OPS.some(([k]) => k === picked) ? (picked as Op) : OPS[0][0])
   // svelte-ignore state_referenced_locally
   let args = $state({
@@ -157,8 +181,10 @@
     expr: 'A',
     others: [] as string[],
     dtmCell: 1,
+    // Okrągła komórka, która daje ok. 2000 kolumn.
+    modelCell: niceCell(Math.max(layer.extent[2] - layer.extent[0], layer.extent[3] - layer.extent[1]) / 2000),
     method: 'tin',
-    ground: true,
+    ground: layer.info.kind === 'cloud' && layer.info.classes.some(([c]) => c === 2),
   })
   let busy = $state(false)
   let error = $state('')
@@ -182,6 +208,9 @@
         return { epsg: args.epsg, cell: num(args.cell) || undefined, resampling: args.resampling }
       case 'calc':
         return { expr: args.expr }
+      case 'dsm':
+      case 'ortho':
+        return { cell: num(args.modelCell) }
       case 'dtm':
         return { cell: num(args.dtmCell), method: args.method, classes: args.ground ? [2] : cs.classes }
       case 'clip': {
@@ -262,6 +291,9 @@
       <dt>{T('Kanały')}</dt><dd>{info.bands.length} ({info.bands[0].type})</dd>
       <dt>{T('Brak danych')}</dt><dd>{info.bands[0].nodata ?? '—'}</dd>
       <dt>{T('Poziomy piramidy')}</dt><dd class:muted={!info.overviews}>{info.overviews || T('brak: z daleka duży plik rysuje się wolniej')}</dd>
+    {:else if info.kind === 'model'}
+      <dt>{T('Opis')}</dt><dd>{describe(layer)}</dd>
+      {#each info.notes as n (n)}<dt></dt><dd class="muted">{coreText(n)}</dd>{/each}
     {:else}
       <dt>{T('Opis')}</dt><dd>{describe(layer)}</dd>
       {#if info.sampled}<dt></dt><dd class="muted">{T('na mapie próbka punktów; operacje liczą się z całego pliku')}</dd>{/if}
@@ -270,7 +302,7 @@
   </dl>
 
   <section>
-    <h3>{T('Styl')}</h3>
+    <h3>{info.kind === 'model' ? T('Położenie') : T('Styl')}</h3>
     {#if info.kind === 'raster'}
       <div class="opts">
         <label>{T('Rodzaj')}<select value={rs.mode} onchange={(e) => setMode(e.currentTarget.value as RasterMode)}>{#each MODES as [k, n] (k)}<option value={k}>{n}</option>{/each}</select></label>
@@ -294,18 +326,30 @@
           <label>{T('Azymut światła [°]')}<input type="number" min="0" max="360" step="15" value={rs.azimuth ?? 315} onchange={(e) => setRasterStyle(layer, { ...rs, azimuth: +e.currentTarget.value })} /></label>
         </div>
       {/if}
+    {:else if info.kind === 'model'}
+      <div class="opts">
+        <label>X <input class="xy" inputmode="decimal" value={place.at[1]} onchange={(e) => move(1, e.currentTarget.value)} /></label>
+        <label>Y <input class="xy" inputmode="decimal" value={place.at[0]} onchange={(e) => move(0, e.currentTarget.value)} /></label>
+        <label>H <input class="num" inputmode="decimal" value={place.at[2]} onchange={(e) => move(2, e.currentTarget.value)} /></label>
+        <label>{T('Obrót [g]')}<input type="number" step="any" value={place.turn} onchange={(e) => setPlace(layer, { ...place, turn: +e.currentTarget.value || 0 })} /></label>
+        <label>{T('Skala')}<input type="number" step="any" min="0" value={place.scale} onchange={(e) => setPlace(layer, { ...place, scale: +e.currentTarget.value || 1 })} /></label>
+        <label>{T('Oś w górę')}<select value={place.yUp ? 'y' : 'z'} onchange={(e) => setPlace(layer, { ...place, yUp: e.currentTarget.value === 'y' })}><option value="z">Z</option><option value="y">Y</option></select></label>
+        <button class="mini" onclick={toMiddle}>{T('Na środek mapy')}</button>
+        <button class="mini" onclick={() => layer.filePlace && setPlace(layer, layer.filePlace)}>{T('Jak w pliku')}</button>
+      </div>
+      <p class="hint">{T('Współrzędne początku układu modelu. Model z georeferencją ma tu zera albo przesunięcie z pliku obok.')}</p>
     {:else}
       <div class="opts">
         <label>{T('Kolor')}
           <select value={cs.by} onchange={(e) => setBy(e.currentTarget.value as CloudStyle['by'])}>
-            <option value="class">{T('klasa')}</option>
+            {#if info.classes.length}<option value="class">{T('klasa')}</option>{/if}
             <option value="height">{T('wysokość')}</option>
             {#if info.intensities}<option value="intensity">{T('intensywność odbicia')}</option>{/if}
             {#if info.rgb}<option value="rgb">{T('kolor ze zdjęć')}</option>{/if}
           </select>
         </label>
         <label>{T('Wielkość punktu')}<input type="number" min="1" max="12" value={cs.size} onchange={(e) => setRasterStyle(layer, { ...cs, size: Math.min(12, Math.max(1, +e.currentTarget.value || 2)) })} /></label>
-        <button class="mini" onclick={() => info.kind === 'cloud' && setRasterStyle(layer, cloudStyle(info.rgb))}>{T('Domyślny')}</button>
+        <button class="mini" onclick={() => info.kind === 'cloud' && setRasterStyle(layer, cloudStyle(info))}>{T('Domyślny')}</button>
       </div>
       <ul class="classes">
         {#each info.classes as [c, count] (c)}
@@ -334,10 +378,12 @@
         <label>{T('Układ')}<select bind:value={args.epsg}>{#each PLANAR as c (c)}<option value={epsgOf(c)}>{crsName(c)}</option>{/each}</select></label>
         <label>{T('Komórka [m]')}<input class="num" inputmode="decimal" placeholder={T('bez zmian')} bind:value={args.cell} /></label>
         <label>{T('Metoda')}<select bind:value={args.resampling}><option value="bilinear">{T('dwuliniowa')}</option><option value="nearest">{T('najbliższa komórka')}</option><option value="cubic">{T('sześcienna')}</option><option value="average">{T('średnia')}</option></select></label>
+      {:else if op === 'dsm' || op === 'ortho'}
+        <label>{T('Komórka [m]')}<input type="number" min="0.001" step="any" bind:value={args.modelCell} /></label>
       {:else if op === 'dtm'}
         <label>{T('Komórka [m]')}<input type="number" min="0.05" step="0.5" bind:value={args.dtmCell} /></label>
         <label>{T('Metoda')}<select bind:value={args.method}><option value="tin">{T('siatka trójkątów')}</option><option value="mean">{T('średnia w komórce')}</option><option value="min">{T('najniższy punkt')}</option><option value="max">{T('najwyższy punkt')}</option></select></label>
-        <label class="chk"><input type="checkbox" bind:checked={args.ground} /> {T('tylko grunt (klasa 2)')}</label>
+        {#if info.kind === 'cloud' && info.classes.length}<label class="chk"><input type="checkbox" bind:checked={args.ground} /> {T('tylko grunt (klasa 2)')}</label>{/if}
       {/if}
     </div>
     {#if op === 'calc' || op === 'mosaic'}
@@ -398,6 +444,9 @@
   }
   .num {
     width: 84px !important;
+  }
+  .xy {
+    width: 110px !important;
   }
   .wide input {
     flex: 1;

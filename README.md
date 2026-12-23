@@ -6,7 +6,7 @@ Otwarty kalkulator geodezyjny z mapą, pisany w Ruście. Działa w przeglądarce
 
 - **Obliczenia geodezyjne:** 20 zadań z raportem, od azymutu po ciąg poligonowy, ścisłe wyrównanie sieci, transformacje i podział działki.
 - **Mapa i warstwy:** GML (EGiB, GESUT, BDOT500) z zapisem bajt w bajt, GeoPackage, Shapefile, DXF i inne formaty, usługi GUGiK i powiatów, rastry i chmury punktów.
-- **3D:** teren z mapą, bryły (CityGML, CityJSON, OBJ, DXF), chmury punktów, rysowanie i pomiar na powierzchni, TIN i objętości.
+- **3D:** teren z mapą, bryły (CityGML, CityJSON, OBJ, DXF, LandXML), modele z teksturami (OBJ, glTF, GLB, PLY), chmury punktów (LAS, LAZ, E57, PLY), rysowanie i pomiar na powierzchni, TIN i objętości.
 - **Analiza:** 61 narzędzi na warstwach i rastrach, własne modele z kilku kroków i praca na wielu plikach; także w wierszu poleceń i jako serwer MCP dla agentów AI.
 - **Wydruki:** arkusze w skali z legendą, siatką i tabelką, seria arkuszy, PDF.
 - Interfejs po polsku i po angielsku.

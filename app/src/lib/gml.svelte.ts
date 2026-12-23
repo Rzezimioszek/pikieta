@@ -682,7 +682,7 @@ async function pickSources(): Promise<Picked[]> {
         { name: 'GeoPackage', extensions: ['gpkg'] },
         { name: 'Shapefile', extensions: ['shp', 'zip'] },
         { name: T('Rysunek DXF'), extensions: ['dxf'] },
-        { name: T('Bryły 3D (CityGML, CityJSON, OBJ)'), extensions: ['gml', 'xml', 'json', 'obj'] },
+        { name: T('Bryły i powierzchnie 3D (CityGML, CityJSON, OBJ, LandXML)'), extensions: ['gml', 'xml', 'json', 'obj'] },
         ...(gdal ? [{ name: T('Inne, przez GDAL (DGN, DWG, OSM, S-57)'), extensions: gdal.vector.filter((e) => e !== 'gdb') }] : []),
       ],
     })
@@ -817,11 +817,11 @@ async function importZip(name: string, src: GmlSource): Promise<GmlLayer | null>
   }
 }
 
-/** Czy plik `.gml` albo `.xml` to CityGML: deklaracja przestrzeni nazw jest na początku. */
+/** Czy plik `.gml` albo `.xml` to CityGML albo LandXML: deklaracja przestrzeni nazw jest na początku. */
 async function isCity(src: GmlSource): Promise<boolean> {
   try {
     if ('path' in src) return /\.(gml|xml)$/i.test(src.path) && (await invoke<boolean>('is_citygml', { path: src.path }))
-    return 'files' in src && /citygml/i.test(await src.files[0].file.slice(0, 8192).text())
+    return 'files' in src && /citygml|landxml/i.test(await src.files[0].file.slice(0, 8192).text())
   } catch {
     // Nieczytelny plik: powód poda wczytywanie.
     return false
@@ -1316,10 +1316,11 @@ export const EXPORT_FORMATS: [string, string, string][] = [
   ['parquet', T('GeoParquet (układ projektu)'), 'parquet'],
   ['gpkg', T('GeoPackage (układ projektu)'), 'gpkg'],
   ['obj', T('OBJ (bryły 3D, układ projektu)'), 'obj'],
+  ['landxml', T('LandXML (powierzchnie TIN, układ projektu)'), 'xml'],
   ['dxf3d', T('DXF z wysokościami (układ projektu)'), 'dxf'],
 ]
 /** Formaty, które mają sens tylko dla warstwy z wysokościami. */
-export const SOLID_FORMATS = ['obj', 'dxf3d']
+export const SOLID_FORMATS = ['obj', 'dxf3d', 'landxml']
 
 /** Zapisuje warstwę utworzoną w programie w jej formacie; na komputerze ponownie do tego samego pliku. */
 export async function saveMade(layer: GmlLayer) {

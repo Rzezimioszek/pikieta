@@ -1,14 +1,17 @@
-//! Rastry i chmury punktów. Plik nie jest wczytywany do pamięci: mapa dostaje kafle RGBA w swoim układzie,
+//! Rastry, chmury punktów i modele 3D. Plik nie jest wczytywany do pamięci: mapa dostaje kafle RGBA w swoim układzie,
 //! liczone z odpowiedniego poziomu piramidy, a analizy czytają go pasami albo mówią, że jest za duży.
 //!
 //! Współrzędne są zawsze w kolejności wschód, północ.
 
 pub mod cloud;
+pub mod model;
+mod model_read;
 pub mod paint;
 pub mod process;
 pub mod raster;
 
 pub use cloud::Cloud;
+pub use model::Model;
 pub use raster::Raster;
 pub use terrio::sparse::SparseFile;
 

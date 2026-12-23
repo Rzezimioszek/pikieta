@@ -5,7 +5,7 @@ import init, { GridEngine, set_correction } from './wasm-grid/rastry.js'
 
 const ready = init().then(() => new GridEngine())
 
-type Source = { blob: Blob } | { url: string }
+type Source = { blob: Blob } | { url: string } | { files: { name: string; file: Blob }[] }
 /** Otwarty dokument i plik, z którego dociąga bajty. */
 const docs = new Map<string, { key: string; read: Reader } | null>()
 type Reader = (offset: number, length: number) => Promise<Uint8Array>
@@ -72,6 +72,12 @@ const parse = (r: unknown) => (typeof r === 'string' ? JSON.parse(r) : (r as Uin
 
 const ops: Record<string, (engine: GridEngine, ...args: never[]) => unknown> = {
   async open(engine: GridEngine, name: string, src: Source, options: string) {
+    if ('files' in src) {
+      const data = await Promise.all(src.files.map(async (f) => new Uint8Array(await f.file.arrayBuffer())))
+      const id = engine.open_files(src.files.map((f) => f.name), data, options)
+      docs.set(id, null)
+      return id
+    }
     let bytes: Uint8Array | undefined
     let read: Reader | undefined
     let size = 0
