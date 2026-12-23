@@ -1,6 +1,7 @@
 <script lang="ts">
   import { LOCALE, T } from '../i18n'
   import { onMount } from 'svelte'
+  import { crsLabel } from '../crs'
   import Icon from '../Icon.svelte'
   import {
     cardUrl,
@@ -17,6 +18,7 @@
   } from './eziudp.svelte'
   import { addServiceFromUrl } from '../layers.svelte'
   import { zoomToTeryt } from './gugik.svelte'
+  import { applySet, SETS } from './sets.svelte'
   import { openExternal } from '../portals.svelte'
   import { notify, showNetLog, ui } from '../project.svelte'
 
@@ -87,6 +89,22 @@
     }
   }
 
+  let setId = $state(SETS[0].id)
+  const chosen = $derived(SETS.find((s) => s.id === setId)!)
+  async function loadSet() {
+    const code = eziudp.query.teryt.trim()
+    if (!code || zooming) return
+    zooming = code
+    try {
+      const { unit, crs } = await applySet(chosen, code)
+      notify(T('Zestaw „{0}” dla: {1} {2}.', chosen.name, unit.kind, unit.name) + (crs ? ' ' + T('Układ projektu: {0}.', crsLabel(crs)) : ''))
+    } catch (e) {
+      notify(T('Nie udało się wczytać zestawu dla {0}: {1}', code, e instanceof Error ? e.message : String(e)), 'error')
+    } finally {
+      zooming = ''
+    }
+  }
+
   function useTeryt(t: string) {
     eziudp.query.teryt = t
     run()
@@ -148,6 +166,14 @@
         <button type="button" class:on={eziudp.query.teryt === p.gmina.teryt} onclick={() => useTeryt(p.gmina.teryt)}>{T('gmina {0} {1}', p.gmina.name, p.gmina.teryt)}</button>
       </div>
     {/if}
+    <fieldset class="set">
+      <legend>{T('Zestaw danych dla jednostki')}</legend>
+      <div class="row">
+        <select aria-label={T('Zestaw danych')} bind:value={setId}>{#each SETS as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select>
+        <button type="button" onclick={loadSet} disabled={!eziudp.query.teryt.trim() || !!zooming}><Icon name="layers" size={16} /> {T('Wczytaj zestaw')}</button>
+      </div>
+      <p class="hint">{chosen.about}. {T('Podaj kod TERYT powiatu, gminy albo obrębu.')}</p>
+    </fieldset>
     <div class="grid">
       <label class="field">
         <span>{T('Rodzaj jednostki')}</span>
@@ -245,6 +271,22 @@
 </div>
 
 <style>
+  .set {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--field-edge);
+    border-radius: 12px;
+    font-size: 0.85rem;
+  }
+  .set select {
+    flex: 1;
+    min-width: 0;
+  }
+  .set .hint {
+    margin: 0;
+  }
   .ez {
     display: grid;
     gap: 10px;

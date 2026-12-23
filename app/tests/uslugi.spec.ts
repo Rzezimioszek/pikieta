@@ -7,6 +7,7 @@ const data = (n: string) => readFileSync(new URL(`./data/uslugi/${n}`, import.me
 test.use({
   answers: {
     'eziudp/api.php': data('eziudp-1209.json'),
+    'request=GetCountyById': '0\n560000,190000,600000,230000|1209|myślenicki',
     'request=GetParcelById&': data('uldk-dzialka.txt'),
     'EGIB/WFS/UslugaZbiorcza': data('egib-dzialki.xml'),
   },
@@ -46,4 +47,23 @@ test('usługa bez odpowiedzi: komunikat, bez zawieszenia', async ({ app, page })
   await page.route(/^https?:\/\/(?!localhost)/, (r) => r.abort())
   await page.getByRole('button', { name: 'Szukaj', exact: true }).click()
   await expect(page.locator('.ez').getByRole('alert')).toContainText(/Brak odpowiedzi/)
+})
+
+test('zestaw danych dla powiatu: grupa usług i strefa', async ({ app, page }) => {
+  await app.open({ crs: 'EPSG:2178', ui: { active: { kind: 'eziudp' }, view: 'split' } })
+  const ez = page.locator('.ez')
+  await ez.locator('input').first().fill('1209')
+  await ez.getByLabel('Zestaw danych', { exact: true }).selectOption({ label: 'Projektowanie' })
+  await ez.getByRole('button', { name: 'Wczytaj zestaw' }).click()
+  await app.toast(/Zestaw „Projektowanie” dla: powiat myślenicki.*PL-2000 strefa 7/)
+  // Ten sam zestaw drugi raz nie powiela warstw ani grup.
+  await ez.getByRole('button', { name: 'Wczytaj zestaw' }).click()
+  await page.waitForTimeout(500)
+  const ui = await app.ui()
+  const groups = ui.tree.filter((n: { items?: unknown[] }) => n.items)
+  expect(groups).toHaveLength(1)
+  expect(groups[0]).toMatchObject({ name: 'Projektowanie: myślenicki', items: [{ ref: 's:kiut' }, { ref: 's:kieg' }, { ref: 's:kimp' }, { ref: 's:gdos' }] })
+  expect(ui.layers.map((l: { id: string }) => l.id)).toEqual(['gdos', 'kimp', 'kieg', 'kiut'])
+  // Powiat myślenicki leży przy południku 20°: strefa 7.
+  expect((await app.project()).crs).toBe('EPSG:2178')
 })
