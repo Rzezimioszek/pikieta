@@ -1,6 +1,7 @@
 <script lang="ts">
   import { LOCALE, T } from './i18n'
   import DataTable from './DataTable.svelte'
+  import TableFrame from './TableFrame.svelte'
   import FieldCalc from './FieldCalc.svelte'
   import Icon from './Icon.svelte'
   import { engine, type Cells, type Fields } from './gml-engine'
@@ -172,39 +173,33 @@
 
 {#if calc && fields}<FieldCalc {layer} {cls} {fields} selected={[...selectedHere]} onclose={() => (calc = false)} />{/if}
 
-<div class="gt">
-  <div class="bar">
-    <strong class="name"><Icon name="layers" /> {layer.name}</strong>
+<TableFrame icon="layers" name={layer.name} placeholder={T('Szukaj w atrybutach')} searchLabel={T('Szukaj obiektu')} bind:filter {onclose}>
+  {#snippet pick()}
     <select aria-label={T('Klasa obiektów')} value={cls} onchange={(e) => (gmlTableClass[layer.id] = e.currentTarget.value)}>
       {#each classes as [c, n] (c)}<option value={c}>{className(c)} ({n})</option>{/each}
     </select>
-    <div class="tools">
-      <button class="ib" class:on={editing} title={T('Tryb edycji atrybutów')} aria-pressed={editing} onclick={() => (editing = !editing)}>
-        <Icon name="pencil" />
-      </button>
-      <button class="ib" title={T('Kalkulator pól')} disabled={!fields} onclick={() => (calc = true)}>
-        <Icon name="sigma" />
-      </button>
-      <span class="sep"></span>
-      <button class="ib" title={T('Zaznacz wszystkie widoczne')} onclick={selectAll}>
-        <Icon name="selectAll" />
-      </button>
-      <button class="ib" title={T('Odznacz wszystkie')} disabled={gmlSelection.size === 0} onclick={() => gmlSelection.clear()}>
-        <Icon name="deselect" />
-      </button>
-      <button class="ib" title={T('Przybliż do zaznaczonych')} disabled={gmlSelection.size === 0} onclick={() => onzoom(selectedKeys())}>
-        <Icon name="fit" />
-      </button>
-      <button class="ib" class:on={onlySelected} title={T('Pokaż tylko zaznaczone')} aria-pressed={onlySelected} onclick={() => (onlySelected = !onlySelected)}>
-        <Icon name="filter" />
-      </button>
-    </div>
-    <label class="search">
-      <Icon name="search" size={16} />
-      <input placeholder={T('Szukaj w atrybutach')} aria-label={T('Szukaj obiektu')} bind:value={filter} />
-    </label>
-    <button class="ib" title={T('Zamknij tabelę')} onclick={onclose}><Icon name="x" /></button>
-  </div>
+  {/snippet}
+  {#snippet tools()}
+    <button class="ib" class:on={editing} title={T('Tryb edycji atrybutów')} aria-pressed={editing} onclick={() => (editing = !editing)}>
+      <Icon name="pencil" />
+    </button>
+    <button class="ib" title={T('Kalkulator pól')} disabled={!fields} onclick={() => (calc = true)}>
+      <Icon name="sigma" />
+    </button>
+    <span class="sep"></span>
+    <button class="ib" title={T('Zaznacz wszystkie widoczne')} onclick={selectAll}>
+      <Icon name="selectAll" />
+    </button>
+    <button class="ib" title={T('Odznacz wszystkie')} disabled={gmlSelection.size === 0} onclick={() => gmlSelection.clear()}>
+      <Icon name="deselect" />
+    </button>
+    <button class="ib" title={T('Przybliż do zaznaczonych')} disabled={gmlSelection.size === 0} onclick={() => onzoom(selectedKeys())}>
+      <Icon name="fit" />
+    </button>
+    <button class="ib" class:on={onlySelected} title={T('Pokaż tylko zaznaczone')} aria-pressed={onlySelected} onclick={() => (onlySelected = !onlySelected)}>
+      <Icon name="filter" />
+    </button>
+  {/snippet}
 
   {#if layer.status === 'loading'}
     <p class="hint pad">{layer.stage || T('Wczytywanie warstwy')}…</p>
@@ -232,119 +227,10 @@
     {/key}
   {/if}
 
-  <footer>
+  {#snippet footer()}
     <span>{className(cls)}: {(classes.find(([c]) => c === cls)?.[1] ?? 0).toLocaleString(LOCALE)}</span>
     <span>{T('widoczne: {0}{1}', rows.length.toLocaleString(LOCALE), loading ? '…' : '')}</span>
     <span>{T('zaznaczone: {0}', gmlSelection.size)}</span>
     {#if editing}<span class="edit">{T('{0}zmiana trafia do pliku dopiero po zapisie', layer.isGml ? T('edytowalne są proste atrybuty tekstowe;') + ' ' : '')}</span>{/if}
-  </footer>
-</div>
-
-<style>
-  .gt {
-    display: grid;
-    grid-template-rows: auto 1fr auto;
-    gap: 8px;
-    height: 100%;
-    min-height: 0;
-  }
-  .bar {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-  }
-  .name {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    max-width: 200px;
-    overflow: hidden;
-    font-size: 0.9rem;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-  .bar select {
-    width: auto;
-    padding: 5px 8px;
-    font-size: 0.85rem;
-  }
-  .tools {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    padding: 2px;
-    border-radius: 12px;
-    background: var(--field-bg);
-    border: 1px solid var(--field-edge);
-  }
-  .sep {
-    width: 1px;
-    height: 18px;
-    margin: 0 3px;
-    background: var(--field-edge);
-  }
-  .search {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 120px;
-    max-width: 280px;
-    margin-left: auto;
-    padding: 0 10px;
-    border-radius: 12px;
-    border: 1px solid var(--field-edge);
-    background: var(--field-bg);
-    color: var(--ink-soft);
-  }
-  .search input {
-    padding: 6px 0;
-    border: none;
-    background: none;
-    box-shadow: none;
-    font-size: 0.85rem;
-  }
-  .pad {
-    padding: 12px;
-  }
-  footer {
-    display: flex;
-    gap: 14px;
-    font-size: 0.75rem;
-    color: var(--ink-soft);
-    font-variant-numeric: tabular-nums;
-  }
-  .edit {
-    color: var(--accent);
-  }
-  @media (max-width: 700px) {
-    .name,
-    .tools {
-      display: none;
-    }
-  }
-  /* Telefon: narzędzia i szukanie w osobnych wierszach, zamyka się panel, a nie tabelę. */
-  :global(.phone) .bar {
-    flex-wrap: wrap;
-  }
-  :global(.phone) .bar > .name,
-  :global(.phone) .bar > .ib {
-    display: none;
-  }
-  :global(.phone) .tools {
-    display: flex;
-    max-width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  :global(.phone) .search {
-    max-width: none;
-    min-height: 42px;
-  }
-  :global(.phone) footer {
-    overflow-x: auto;
-    white-space: nowrap;
-    scrollbar-width: none;
-  }
-</style>
+  {/snippet}
+</TableFrame>

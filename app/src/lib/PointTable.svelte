@@ -3,6 +3,7 @@
   import { T } from './i18n'
   import { untilFrame } from './perf'
   import DataTable from './DataTable.svelte'
+  import TableFrame from './TableFrame.svelte'
   import Icon from './Icon.svelte'
   import type { Pt } from './core'
   import { fc, num } from './calcs/util'
@@ -161,79 +162,70 @@
   }
 </script>
 
-<div class="pt">
-  <div class="bar">
-    <strong class="name"><Icon name="table" /> {T('Punkty')}</strong>
-    <div class="tools">
-      <button
-        class="ib"
-        class:on={editing}
-        title={editing ? T('Edycja włączona (kliknij, aby zablokować)') : T('Edycja zablokowana (kliknij, aby włączyć)')}
-        aria-pressed={editing}
-        onclick={() => (editing = !editing)}
-      >
-        <Icon name="pencil" />
-      </button>
-      <button class="ib" title={T('Nowy punkt: wpisz w ostatnim wierszu tabeli')} disabled={!editing} onclick={() => table?.focusNew()}>
-        <Icon name="plus" />
-      </button>
-      <button class="ib" title={T('Usuń zaznaczone')} disabled={selection.size === 0} onclick={remove}>
-        <Icon name="trash" />
-      </button>
-      <span class="sep"></span>
-      <button class="ib" title={T('Zaznacz wszystkie')} onclick={() => project.points.forEach((p) => selection.add(p.id))}>
-        <Icon name="selectAll" />
-      </button>
-      <button class="ib" title={T('Odwróć zaznaczenie')} onclick={invert}><Icon name="invert" /></button>
-      <button class="ib" title={T('Odznacz wszystkie')} disabled={selection.size === 0} onclick={() => selection.clear()}>
-        <Icon name="deselect" />
-      </button>
-      <span class="sep"></span>
-      <button
-        class="ib"
-        title={T('Przybliż do zaznaczonych')}
-        disabled={selection.size === 0}
-        onclick={() => onzoom(selectedPoints())}
-      >
-        <Icon name="fit" />
-      </button>
-      <button
-        class="ib"
-        title={rasters.layers.length
-          ? T('Wysokość H z rastra wysokościowego ({0})', selection.size ? T('zaznaczone punkty') : T('wszystkie punkty'))
-          : POLAND
-            ? T('Wysokość H z NMT: najpierw wczytaj raster (panel Warstwy albo Pobierz dane GUGiK)')
-            : T('Wysokość H z NMT: najpierw wczytaj raster (panel Warstwy)')}
-        disabled={!hasHeights() || !project.points.length}
-        onclick={heightsFromRaster}
-      >
-        <Icon name="mountain" />
-      </button>
-      <button
-        class="ib"
-        title={T('Pokaż zaznaczony punkt w portalu ({0}; portal wybierzesz na karcie Usługi sieciowe)', currentPortal().name)}
-        disabled={selection.size !== 1}
-        onclick={showInPortal}
-      >
-        <Icon name="pin" />
-      </button>
-      <button
-        class="ib"
-        class:on={onlySelected}
-        title={T('Pokaż tylko zaznaczone')}
-        aria-pressed={onlySelected}
-        onclick={() => (onlySelected = !onlySelected)}
-      >
-        <Icon name="filter" />
-      </button>
-    </div>
-    <label class="search">
-      <Icon name="search" size={16} />
-      <input placeholder={T('Szukaj numeru lub kodu')} aria-label={T('Szukaj punktu')} bind:value={filter} />
-    </label>
-    <button class="ib" title={T('Zamknij tabelę')} onclick={onclose}><Icon name="x" /></button>
-  </div>
-
+<TableFrame icon="table" name={T('Punkty')} placeholder={T('Szukaj numeru lub kodu')} searchLabel={T('Szukaj punktu')} bind:filter {onclose}>
+  {#snippet tools()}
+    <button
+      class="ib"
+      class:on={editing}
+      title={editing ? T('Edycja włączona (kliknij, aby zablokować)') : T('Edycja zablokowana (kliknij, aby włączyć)')}
+      aria-pressed={editing}
+      onclick={() => (editing = !editing)}
+    >
+      <Icon name="pencil" />
+    </button>
+    <button class="ib" title={T('Nowy punkt: wpisz w ostatnim wierszu tabeli')} disabled={!editing} onclick={() => table?.focusNew()}>
+      <Icon name="plus" />
+    </button>
+    <button class="ib" title={T('Usuń zaznaczone')} disabled={selection.size === 0} onclick={remove}>
+      <Icon name="trash" />
+    </button>
+    <span class="sep"></span>
+    <button class="ib" title={T('Zaznacz wszystkie')} onclick={() => project.points.forEach((p) => selection.add(p.id))}>
+      <Icon name="selectAll" />
+    </button>
+    <button class="ib" title={T('Odwróć zaznaczenie')} onclick={invert}><Icon name="invert" /></button>
+    <button class="ib" title={T('Odznacz wszystkie')} disabled={selection.size === 0} onclick={() => selection.clear()}>
+      <Icon name="deselect" />
+    </button>
+    <span class="sep"></span>
+    <button
+      class="ib"
+      title={T('Przybliż do zaznaczonych')}
+      disabled={selection.size === 0}
+      onclick={() => onzoom(selectedPoints())}
+    >
+      <Icon name="fit" />
+    </button>
+    <button
+      class="ib"
+      title={rasters.layers.length
+        ? T('Wysokość H z rastra wysokościowego ({0})', selection.size ? T('zaznaczone punkty') : T('wszystkie punkty'))
+        : POLAND
+          ? T('Wysokość H z NMT: najpierw wczytaj raster (panel Warstwy albo Pobierz dane GUGiK)')
+          : T('Wysokość H z NMT: najpierw wczytaj raster (panel Warstwy)')}
+      disabled={!hasHeights() || !project.points.length}
+      onclick={heightsFromRaster}
+    >
+      <Icon name="mountain" />
+    </button>
+    <button
+      class="ib"
+      title={T('Pokaż zaznaczony punkt w portalu ({0}; portal wybierzesz na karcie Usługi sieciowe)', currentPortal().name)}
+      disabled={selection.size !== 1}
+      onclick={showInPortal}
+    >
+      <Icon name="pin" />
+    </button>
+    <button
+      class="ib"
+      class:on={onlySelected}
+      title={T('Pokaż tylko zaznaczone')}
+      aria-pressed={onlySelected}
+      onclick={() => (onlySelected = !onlySelected)}
+    >
+      <Icon name="filter" />
+    </button>
+  {/snippet}
 
   <DataTable
     bind:this={table}
@@ -251,109 +243,10 @@
       : T('Brak punktów. Zaimportuj wykaz (Projekt → Importuj) albo dodaj punkt.')}
   />
 
-  <footer>
+  {#snippet footer()}
     <span>{T('Punkty: {0}', project.points.length)}</span>
     <span>{T('widoczne: {0}', rows.length)}</span>
     <span>{T('zaznaczone: {0}', selection.size)}</span>
     {#if editing && !env.phone}<span class="edit">{T('nowy punkt wpisz w ostatnim wierszu; Enter zatwierdza')}</span>{/if}
-  </footer>
-</div>
-
-<style>
-  .pt {
-    display: grid;
-    grid-template-rows: auto 1fr auto;
-    gap: 8px;
-    height: 100%;
-    min-height: 0;
-  }
-  .bar {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-  }
-  .name {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 0.9rem;
-    white-space: nowrap;
-  }
-  .tools {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    padding: 2px;
-    border-radius: 12px;
-    background: var(--field-bg);
-    border: 1px solid var(--field-edge);
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .sep {
-    width: 1px;
-    height: 18px;
-    margin: 0 3px;
-    background: var(--field-edge);
-  }
-  .search {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 120px;
-    max-width: 280px;
-    margin-left: auto;
-    padding: 0 10px;
-    border-radius: 12px;
-    border: 1px solid var(--field-edge);
-    background: var(--field-bg);
-    color: var(--ink-soft);
-  }
-  .search input {
-    padding: 6px 0;
-    border: none;
-    background: none;
-    box-shadow: none;
-    font-size: 0.85rem;
-  }
-  footer {
-    display: flex;
-    gap: 14px;
-    font-size: 0.75rem;
-    color: var(--ink-soft);
-    font-variant-numeric: tabular-nums;
-  }
-  .edit {
-    color: var(--accent);
-  }
-  @media (max-width: 700px) {
-    .name {
-      display: none;
-    }
-  }
-  /* Telefon: narzędzia i szukanie w osobnych wierszach, zamyka się panel, a nie tabelę. */
-  :global(.phone) .bar {
-    flex-wrap: wrap;
-  }
-  :global(.phone) .bar > .name,
-  :global(.phone) .bar > .ib {
-    display: none;
-  }
-  :global(.phone) .tools {
-    display: flex;
-    max-width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  :global(.phone) .search {
-    max-width: none;
-    min-height: 42px;
-  }
-  :global(.phone) footer {
-    overflow-x: auto;
-    white-space: nowrap;
-    scrollbar-width: none;
-  }
-</style>
+  {/snippet}
+</TableFrame>

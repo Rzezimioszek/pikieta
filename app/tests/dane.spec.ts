@@ -40,7 +40,7 @@ test('usunięcie, przeładowanie, projekt z warstwą i zmianami', async ({ app, 
   await row.locator('td').nth(1).click()
   await page.getByTitle(/Usuń zaznaczone obiekty/).click()
   await app.toast(/Usunięto 1 obiektów/)
-  await expect(page.locator('.gt footer', { hasText: 'widoczne: 1' })).toBeVisible()
+  await expect(page.locator('.tframe footer', { hasText: 'widoczne: 1' })).toBeVisible()
   await app.tab('Projekt')
   const saved = await app.save(() => page.getByRole('button', { name: 'Zapisz', exact: true }).first().click())
   const layer = JSON.parse(saved.bytes.toString('utf8')).gml[0]
@@ -80,7 +80,7 @@ test('duża warstwa: wycinek mapy, tabela, zaznaczanie i edycja', async ({ app, 
   expect(await app.classes()).toEqual({ siatka: 62500 })
   const info = page.locator('.result').first()
   await expect(info).toContainText('62 500 w widoku, małe uproszczone')
-  await expect(page.locator('.gt footer')).toContainText('widoczne: 62 500')
+  await expect(page.locator('.tframe footer')).toContainText('widoczne: 62 500')
 
   // Tabela: sortowanie i szukanie w silniku, przewijanie na koniec dociąga wiersze.
   await page.getByRole('button', { name: 'kod', exact: true }).click()
@@ -89,7 +89,7 @@ test('duża warstwa: wycinek mapy, tabela, zaznaczanie i edycja', async ({ app, 
   await page.locator('.wrap').first().evaluate((e) => (e.scrollTop = e.scrollHeight))
   await expect(page.locator('tbody tr:not(.spacer)').last()).toContainText('0/0')
   await page.getByLabel('Szukaj obiektu').fill('124/125')
-  await expect(page.locator('.gt footer')).toContainText('widoczne: 1')
+  await expect(page.locator('.tframe footer')).toContainText('widoczne: 1')
   await page.locator('tbody tr').filter({ hasText: '124/125' }).locator('td').nth(1).dblclick()
 
   // Po przybliżeniu widać tylko obiekty z widoku, a kliknięcie trafia w ten sam obiekt co w tabeli.
