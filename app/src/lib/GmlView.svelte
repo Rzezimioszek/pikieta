@@ -22,7 +22,9 @@
     relinkLayer,
     releaseLayer,
     reloadLayer,
+    saveMade,
     saveSource,
+    SOLID_FORMATS,
     removeLayer,
     sizeText,
     sourceText,
@@ -34,7 +36,7 @@
   import QualityCheck from './QualityCheck.svelte'
   import StylePanel from './StylePanel.svelte'
   import { rovingKeys } from './a11y'
-  import { editing, startDrawing, startGeometryEdit, stopEditing } from './geomedit.svelte'
+  import { drawHeight, editing, startDrawing, startGeometryEdit, startNew, stopEditing, wantsZ } from './geomedit.svelte'
 
   interface Props {
     layer: GmlLayer
@@ -57,6 +59,9 @@
   const selected = $derived(
     [...gmlSelection].filter((k) => k.startsWith(`${layer.id}:`)).map((k) => Number(k.split(':')[1])),
   )
+
+  let drawn = $state('')
+  const drawClass = $derived(layer.classes.some(([c]) => c === drawn) ? drawn : (layer.classes[0]?.[0] ?? ''))
 
   let attrs = $state.raw<[string, string, boolean][]>([])
   $effect(() => {
@@ -126,6 +131,9 @@
     {:else}
     <div class="actions start">
       <div class="group">
+        {#if layer.origin.made}
+          <button class="primary" onclick={() => saveMade(layer)} title={T('Zapisz warstwę w formacie wybranym przy tworzeniu')}><Icon name="download" /> {T('Zapisz {0}', layer.origin.made.format === 'dxf3d' ? 'DXF' : layer.origin.made.format.toUpperCase())}</button>
+        {/if}
         {#if canSaveSource(layer) && layer.dirty}
           <button class="primary" onclick={() => saveSource(layer)} title={T('Zapisz zmiany w pliku {0}', sourceText(layer))}>
             <Icon name="download" /> {T('Zapisz zmiany w pliku')}
@@ -150,7 +158,7 @@
           }}
         >
           <option value="">{T('Zapisz jako…')}</option>
-          {#each EXPORT_FORMATS.filter(([k]) => k !== 'gpkg' || engine.native || !layer.isGml) as [k, label] (k)}<option value={k}>{label}</option>{/each}
+          {#each EXPORT_FORMATS.filter(([k]) => (k !== 'gpkg' || engine.native || !layer.isGml) && (!SOLID_FORMATS.includes(k) || layer.index?.z)) as [k, label] (k)}<option value={k}>{label}</option>{/each}
         </select>
         <button onclick={() => onzoom({ layer: layer.id })}><Icon name="fit" /> {T('Pokaż')}</button>
         {#if hasBoundary}
@@ -205,6 +213,35 @@
         {/each}
       </ul>
     </section>
+
+    {#if !layer.isGml}
+      <section>
+        <h3>{T('Rysowanie')}</h3>
+        <div class="actions start">
+          {#if editing.layer === layer.id && editing.draw && editing.cls}
+            <button class="primary" onclick={stopEditing}><Icon name="check" /> {T('Zakończ rysowanie')}</button>
+          {:else}
+            <button class:primary={!layer.count} title={T('Rysuj na mapie nowe obiekty z pustymi atrybutami')} onclick={() => startNew(layer, drawClass)}><Icon name="pencil" /> {T('Rysuj obiekty')}</button>
+          {/if}
+          {#if layer.classes.length > 1}
+            <select aria-label={T('Klasa nowego obiektu')} bind:value={drawn}>
+              {#each layer.classes as [c] (c)}<option value={c}>{className(c)}</option>{/each}
+            </select>
+          {/if}
+        </div>
+        {#if wantsZ(layer)}
+          <div class="actions start heights">
+            <label>{T('Wysokość wierzchołków')}
+              <select bind:value={drawHeight.from}>
+                <option value="raster">{T('z rastra (NMT)')}</option>
+                <option value="value">{T('stała')}</option>
+              </select>
+            </label>
+            {#if drawHeight.from === 'value'}<label>H [m] <input type="number" step="any" bind:value={drawHeight.value} /></label>{/if}
+          </div>
+        {/if}
+      </section>
+    {/if}
 
     {#if selected.length}
       <section class="picked">
@@ -278,6 +315,15 @@
 </div>
 
 <style>
+  .heights label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+  }
+  .heights input {
+    width: 7rem;
+  }
   .tabs {
     display: flex;
     gap: 4px;

@@ -2,7 +2,7 @@
 // co na ekranie. Znaki i napisy mają na papierze tę samą wielkość co na ekranie w tej samej skali.
 import { epsgOf } from '../crs'
 import { engine } from '../gml-engine'
-import { gml } from '../gml.svelte'
+import { gml, type GmlLayer } from '../gml.svelte'
 import { decode } from '../gmlbuf'
 import { T } from '../i18n'
 import { mapStack, serviceOf } from '../layers.svelte'
@@ -31,7 +31,7 @@ export interface ShotResult extends Shot {
 /** Usługa do wydruku: obraz musi się dać odczytać, więc zawsze prosimy o zgodę (CORS) albo pobiera go aplikacja. */
 const printable = (s: WmsService): WmsService => (isRaster(s.kind ?? 'wms') ? { ...s, ...(nativeHttp && !s.cors ? { viaApp: true } : { cors: true }) } : s)
 
-export async function shootMap(o: { center: [number, number]; scale: number; w: number; h: number; dpi: number; signal?: AbortSignal }): Promise<ShotResult> {
+export async function shootMap(o: { center: [number, number]; scale: number; w: number; h: number; dpi: number; signal?: AbortSignal; skip?: (l: GmlLayer) => boolean }): Promise<ShotResult> {
   // Całkowita liczba pikseli, a rozdzielczość dokładnie taka, jak wynika ze skali: obraz wystaje o ułamek piksela.
   const [w, h] = [Math.ceil(o.w * MM_PX), Math.ceil(o.h * MM_PX)]
   const res = o.scale / 1000 / MM_PX
@@ -59,7 +59,7 @@ export async function shootMap(o: { center: [number, number]; scale: number; w: 
     map.setOverlays(overlays.map((s) => ({ ...s, service: printable(s.service) })))
     map.setRasters(rasterSpecs().filter((r) => r.visible))
     for (const l of gml.layers) {
-      if (!l.on || l.released || l.status !== 'ready' || !l.index || !l.decoded) continue
+      if (o.skip?.(l) || !l.on || l.released || l.status !== 'ready' || !l.index || !l.decoded) continue
       // Duża warstwa: osobny wycinek dla arkusza, a nie ten z ekranu.
       const part = l.index.windowed ? decode(await engine.window(l.doc, epsgOf(crs), bbox, res)) : undefined
       map.setGmlLayer(l.id, layerData(l, part), true, [...l.hidden])

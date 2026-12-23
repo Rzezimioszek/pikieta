@@ -33,6 +33,8 @@ export interface GmlIndex {
   counts?: number[]
   /** Mapa dostaje tylko widoczny wycinek, a listy są rzadkie. */
   windowed?: boolean
+  /** Obiekty mają wysokości wierzchołków. */
+  z?: boolean
   /** Zmiany można zapisać w pliku źródłowym. */
   saves?: boolean
 }
@@ -266,7 +268,11 @@ export const engine = {
   /** Zwraca nową etykietę obiektu. */
   setProperty: (id: string, feature: number, key: string, value: string) => call<string>(id, 'set', { feature, key, value }),
   /** Geometria obiektu jako GeoJSON (wschód, północ) w układzie `epsg`. */
-  geometry: async (id: string, feature: number, epsg: number) => JSON.stringify(await call<object>(id, 'geometry', { feature, epsg })),
+  geometry: async (id: string, feature: number, epsg: number, z = false) => JSON.stringify(await call<object>(id, 'geometry', { feature, epsg, z })),
+  /** Nowy obiekt klasy z geometrią (GeoJSON, także z wysokościami) i pustymi atrybutami; zwraca numer. */
+  addFeature: (id: string, cls: string, geojson: string, epsg: number) => call<number>(id, 'add', { class: cls, geojson, epsg }),
+  /** Geometria z wysokościami dla widoku 3D (`scene/solid.ts`). */
+  solid: (id: string, epsg: number, bbox: number[], hidden: string[]) => call<ArrayBuffer>(id, 'solid', { epsg, bbox, hidden }),
   /** Zwraca uwagę dla użytkownika (np. o wysokościach nowych wierzchołków) albo pusty tekst. */
   setGeometry: (id: string, feature: number, geojson: string, epsg: number) => call<string>(id, 'setGeometry', { feature, geojson, epsg }),
   /** Usunięcie, przywrócenie albo powielenie obiektu; zwraca numer obiektu (kopii przy powieleniu). */
@@ -275,8 +281,8 @@ export const engine = {
    * Warstwa jako plik: `gml` (dla GML oryginał ze zmianami), `dxf` albo format wymiany; `epsg` to układ
    * projektu, `hidden` klasy do pominięcia.
    */
-  exportAs: async (id: string, format: string, epsg: number, hidden: string[], name: string, textHeight = 1, job?: Job) =>
-    fileOf(await call<ArrayBuffer>(id, 'export', { format, epsg, hidden, name, textHeight }, job)),
+  exportAs: async (id: string, format: string, epsg: number, hidden: string[], name: string, textHeight = 1, job?: Job, z = false) =>
+    fileOf(await call<ArrayBuffer>(id, 'export', { format, epsg, hidden, name, textHeight, z }, job)),
   /** Obiekty klasy dla narzędzi analizy: FlatGeobuf w układzie `epsg`, z filtrem warstwy; `list` ogranicza do podanych. */
   features: async (id: string, cls: string, epsg: number, list?: number[]) => new Uint8Array(await call<ArrayBuffer>(id, 'features', { class: cls, epsg, list })),
   /** Kontrola jakości wieloboków (działek) w układzie `epsg`. */

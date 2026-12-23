@@ -33,6 +33,7 @@
   } from './layers.svelte'
   import { env, notify, openSheet, project, showNetLog, ui, type OverlayEntry } from './project.svelte'
   import { grouped, KIND_LABEL, type WmsService } from './services'
+  import { newLayer } from './newlayer.svelte'
   import { describe, importRaster, persistRaster, rasters, removeRaster, type RasterLayer } from './raster.svelte'
   import { legend } from './style'
   import Swatch from './Swatch.svelte'
@@ -426,6 +427,7 @@
 
 <section class="layers" aria-label={T('Warstwy mapy')}>
   <div class="row">
+    <button class="add" title={T('Nowa, pusta warstwa do rysowania')} aria-haspopup="dialog" onclick={() => (newLayer.open = true)}><Icon name="pencil" size={15} /> {T('Nowa warstwa')}</button>
     <button class="add" aria-label={T('Wczytaj warstwę z pliku')} title={T('Wczytaj warstwę z pliku')} onclick={() => importGml()}><Icon name="upload" size={15} /> {T('Z pliku')}</button>
     <button class="add" aria-label={T('Dodaj z katalogu')} title={T('Dodaj z katalogu')} onclick={() => (catalog.tab = 'catalog')} aria-haspopup="dialog"><Icon name="plus" size={15} /> {T('Z katalogu')}</button>
     <button class="add" aria-label={T('Dodaj usługę z adresu')} title={T('Dodaj usługę z adresu')} onclick={() => (catalog.tab = 'url')} aria-haspopup="dialog"><Icon name="globe" size={15} /> {T('Z adresu')}</button>

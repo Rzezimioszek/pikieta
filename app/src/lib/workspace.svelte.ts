@@ -193,7 +193,7 @@ function revealGml(key: string) {
 }
 
 /** Pokazuje obiekt GML w tabeli i w panelu warstwy. */
-function showGmlFeature(key: string, zoom: boolean) {
+export function showGmlFeature(key: string, zoom: boolean) {
   const layer = findLayer(key.split(':')[0])
   if (!layer?.index) return
   revealGml(key)

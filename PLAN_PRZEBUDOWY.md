@@ -357,7 +357,7 @@ Etapy 4, 5, 6 i 8 są po trzecim niezależne, więc ich kolejność można zmien
 
 - Wtyczek QGIS w Pythonie. Technicznie niemożliwe bez całego QGIS.
 - Pełnego odtwarzania projektów QGIS. Style proste tak, reszta nie.
-- Mapy 3D i globusa.
+- Globusa. (Widok 3D terenu i brył doszedł 23.12.2026, zob. etap 10.)
 - Baz danych w przeglądarce.
 - Pogoni za liczbą narzędzi. Lepiej 25 pewnych niż 1000 niesprawdzonych.
 
@@ -584,3 +584,19 @@ wydawcy; CI buduje APK tylko do testów.
 
 **Ograniczenia:** wynikiem modelu jest tylko ostatni krok; model nie może zawierać innego modelu; w programie „osobno dla kilku warstw”
 dotyczy pierwszej warstwy narzędzia; interpolacja, podobnie jak inne operacje na rastrach, trzyma wynik w pamięci.
+
+### Etap 10. Trzeci wymiar i nowe warstwy (zrobiony 23.12.2026)
+
+Kolejność ustalona 23.12.2026: po etapie 9.
+
+| Zadanie | Stan |
+|---|---|
+| Formaty | odczyt CityGML 1–3 (najwyższy LOD, atrybuty także ogólne), CityJSON, OBJ, 3DFACE i siatki ścian z DXF; zapis OBJ i DXF z wysokościami; bryła to wielobok wieloczęściowy ze ścianami, więc przechodzi też przez GeoPackage, FlatGeobuf, CSV i GeoParquet |
+| Widok 3D | `app/src/lib/scene` (three.js, 162 kB po kompresji, pobierany przy pierwszym otwarciu): teren z rastrów albo z warstwy TIN, na nim mapa 2D jako obraz, bryły, bryły z obrysów, linie, punkty i chmury; zaznaczanie, pomiar, PNG i GLB |
+| Nowe warstwy | okno z geometrią, polami, wysokościami i formatem; obiekty trafiają do dziennika zmian (`add`), więc działa cofanie, projekt i powrót po uruchomieniu |
+| Rysowanie w 3D | wierzchołki na terenie i na bryłach; w 2D wysokość z rastra albo stała |
+| Narzędzia | „Wysokości wierzchołków” (rzut na raster albo warstwę 3D z wierzchołkami na jej krawędziach), model TIN z liniami nieciągłości, bryły z obrysów, pomiary przestrzenne, objętość mas ziemnych |
+
+**Ograniczenia:** scena obejmuje widok mapy z chwili otwarcia (najwyżej 768 węzłów terenu na bok), bez doczytywania przy oddalaniu;
+bryły nie mają tekstur ani rozróżnienia dachów i ścian; wierzchołków istniejących obiektów nie przesuwa się w 3D; zwykły GML (EGiB, GESUT)
+jest dalej czytany bez wysokości; TIN i bryły nie są sprawdzane pod kątem szczelności.

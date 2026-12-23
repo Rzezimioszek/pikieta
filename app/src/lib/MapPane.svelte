@@ -19,6 +19,7 @@
   import { env, picker, project, selection, stepHistory, toggleLayersSide, ui } from './project.svelte'
   import { hasHeights, heightsAt, type Height } from './raster.svelte'
   import SearchBox from './SearchBox.svelte'
+  import { view3d } from './view3d.svelte'
   import { openViewLink, setViewTarget } from './viewlink.svelte'
   import ViewSwitch from './ViewSwitch.svelte'
   import { clearSelection, closeIdentify, onMapClick, showMap, tableOverlays, workspace } from './workspace.svelte'
@@ -127,7 +128,7 @@
     <div class="tr" class:below={!toolVisible}><IdentifyPanel onclose={closeIdentify} /></div>
   {/if}
 
-  <div class="tl">
+  {#if !view3d.open}<div class="tl">
     <div class="tlrow">
       {#if !env.phone && !(ui.sidebar && ui.side === 'layers')}
         <button class="layersbtn" title={T('Warstwy mapy w panelu bocznym: kolejność, widoczność, usługi')} onclick={toggleLayersSide}>
@@ -142,12 +143,16 @@
         </div>
       {/if}
     </div>
-  </div>
+  </div>{/if}
 
-  <MapTools selected={selectedCount} onclear={clearSelection} />
-  <ModeBar map={workspace.map} />
+  {#if view3d.open}
+    {#await import('./SceneView.svelte') then { default: SceneView }}<SceneView />{/await}
+  {:else}
+    <MapTools selected={selectedCount} onclear={clearSelection} />
+    <ModeBar map={workspace.map} />
+  {/if}
 
-  {#if cursor && !env.phone}
+  {#if cursor && !env.phone && !view3d.open}
     <div class="pill cursor" aria-hidden="true">
       <span>X {cursor.x.toFixed(2)}</span>
       <span>Y {cursor.y.toFixed(2)}</span>

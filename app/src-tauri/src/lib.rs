@@ -50,6 +50,7 @@ pub fn run() {
             engine::engine_open,
             engine::engine_open_bytes,
             engine::engine_list,
+            engine::is_citygml,
             engine::engine_call,
             engine::engine_cancel,
             engine::engine_close,

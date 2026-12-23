@@ -67,6 +67,30 @@ A **model** is several tools saved as one:
 
 The model then appears in the tool list under “My models”. **Save to file** gives a `.json` file for another person or the command line. The result of a model is the result of its last step.
 
+## New layer
+
+**Map → New**, or **New layer** in the layer panel. Choose the name, geometry type, fields and file format, then draw.
+
+- Drawing continues after each feature; Esc ends it. You can also add features to a layer loaded from a file: **Draw features**.
+- A layer **with heights** has H at every vertex: from a raster (DEM) or constant.
+- **Save** uses the chosen format. Until then the layer is kept in the program and in the project file.
+
+## 3D view
+
+**Map → 3D view** shows the area visible on the map.
+
+- The **terrain** comes from the visible elevation raster or from a TIN layer. Without them it is a plane.
+- The 2D map (basemap, services, layers) lies on the terrain as an image.
+- For each layer you choose how it is shown: on the terrain, with its own heights, or as solids from footprints with a constant height or one from a field.
+- Dragging rotates, the right button moves, the wheel zooms. A click selects a feature.
+- **Draw features** works here too: vertices land on the terrain, a roof or another solid. Enter finishes a feature.
+- **Measure** gives the length in space, the horizontal length and the height difference.
+- **PNG** saves an image, **GLB** the terrain and solids for 3D software.
+
+The image on the terrain does not change the data. To give a 2D layer real heights, use the **Vertex heights** tool: it drapes the layer onto a raster or a 3D layer (TIN, solids).
+
+Solids are read from CityGML, CityJSON, OBJ and DXF, and saved to OBJ, DXF, GeoPackage and other formats with heights. The other tools are in the “Heights and 3D” group: TIN model with breaklines, solids from footprints, 3D measurements and earthwork volume.
+
 ## Layouts
 
 **Map → Layouts**. Choose the paper and a template, then move elements with the mouse or arrow keys (Shift: 10 mm steps).

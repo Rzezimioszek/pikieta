@@ -246,6 +246,12 @@ export const grids = {
   },
   /** Wartości kanału w punktach (wschód, północ po kolei) układu `epsg`; `NaN` poza rastrem. */
   values: async (id: string, band: number, points: number[], epsg: number) => new Float64Array(await call<ArrayBuffer>(id, 'values', { band, points, epsg })),
+  /** Punkty chmury w prostokącie, z wysokością i kolorem według stylu; najwyżej `max`. */
+  async points(id: string, epsg: number, bbox: number[], max: number, style: object): Promise<{ xyz: Float64Array; rgb: Uint8Array }> {
+    const b = await call<ArrayBuffer>(id, 'points', { epsg, bbox, max, style })
+    const n = b.byteLength ? new DataView(b).getUint32(0, true) : 0
+    return { xyz: new Float64Array(b, n ? 8 : 0, 3 * n), rgb: new Uint8Array(b, n ? 8 + 24 * n : 0, 3 * n) }
+  },
   setEpsg: (id: string, epsg: number) => call<null>(id, 'setEpsg', { epsg }),
   /** Operacja na jednym pliku; `out` to ścieżka wyniku (tylko komputer). */
   process: async (id: string, op: string, args: object, out?: string) => made(await call<ArrayBuffer>(id, 'process', { op, args, out })),

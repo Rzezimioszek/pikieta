@@ -498,6 +498,24 @@ w wierszu poleceń i przez MCP (dane testowe, w układzie PL-1992).
 - [ ] **[D]** Model z wynikiem rastrowym: pytanie o plik wyniku i zapis.
 - [ ] **[D]** Zapis i wczytanie modelu przez okna systemowe.
 
+## Etap 10: 3D i nowe warstwy
+
+Sprawdzone automatycznie: wysokości i objętości ze wzorami dla prostych kształtów, ściany pionowe po zapisie i odczycie w sześciu
+formatach, rysowanie, cofanie, widok 3D i rzut na TIN w przeglądarce. Dane testowe są zmyślone.
+
+- [ ] **[P]** Prawdziwy plik CityGML budynków z Geoportalu (LOD1 i LOD2): położenie, wysokości, atrybuty. W PL-1992 kolejność osi
+  bierze się z definicji układu, bo ze współrzędnych nie da się jej odgadnąć: budynki w złym miejscu to najpewniej to.
+- [ ] **[P]** Teren z prawdziwego NMT z ortofotomapą: ostrość obrazu, płynność obracania.
+- [ ] **[P]** Duża chmura LAS/LAZ i COPC w 3D.
+- [ ] **[P]** Rysowanie linii i wieloboków w 3D na stoku i na dachu; pomiar.
+- [ ] **[P]** Objętość z własnego pomiaru porównana z programem, którego używasz.
+- [ ] **[P]** TIN z liniami nieciągłości z prawdziwego pomiaru.
+- [ ] **[P]** OBJ i DXF z wysokościami otwarte w AutoCAD, BricsCAD, Blenderze albo QGIS.
+- [ ] **[P]** Widok 3D na telefonie (dwa palce: przesunięcie i przybliżenie).
+- [ ] **[D]** Widok 3D w aplikacji na Windows i Linux (karta graficzna w WebView2 i WebKitGTK).
+- [ ] **[D]** „Zapisz” nowej warstwy drugi raz do tego samego pliku, także po ponownym uruchomieniu.
+- [ ] **[D]** Wczytanie CityGML z dysku.
+
 ## Błędy znalezione przez testy
 
 - 23.12.2026: cieniowanie rzeźby było oświetlone z południowego zachodu zamiast z północnego. Naprawione.

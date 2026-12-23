@@ -1,0 +1,409 @@
+// Rysowanie sceny 3D (three.js). Moduł nie zna warstw programu: dostaje siatkę terenu, trójkąty, linie i punkty
+// we współrzędnych mapy (wschód, północ, wysokość), a oddaje trafienia myszy w tych samych współrzędnych.
+import {
+  AmbientLight,
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  DirectionalLight,
+  DoubleSide,
+  Group,
+  Material,
+  Mesh,
+  MeshLambertMaterial,
+  Object3D,
+  PerspectiveCamera,
+  Points,
+  PointsMaterial,
+  Raycaster,
+  Scene,
+  SRGBColorSpace,
+  Texture,
+  TextureLoader,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+} from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
+import { heightAt, hitTerrain, range, type HeightGrid, type P3 } from './terrain'
+
+export type Rgb = [number, number, number]
+
+/** Treść jednej warstwy: trójkąty, odcinki i punkty z kolorem i numerem obiektu. */
+export interface Content {
+  /** Po 9 liczb na trójkąt. */
+  tri: number[]
+  triOf: number[]
+  triColor: Rgb[]
+  /** Po 6 liczb na odcinek. */
+  seg: number[]
+  segColor: Rgb[]
+  dots: number[]
+  dotOf: number[]
+  dotColor: Rgb[]
+  /** Krawędzie ścian, po 6 liczb. */
+  edges: number[]
+}
+export const emptyContent = (): Content => ({ tri: [], triOf: [], triColor: [], seg: [], segColor: [], dots: [], dotOf: [], dotColor: [], edges: [] })
+
+export interface Hit {
+  at: P3
+  layer?: string
+  feature?: number
+}
+
+const ORANGE = 0xf97316
+
+export class Stage {
+  private readonly renderer: WebGLRenderer
+  private readonly scene = new Scene()
+  private readonly camera = new PerspectiveCamera(50, 1, 0.5, 100_000)
+  readonly controls: OrbitControls
+  /** Wszystko poza światłami; skala Z to przewyższenie. */
+  private readonly world = new Group()
+  private readonly layers = new Map<string, Object3D>()
+  private readonly sketch = new Group()
+  private readonly marks = new Group()
+  private origin: P3 = [0, 0, 0]
+  private size = 1000
+  private grid: HeightGrid | null = null
+  private terrain: Mesh | null = null
+  private queued = false
+  private readonly watch: ResizeObserver
+  private readonly el: HTMLElement
+  onrender: (() => void) | null = null
+
+  constructor(el: HTMLElement) {
+    this.el = el
+    // Bufor zostaje do zapisu obrazu.
+    this.renderer = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
+    this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio))
+    el.append(this.renderer.domElement)
+    this.camera.up.set(0, 0, 1)
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement)
+    this.controls.maxPolarAngle = Math.PI * 0.495
+    this.controls.zoomToCursor = true
+    this.controls.addEventListener('change', () => this.render())
+    const sun = new DirectionalLight(0xffffff, 2)
+    // Oświetlenie z północnego zachodu, jak w cieniowaniu rzeźby.
+    sun.position.set(-1, 1, 1.6)
+    this.scene.add(new AmbientLight(0xffffff, 2), sun, this.world)
+    this.world.add(this.sketch, this.marks)
+    this.watch = new ResizeObserver(() => this.resize())
+    this.watch.observe(el)
+    this.resize()
+  }
+
+  private resize() {
+    const [w, h] = [Math.max(1, this.el.clientWidth), Math.max(1, this.el.clientHeight)]
+    this.renderer.setSize(w, h)
+    this.camera.aspect = w / h
+    this.camera.updateProjectionMatrix()
+    this.render()
+  }
+
+  render() {
+    if (this.queued) return
+    this.queued = true
+    requestAnimationFrame(() => {
+      this.queued = false
+      this.renderer.render(this.scene, this.camera)
+      this.onrender?.()
+    })
+  }
+
+  private local(p: ArrayLike<number>, k = 0): P3 {
+    return [p[k] - this.origin[0], p[k + 1] - this.origin[1], p[k + 2] - this.origin[2]]
+  }
+  private toLocal(v: number[]): Float32Array {
+    const out = new Float32Array(v.length)
+    for (let i = 0; i < v.length; i++) out[i] = v[i] - this.origin[i % 3]
+    return out
+  }
+
+  private static drop(o: Object3D) {
+    o.removeFromParent()
+    o.traverse((x) => {
+      const m = x as Mesh
+      m.geometry?.dispose()
+      for (const k of Array.isArray(m.material) ? m.material : m.material ? [m.material as Material] : []) {
+        ;(k as MeshLambertMaterial).map?.dispose()
+        k.dispose()
+      }
+    })
+  }
+
+  /** Początek układu sceny: bez niego pojedyncza precyzja karty graficznej gubi decymetry. */
+  setOrigin(bbox: number[], z: number) {
+    this.origin = [(bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2, z]
+    this.size = Math.max(bbox[2] - bbox[0], bbox[3] - bbox[1])
+    this.camera.near = Math.max(0.05, this.size / 5000)
+    this.camera.far = this.size * 30
+    this.camera.updateProjectionMatrix()
+  }
+
+  setTerrain(g: HeightGrid) {
+    const texture = (this.terrain?.material as MeshLambertMaterial | undefined)?.map ?? null
+    if (this.terrain) {
+      ;(this.terrain.material as MeshLambertMaterial).map = null
+      Stage.drop(this.terrain)
+    }
+    this.grid = g
+    const { cols, rows, z } = g
+    const pos = new Float32Array(3 * cols * rows)
+    const uv = new Float32Array(2 * cols * rows)
+    const color = new Float32Array(3 * cols * rows)
+    const [lo, hi] = range(g) ?? [0, 1]
+    const c = new Color()
+    for (let j = 0; j < rows; j++) {
+      for (let i = 0; i < cols; i++) {
+        const k = j * cols + i
+        const [u, v] = [i / (cols - 1), j / (rows - 1)]
+        const p = this.local([g.bbox[0] + u * (g.bbox[2] - g.bbox[0]), g.bbox[1] + v * (g.bbox[3] - g.bbox[1]), Number.isFinite(z[k]) ? z[k] : lo])
+        pos.set(p, 3 * k)
+        uv.set([u, v], 2 * k)
+        // Barwy hipsometryczne, widoczne bez obrazu mapy.
+        const t = hi > lo && Number.isFinite(z[k]) ? (z[k] - lo) / (hi - lo) : 0
+        c.setHSL(0.33 - 0.25 * t, 0.35, 0.62 + 0.15 * t)
+        color.set([c.r, c.g, c.b], 3 * k)
+      }
+    }
+    const index: number[] = []
+    for (let j = 0; j + 1 < rows; j++) {
+      for (let i = 0; i + 1 < cols; i++) {
+        const a = j * cols + i
+        const [b, d, e] = [a + 1, a + cols, a + cols + 1]
+        if (Number.isFinite(z[a] + z[b] + z[e])) index.push(a, b, e)
+        if (Number.isFinite(z[a] + z[e] + z[d])) index.push(a, e, d)
+      }
+    }
+    const geo = new BufferGeometry()
+    geo.setAttribute('position', new BufferAttribute(pos, 3))
+    geo.setAttribute('uv', new BufferAttribute(uv, 2))
+    geo.setAttribute('color', new BufferAttribute(color, 3))
+    geo.setIndex(index)
+    geo.computeVertexNormals()
+    this.terrain = new Mesh(geo, new MeshLambertMaterial({ side: DoubleSide, map: texture, vertexColors: !texture, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }))
+    this.terrain.name = 'teren'
+    this.world.add(this.terrain)
+    this.render()
+  }
+
+  /** Obraz mapy na terenie; `null` zostawia barwy wysokości. */
+  async setImage(href: string | null) {
+    const texture: Texture | null = href ? await new TextureLoader().loadAsync(href) : null
+    if (texture) {
+      texture.colorSpace = SRGBColorSpace
+      texture.anisotropy = this.renderer.capabilities.getMaxAnisotropy()
+    }
+    const m = this.terrain?.material as MeshLambertMaterial | undefined
+    if (!m) return texture?.dispose()
+    m.map?.dispose()
+    m.map = texture
+    m.vertexColors = !texture
+    m.needsUpdate = true
+    this.render()
+  }
+
+  private fat(seg: number[], colors: Rgb[] | null, width: number, color: number, over = false): LineSegments2 {
+    const g = new LineSegmentsGeometry()
+    g.setPositions(this.toLocal(seg))
+    if (colors) g.setColors(colors.flatMap((c) => [...c, ...c]))
+    const m = new LineMaterial({ color: colors ? 0xffffff : color, linewidth: width, vertexColors: !!colors, depthTest: !over })
+    const l = new LineSegments2(g, m)
+    l.renderOrder = over ? 10 : 1
+    return l
+  }
+
+  setLayer(id: string, c: Content | null) {
+    const old = this.layers.get(id)
+    if (old) Stage.drop(old)
+    this.layers.delete(id)
+    if (c) {
+      const group = new Group()
+      group.name = id
+      if (c.tri.length) {
+        const g = new BufferGeometry()
+        g.setAttribute('position', new BufferAttribute(this.toLocal(c.tri), 3))
+        const color = new Float32Array(c.tri.length)
+        const k = new Color()
+        c.triColor.forEach((x, i) => {
+          k.setRGB(...x, SRGBColorSpace)
+          for (let v = 0; v < 3; v++) color.set([k.r, k.g, k.b], 9 * i + 3 * v)
+        })
+        g.setAttribute('color', new BufferAttribute(color, 3))
+        g.computeVertexNormals()
+        const m = new Mesh(g, new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }))
+        m.userData = { layer: id, of: c.triOf }
+        group.add(m)
+      }
+      if (c.edges.length) group.add(this.fat(c.edges, null, 1, 0x334155))
+      if (c.seg.length) group.add(this.fat(c.seg, c.segColor, 2.5, 0))
+      if (c.dots.length) group.add(this.dots(c.dots, c.dotColor.flat(), 7, { layer: id, of: c.dotOf }))
+      this.layers.set(id, group)
+      this.world.add(group)
+    }
+    this.render()
+  }
+
+  /** Chmura punktów: kolory 0–255. */
+  setCloud(id: string, xyz: Float64Array | null, rgb: Uint8Array, size: number) {
+    const old = this.layers.get(id)
+    if (old) Stage.drop(old)
+    this.layers.delete(id)
+    if (xyz?.length) {
+      const o = this.dots(
+        xyz as unknown as number[],
+        Array.from(rgb, (v) => v / 255),
+        size,
+        {},
+      )
+      this.layers.set(id, o)
+      this.world.add(o)
+    }
+    this.render()
+  }
+
+  private dots(xyz: number[], rgb: number[], size: number, data: object): Points {
+    const g = new BufferGeometry()
+    g.setAttribute('position', new BufferAttribute(this.toLocal(xyz), 3))
+    const color = new Float32Array(rgb.length)
+    const c = new Color()
+    for (let i = 0; i < rgb.length; i += 3) {
+      c.setRGB(rgb[i], rgb[i + 1], rgb[i + 2], SRGBColorSpace)
+      color.set([c.r, c.g, c.b], i)
+    }
+    g.setAttribute('color', new BufferAttribute(color, 3))
+    const p = new Points(g, new PointsMaterial({ size: size * this.renderer.getPixelRatio(), sizeAttenuation: false, vertexColors: true }))
+    p.userData = data
+    return p
+  }
+
+  keepLayers(ids: Set<string>) {
+    for (const [id, o] of this.layers) {
+      if (ids.has(id)) continue
+      Stage.drop(o)
+      this.layers.delete(id)
+    }
+    this.render()
+  }
+
+  /** Wyróżnione obrysy zaznaczonych obiektów, zawsze na wierzchu. */
+  setMarks(seg: number[]) {
+    for (const o of [...this.marks.children]) Stage.drop(o)
+    if (seg.length) this.marks.add(this.fat(seg, null, 4, ORANGE, true))
+    this.render()
+  }
+
+  /** Rysowana łamana; `closed` pokazuje odcinek zamykający. */
+  setSketch(line: P3[], closed = false) {
+    for (const o of [...this.sketch.children]) Stage.drop(o)
+    const seg: number[] = []
+    for (let i = 0; i + 1 < line.length; i++) seg.push(...line[i], ...line[i + 1])
+    if (closed && line.length > 2) seg.push(...line[line.length - 1], ...line[0])
+    if (seg.length) this.sketch.add(this.fat(seg, null, 3, 0xdc2626, true))
+    if (line.length) {
+      const p = this.dots(line.flat(), line.flatMap(() => [0.86, 0.15, 0.15]), 9, {})
+      ;(p.material as PointsMaterial).depthTest = false
+      p.renderOrder = 11
+      this.sketch.add(p)
+    }
+    this.render()
+  }
+
+  setExaggeration(k: number) {
+    this.world.scale.z = k
+    this.render()
+  }
+
+  /** `top`: z góry, północ na górze; `side`: z południa pod kątem. */
+  view(kind: 'top' | 'side') {
+    const g = this.grid
+    const mid = g ? heightAt(g, this.origin[0], this.origin[1]) : NaN
+    const z = (Number.isFinite(mid) ? mid - this.origin[2] : 0) * this.world.scale.z
+    const target = new Vector3(0, 0, z)
+    const w = g ? g.bbox[2] - g.bbox[0] : this.size
+    const h = g ? g.bbox[3] - g.bbox[1] : this.size
+    // Cały obszar w kadrze.
+    const d = Math.max(h, w / this.camera.aspect) / 2 / Math.tan((this.camera.fov * Math.PI) / 360)
+    this.controls.target.copy(target)
+    if (kind === 'top') this.camera.position.set(0, -d * 1e-4, z + d * 1.02)
+    else this.camera.position.set(0, -d * 0.85, z + d * 0.6)
+    this.controls.update()
+    this.render()
+  }
+
+  private ray(x: number, y: number): Raycaster {
+    const b = this.renderer.domElement.getBoundingClientRect()
+    const r = new Raycaster()
+    // Kliknięcie może przyjść przed następną klatką, która odświeżyłaby położenie kamery.
+    this.camera.updateMatrixWorld()
+    r.setFromCamera(new Vector2(((x - b.left) / b.width) * 2 - 1, 1 - ((y - b.top) / b.height) * 2), this.camera)
+    return r
+  }
+
+  /** Co jest pod kursorem (współrzędne okna). `solids: false` pomija warstwy: szybkie przy ruchu myszy. */
+  pick(x: number, y: number, solids = true): Hit | null {
+    const r = this.ray(x, y)
+    const k = this.world.scale.z
+    const map = (v: Vector3): P3 => [v.x + this.origin[0], v.y + this.origin[1], v.z / k + this.origin[2]]
+    const from = map(r.ray.origin)
+    const dir: P3 = [r.ray.direction.x, r.ray.direction.y, r.ray.direction.z / k]
+    const ground = this.grid && hitTerrain(this.grid, from, dir)
+    const far = (p: P3) => Math.hypot(p[0] - from[0], p[1] - from[1], (p[2] - from[2]) * k)
+    let best: Hit | null = ground ? { at: ground } : null
+    let d = ground ? far(ground) : Infinity
+    if (solids) {
+      this.world.updateMatrixWorld()
+      const dist = this.camera.position.distanceTo(this.controls.target)
+      r.params.Points = { threshold: (dist * Math.tan((this.camera.fov * Math.PI) / 360) * 12) / this.el.clientHeight }
+      const list = [...this.layers.values()].flatMap((o) => (o instanceof Points ? [o] : o.children.filter((c) => (c instanceof Mesh && !(c instanceof LineSegments2)) || c instanceof Points)))
+      for (const h of r.intersectObjects(list, false)) {
+        const point = h.object instanceof Points
+        // Symbol punktu jest większy niż punkt, więc wygrywa z terenem, na którym stoi.
+        if (h.distance > d + (point ? r.params.Points.threshold * 2 : 1e-6)) continue
+        const data = h.object.userData as { layer?: string; of?: number[] }
+        const at = data.of?.[point ? (h.index ?? 0) : (h.faceIndex ?? 0)]
+        const p = h.object instanceof Points ? new Vector3().fromBufferAttribute(h.object.geometry.getAttribute('position'), h.index ?? 0).applyMatrix4(h.object.matrixWorld) : h.point
+        best = { at: map(p), layer: data.layer, feature: at }
+        d = h.distance
+        break
+      }
+    }
+    return best
+  }
+
+  png(): Promise<Blob | null> {
+    this.renderer.render(this.scene, this.camera)
+    return new Promise((r) => this.renderer.domElement.toBlob(r, 'image/png'))
+  }
+
+  /** Teren i bryły jako glTF (oś Y w górę, początek w środku sceny). */
+  async glb(): Promise<ArrayBuffer> {
+    const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js')
+    const out = new Group()
+    out.rotation.x = -Math.PI / 2
+    out.name = `Pikieta: przesuniecie ${this.origin.join(' ')}`
+    const add = (o: Object3D) => {
+      const c = o.clone()
+      c.name = o.name || (o.userData.layer ?? '')
+      out.add(c)
+    }
+    if (this.terrain) add(this.terrain)
+    for (const o of this.layers.values()) for (const c of o instanceof Points ? [o] : o.children) if (!(c instanceof LineSegments2)) add(c)
+    const root = new Group()
+    root.add(out)
+    return (await new GLTFExporter().parseAsync(root, { binary: true })) as ArrayBuffer
+  }
+
+  destroy() {
+    this.watch.disconnect()
+    this.controls.dispose()
+    Stage.drop(this.world)
+    this.renderer.dispose()
+    this.renderer.domElement.remove()
+  }
+}

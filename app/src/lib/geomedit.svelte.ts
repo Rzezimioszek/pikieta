@@ -1,7 +1,8 @@
 // Stan edycji geometrii GML na mapie: edytowany obiekt (wierzchołki) albo rysowanie nowego obiektu
 // na wzór zaznaczonego (ta sama klasa i atrybuty).
 import { T } from './i18n'
-import { copyFeature, featureGeometry, featureKey, featureOp, findLayer, gmlHooks, gmlSelection, setFeatureGeometry, type GmlLayer } from './gml.svelte'
+import { heightsAt } from './raster.svelte'
+import { addFeature, copyFeature, featureGeometry, featureKey, featureOp, findLayer, geomKind, gmlHooks, gmlSelection, setFeatureGeometry, type DrawKind, type GmlLayer } from './gml.svelte'
 import { record } from './history.svelte'
 import { notify } from './project.svelte'
 
@@ -11,17 +12,22 @@ export const editing = $state<{
   /** Geometria na początku edycji (GeoJSON w układzie projektu). */
   start: string
   /** Rysowanie nowego obiektu na wzór `feature`. */
-  draw: 'Point' | 'LineString' | 'Polygon' | null
-}>({ layer: null, feature: -1, start: '', draw: null })
+  draw: DrawKind | null
+  /** Klasa nowego obiektu; pusta: na wzór `feature`. */
+  cls: string
+}>({ layer: null, feature: -1, start: '', draw: null, cls: '' })
+
+/** Wysokości wierzchołków rysowanych na mapie 2D: z rastra wysokościowego albo stała. */
+export const drawHeight = $state<{ from: 'raster' | 'value'; value: number }>({ from: 'raster', value: 0 })
 
 export function stopEditing() {
-  Object.assign(editing, { layer: null, feature: -1, start: '', draw: null })
+  Object.assign(editing, { layer: null, feature: -1, start: '', draw: null, cls: '' })
 }
 
 export async function startGeometryEdit(layer: GmlLayer, i: number) {
   try {
     const start = await featureGeometry(layer, i)
-    Object.assign(editing, { layer: layer.id, feature: i, start, draw: null })
+    Object.assign(editing, { layer: layer.id, feature: i, start, draw: null, cls: '' })
   } catch (e) {
     notify(T('Tej geometrii nie można edytować: {0}', e instanceof Error ? e.message : String(e)), 'error')
   }
@@ -34,7 +40,65 @@ export function drawKindOf(layer: GmlLayer, i: number): 'Point' | 'LineString' |
 }
 
 export function startDrawing(layer: GmlLayer, template: number) {
-  Object.assign(editing, { layer: layer.id, feature: template, start: '', draw: drawKindOf(layer, template) })
+  Object.assign(editing, { layer: layer.id, feature: template, start: '', draw: drawKindOf(layer, template), cls: '' })
+}
+
+/** Rodzaj obiektów warstwy: z opisu nowej warstwy albo z jej pierwszych obiektów. */
+export function layerKind(layer: GmlLayer, cls: string): DrawKind {
+  return layer.origin.made?.geometry ?? ((['Polygon', 'Point', 'LineString', 'Polygon'] as const)[geomKind(layer, cls)] ?? 'Polygon')
+}
+/** Czy nowe obiekty warstwy mają mieć wysokości. */
+export const wantsZ = (layer: GmlLayer) => layer.origin.made?.z ?? !!layer.index?.z
+
+/** Rysowanie nowego obiektu z pustymi atrybutami. */
+export function startNew(layer: GmlLayer, cls: string, draw = layerKind(layer, cls)) {
+  Object.assign(editing, { layer: layer.id, feature: -1, start: '', draw, cls })
+}
+
+type Xy = number[]
+/** Dopisuje wysokości do wierzchołków GeoJSON-u; zwraca też, ilu wierzchołkom ich zabrakło. */
+async function lift(geojson: string): Promise<{ text: string; missing: number }> {
+  const g = JSON.parse(geojson) as { type: string; coordinates: unknown }
+  const at: Xy[] = []
+  const walk = (c: unknown) => {
+    if (!Array.isArray(c)) return
+    if (typeof c[0] === 'number') at.push(c as Xy)
+    else c.forEach(walk)
+  }
+  walk(g.coordinates)
+  const flat = at.filter((p) => p.length < 3)
+  const h = drawHeight.from === 'raster' ? await heightsAt(flat.map((p) => ({ x: p[1], y: p[0] }))) : flat.map(() => ({ h: drawHeight.value }))
+  let missing = 0
+  flat.forEach((p, i) => {
+    if (h[i]) p.push(Number(h[i]!.h.toFixed(3)))
+    else missing++
+  })
+  // Obiekt ma wysokości we wszystkich wierzchołkach albo w żadnym.
+  if (missing) flat.forEach((p) => (p.length = 2))
+  return { text: JSON.stringify(g), missing }
+}
+
+/** GeoJSON bez wysokości: dla warstwy 2D rysowanej w widoku 3D. */
+const flatten = (geojson: string) => {
+  const cut = (c: unknown): unknown => (Array.isArray(c) ? (typeof c[0] === 'number' ? c.slice(0, 2) : c.map(cut)) : c)
+  const g = JSON.parse(geojson) as { coordinates: unknown }
+  return JSON.stringify({ ...g, coordinates: cut(g.coordinates) })
+}
+
+/** Nowy obiekt z narysowanej geometrii; zostaje zaznaczony. */
+export async function addDrawn(layer: GmlLayer, cls: string, geojson: string): Promise<number | null> {
+  let text = geojson
+  if (!wantsZ(layer)) text = flatten(geojson)
+  else {
+    const r = await lift(geojson)
+    text = r.text
+    if (r.missing) notify(T('Wierzchołki poza rastrem wysokościowym ({0}): obiekt nie ma wysokości.', r.missing), 'error')
+  }
+  const n = await addFeature(layer, cls, text)
+  if (n === null) return null
+  gmlSelection.clear()
+  gmlSelection.add(featureKey(layer.id, n))
+  return n
 }
 
 /** Zmiana geometrii z mapy. */
@@ -47,7 +111,16 @@ export function geometryChanged(geojson: string) {
 export async function drawn(geojson: string) {
   const layer = editing.layer ? findLayer(editing.layer) : undefined
   if (!layer) return
-  const template = editing.feature
+  const [template, cls, kind] = [editing.feature, editing.cls, editing.draw!]
+  if (cls) {
+    // Rysowanie trwa dalej: kolejne obiekty bez klikania przycisku, Esc kończy.
+    if ((await addDrawn(layer, cls, geojson)) === null) stopEditing()
+    else if (editing.layer === layer.id && editing.draw) {
+      editing.draw = null
+      queueMicrotask(() => editing.layer === layer.id && (editing.draw = kind))
+    }
+    return
+  }
   stopEditing()
   const n = await copyFeature(layer, template, false)
   if (n === null) return

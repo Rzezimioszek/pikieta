@@ -178,6 +178,18 @@ pub async fn engine_list(path: String) -> Result<Response, String> {
     .map_err(|e| e.to_string())?
 }
 
+/// Czy plik GML to CityGML (interfejs pokazuje go jak warstwę z tabelą).
+#[tauri::command]
+pub fn is_citygml(path: String) -> Result<bool, String> {
+    use std::io::Read;
+    readable(&path)?;
+    let mut head = Vec::new();
+    std::fs::File::open(&path)
+        .and_then(|f| f.take(8192).read_to_end(&mut head))
+        .map_err(|e| format!("Nie można odczytać pliku: {e}"))?;
+    Ok(pikieta_data::solid::is_citygml(&head))
+}
+
 /// Polecenie silnika: odpowiedzią jest JSON albo bajty, zależnie od polecenia.
 #[tauri::command]
 pub async fn engine_call(

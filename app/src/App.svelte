@@ -12,6 +12,7 @@
   import { postgis } from './lib/postgis.svelte'
   import Icon from './lib/Icon.svelte'
   import IdentifyPanel from './lib/IdentifyPanel.svelte'
+  import { newLayer } from './lib/newlayer.svelte'
   import ImportPreview from './lib/ImportPreview.svelte'
   import LayerCatalog from './lib/LayerCatalog.svelte'
   import { identify, restored } from './lib/layers.svelte'
@@ -170,6 +171,9 @@
 <ImportPreview {crsLabel} />
 <LayerCatalog />
 <GpkgDialog />
+{#if newLayer.open}
+  {#await import('./lib/NewLayerDialog.svelte') then { default: NewLayerDialog }}<NewLayerDialog />{/await}
+{/if}
 {#if postgis.open || postgis.current}
   {#await import('./lib/PostgisDialog.svelte') then { default: PostgisDialog }}<PostgisDialog />{/await}
 {/if}

@@ -43,6 +43,8 @@ const add = (engine: Engine, id: string) => {
 }
 
 const isGml = (name: string) => /\.(gml|xml)$/i.test(name)
+/** CityGML ma tabelę atrybutów i ściany z wysokościami: czyta go moduł danych, jak pozostałe formaty. */
+const isCity = async (f: Blob) => /citygml/i.test(await f.slice(0, 8192).text())
 const bytesOf = async (f: Blob) => new Uint8Array(await f.arrayBuffer())
 
 const ops: Record<string, (report: Report, ...args: never[]) => unknown> = {
@@ -61,7 +63,7 @@ const ops: Record<string, (report: Report, ...args: never[]) => unknown> = {
       t = now
       return ms
     }
-    if ('text' in src || (src.files.length === 1 && isGml(src.files[0].name))) {
+    if ('text' in src || (src.files.length === 1 && isGml(src.files[0].name) && !(await isCity(src.files[0].file)))) {
       const engine = options.full ? await dataEngine(report) : await main
       // GML trafia do rdzenia jako napis. Przekazanie bajtów było w pomiarach wolniejsze (88 MB: 3,2–6 s
       // zamiast 2,2 s), bo zmienia układ pamięci alokatora WASM.

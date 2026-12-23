@@ -76,6 +76,30 @@ Przykład: działki w strefie 50 m od gazociągu z powierzchnią.
 
 Model jest potem na liście narzędzi, w grupie „Moje modele”. **Zapisz do pliku** daje plik `.json` dla innej osoby albo wiersza poleceń. Wynikiem modelu jest wynik ostatniego kroku.
 
+## Nowa warstwa
+
+**Mapa → Nowa** albo **Nowa warstwa** w panelu warstw. Wybierz nazwę, rodzaj geometrii, pola i format zapisu, a potem rysuj.
+
+- Rysowanie trwa po każdym obiekcie, Esc je kończy. Do warstwy z pliku też można dorysować obiekty: **Rysuj obiekty**.
+- Warstwa **z wysokościami** ma H w każdym wierzchołku: z rastra (NMT) albo stałe.
+- **Zapisz** używa wybranego formatu. Do tego czasu warstwa jest w programie i w pliku projektu.
+
+## Widok 3D
+
+**Mapa → Widok 3D** pokazuje obszar, który widać na mapie.
+
+- **Teren** pochodzi z widocznego rastra wysokościowego albo z warstwy TIN. Bez nich jest płaszczyzną.
+- Mapa 2D (podkład, usługi, warstwy) leży na terenie jak obraz.
+- Dla każdej warstwy wybierasz sposób pokazania: na terenie, z własnymi wysokościami albo jako bryły z obrysów o stałej wysokości lub z pola.
+- Przeciąganie obraca, prawy przycisk przesuwa, kółko przybliża. Kliknięcie zaznacza obiekt.
+- **Rysuj obiekty** działa też tutaj: wierzchołki trafiają na teren, dach albo inną bryłę. Enter kończy obiekt.
+- **Pomiar** podaje długość w przestrzeni, w poziomie i różnicę wysokości.
+- **PNG** zapisuje obraz, a **GLB** teren i bryły dla programów 3D.
+
+Obraz na terenie nie zmienia danych. Żeby warstwa 2D naprawdę dostała wysokości, użyj narzędzia **Wysokości wierzchołków**: rzutuje ją na raster albo na warstwę 3D (TIN, bryły).
+
+Wczytasz bryły z CityGML, CityJSON, OBJ i DXF, a zapiszesz do OBJ, DXF, GeoPackage i innych formatów z wysokościami. Pozostałe narzędzia są w grupie „Wysokości i 3D”: model TIN z liniami nieciągłości, bryły z obrysów, pomiary przestrzenne i objętość mas ziemnych.
+
 ## Wydruki
 
 **Mapa → Wydruki**. Wybierz papier i wzór, a potem przesuwaj elementy myszą albo strzałkami (Shift: co 10 mm).

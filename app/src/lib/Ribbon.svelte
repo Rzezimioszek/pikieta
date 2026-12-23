@@ -13,6 +13,7 @@
     projectFile,
   } from './files.svelte'
   import { openProjectFile, saveProjectFile } from './projectfile.svelte'
+  import { newLayer } from './newlayer.svelte'
   import { postgis } from './postgis.svelte'
   import { engine } from './gml-engine'
   import { exportLayerDxf, exportPointsGml, gml, importGeodatabase, importGml, replaceLayers } from './gml.svelte'
@@ -22,6 +23,7 @@
   import { openPrints } from './print/open.svelte'
   import { printView } from './print.svelte'
   import { openTool } from './toolpick.svelte'
+  import { view3d } from './view3d.svelte'
   import { copyViewLink } from './viewlink.svelte'
   import { nativeHttp, netLog } from './net.svelte'
   import { choosePortal, openExternal, pin, PORTALS } from './portals.svelte'
@@ -397,6 +399,7 @@
             {@render big('globe', T('Z adresu'), () => (catalog.tab = 'url'), {
               title: T('Dodaj usługę WMS, WMTS, WFS, OGC API Features albo kafle XYZ po adresie'),
             })}
+            {@render big('pencil', T('Nowa'), () => (newLayer.open = true), { title: T('Nowa, pusta warstwa do rysowania') })}
           </div>
           <span class="cap">{T('Warstwy')}</span>
         </div>
@@ -432,6 +435,7 @@
         </div>
         <div class="group">
           <div class="btns">
+            {@render big('mountain', T('Widok 3D'), () => (view3d.open = !view3d.open), { on: view3d.open, title: T('Teren, bryły, chmury punktów i warstwy w trzech wymiarach') })}
             {@render big('printer', T('Wydruki'), openPrints, {
               title: T('Arkusze do druku i PDF: mapa w skali, siatka, legenda, tabelka, seria arkuszy'),
             })}

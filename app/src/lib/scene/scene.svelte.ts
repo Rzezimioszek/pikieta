@@ -1,0 +1,426 @@
+// Stan widoku 3D i budowanie sceny z warstw projektu. Obszar sceny to widok mapy 2D z chwili otwarcia.
+import { epsgOf } from '../crs'
+import { engine } from '../gml-engine'
+import { findLayer, gml, gmlSelection, type GmlLayer } from '../gml.svelte'
+import { parts } from '../gmlbuf'
+import { styleOf, type ClassStyle } from '../gmlstyle'
+import { grids } from '../grid-engine'
+import { T } from '../i18n'
+import { mapView } from '../gml.svelte'
+import { shootMap } from '../print/shot.svelte'
+import { notify, project } from '../project.svelte'
+import { hasHeights, rasters, type CloudStyle } from '../raster.svelte'
+import { styler } from '../style'
+import { view3d, type Mode3d } from '../view3d.svelte'
+import { block, decodeSolid, triangulate, type Body, type Shape } from './solid'
+import { emptyContent, type Content, type Rgb, type Stage } from './stage'
+import { follow, heightAt, newGrid, range, rasterize, type HeightGrid, type P3 } from './terrain'
+
+const MM_PX = 96 / 25.4
+/** Dłuższy bok obrazu mapy na terenie [px]. */
+const IMAGE = 4096
+const SIDES = { low: 192, mid: 384, high: 768 }
+const MAX_CLOUD = 1_500_000
+/** Powyżej tylu trójkątów krawędzie ścian tylko zasłaniałyby bryły. */
+const MAX_EDGES = 300_000
+
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+/** Czy warstwa może stać w 3D sama: ma wysokości albo wieloboki do podniesienia. */
+export function modeOf(l: GmlLayer): Exclude<Mode3d, 'auto'> {
+  const m = view3d.looks[l.id]?.mode ?? 'auto'
+  if (m !== 'auto') return m
+  if (view3d.terrain === `g:${l.id}`) return 'hide'
+  return l.index?.z ? 'own' : 'drape'
+}
+const usable = (l: GmlLayer) => l.on && !l.released && l.status === 'ready' && !!l.index
+/** Warstwy, które mogą być terenem: wieloboki z wysokościami (TIN, bryły). */
+export const surfaces = () => gml.layers.filter((l) => usable(l) && l.index!.z && [3, 4].some((k) => Object.values(l.index!.geom).includes(k)))
+
+export class Builder {
+  readonly stage: Stage
+  grid: HeightGrid | null = null
+  private bbox: number[] = []
+  private z0 = 0
+  private readonly keys = new Map<string, string>()
+  private running = false
+  private again = false
+  private closed = false
+  /** Obiekty z wysokościami do zaznaczania. */
+  private readonly bodies = new Map<string, Body[]>()
+
+  constructor(stage: Stage) {
+    this.stage = stage
+  }
+  destroy() {
+    this.closed = true
+  }
+
+  /** Obszar sceny z widoku mapy. */
+  takeView(): boolean {
+    const v = mapView.get?.()
+    if (!v || !v.extent.every(Number.isFinite)) return false
+    this.bbox = [...v.extent]
+    view3d.res = v.res
+    this.keys.clear()
+    return true
+  }
+
+  /** Składa klucze części sceny; wołane w efekcie, więc śledzi zmiany warstw. */
+  wants(): Record<string, string> {
+    const box = this.bbox.join()
+    const heights = view3d.terrain === 'auto' ? rasters.layers.filter((r) => r.on && r.heights).map((r) => `${r.id}/${r.crs}`) : [view3d.terrain]
+    const surface = view3d.terrain.startsWith('g:') ? findLayer(view3d.terrain.slice(2)) : undefined
+    const terrain = [box, project.crs, view3d.quality, heights, surface?.geomRev].join('|')
+    const out: Record<string, string> = { teren: terrain }
+    const flat = gml.layers.filter((l) => usable(l) && modeOf(l) === 'drape')
+    out.obraz = view3d.image
+      ? [box, flat.map((l) => [l.id, l.geomRev, l.lookRev, l.opacity, l.hidden, JSON.stringify(l.styles)]), rasters.layers.filter((r) => r.on && r.info.kind === 'raster').map((r) => [r.id, r.rev, r.opacity]), view3d.mapRev].join('|')
+      : ''
+    for (const l of gml.layers) {
+      if (!usable(l) || !['own', 'block'].includes(modeOf(l))) continue
+      const k = view3d.looks[l.id]
+      out[`g:${l.id}`] = [terrain, modeOf(l), l.geomRev, l.attrRev, l.lookRev, l.hidden, JSON.stringify(l.styles), k?.height, k?.field, k?.offset].join('|')
+    }
+    for (const r of rasters.layers) if (r.on && r.info.kind === 'cloud') out[`r:${r.id}`] = [box, r.rev, r.crs].join('|')
+    return out
+  }
+
+  /** Buduje to, co się zmieniło; kolejne wywołanie w trakcie powtarza pracę na końcu. */
+  async update(want: Record<string, string>) {
+    if (this.running) return void (this.again = true)
+    this.running = true
+    view3d.busy = T('Buduję scenę…')
+    try {
+      const changed = (k: string) => this.keys.get(k) !== want[k]
+      this.stage.keepLayers(new Set(Object.keys(want)))
+      for (const k of [...this.keys.keys()]) if (!(k in want)) (this.keys.delete(k), this.bodies.delete(k.slice(2)))
+      const first = !this.grid
+      if (changed('teren')) {
+        await this.terrain()
+        if (this.closed) return
+        this.keys.set('teren', want.teren)
+        for (const k of Object.keys(want)) if (k !== 'teren' && k !== 'obraz') this.keys.delete(k)
+        if (first) this.stage.view('side')
+      }
+      for (const k of Object.keys(want)) {
+        if (k === 'teren' || k === 'obraz' || !changed(k)) continue
+        try {
+          if (k.startsWith('g:')) await this.layer(findLayer(k.slice(2)))
+          else await this.cloud(k.slice(2))
+        } catch (e) {
+          notify(T('Widok 3D: {0}', message(e)), 'error')
+        }
+        if (this.closed) return
+        this.keys.set(k, want[k])
+      }
+      if (changed('obraz')) {
+        this.keys.set('obraz', want.obraz)
+        view3d.busy = T('Rysuję mapę na terenie…')
+        await this.image(!!want.obraz)
+      }
+      this.mark()
+    } finally {
+      this.running = false
+      view3d.busy = ''
+      view3d.built++
+      if (this.again && !this.closed) {
+        this.again = false
+        view3d.asked++
+      }
+    }
+  }
+
+  private async terrain() {
+    const g = newGrid(this.bbox, SIDES[view3d.quality])
+    const epsg = epsgOf(project.crs)
+    const source = view3d.terrain
+    if (source.startsWith('g:')) {
+      const l = findLayer(source.slice(2))
+      if (l && usable(l)) {
+        const { bodies } = decodeSolid(await engine.solid(l.doc, epsg, this.bbox, [...l.hidden]))
+        for (const b of bodies) for (const s of b.shapes) if (s.t === 'polygon') rasterize(g, triangulate(s.rings))
+      }
+    } else if (source !== 'flat') {
+      const [sx, sy] = [(g.bbox[2] - g.bbox[0]) / (g.cols - 1), (g.bbox[3] - g.bbox[1]) / (g.rows - 1)]
+      for (const r of [...rasters.layers].reverse()) {
+        if (!r.on || !r.heights) continue
+        // Po wierszach, żeby jedno zapytanie nie miało milionów liczb.
+        const step = Math.max(1, Math.floor(100_000 / g.cols))
+        for (let j = 0; j < g.rows; j += step) {
+          const at: number[] = []
+          const xy: number[] = []
+          for (let k = j * g.cols; k < Math.min(g.rows, j + step) * g.cols; k++) {
+            if (Number.isFinite(g.z[k])) continue
+            at.push(k)
+            xy.push(g.bbox[0] + (k % g.cols) * sx, g.bbox[1] + Math.floor(k / g.cols) * sy)
+          }
+          if (!at.length) continue
+          const v = await grids.values(r.doc, 1, xy, epsg)
+          at.forEach((k, i) => (g.z[k] = v[i]))
+        }
+      }
+    }
+    let r = range(g)
+    view3d.flat = !r
+    if (!r) {
+      // Bez terenu: płaszczyzna na wysokości najniższego obiektu, żeby bryły na niej stały.
+      const low = await this.lowest()
+      g.z.fill(low)
+      r = [low, low]
+    }
+    this.grid = g
+    this.z0 = Math.floor(r[0])
+    this.stage.setOrigin(this.bbox, this.z0)
+    this.stage.setTerrain(g)
+  }
+
+  private async lowest(): Promise<number> {
+    let low = Infinity
+    for (const l of gml.layers) {
+      if (!usable(l) || modeOf(l) !== 'own') continue
+      const { bodies } = decodeSolid(await engine.solid(l.doc, epsgOf(project.crs), this.bbox, [...l.hidden]))
+      each(bodies, (p) => (low = Math.min(low, Number.isFinite(p[2]) ? p[2] : Infinity)))
+    }
+    for (const r of rasters.layers) if (r.on && r.info.kind === 'cloud') low = Math.min(low, r.info.z[0])
+    return Number.isFinite(low) ? low : 0
+  }
+
+  private async image(on: boolean) {
+    if (!on) return this.stage.setImage(null)
+    const [w, h] = [this.bbox[2] - this.bbox[0], this.bbox[3] - this.bbox[1]]
+    const px = [w / view3d.res, h / view3d.res]
+    try {
+      const shot = await shootMap({
+        center: [this.bbox[0] + w / 2, this.bbox[1] + h / 2],
+        scale: view3d.res * 1000 * MM_PX,
+        w: px[0] / MM_PX,
+        h: px[1] / MM_PX,
+        dpi: (96 * IMAGE) / Math.max(...px),
+        skip: (l) => modeOf(l) !== 'drape',
+      })
+      if (this.closed) return
+      await this.stage.setImage(shot.href)
+      if (shot.missing.length) notify(T('Na terenie brakuje: {0}', shot.missing.join('; ')), 'error')
+    } catch (e) {
+      await this.stage.setImage(null)
+      notify(message(e), 'error')
+    }
+  }
+
+  private async cloud(id: string) {
+    const r = rasters.layers.find((x) => x.id === id)
+    if (!r) return
+    const { xyz, rgb } = await grids.points(r.doc, epsgOf(project.crs), this.bbox, MAX_CLOUD, r.style)
+    this.stage.setCloud(`r:${id}`, xyz, rgb, Math.max(1.5, (r.style as CloudStyle).size))
+    view3d.counts[`r:${id}`] = xyz.length / 3
+  }
+
+  private async layer(l: GmlLayer | undefined) {
+    if (!l || !this.grid) return
+    const g = this.grid
+    const mode = modeOf(l)
+    const look = view3d.looks[l.id]
+    const up = look?.offset ?? 0
+    let bodies = await this.read(l)
+    if (mode === 'block') {
+      const h = await heights(l, bodies, look?.field ?? '', look?.height ?? 6)
+      bodies = bodies.map((b) => {
+        const shapes = b.shapes.flatMap((s): Shape[] => {
+          if (s.t !== 'polygon') return [s]
+          // Dół w najniższym narożniku: bryła nie wisi nad stokiem.
+          const base = Math.min(...s.rings[0].map((p) => (Number.isFinite(p[2]) ? p[2] : heightAt(g, p[0], p[1]))).filter(Number.isFinite))
+          const top = h.get(b.n)
+          return Number.isFinite(base) && top ? block(s.rings, base + up, base + up + top) : []
+        })
+        return { ...b, shapes }
+      })
+    } else if (up) {
+      bodies = bodies.map((b) => ({ ...b, shapes: b.shapes.map((s) => moved(s, up)) }))
+    }
+    // Wierzchołki bez wysokości leżą na terenie.
+    each(bodies, (p) => {
+      if (!Number.isFinite(p[2])) p[2] = heightAt(g, p[0], p[1])
+    })
+    const c = content(bodies, colors(l))
+    this.bodies.set(l.id, bodies)
+    this.stage.setLayer(`g:${l.id}`, c)
+    view3d.counts[`g:${l.id}`] = bodies.length
+  }
+
+  private async read(l: GmlLayer): Promise<Body[]> {
+    if (!l.isGml) {
+      const r = decodeSolid(await engine.solid(l.doc, epsgOf(project.crs), this.bbox, [...l.hidden]))
+      if (r.skipped) notify(T('{0}: scena pokazuje część obiektów, pominięte: {1}. Przybliż mapę i przenieś scenę.', l.name, r.skipped), 'error')
+      return r.bodies
+    }
+    return flatBodies(l, this.bbox)
+  }
+
+  /** Obrysy zaznaczonych obiektów: brył z ich wierzchołków, płaskich po terenie. */
+  mark() {
+    const g = this.grid
+    if (!g) return
+    const seg: number[] = []
+    const line = (p: P3[]) => {
+      for (let i = 0; i + 1 < p.length; i++) seg.push(...p[i], ...p[i + 1])
+    }
+    const wanted = new Map<string, Set<number>>()
+    for (const k of [...gmlSelection].slice(0, 2000)) {
+      const [id, n] = k.split(':')
+      if (!wanted.has(id)) wanted.set(id, new Set())
+      wanted.get(id)!.add(Number(n))
+    }
+    for (const [id, set] of wanted) {
+      const l = findLayer(id)
+      if (!l || !usable(l) || modeOf(l) === 'hide') continue
+      const own = this.bodies.get(id)
+      for (const b of own ?? flatBodies(l, this.bbox, set)) {
+        if (!set.has(b.n)) continue
+        for (const s of b.shapes) {
+          const lines = s.t === 'point' ? [cross(s.p, view3d.res * 8)] : s.t === 'line' ? [s.p] : s.rings
+          for (const p of lines) line(own ? p : follow(g, p.map((q): [number, number] => [q[0], q[1]]), 0.05))
+        }
+      }
+    }
+    this.stage.setMarks(seg)
+  }
+
+  /** Obiekt płaskiej warstwy w miejscu trafionym na terenie. */
+  under(at: P3): { layer: GmlLayer; feature: number } | null {
+    for (const l of [...gml.layers].reverse()) {
+      if (!usable(l) || modeOf(l) !== 'drape' || !l.decoded) continue
+      const r = view3d.res * 6
+      const near = flatBodies(l, [at[0] - r, at[1] - r, at[0] + r, at[1] + r])
+      const hit = near.reverse().find((b) => b.shapes.some((s) => touches(s, at, r)))
+      if (hit) return { layer: l, feature: hit.n }
+    }
+    return null
+  }
+}
+
+const cross = (p: P3, r: number): P3[] => [
+  [p[0] - r, p[1], p[2]],
+  [p[0], p[1] + r, p[2]],
+  [p[0] + r, p[1], p[2]],
+  [p[0], p[1] - r, p[2]],
+  [p[0] - r, p[1], p[2]],
+]
+
+function each(bodies: Body[], f: (p: P3) => void) {
+  for (const b of bodies) for (const s of b.shapes) (s.t === 'point' ? [s.p] : s.t === 'line' ? s.p : s.rings.flat()).forEach(f)
+}
+function moved(s: Shape, up: number): Shape {
+  const m = (p: P3): P3 => [p[0], p[1], p[2] + up]
+  return s.t === 'point' ? { t: 'point', p: m(s.p) } : s.t === 'line' ? { t: 'line', p: s.p.map(m) } : { t: 'polygon', rings: s.rings.map((r) => r.map(m)) }
+}
+
+/** Obiekty z bufora mapy 2D, bez wysokości, przecinające prostokąt. */
+function flatBodies(l: GmlLayer, bbox: number[], only?: Set<number>): Body[] {
+  const d = l.decoded
+  if (!d || !l.index) return []
+  const out: Body[] = []
+  const skip = new Set(l.hidden)
+  for (let i = 0; i < d.count; i++) {
+    const n = d.nums ? d.nums[i] : i
+    if (only && !only.has(n)) continue
+    const cls = d.info ? d.info.cls[i] : l.index.cls[i]
+    if (skip.has(l.index.classes[cls])) continue
+    let [a, b, c, e] = [Infinity, Infinity, -Infinity, -Infinity]
+    const span = (s: number, k: number): P3[] =>
+      Array.from({ length: k }, (_, j): P3 => {
+        const [x, y] = [d.coords[2 * (s + j)], d.coords[2 * (s + j) + 1]]
+        ;[a, b, c, e] = [Math.min(a, x), Math.min(b, y), Math.max(c, x), Math.max(e, y)]
+        return [x, y, NaN]
+      })
+    const shapes = parts(d, i).map((p): Shape =>
+      p.t === 'point' ? { t: 'point', p: span(p.c, 1)[0] } : p.t === 'line' ? { t: 'line', p: span(p.c, p.n) } : { t: 'polygon', rings: p.rings.map(([s, k]) => span(s, k)) },
+    )
+    if (a <= bbox[2] && c >= bbox[0] && b <= bbox[3] && e >= bbox[1]) out.push({ n, cls, shapes })
+  }
+  return out
+}
+
+function touches(s: Shape, at: P3, r: number): boolean {
+  if (s.t === 'point') return Math.hypot(s.p[0] - at[0], s.p[1] - at[1]) <= r
+  let inside = false
+  for (const line of s.t === 'line' ? [s.p] : s.rings) {
+    for (let i = 0; i + 1 < line.length; i++) {
+      const [a, b] = [line[i], line[i + 1]]
+      const [dx, dy] = [b[0] - a[0], b[1] - a[1]]
+      const t = Math.max(0, Math.min(1, ((at[0] - a[0]) * dx + (at[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)))
+      if (Math.hypot(at[0] - a[0] - t * dx, at[1] - a[1] - t * dy) <= r) return true
+      if (a[1] > at[1] !== b[1] > at[1] && at[0] < ((b[0] - a[0]) * (at[1] - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside
+    }
+  }
+  return s.t === 'polygon' && inside
+}
+
+/** Wysokość bryły każdego obiektu: z pola (liczba w tekście) albo stała. */
+async function heights(l: GmlLayer, bodies: Body[], field: string, fixed: number): Promise<Map<number, number>> {
+  const out = new Map<number, number>()
+  if (!field) {
+    for (const b of bodies) out.set(b.n, fixed)
+    return out
+  }
+  const at = new Map<string, number>()
+  for (const c of l.index!.classes) at.set(c, (await engine.fields(l.doc, c)).keys.indexOf(field))
+  for (let i = 0; i < bodies.length; i += 5000) {
+    const list = bodies.slice(i, i + 5000)
+    const cls = new Map(list.map((b) => [b.n, at.get(l.index!.classes[b.cls]) ?? -1]))
+    for (const [n, , , , values] of await engine.cells(l.doc, list.map((b) => b.n))) {
+      const v = parseFloat((values[cls.get(n)!] ?? '').replace(',', '.'))
+      if (Number.isFinite(v)) out.set(n, v)
+    }
+  }
+  return out
+}
+
+/** Kolor obiektu: ten sam styl co na mapie, bez przezroczystości. */
+function colors(l: GmlLayer): (b: Body) => { fill: Rgb; line: Rgb } {
+  const x = l.index!
+  const own = new Map(Object.entries(l.styles).map(([c, s]) => [c, styler(s)]))
+  const solid = (c: readonly number[] | undefined): Rgb | null => c ? [0, 1, 2].map((k) => c[k] * (c[3] ?? 1) + 1 - (c[3] ?? 1)) as Rgb : null
+  return (b) => {
+    const cls = x.classes[b.cls] ?? ''
+    const auto = () => styleOf(cls, x.codes?.[x.code?.[b.n] ?? 0] ?? '', x.variant?.[b.n] ?? 0, !l.isGml)
+    const s: ClassStyle = own.get(cls)?.(l.look?.style?.[b.n] ?? 0, auto) ?? auto()
+    const line = solid(s.line?.color) ?? solid(s.point?.fill) ?? [0.2, 0.25, 0.33]
+    // Wypełnienie automatyczne bywa prawie białe: bryła musi się odcinać od tła.
+    return { fill: solid(s.fill) ?? [0.82, 0.84, 0.88], line: s.point ? (solid(s.point.fill) ?? line) : line }
+  }
+}
+
+function content(bodies: Body[], color: ReturnType<typeof colors>): Content {
+  const c = emptyContent()
+  for (const b of bodies) {
+    const k = color(b)
+    for (const s of b.shapes) {
+      if (s.t === 'point') {
+        if (!Number.isFinite(s.p[2])) continue
+        c.dots.push(...s.p)
+        c.dotOf.push(b.n)
+        c.dotColor.push(k.line)
+      } else if (s.t === 'line') {
+        for (let i = 0; i + 1 < s.p.length; i++) {
+          if (!Number.isFinite(s.p[i][2] + s.p[i + 1][2])) continue
+          c.seg.push(...s.p[i], ...s.p[i + 1])
+          c.segColor.push(k.line)
+        }
+      } else {
+        const t = triangulate(s.rings)
+        if (!t.every(Number.isFinite)) continue
+        for (const v of t) c.tri.push(v)
+        for (let i = 0; i < t.length; i += 9) {
+          c.triOf.push(b.n)
+          c.triColor.push(k.fill)
+        }
+        for (const r of s.rings) for (let i = 0; i + 1 < r.length; i++) c.edges.push(...r[i], ...r[i + 1])
+      }
+    }
+  }
+  if (c.triOf.length > MAX_EDGES) c.edges = []
+  return c
+}
+
+export const hasTerrain = () => hasHeights() || surfaces().length > 0
