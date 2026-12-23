@@ -369,14 +369,35 @@ mod tests {
         };
         copy(&part("ogc_fid = 1"), v[4]).unwrap();
         assert_eq!(count(), 1);
-        // Prostokąt poza danymi: pusta kopia, a nie błąd.
-        let far = Part {
-            bbox: Some([0.0, 0.0, 1.0, 1.0]),
-            epsg: 4326,
-            ..Default::default()
-        };
-        copy(&far, v[4]).unwrap();
-        assert_eq!(count(), 0);
+        // Prostokąty w innych układach: ta sama liczba obiektów, co przy wycinaniu z pliku źródłowego.
+        let mut wrong = Vec::new();
+        for (epsg, b) in [
+            (2180, [637_000.0, 486_600.0, 637_200.0, 486_750.0]),
+            (4326, [21.006542, 52.228382, 21.00953, 52.229681]),
+            (2180, [100_000.0, 100_000.0, 100_100.0, 100_100.0]),
+            (4326, [15.0, 50.0, 15.01, 50.01]),
+            (4326, [0.0, 0.0, 1.0, 1.0]),
+        ] {
+            let part = Part {
+                bbox: Some(b),
+                epsg,
+                ..Default::default()
+            };
+            let notes = copy(&part, v[4]);
+            let mut o = g.command("ogr2ogr");
+            o.args(["-f", "CSV", "/vsistdout/", &src, "-spat"]);
+            o.args(b.map(|v| v.to_string()));
+            o.args(["-spat_srs", &format!("EPSG:{epsg}")]);
+            let o = o.output().unwrap();
+            let want = csv(&String::from_utf8_lossy(&o.stdout)).len() - 1;
+            if count() != want {
+                wrong.push(format!(
+                    "EPSG:{epsg} {b:?}: {} zamiast {want}, {notes:?}",
+                    count()
+                ));
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join(" | "));
         // Błędny warunek i próba zapisu: baza odmawia, a poprzednia kopia zostaje.
         let before = std::fs::read(&to).unwrap();
         assert!(copy(&part("nie ma takiego pola = 1"), v[4]).is_err());
