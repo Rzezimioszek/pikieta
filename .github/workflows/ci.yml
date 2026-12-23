@@ -37,6 +37,34 @@ jobs:
             exit 1
           }
 
+  postgis:
+    name: PostGIS
+    runs-on: ubuntu-latest
+    services:
+      baza:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_PASSWORD: testowe
+          POSTGRES_DB: gis
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gis" --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y gdal-bin
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Odczyt z prawdziwej bazy
+        shell: bash
+        env:
+          PIKIETA_POSTGIS: 127.0.0.1:5432:gis:postgres:testowe
+        run: |
+          set -o pipefail
+          cargo test -p pikieta-gdal 2>&1 | tee test.log || {
+            grep -aE "panicked at|^test .*FAILED" -A3 test.log | head -40 | while read -r l; do echo "::error::$l"; done
+            exit 1
+          }
+
   web:
     name: Web (WASM)
     runs-on: ubuntu-latest

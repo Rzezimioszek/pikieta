@@ -1,6 +1,8 @@
 //! Zamiana plików programami GDAL (`ogr2ogr`, `gdal_translate`) zainstalowanego w systemie. GDAL działa jako
 //! osobny proces: jego błąd nie zamyka Pikiety, a bez niego program działa jak dotąd, tylko bez tych formatów.
 
+pub mod postgis;
+
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -116,6 +118,13 @@ pub fn kind_of(path: &str) -> Option<Kind> {
     }
 }
 
+/// Dlaczego nie powstał plik.
+enum Failure {
+    /// Program skończył się błędem: jego komunikaty.
+    Said(Vec<String>),
+    Other(String),
+}
+
 impl Gdal {
     fn command(&self, program: &str) -> Command {
         let mut c = Command::new(self.bin.join(format!("{program}{EXE}")));
@@ -161,16 +170,12 @@ impl Gdal {
         if extension(to) != want {
             return Err(format!("Plik wyniku musi mieć rozszerzenie .{want}."));
         }
-        let target = PathBuf::from(to);
-        // Nazwa tymczasowa zachowuje rozszerzenie: po nim GDAL sprawdza format.
-        let tmp = target.with_extension(format!("{}.{want}", std::process::id()));
-        let _ = std::fs::remove_file(&tmp);
-        let mut c = match kind {
+        let c = match kind {
             Kind::Vector => {
                 let mut c = self.command("ogr2ogr");
                 // Łuki na odcinki: GeoPackage je przechowa, ale nie każdy program je przeczyta.
                 c.args(["-progress", "-f", "GPKG", "-nlt", "CONVERT_TO_LINEAR"]);
-                c.arg("-skipfailures").arg(&tmp).arg(from);
+                c.arg("-skipfailures");
                 c
             }
             Kind::Raster => {
@@ -183,11 +188,42 @@ impl Gdal {
                     "-co",
                     "BIGTIFF=IF_SAFER",
                 ]);
-                c.arg(from).arg(&tmp);
                 c
             }
         };
-        let r = run(&mut c, progress, stop);
+        let paths = |c: &mut Command, tmp: &Path| {
+            match kind {
+                Kind::Vector => c.arg(tmp).arg(from),
+                Kind::Raster => c.arg(from).arg(tmp),
+            };
+        };
+        self.produce(c, to, paths, "Zamiana przez GDAL", progress, stop)
+            .map_err(|e| match e {
+                Failure::Said(notes) => {
+                    let why = notes.last().cloned().unwrap_or_default();
+                    format!("GDAL nie zamienił pliku: {why}")
+                }
+                Failure::Other(e) => e,
+            })
+    }
+
+    /// Uruchamia program piszący do pliku tymczasowego obok `to`, a po powodzeniu podstawia go na miejsce.
+    /// `paths` dopisuje do polecenia ścieżki, z tymczasową w miejscu wyniku.
+    fn produce(
+        &self,
+        mut c: Command,
+        to: &str,
+        paths: impl FnOnce(&mut Command, &Path),
+        stage: &str,
+        progress: &dyn Fn(u64, u64, &str),
+        stop: &dyn Fn() -> bool,
+    ) -> Result<Vec<String>, Failure> {
+        let target = PathBuf::from(to);
+        // Nazwa tymczasowa zachowuje rozszerzenie: po nim GDAL sprawdza format.
+        let tmp = target.with_extension(format!("{}.{}", std::process::id(), extension(to)));
+        let _ = std::fs::remove_file(&tmp);
+        paths(&mut c, &tmp);
+        let r = run(&mut c, stage, progress, stop);
         let clean = || {
             let _ = std::fs::remove_file(&tmp);
             for s in ["-wal", "-shm", "-journal", ".aux.xml"] {
@@ -196,21 +232,17 @@ impl Gdal {
                 let _ = std::fs::remove_file(p);
             }
         };
-        let (ok, notes) = match r {
-            Ok(x) => x,
-            Err(e) => {
-                clean();
-                return Err(e);
-            }
-        };
+        let (ok, notes) = r.map_err(|e| {
+            clean();
+            Failure::Other(e)
+        })?;
         if !ok || !tmp.is_file() {
             clean();
-            let why = notes.last().cloned().unwrap_or_default();
-            return Err(format!("GDAL nie zamienił pliku: {why}"));
+            return Err(Failure::Said(notes));
         }
         std::fs::rename(&tmp, &target).map_err(|e| {
             clean();
-            format!("Nie można zapisać pliku: {e}")
+            Failure::Other(format!("Nie można zapisać pliku: {e}"))
         })?;
         clean();
         Ok(notes)
@@ -220,6 +252,7 @@ impl Gdal {
 /// Uruchamia program, śledzi postęp na wyjściu (`0...10...20`) i kończy go na żądanie.
 fn run(
     c: &mut Command,
+    stage: &str,
     progress: &dyn Fn(u64, u64, &str),
     stop: &dyn Fn() -> bool,
 ) -> Result<(bool, Vec<String>), String> {
@@ -247,7 +280,7 @@ fn run(
         let _ = std::io::copy(&mut err, &mut std::io::sink());
         String::from_utf8_lossy(&s).into_owned()
     });
-    progress(0, 100, "Zamiana przez GDAL");
+    progress(0, 100, stage);
     let mut text = String::new();
     let status = loop {
         if stop() {
@@ -259,7 +292,7 @@ fn run(
             text.push_str(&String::from_utf8_lossy(&b));
         }
         if let Some(p) = percent(&text) {
-            progress(p, 100, "Zamiana przez GDAL");
+            progress(p, 100, stage);
         }
         match child.try_wait() {
             Ok(Some(s)) => break s,

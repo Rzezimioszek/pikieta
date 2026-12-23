@@ -13,6 +13,7 @@
     projectFile,
   } from './files.svelte'
   import { openProjectFile, saveProjectFile } from './projectfile.svelte'
+  import { postgis } from './postgis.svelte'
   import { engine } from './gml-engine'
   import { exportLayerDxf, exportPointsGml, gml, importGeodatabase, importGml, replaceLayers } from './gml.svelte'
   import type { IconName } from './icons'
@@ -464,6 +465,10 @@
             })}
             {@render big('globe', T('Z adresu'), () => (catalog.tab = 'url'), {
               title: T('Dodaj usługę WMS, WMTS, WFS, OGC API Features albo kafle XYZ po adresie'),
+            })}
+            {@render big('table', 'PostGIS', () => (postgis.open = true), {
+              disabled: !engine.native,
+              title: engine.native ? T('Wczytaj tabelę z bazy PostgreSQL z rozszerzeniem PostGIS (tylko odczyt)') : T('Bazę PostGIS otworzysz w wersji na komputer.'),
             })}
           </div>
           <span class="cap">{T('Dodaj usługę')}</span>

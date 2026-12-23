@@ -752,7 +752,8 @@ export const gpkgDraft = new (class {
   draft = $state.raw<{ name: string; src: GmlSource; layers: FileLayer[] } | null>(null)
 })()
 
-async function openGpkg(name: string, src: GmlSource): Promise<GmlLayer | null> {
+/** Otwiera GeoPackage: jedyną warstwę od razu, a z wielu pyta, które. */
+export async function openGpkg(name: string, src: GmlSource): Promise<GmlLayer | null> {
   // Z archiwum na komputerze: wszystkie warstwy naraz, jako klasy jednej warstwy.
   if (engine.native && !('path' in src)) return addLayer(name, src)
   try {

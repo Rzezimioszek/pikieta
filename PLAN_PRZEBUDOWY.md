@@ -557,15 +557,18 @@ wymaga zgody GUGiK. Bez siatki zostaje przeliczenie EPSG, a program mówi o jego
 arkuszu A0 rozdzielczość spada do ok. 175 dpi. W przeglądarce usługi bez zgody na odczyt (CORS) nie trafią na wydruk, o czym
 mówi komunikat.
 
-### Etap 8 (zrobiony 23.12.2026, poza punktami niżej)
+### Etap 8 (zrobiony 23.12.2026, poza podpisami)
 
 | Zadanie | Stan |
 |---|---|
 | GDAL | `pikieta-gdal`: wykrycie w systemie (także z QGIS), zamiana w osobnym procesie na GeoPackage albo GeoTIFF we wskazanym miejscu, postęp i przerwanie; geobaza Esri, DGN, DWG, OSM, S-57, IMG, JP2, NetCDF, GRIB |
+| PostGIS | tylko odczyt, tylko komputer: lista tabel i kopia tabeli (całej, z widoku mapy albo z warunkiem) do GeoPackage przez sterownik PostgreSQL z GDAL; transakcje tylko do odczytu, hasło w systemowym magazynie haseł, test na prawdziwej bazie w CI |
 | Instalatory | Windows (NSIS, MSI), Linux (deb, rpm, AppImage); pliki `.pikieta` otwierają się dwuklikiem |
 | Wydanie | przepływ na znacznik `v*`: szkic wydania z sumami kontrolnymi, publikowany ręcznie |
 | Dokumentacja | podręcznik po polsku i angielsku (`docs/`), przycisk w programie |
 | Przykłady | dwa projekty na ekranie startowym |
 
-**Co zostało:** PostGIS (w planie „jeśli będzie potrzebny”), podpisanie instalatorów (wymaga certyfikatu) i APK podpisany kluczem
+**Ograniczenia PostGIS:** warstwa jest kopią z chwili wczytania, bez odświeżania; bez tuneli SSH; tabele bez geometrii się nie pokazują.
+
+**Co zostało:** podpisanie instalatorów (wymaga certyfikatu) i APK podpisany kluczem
 wydawcy; CI buduje APK tylko do testów.

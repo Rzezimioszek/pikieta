@@ -10,7 +10,7 @@ use tauri::State;
 use tauri::ipc::{Channel, Response};
 
 /// Postęp: wykonane, wszystkie (0: nieznane), nazwa etapu.
-type Progress = Channel<(u64, u64, String)>;
+pub type Progress = Channel<(u64, u64, String)>;
 
 #[derive(Default)]
 pub struct Layers {
@@ -21,7 +21,7 @@ pub struct Layers {
 
 impl Layers {
     /// Wykonuje pracę w puli wątków. Komendy bez `async` Tauri wykonuje w wątku głównym okna.
-    async fn run<T: Send + 'static>(
+    pub async fn run<T: Send + 'static>(
         &self,
         job: u32,
         progress: Progress,

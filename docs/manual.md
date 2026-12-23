@@ -40,6 +40,13 @@ Drag layers in the panel to change their order. Click a name to see its properti
 
 A change in the table reaches the source file only after you save changes to the file (desktop) or export the layer.
 
+### PostGIS database (desktop)
+
+**Web services** tab, **PostGIS** button. It needs GDAL with the PostgreSQL driver, for example from a QGIS installation. Enter the
+server, database, user and password, choose a table and load all of it, only the visible part of the map, or the rows matching an
+SQL condition. Pikieta only reads the database: the table goes to a GeoPackage file in the place you choose, and your changes stay
+there. A remembered password is kept in the system credential store, not in the project file.
+
 ## Analysis
 
 The **Analysis** tab has tools for layers and rasters. The result is always a new layer.

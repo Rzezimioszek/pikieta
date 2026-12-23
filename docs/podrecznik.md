@@ -40,6 +40,13 @@ Kolejność warstw zmienisz, przeciągając je w panelu. Kliknięcie nazwy pokaz
 
 Zmiana w tabeli trafia do pliku źródłowego dopiero po **Zapisz zmiany w pliku** (komputer) albo po eksporcie.
 
+### Baza PostGIS (wersja na komputer)
+
+Karta **Usługi sieciowe**, przycisk **PostGIS**. Potrzebny jest GDAL ze sterownikiem PostgreSQL, na przykład z instalacji QGIS.
+Podaj serwer, bazę, użytkownika i hasło, wybierz tabelę i wczytaj ją całą, tylko z widocznej części mapy albo z warunkiem SQL.
+Pikieta bazę tylko czyta: tabela trafia do pliku GeoPackage we wskazanym miejscu i tam zostają zmiany. Zapamiętane hasło trzyma
+systemowy magazyn haseł, a nie plik projektu.
+
 ## Usługi w Polsce
 
 Karta **Usługi sieciowe**:

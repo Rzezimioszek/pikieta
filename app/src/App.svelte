@@ -9,6 +9,7 @@
   import { crsLabel as labelOf } from './lib/crs'
   import { addLayer, gml, restoreLayers } from './lib/gml.svelte'
   import GpkgDialog from './lib/GpkgDialog.svelte'
+  import { postgis } from './lib/postgis.svelte'
   import Icon from './lib/Icon.svelte'
   import IdentifyPanel from './lib/IdentifyPanel.svelte'
   import ImportPreview from './lib/ImportPreview.svelte'
@@ -169,6 +170,9 @@
 <ImportPreview {crsLabel} />
 <LayerCatalog />
 <GpkgDialog />
+{#if postgis.open || postgis.current}
+  {#await import('./lib/PostgisDialog.svelte') then { default: PostgisDialog }}<PostgisDialog />{/await}
+{/if}
 {#if converting.name}
   <div class="convert surface" role="status">
     <span>{T('Zamiana {0} przez GDAL: {1}%', converting.name, converting.percent)}</span>

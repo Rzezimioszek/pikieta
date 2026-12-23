@@ -1,4 +1,5 @@
 mod engine;
+mod postgis;
 mod raster;
 
 #[derive(serde::Serialize)]
@@ -44,6 +45,7 @@ pub fn run() {
         // Otwieranie adresów portali w przeglądarce systemowej.
         .plugin(tauri_plugin_opener::init())
         .manage(engine::Layers::default())
+        .manage(postgis::Passwords::default())
         .invoke_handler(tauri::generate_handler![
             engine::engine_open,
             engine::engine_open_bytes,
@@ -58,6 +60,9 @@ pub fn run() {
             engine::correction_set,
             engine::gdal_info,
             engine::gdal_convert,
+            postgis::postgis_tables,
+            postgis::postgis_copy,
+            postgis::postgis_forget,
             engine::grid_close,
             engine::sparse_new,
             engine::sparse_missing,

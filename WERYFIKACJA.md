@@ -472,6 +472,17 @@ w repozytorium. Strefy 1, 3, 4 i 5 mają te same wzory co PROJ (do 3 mm), a z si
 - [ ] Jeśli Pikieta ma służyć do pracy zarobkowej: regulamin TRANSPOL-u dopuszcza tylko użytek niekomercyjny, więc trzeba zapytać
   GUGiK o zgodę (przy okazji o dołączenie siatki do programu).
 
+## PostGIS
+
+Odczyt z prawdziwej bazy sprawdza CI (lista tabel, kopia, warunek, zasięg, złe hasło, odmowa zapisu), a okno test w przeglądarce
+z podstawionym Tauri. Nikt nie przeszedł jeszcze całej drogi w oknie aplikacji.
+
+- [ ] **[D]** Karta Usługi sieciowe → PostGIS: połączenie z Twoją bazą, lista tabel, wczytanie tabeli „tylko z widocznej części mapy”.
+- [ ] **[D]** „Zapamiętaj hasło”: po ponownym uruchomieniu połączenie z listy działa bez hasła. Hasło jest w Menedżerze
+  poświadczeń (Windows) albo w pęku kluczy (Linux, np. „Hasła i klucze”) jako „Pikieta PostGIS”. Kosz przy połączeniu je usuwa.
+- [ ] **[D]** Windows: czy GDAL z instalacji QGIS ma sterownik PostgreSQL i czy połączenie działa.
+- [ ] **[D]** Duża tabela: postęp i „Przerwij”.
+
 ## Błędy znalezione przez testy
 
 - 23.12.2026: cieniowanie rzeźby było oświetlone z południowego zachodu zamiast z północnego. Naprawione.
