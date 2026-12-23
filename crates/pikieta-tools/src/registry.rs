@@ -8,6 +8,7 @@ use serde_json::{json, Map, Value};
 pub enum Shape {
     Any,
     Polygon,
+    Line,
     Point,
 }
 
@@ -38,6 +39,12 @@ pub enum Kind {
         numeric: bool,
     },
     Text,
+    /// Wyrażenie na polach i geometrii warstwy podanej w parametrze `of`.
+    Expr {
+        of: &'static str,
+    },
+    /// Kod EPSG.
+    Crs,
     /// Zapytanie; warstwy nazywają się jak w parametrze `of`.
     Sql {
         of: &'static str,
@@ -116,6 +123,8 @@ const ANY_NUMBER: Kind = Kind::Number {
 
 const LAYER: Param = Param::new("warstwa", "Warstwa", Kind::Layer(Shape::Any));
 const POLYGONS: Param = Param::new("warstwa", "Warstwa wieloboków", Kind::Layer(Shape::Polygon));
+const LINES: Param = Param::new("warstwa", "Warstwa linii", Kind::Layer(Shape::Line));
+const POINTS: Param = Param::new("warstwa", "Warstwa punktów", Kind::Layer(Shape::Point));
 const OTHER: Param = Param::new("druga", "Druga warstwa", Kind::Layer(Shape::Any));
 const MASK: Param = Param::new("maska", "Warstwa obszaru", Kind::Layer(Shape::Polygon));
 const RASTER: Param = Param::new("raster", "Raster", Kind::Raster);
@@ -131,6 +140,50 @@ const BAND: Param = Param::new(
 const SLIVERS: Param = Param::new("skrawki", "Pomiń części mniejsze niż [m²]", positive())
     .or("0.01")
     .help("Granice, które prawie się pokrywają, zostawiają wąskie skrawki.");
+
+const fn fields(name: &'static str, label: &'static str) -> Param {
+    Param::new(
+        name,
+        label,
+        Kind::Fields {
+            of: "warstwa",
+            numeric: false,
+        },
+    )
+    .optional()
+}
+const fn field(name: &'static str, label: &'static str, numeric: bool) -> Param {
+    Param::new(
+        name,
+        label,
+        Kind::Field {
+            of: "warstwa",
+            numeric,
+        },
+    )
+    .optional()
+}
+const fn flag(name: &'static str, label: &'static str, on: bool) -> Param {
+    Param::new(name, label, Kind::Bool).or(if on { "true" } else { "false" })
+}
+const fn between(min: f64, max: f64) -> Kind {
+    Kind::Number {
+        min: Some(min),
+        max: Some(max),
+    }
+}
+const EXPRESSION: Kind = Kind::Expr { of: "warstwa" };
+const RESAMPLING: Param = Param::new(
+    "metoda",
+    "Wartości komórek",
+    Kind::Choice(&[
+        ("bilinear", "interpolacja dwuliniowa (wysokości)"),
+        ("cubic", "interpolacja sześcienna"),
+        ("nearest", "najbliższa komórka (klasy, mapy)"),
+        ("average", "średnia"),
+    ]),
+)
+.or("\"bilinear\"");
 
 const RELATION: Options = &[
     ("przecina", "przecina albo dotyka"),
@@ -266,6 +319,46 @@ pub const TOOLS: &[Tool] = &[
         ],
     },
     Tool {
+        name: "pierscienie",
+        group: VECTOR,
+        title: "Strefy wielokrotne",
+        about: "Kolejne pierścienie jednakowej szerokości wokół każdego obiektu, np. 0–50, 50–100 i 100–150 m.",
+        output: Output::Vector,
+        params: &[LAYER, Param::new("odstep", "Szerokość strefy [m]", positive()).or("50"), Param::new("liczba", "Liczba stref", between(1.0, 50.0)).or("3"), Param::new("segmenty", "Odcinków na ćwierć okręgu", between(1.0, 200.0)).or("16")],
+    },
+    Tool {
+        name: "polacz_warstwy",
+        group: VECTOR,
+        title: "Połączenie warstw",
+        about: "Obiekty kilku warstw w jednej. Pola o tej samej nazwie się łączą, brakujące zostają puste.",
+        output: Output::Vector,
+        params: &[Param::new("warstwy", "Warstwy", Kind::Layers), flag("zrodlo", "Dopisz nazwę warstwy źródłowej", true)],
+    },
+    Tool {
+        name: "podziel",
+        group: VECTOR,
+        title: "Podział liniami",
+        about: "Rozcina wieloboki liniami drugiej warstwy. Linia musi przechodzić przez cały wielobok.",
+        output: Output::Vector,
+        params: &[POLYGONS, Param::new("linie", "Linie podziału", Kind::Layer(Shape::Line))],
+    },
+    Tool {
+        name: "siatka",
+        group: VECTOR,
+        title: "Siatka",
+        about: "Regularna siatka na zasięgu warstwy: kwadraty, sześciokąty, punkty albo linie.",
+        output: Output::Vector,
+        params: &[Param::new("warstwa", "Zasięg jak w warstwie", Kind::Layer(Shape::Any)), Param::new("ksztalt", "Kształt", Kind::Choice(&[("kwadraty", "kwadraty"), ("szesciokaty", "sześciokąty"), ("punkty", "punkty"), ("linie", "linie")])).or("\"kwadraty\""), Param::new("odstep", "Odstęp [m]", positive()).or("100").help("Dla sześciokątów odległość między przeciwległymi bokami."), flag("wyrownaj", "Zacznij od pełnej wielokrotności odstępu", true), flag("tylko_na", "Tylko części, które dotykają obiektów", false)],
+    },
+    Tool {
+        name: "losowe_punkty",
+        group: VECTOR,
+        title: "Losowe punkty",
+        about: "Punkty rozrzucone w wielobokach, np. do kontroli w terenie. To samo ziarno daje te same punkty.",
+        output: Output::Vector,
+        params: &[POLYGONS, Param::new("liczba", "Punktów w każdym obiekcie", between(1.0, 100000.0)).or("10"), Param::new("odstep", "Najmniejsza odległość między nimi [m]", positive()).or("0"), Param::new("ziarno", "Ziarno", positive()).or("1")],
+    },
+    Tool {
         name: "napraw",
         group: GEOMETRY,
         title: "Naprawa geometrii",
@@ -355,6 +448,126 @@ pub const TOOLS: &[Tool] = &[
         about: "Dodaje pola: powierzchnia i obwód wieloboków, długość linii, współrzędne środka. Liczy na płaszczyźnie układu.",
         output: Output::Vector,
         params: &[LAYER],
+    },
+    Tool {
+        name: "zbierz",
+        group: GEOMETRY,
+        title: "Zebranie w wieloczęściowe",
+        about: "Obiekty o tych samych wartościach pól w jednym obiekcie wieloczęściowym. Granic nie usuwa.",
+        output: Output::Vector,
+        params: &[LAYER, fields("pola", "Pola")],
+    },
+    Tool {
+        name: "voronoi",
+        group: GEOMETRY,
+        title: "Wieloboki Voronoi",
+        about: "Dla każdego punktu obszar, z którego jest do niego najbliżej.",
+        output: Output::Vector,
+        params: &[POINTS, Param::new("zapas", "Zapas wokół punktów [%]", between(0.0, 1000.0)).or("10").help("Część szerokości i wysokości zasięgu warstwy.")],
+    },
+    Tool {
+        name: "delaunay",
+        group: GEOMETRY,
+        title: "Triangulacja Delaunaya",
+        about: "Siatka trójkątów rozpięta na punktach, z numerami wierzchołków.",
+        output: Output::Vector,
+        params: &[POINTS],
+    },
+    Tool {
+        name: "punkty_wzdluz",
+        group: GEOMETRY,
+        title: "Punkty wzdłuż linii",
+        about: "Punkty co stałą odległość, z kilometrażem i azymutem. Działa też na granicach wieloboków.",
+        output: Output::Vector,
+        params: &[LAYER, Param::new("odstep", "Odstęp [m]", positive()).or("100"), flag("koniec", "Dodaj punkt na końcu", true)],
+    },
+    Tool {
+        name: "podziel_linie",
+        group: GEOMETRY,
+        title: "Podział linii",
+        about: "Dzieli linie na części o podanej długości albo na pojedyncze odcinki.",
+        output: Output::Vector,
+        params: &[LINES, Param::new("sposob", "Sposób", Kind::Choice(&[("dlugosc", "co stałą odległość"), ("odcinki", "w każdym wierzchołku")])).or("\"dlugosc\""), Param::new("dlugosc", "Długość części [m]", positive()).or("100").when("sposob", &["dlugosc"])],
+    },
+    Tool {
+        name: "polacz_linie",
+        group: GEOMETRY,
+        title: "Połączenie linii",
+        about: "Skleja linie, które stykają się końcami. W miejscach, gdzie spotykają się trzy lub więcej, zostaje podział.",
+        output: Output::Vector,
+        params: &[LINES, fields("pola", "Łącz tylko przy tych samych wartościach pól")],
+    },
+    Tool {
+        name: "linie_na_wieloboki",
+        group: GEOMETRY,
+        title: "Linie na wieloboki",
+        about: "Zamyka w wieloboki obszary otoczone liniami. Linie mogą się przecinać.",
+        output: Output::Vector,
+        params: &[LINES],
+    },
+    Tool {
+        name: "wieloboki_na_linie",
+        group: GEOMETRY,
+        title: "Wieloboki na linie",
+        about: "Granice wieloboków, razem z otworami, jako linie.",
+        output: Output::Vector,
+        params: &[POLYGONS],
+    },
+    Tool {
+        name: "punkty_na_linie",
+        group: GEOMETRY,
+        title: "Punkty na linię",
+        about: "Łączy punkty po kolei w linię albo wielobok, np. punkty graniczne z terenu.",
+        output: Output::Vector,
+        params: &[POINTS, field("kolejnosc", "Kolejność według pola", false).help("Bez wyboru: jak w warstwie."), field("grupa", "Osobno dla wartości pola", false), flag("zamknij", "Zamknij w wielobok", false)],
+    },
+    Tool {
+        name: "zageszczenie",
+        group: GEOMETRY,
+        title: "Zagęszczenie wierzchołków",
+        about: "Dodaje wierzchołki tak, żeby żaden odcinek nie był dłuższy niż podany. Przydatne przed zmianą układu.",
+        output: Output::Vector,
+        params: &[LAYER, Param::new("odstep", "Najdłuższy odcinek [m]", positive()).or("50")],
+    },
+    Tool {
+        name: "prostokat",
+        group: GEOMETRY,
+        title: "Prostokąt ograniczający",
+        about: "Najmniejszy prostokąt wokół każdego obiektu, z długościami boków.",
+        output: Output::Vector,
+        params: &[LAYER, flag("obrocony", "Dopasuj obrót do obiektu", false)],
+    },
+    Tool {
+        name: "usun_otwory",
+        group: GEOMETRY,
+        title: "Usunięcie otworów",
+        about: "Wypełnia otwory w wielobokach.",
+        output: Output::Vector,
+        params: &[POLYGONS, Param::new("najwieksze", "Tylko mniejsze niż [m²]", positive()).optional().help("Bez wartości: wszystkie.")],
+    },
+    Tool {
+        name: "przeksztalc",
+        group: GEOMETRY,
+        title: "Przesunięcie, obrót i skala",
+        about: "Przesuwa, obraca i skaluje obiekty. Obrót i skala są względem środka zasięgu.",
+        output: Output::Vector,
+        params: &[LAYER, Param::new("polnoc", "Przesunięcie na północ, X [m]", ANY_NUMBER).or("0"), Param::new("wschod", "Przesunięcie na wschód, Y [m]", ANY_NUMBER).or("0"), Param::new("obrot", "Obrót w prawo [g]", ANY_NUMBER).or("0"), Param::new("skala", "Skala", ANY_NUMBER).or("1"), flag("osobno", "Każdy obiekt względem własnego środka", false)],
+    },
+    Tool {
+        name: "wygladz",
+        group: GEOMETRY,
+        title: "Wygładzenie",
+        about: "Ścina narożniki linii i wieloboków, np. po zamianie rastra na wieloboki albo na warstwicach.",
+        output: Output::Vector,
+        params: &[LAYER, Param::new("powtorzenia", "Powtórzenia", between(1.0, 8.0)).or("2")],
+    },
+    Tool {
+        name: "przeciecia",
+        group: GEOMETRY,
+        title: "Przecięcia linii",
+        about: "Punkty, w których linie się przecinają, z atrybutami obu.",
+        output: Output::Vector,
+        params: &[LINES, Param::new("druga", "Druga warstwa linii", Kind::Layer(Shape::Line)).optional().help("Bez wyboru: przecięcia obiektów pierwszej warstwy między sobą.")],
     },
     Tool {
         name: "zlacz_tabele",
@@ -477,6 +690,56 @@ pub const TOOLS: &[Tool] = &[
         ],
     },
     Tool {
+        name: "filtruj",
+        group: TABLE,
+        title: "Wybór wyrażeniem",
+        about: "Zostawia obiekty, dla których warunek jest spełniony.",
+        output: Output::Vector,
+        params: &[LAYER, Param::new("warunek", "Warunek", EXPRESSION).help("Np. \"pow\" > 1000 AND \"obreb\" = 'A' albo $area > 500.")],
+    },
+    Tool {
+        name: "oblicz_pole",
+        group: TABLE,
+        title: "Obliczenie pola",
+        about: "Wpisuje do pola wynik wyrażenia. Pola, którego nie ma, dodaje.",
+        output: Output::Vector,
+        params: &[LAYER, Param::new("pole", "Nazwa pola", Kind::Text).or("\"wynik\""), Param::new("wyrazenie", "Wyrażenie", EXPRESSION).help("Np. round($area, 2) albo \"cena\" * 1.23."), Param::new("rodzaj", "Rodzaj pola", Kind::Choice(&[("auto", "według wyniku"), ("calkowita", "liczba całkowita"), ("liczba", "liczba"), ("tekst", "tekst")])).or("\"auto\"")],
+    },
+    Tool {
+        name: "duplikaty",
+        group: TABLE,
+        title: "Usunięcie powtórzeń",
+        about: "Zostawia pierwszy z obiektów o tej samej geometrii albo tych samych wartościach pól.",
+        output: Output::Vector,
+        params: &[LAYER, Param::new("wedlug", "Powtórzenie to ta sama", Kind::Choice(&[("geometria", "geometria"), ("pola", "wartość pól")])).or("\"geometria\""), Param::new("pola", "Pola", Kind::Fields { of: "warstwa", numeric: false }).when("wedlug", &["pola"])],
+    },
+    Tool {
+        name: "zmien_uklad",
+        group: TABLE,
+        title: "Zmiana układu",
+        about: "Warstwa przeliczona do innego układu współrzędnych.",
+        output: Output::Vector,
+        params: &[LAYER, Param::new("epsg", "Układ wyniku", Kind::Crs)],
+    },
+    Tool {
+        name: "topologia",
+        group: TABLE,
+        title: "Kontrola topologii",
+        about: "Szuka błędów w warstwie, która ma pokrywać teren bez luk i nakładania, np. w działkach. Wynik to miejsca błędów.",
+        output: Output::Vector,
+        params: &[POLYGONS, Param::new(
+                "bledy",
+                "Szukaj",
+                Kind::Choices(&[
+                    ("geometria", "niepoprawna geometria"),
+                    ("nakladanie", "nakładanie się"),
+                    ("luki", "luki między obiektami"),
+                    ("wierzcholki", "wierzchołek bez pary na granicy sąsiada"),
+                ]),
+            )
+            .or("[\"geometria\",\"nakladanie\",\"luki\",\"wierzcholki\"]"), Param::new("najmniejsze", "Pomiń nakładanie i luki mniejsze niż [m²]", positive()).or("0.01"), Param::new("tolerancja", "Szukaj wierzchołków nie dalej niż [m]", positive()).or("0.05"), Param::new("postac", "Pokaż jako", Kind::Choice(&[("punkty", "punkty, wszystkie błędy"), ("obszary", "wieloboki nakładania i luk")])).or("\"punkty\"")],
+    },
+    Tool {
         name: "statystyki_strefowe",
         group: RASTERS,
         title: "Statystyki strefowe",
@@ -591,6 +854,46 @@ pub const TOOLS: &[Tool] = &[
                 .help("Np. A - B albo where(A > 100, 1, 0)."),
         ],
     },
+    Tool {
+        name: "interpoluj",
+        group: RASTERS,
+        title: "Interpolacja z punktów",
+        about: "Raster z wartości w punktach, np. model wysokości z pomiaru.",
+        output: Output::Raster,
+        params: &[POINTS, field("pole", "Wartość z pola", true).help("Bez wyboru: wysokość zapisana w geometrii."), Param::new("metoda", "Sposób", Kind::Choice(&[("tin", "trójkąty (TIN)"), ("idw", "ważenie odległością (IDW)"), ("nearest", "najbliższy punkt")])).or("\"tin\""), Param::new("komorka", "Komórka [m]", positive()).or("1"), Param::new("potega", "Wykładnik odległości", between(0.1, 10.0)).or("2").when("metoda", &["idw"]), Param::new("sasiadow", "Najbliższych punktów", between(1.0, 200.0)).or("12").when("metoda", &["idw"])],
+    },
+    Tool {
+        name: "przytnij_raster",
+        group: RASTERS,
+        title: "Przycięcie rastra",
+        about: "Zostawia komórki, których środki leżą w obszarze warstwy. Wartości się nie zmieniają.",
+        output: Output::Raster,
+        params: &[RASTER, MASK],
+    },
+    Tool {
+        name: "polacz_rastry",
+        group: RASTERS,
+        title: "Połączenie rastrów",
+        about: "Składa arkusze w jeden raster, np. sąsiednie arkusze NMT. Przy nakładaniu wygrywa pierwszy z listy.",
+        output: Output::Raster,
+        params: &[Param::new("rastry", "Rastry", Kind::Rasters)],
+    },
+    Tool {
+        name: "uklad_rastra",
+        group: RASTERS,
+        title: "Zmiana układu rastra",
+        about: "Raster przeliczony do innego układu współrzędnych.",
+        output: Output::Raster,
+        params: &[RASTER, Param::new("epsg", "Układ wyniku", Kind::Crs), Param::new("komorka", "Komórka w jednostkach układu", positive()).optional().help("Bez wartości: dobrana do danych."), RESAMPLING],
+    },
+    Tool {
+        name: "wypelnij",
+        group: RASTERS,
+        title: "Wypełnienie luk",
+        about: "Komórki bez danych dostają wartości z otoczenia.",
+        output: Output::Raster,
+        params: &[RASTER, BAND, Param::new("odleglosc", "Szukaj nie dalej niż [komórek]", between(1.0, 100000.0)).or("100")],
+    },
 ];
 
 pub fn find(name: &str) -> Result<&'static Tool, String> {
@@ -605,7 +908,7 @@ impl Kind {
         let options = |o: Options| -> Value { o.iter().map(|(v, l)| json!([v, l])).collect() };
         match self {
             Kind::Layer(s) => json!({ "type": "layer", "shape": match s {
-                Shape::Any => "any", Shape::Polygon => "polygon", Shape::Point => "point"
+                Shape::Any => "any", Shape::Polygon => "polygon", Shape::Line => "line", Shape::Point => "point"
             } }),
             Kind::Layers => json!({ "type": "layers" }),
             Kind::Raster => json!({ "type": "raster" }),
@@ -621,6 +924,8 @@ impl Kind {
                 json!({ "type": "fields", "of": of, "numeric": numeric })
             }
             Kind::Text => json!({ "type": "text" }),
+            Kind::Expr { of } => json!({ "type": "expr", "of": of }),
+            Kind::Crs => json!({ "type": "crs" }),
             Kind::Sql { of } => json!({ "type": "sql", "of": of }),
         }
     }
@@ -748,6 +1053,21 @@ pub fn check(tool: &Tool, args: &Value) -> Result<Value, String> {
                 _ => return bad("do wyboru tak albo nie"),
             },
             Kind::Fields { .. } => json!(texts(&v)),
+            Kind::Crs => {
+                let code = match &v {
+                    Value::String(s) => s
+                        .trim()
+                        .to_ascii_uppercase()
+                        .trim_start_matches("EPSG:")
+                        .parse()
+                        .ok(),
+                    v => v.as_u64(),
+                };
+                match code.filter(|c| (1..=u64::from(u32::MAX)).contains(c)) {
+                    Some(c) => json!(c),
+                    None => return bad("to nie jest kod EPSG"),
+                }
+            }
             _ => match v.as_str() {
                 Some(_) => v,
                 None => return bad("to nie jest tekst"),

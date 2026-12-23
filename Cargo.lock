@@ -3544,9 +3544,12 @@ version = "0.1.0"
 dependencies = [
  "flatgeobuf",
  "geo",
+ "pikieta-expr",
+ "pikieta-geo",
  "pikieta-grid",
  "rstar",
  "serde_json",
+ "spade",
  "terrio",
 ]
 

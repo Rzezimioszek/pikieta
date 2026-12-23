@@ -306,6 +306,242 @@
     ]
   },
   {
+    "name": "pierscienie",
+    "group": "Warstwy",
+    "title": "Strefy wielokrotne",
+    "about": "Kolejne pierścienie jednakowej szerokości wokół każdego obiektu, np. 0–50, 50–100 i 100–150 m.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa",
+        "kind": {
+          "type": "layer",
+          "shape": "any"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "odstep",
+        "label": "Szerokość strefy [m]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 50,
+        "optional": false
+      },
+      {
+        "name": "liczba",
+        "label": "Liczba stref",
+        "kind": {
+          "type": "number",
+          "min": 1.0,
+          "max": 50.0
+        },
+        "default": 3,
+        "optional": false
+      },
+      {
+        "name": "segmenty",
+        "label": "Odcinków na ćwierć okręgu",
+        "kind": {
+          "type": "number",
+          "min": 1.0,
+          "max": 200.0
+        },
+        "default": 16,
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "polacz_warstwy",
+    "group": "Warstwy",
+    "title": "Połączenie warstw",
+    "about": "Obiekty kilku warstw w jednej. Pola o tej samej nazwie się łączą, brakujące zostają puste.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwy",
+        "label": "Warstwy",
+        "kind": {
+          "type": "layers"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "zrodlo",
+        "label": "Dopisz nazwę warstwy źródłowej",
+        "kind": {
+          "type": "bool"
+        },
+        "default": true,
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "podziel",
+    "group": "Warstwy",
+    "title": "Podział liniami",
+    "about": "Rozcina wieloboki liniami drugiej warstwy. Linia musi przechodzić przez cały wielobok.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa wieloboków",
+        "kind": {
+          "type": "layer",
+          "shape": "polygon"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "linie",
+        "label": "Linie podziału",
+        "kind": {
+          "type": "layer",
+          "shape": "line"
+        },
+        "default": null,
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "siatka",
+    "group": "Warstwy",
+    "title": "Siatka",
+    "about": "Regularna siatka na zasięgu warstwy: kwadraty, sześciokąty, punkty albo linie.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Zasięg jak w warstwie",
+        "kind": {
+          "type": "layer",
+          "shape": "any"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "ksztalt",
+        "label": "Kształt",
+        "kind": {
+          "type": "choice",
+          "options": [
+            [
+              "kwadraty",
+              "kwadraty"
+            ],
+            [
+              "szesciokaty",
+              "sześciokąty"
+            ],
+            [
+              "punkty",
+              "punkty"
+            ],
+            [
+              "linie",
+              "linie"
+            ]
+          ]
+        },
+        "default": "kwadraty",
+        "optional": false
+      },
+      {
+        "name": "odstep",
+        "label": "Odstęp [m]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 100,
+        "optional": false,
+        "help": "Dla sześciokątów odległość między przeciwległymi bokami."
+      },
+      {
+        "name": "wyrownaj",
+        "label": "Zacznij od pełnej wielokrotności odstępu",
+        "kind": {
+          "type": "bool"
+        },
+        "default": true,
+        "optional": false
+      },
+      {
+        "name": "tylko_na",
+        "label": "Tylko części, które dotykają obiektów",
+        "kind": {
+          "type": "bool"
+        },
+        "default": false,
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "losowe_punkty",
+    "group": "Warstwy",
+    "title": "Losowe punkty",
+    "about": "Punkty rozrzucone w wielobokach, np. do kontroli w terenie. To samo ziarno daje te same punkty.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa wieloboków",
+        "kind": {
+          "type": "layer",
+          "shape": "polygon"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "liczba",
+        "label": "Punktów w każdym obiekcie",
+        "kind": {
+          "type": "number",
+          "min": 1.0,
+          "max": 100000.0
+        },
+        "default": 10,
+        "optional": false
+      },
+      {
+        "name": "odstep",
+        "label": "Najmniejsza odległość między nimi [m]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 0,
+        "optional": false
+      },
+      {
+        "name": "ziarno",
+        "label": "Ziarno",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 1,
+        "optional": false
+      }
+    ]
+  },
+  {
     "name": "napraw",
     "group": "Geometria",
     "title": "Naprawa geometrii",
@@ -508,6 +744,520 @@
         },
         "default": null,
         "optional": false
+      }
+    ]
+  },
+  {
+    "name": "zbierz",
+    "group": "Geometria",
+    "title": "Zebranie w wieloczęściowe",
+    "about": "Obiekty o tych samych wartościach pól w jednym obiekcie wieloczęściowym. Granic nie usuwa.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa",
+        "kind": {
+          "type": "layer",
+          "shape": "any"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "pola",
+        "label": "Pola",
+        "kind": {
+          "type": "fields",
+          "of": "warstwa",
+          "numeric": false
+        },
+        "default": null,
+        "optional": true
+      }
+    ]
+  },
+  {
+    "name": "voronoi",
+    "group": "Geometria",
+    "title": "Wieloboki Voronoi",
+    "about": "Dla każdego punktu obszar, z którego jest do niego najbliżej.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa punktów",
+        "kind": {
+          "type": "layer",
+          "shape": "point"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "zapas",
+        "label": "Zapas wokół punktów [%]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": 1000.0
+        },
+        "default": 10,
+        "optional": false,
+        "help": "Część szerokości i wysokości zasięgu warstwy."
+      }
+    ]
+  },
+  {
+    "name": "delaunay",
+    "group": "Geometria",
+    "title": "Triangulacja Delaunaya",
+    "about": "Siatka trójkątów rozpięta na punktach, z numerami wierzchołków.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa punktów",
+        "kind": {
+          "type": "layer",
+          "shape": "point"
+        },
+        "default": null,
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "punkty_wzdluz",
+    "group": "Geometria",
+    "title": "Punkty wzdłuż linii",
+    "about": "Punkty co stałą odległość, z kilometrażem i azymutem. Działa też na granicach wieloboków.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa",
+        "kind": {
+          "type": "layer",
+          "shape": "any"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "odstep",
+        "label": "Odstęp [m]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 100,
+        "optional": false
+      },
+      {
+        "name": "koniec",
+        "label": "Dodaj punkt na końcu",
+        "kind": {
+          "type": "bool"
+        },
+        "default": true,
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "podziel_linie",
+    "group": "Geometria",
+    "title": "Podział linii",
+    "about": "Dzieli linie na części o podanej długości albo na pojedyncze odcinki.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa linii",
+        "kind": {
+          "type": "layer",
+          "shape": "line"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "sposob",
+        "label": "Sposób",
+        "kind": {
+          "type": "choice",
+          "options": [
+            [
+              "dlugosc",
+              "co stałą odległość"
+            ],
+            [
+              "odcinki",
+              "w każdym wierzchołku"
+            ]
+          ]
+        },
+        "default": "dlugosc",
+        "optional": false
+      },
+      {
+        "name": "dlugosc",
+        "label": "Długość części [m]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 100,
+        "optional": false,
+        "when": [
+          "sposob",
+          [
+            "dlugosc"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "name": "polacz_linie",
+    "group": "Geometria",
+    "title": "Połączenie linii",
+    "about": "Skleja linie, które stykają się końcami. W miejscach, gdzie spotykają się trzy lub więcej, zostaje podział.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa linii",
+        "kind": {
+          "type": "layer",
+          "shape": "line"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "pola",
+        "label": "Łącz tylko przy tych samych wartościach pól",
+        "kind": {
+          "type": "fields",
+          "of": "warstwa",
+          "numeric": false
+        },
+        "default": null,
+        "optional": true
+      }
+    ]
+  },
+  {
+    "name": "linie_na_wieloboki",
+    "group": "Geometria",
+    "title": "Linie na wieloboki",
+    "about": "Zamyka w wieloboki obszary otoczone liniami. Linie mogą się przecinać.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa linii",
+        "kind": {
+          "type": "layer",
+          "shape": "line"
+        },
+        "default": null,
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "wieloboki_na_linie",
+    "group": "Geometria",
+    "title": "Wieloboki na linie",
+    "about": "Granice wieloboków, razem z otworami, jako linie.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa wieloboków",
+        "kind": {
+          "type": "layer",
+          "shape": "polygon"
+        },
+        "default": null,
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "punkty_na_linie",
+    "group": "Geometria",
+    "title": "Punkty na linię",
+    "about": "Łączy punkty po kolei w linię albo wielobok, np. punkty graniczne z terenu.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa punktów",
+        "kind": {
+          "type": "layer",
+          "shape": "point"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "kolejnosc",
+        "label": "Kolejność według pola",
+        "kind": {
+          "type": "field",
+          "of": "warstwa",
+          "numeric": false
+        },
+        "default": null,
+        "optional": true,
+        "help": "Bez wyboru: jak w warstwie."
+      },
+      {
+        "name": "grupa",
+        "label": "Osobno dla wartości pola",
+        "kind": {
+          "type": "field",
+          "of": "warstwa",
+          "numeric": false
+        },
+        "default": null,
+        "optional": true
+      },
+      {
+        "name": "zamknij",
+        "label": "Zamknij w wielobok",
+        "kind": {
+          "type": "bool"
+        },
+        "default": false,
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "zageszczenie",
+    "group": "Geometria",
+    "title": "Zagęszczenie wierzchołków",
+    "about": "Dodaje wierzchołki tak, żeby żaden odcinek nie był dłuższy niż podany. Przydatne przed zmianą układu.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa",
+        "kind": {
+          "type": "layer",
+          "shape": "any"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "odstep",
+        "label": "Najdłuższy odcinek [m]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 50,
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "prostokat",
+    "group": "Geometria",
+    "title": "Prostokąt ograniczający",
+    "about": "Najmniejszy prostokąt wokół każdego obiektu, z długościami boków.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa",
+        "kind": {
+          "type": "layer",
+          "shape": "any"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "obrocony",
+        "label": "Dopasuj obrót do obiektu",
+        "kind": {
+          "type": "bool"
+        },
+        "default": false,
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "usun_otwory",
+    "group": "Geometria",
+    "title": "Usunięcie otworów",
+    "about": "Wypełnia otwory w wielobokach.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa wieloboków",
+        "kind": {
+          "type": "layer",
+          "shape": "polygon"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "najwieksze",
+        "label": "Tylko mniejsze niż [m²]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": null,
+        "optional": true,
+        "help": "Bez wartości: wszystkie."
+      }
+    ]
+  },
+  {
+    "name": "przeksztalc",
+    "group": "Geometria",
+    "title": "Przesunięcie, obrót i skala",
+    "about": "Przesuwa, obraca i skaluje obiekty. Obrót i skala są względem środka zasięgu.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa",
+        "kind": {
+          "type": "layer",
+          "shape": "any"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "polnoc",
+        "label": "Przesunięcie na północ, X [m]",
+        "kind": {
+          "type": "number",
+          "min": null,
+          "max": null
+        },
+        "default": 0,
+        "optional": false
+      },
+      {
+        "name": "wschod",
+        "label": "Przesunięcie na wschód, Y [m]",
+        "kind": {
+          "type": "number",
+          "min": null,
+          "max": null
+        },
+        "default": 0,
+        "optional": false
+      },
+      {
+        "name": "obrot",
+        "label": "Obrót w prawo [g]",
+        "kind": {
+          "type": "number",
+          "min": null,
+          "max": null
+        },
+        "default": 0,
+        "optional": false
+      },
+      {
+        "name": "skala",
+        "label": "Skala",
+        "kind": {
+          "type": "number",
+          "min": null,
+          "max": null
+        },
+        "default": 1,
+        "optional": false
+      },
+      {
+        "name": "osobno",
+        "label": "Każdy obiekt względem własnego środka",
+        "kind": {
+          "type": "bool"
+        },
+        "default": false,
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "wygladz",
+    "group": "Geometria",
+    "title": "Wygładzenie",
+    "about": "Ścina narożniki linii i wieloboków, np. po zamianie rastra na wieloboki albo na warstwicach.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa",
+        "kind": {
+          "type": "layer",
+          "shape": "any"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "powtorzenia",
+        "label": "Powtórzenia",
+        "kind": {
+          "type": "number",
+          "min": 1.0,
+          "max": 8.0
+        },
+        "default": 2,
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "przeciecia",
+    "group": "Geometria",
+    "title": "Przecięcia linii",
+    "about": "Punkty, w których linie się przecinają, z atrybutami obu.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa linii",
+        "kind": {
+          "type": "layer",
+          "shape": "line"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "druga",
+        "label": "Druga warstwa linii",
+        "kind": {
+          "type": "layer",
+          "shape": "line"
+        },
+        "default": null,
+        "optional": true,
+        "help": "Bez wyboru: przecięcia obiektów pierwszej warstwy między sobą."
       }
     ]
   },
@@ -870,6 +1620,277 @@
           "of": "warstwy"
         },
         "default": null,
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "filtruj",
+    "group": "Tabela i położenie",
+    "title": "Wybór wyrażeniem",
+    "about": "Zostawia obiekty, dla których warunek jest spełniony.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa",
+        "kind": {
+          "type": "layer",
+          "shape": "any"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "warunek",
+        "label": "Warunek",
+        "kind": {
+          "type": "expr",
+          "of": "warstwa"
+        },
+        "default": null,
+        "optional": false,
+        "help": "Np. \"pow\" > 1000 AND \"obreb\" = 'A' albo $area > 500."
+      }
+    ]
+  },
+  {
+    "name": "oblicz_pole",
+    "group": "Tabela i położenie",
+    "title": "Obliczenie pola",
+    "about": "Wpisuje do pola wynik wyrażenia. Pola, którego nie ma, dodaje.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa",
+        "kind": {
+          "type": "layer",
+          "shape": "any"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "pole",
+        "label": "Nazwa pola",
+        "kind": {
+          "type": "text"
+        },
+        "default": "wynik",
+        "optional": false
+      },
+      {
+        "name": "wyrazenie",
+        "label": "Wyrażenie",
+        "kind": {
+          "type": "expr",
+          "of": "warstwa"
+        },
+        "default": null,
+        "optional": false,
+        "help": "Np. round($area, 2) albo \"cena\" * 1.23."
+      },
+      {
+        "name": "rodzaj",
+        "label": "Rodzaj pola",
+        "kind": {
+          "type": "choice",
+          "options": [
+            [
+              "auto",
+              "według wyniku"
+            ],
+            [
+              "calkowita",
+              "liczba całkowita"
+            ],
+            [
+              "liczba",
+              "liczba"
+            ],
+            [
+              "tekst",
+              "tekst"
+            ]
+          ]
+        },
+        "default": "auto",
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "duplikaty",
+    "group": "Tabela i położenie",
+    "title": "Usunięcie powtórzeń",
+    "about": "Zostawia pierwszy z obiektów o tej samej geometrii albo tych samych wartościach pól.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa",
+        "kind": {
+          "type": "layer",
+          "shape": "any"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "wedlug",
+        "label": "Powtórzenie to ta sama",
+        "kind": {
+          "type": "choice",
+          "options": [
+            [
+              "geometria",
+              "geometria"
+            ],
+            [
+              "pola",
+              "wartość pól"
+            ]
+          ]
+        },
+        "default": "geometria",
+        "optional": false
+      },
+      {
+        "name": "pola",
+        "label": "Pola",
+        "kind": {
+          "type": "fields",
+          "of": "warstwa",
+          "numeric": false
+        },
+        "default": null,
+        "optional": false,
+        "when": [
+          "wedlug",
+          [
+            "pola"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "name": "zmien_uklad",
+    "group": "Tabela i położenie",
+    "title": "Zmiana układu",
+    "about": "Warstwa przeliczona do innego układu współrzędnych.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa",
+        "kind": {
+          "type": "layer",
+          "shape": "any"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "epsg",
+        "label": "Układ wyniku",
+        "kind": {
+          "type": "crs"
+        },
+        "default": null,
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "topologia",
+    "group": "Tabela i położenie",
+    "title": "Kontrola topologii",
+    "about": "Szuka błędów w warstwie, która ma pokrywać teren bez luk i nakładania, np. w działkach. Wynik to miejsca błędów.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa wieloboków",
+        "kind": {
+          "type": "layer",
+          "shape": "polygon"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "bledy",
+        "label": "Szukaj",
+        "kind": {
+          "type": "choices",
+          "options": [
+            [
+              "geometria",
+              "niepoprawna geometria"
+            ],
+            [
+              "nakladanie",
+              "nakładanie się"
+            ],
+            [
+              "luki",
+              "luki między obiektami"
+            ],
+            [
+              "wierzcholki",
+              "wierzchołek bez pary na granicy sąsiada"
+            ]
+          ]
+        },
+        "default": [
+          "geometria",
+          "nakladanie",
+          "luki",
+          "wierzcholki"
+        ],
+        "optional": false
+      },
+      {
+        "name": "najmniejsze",
+        "label": "Pomiń nakładanie i luki mniejsze niż [m²]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 0.01,
+        "optional": false
+      },
+      {
+        "name": "tolerancja",
+        "label": "Szukaj wierzchołków nie dalej niż [m]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 0.05,
+        "optional": false
+      },
+      {
+        "name": "postac",
+        "label": "Pokaż jako",
+        "kind": {
+          "type": "choice",
+          "options": [
+            [
+              "punkty",
+              "punkty, wszystkie błędy"
+            ],
+            [
+              "obszary",
+              "wieloboki nakładania i luk"
+            ]
+          ]
+        },
+        "default": "punkty",
         "optional": false
       }
     ]
@@ -1271,6 +2292,257 @@
         "default": "A",
         "optional": false,
         "help": "Np. A - B albo where(A > 100, 1, 0)."
+      }
+    ]
+  },
+  {
+    "name": "interpoluj",
+    "group": "Rastry",
+    "title": "Interpolacja z punktów",
+    "about": "Raster z wartości w punktach, np. model wysokości z pomiaru.",
+    "output": "raster",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa punktów",
+        "kind": {
+          "type": "layer",
+          "shape": "point"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "pole",
+        "label": "Wartość z pola",
+        "kind": {
+          "type": "field",
+          "of": "warstwa",
+          "numeric": true
+        },
+        "default": null,
+        "optional": true,
+        "help": "Bez wyboru: wysokość zapisana w geometrii."
+      },
+      {
+        "name": "metoda",
+        "label": "Sposób",
+        "kind": {
+          "type": "choice",
+          "options": [
+            [
+              "tin",
+              "trójkąty (TIN)"
+            ],
+            [
+              "idw",
+              "ważenie odległością (IDW)"
+            ],
+            [
+              "nearest",
+              "najbliższy punkt"
+            ]
+          ]
+        },
+        "default": "tin",
+        "optional": false
+      },
+      {
+        "name": "komorka",
+        "label": "Komórka [m]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 1,
+        "optional": false
+      },
+      {
+        "name": "potega",
+        "label": "Wykładnik odległości",
+        "kind": {
+          "type": "number",
+          "min": 0.1,
+          "max": 10.0
+        },
+        "default": 2,
+        "optional": false,
+        "when": [
+          "metoda",
+          [
+            "idw"
+          ]
+        ]
+      },
+      {
+        "name": "sasiadow",
+        "label": "Najbliższych punktów",
+        "kind": {
+          "type": "number",
+          "min": 1.0,
+          "max": 200.0
+        },
+        "default": 12,
+        "optional": false,
+        "when": [
+          "metoda",
+          [
+            "idw"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "name": "przytnij_raster",
+    "group": "Rastry",
+    "title": "Przycięcie rastra",
+    "about": "Zostawia komórki, których środki leżą w obszarze warstwy. Wartości się nie zmieniają.",
+    "output": "raster",
+    "params": [
+      {
+        "name": "raster",
+        "label": "Raster",
+        "kind": {
+          "type": "raster"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "maska",
+        "label": "Warstwa obszaru",
+        "kind": {
+          "type": "layer",
+          "shape": "polygon"
+        },
+        "default": null,
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "polacz_rastry",
+    "group": "Rastry",
+    "title": "Połączenie rastrów",
+    "about": "Składa arkusze w jeden raster, np. sąsiednie arkusze NMT. Przy nakładaniu wygrywa pierwszy z listy.",
+    "output": "raster",
+    "params": [
+      {
+        "name": "rastry",
+        "label": "Rastry",
+        "kind": {
+          "type": "rasters"
+        },
+        "default": null,
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "uklad_rastra",
+    "group": "Rastry",
+    "title": "Zmiana układu rastra",
+    "about": "Raster przeliczony do innego układu współrzędnych.",
+    "output": "raster",
+    "params": [
+      {
+        "name": "raster",
+        "label": "Raster",
+        "kind": {
+          "type": "raster"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "epsg",
+        "label": "Układ wyniku",
+        "kind": {
+          "type": "crs"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "komorka",
+        "label": "Komórka w jednostkach układu",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": null,
+        "optional": true,
+        "help": "Bez wartości: dobrana do danych."
+      },
+      {
+        "name": "metoda",
+        "label": "Wartości komórek",
+        "kind": {
+          "type": "choice",
+          "options": [
+            [
+              "bilinear",
+              "interpolacja dwuliniowa (wysokości)"
+            ],
+            [
+              "cubic",
+              "interpolacja sześcienna"
+            ],
+            [
+              "nearest",
+              "najbliższa komórka (klasy, mapy)"
+            ],
+            [
+              "average",
+              "średnia"
+            ]
+          ]
+        },
+        "default": "bilinear",
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "wypelnij",
+    "group": "Rastry",
+    "title": "Wypełnienie luk",
+    "about": "Komórki bez danych dostają wartości z otoczenia.",
+    "output": "raster",
+    "params": [
+      {
+        "name": "raster",
+        "label": "Raster",
+        "kind": {
+          "type": "raster"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "kanal",
+        "label": "Kanał",
+        "kind": {
+          "type": "number",
+          "min": 1.0,
+          "max": null
+        },
+        "default": 1,
+        "optional": false
+      },
+      {
+        "name": "odleglosc",
+        "label": "Szukaj nie dalej niż [komórek]",
+        "kind": {
+          "type": "number",
+          "min": 1.0,
+          "max": 100000.0
+        },
+        "default": 100,
+        "optional": false
       }
     ]
   }

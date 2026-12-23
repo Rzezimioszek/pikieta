@@ -20,7 +20,9 @@ Użycie:
   pikieta pole-elipsoida <EPSG> <X1> <Y1> ...      pole wieloboku zredukowane na elipsoidę
   pikieta narzedzia [nazwa]                        lista narzędzi analizy albo parametry jednego z nich
   pikieta narzedzie <nazwa> --parametr wartość ... --wynik plik [--uklad EPSG] [--nadpisz]
-                                                   analiza warstw i rastrów z plików
+                                                   analiza warstw i rastrów z plików; zamiast nazwy może
+                                                   być plik modelu .json, a kilka plików po --warstwa
+                                                   daje osobne wyniki: --wynik wyniki/{nazwa}.gpkg
   pikieta mcp                                      serwer MCP dla agentów AI (stdin/stdout)
 
 X to północ, Y to wschód. Układy: 2176-2179 (PL-2000), 2180 (PL-1992), 25833-25835 (UTM).

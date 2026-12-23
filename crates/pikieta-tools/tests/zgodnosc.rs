@@ -421,3 +421,219 @@ fn raster_to_vector_and_back() {
     assert_eq!(json!(v.len()), e["liczba"]);
     assert_eq!(json!(v.iter().sum::<f64>()), e["suma"]);
 }
+
+#[test]
+fn split_zones_and_lines() {
+    let two =
+        |name: &str, p: &str, a: Value, x: &str, y: &str| layer(name, a, &[("warstwa", x), (p, y)]);
+    same(
+        &two("podziel", "linie", json!({}), "dzialki", "ciecia"),
+        "podziel",
+        1e-6,
+    );
+    let a = json!({ "odstep": 20, "liczba": 3 });
+    let z = layer("pierscienie", a, &[("warstwa", "gaz")]);
+    // QGIS bierze tu 40 odcinków na ćwierć okręgu, my 16: pole różni się o ułamek procenta.
+    let (n, area, _) = total(&z);
+    let w = expected();
+    assert_eq!(json!(n), w["pierscienie"]["n"]);
+    let e = w["pierscienie"]["pole"].as_f64().unwrap();
+    assert!((area - e).abs() < 3e-3 * e, "{area}, wzór {e}");
+    let l = layer("wieloboki_na_linie", json!({}), &[("warstwa", "dzialki")]);
+    same(&l, "wieloboki_na_linie", 1e-7);
+    let a = json!({ "dlugosc": 70 });
+    let l = layer("podziel_linie", a, &[("warstwa", "gaz")]);
+    same(&l, "podziel_linie", 1e-7);
+    // Granice działek i linie cięcia razem, bez wcześniejszego rozcinania w przecięciach.
+    let s = vec![
+        Source {
+            param: "warstwy".into(),
+            name: "granice".into(),
+            bytes: made("wieloboki_na_linie", json!({}), &[("warstwa", "dzialki")]).bytes,
+        },
+        source("warstwy", "ciecia"),
+    ];
+    let all = run(
+        "polacz_warstwy",
+        &json!({}),
+        2180,
+        s,
+        Vec::new(),
+        None,
+        &|| false,
+    )
+    .unwrap();
+    let s = vec![Source {
+        param: "warstwa".into(),
+        name: "l".into(),
+        bytes: all.bytes,
+    }];
+    let d = run(
+        "linie_na_wieloboki",
+        &json!({}),
+        2180,
+        s,
+        Vec::new(),
+        None,
+        &|| false,
+    );
+    same(&open(&d.unwrap()), "linie_na_wieloboki", 1e-6);
+    let l = two("przeciecia", "druga", json!({}), "gaz", "ciecia");
+    let mut p: Vec<[f64; 2]> = l
+        .features
+        .iter()
+        .map(|f| {
+            let c = f.geometry.as_ref().unwrap().all_coords()[0].clone();
+            [c.x, c.y]
+        })
+        .collect();
+    p.sort_by(|a, b| a[0].total_cmp(&b[0]));
+    let e = w["przeciecia"].as_array().unwrap();
+    assert_eq!(p.len(), e.len());
+    for (a, b) in p.iter().zip(e) {
+        assert!((a[0] - b[0].as_f64().unwrap()).abs() < 1e-6);
+        assert!((a[1] - b[1].as_f64().unwrap()).abs() < 1e-6);
+    }
+}
+
+#[test]
+fn triangles_and_voronoi() {
+    let l = layer("voronoi", json!({}), &[("warstwa", "punkty")]);
+    let w = expected();
+    // Ramka może być inna niż w QGIS, więc porównujemy obszary, które jej nie dotykają.
+    let k = l.schema.field_index("id").unwrap();
+    let (mut frame, mut sizes) = ([f64::MAX, f64::MAX, f64::MIN, f64::MIN], Vec::new());
+    for f in &l.features {
+        let c = f.geometry.as_ref().unwrap().all_coords();
+        let mut b = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
+        for c in &c {
+            b = [b[0].min(c.x), b[1].min(c.y), b[2].max(c.x), b[3].max(c.y)];
+        }
+        frame = [
+            frame[0].min(b[0]),
+            frame[1].min(b[1]),
+            frame[2].max(b[2]),
+            frame[3].max(b[3]),
+        ];
+        let o = &c[0];
+        let area: f64 = c
+            .windows(2)
+            .map(|w| (w[0].x - o.x) * (w[1].y - o.y) - (w[1].x - o.x) * (w[0].y - o.y))
+            .sum::<f64>()
+            / 2.0;
+        sizes.push((text(&f.attributes[k]).unwrap(), b, area));
+    }
+    assert_eq!(sizes.len(), 150);
+    let mut checked = 0;
+    for (id, b, area) in &sizes {
+        if b[0] > frame[0] && b[1] > frame[1] && b[2] < frame[2] && b[3] < frame[3] {
+            let e = w["voronoi"][id].as_f64().unwrap();
+            assert!((area - e).abs() < 1e-4, "{id}: {area}, wzór {e}");
+            checked += 1;
+        }
+    }
+    assert!(checked > 100, "{checked}");
+    let sum: f64 = sizes.iter().map(|s| s.2).sum();
+    let whole = (frame[2] - frame[0]) * (frame[3] - frame[1]);
+    assert!((sum - whole).abs() < 1e-4, "bez luk i nakładania");
+    let d = layer("delaunay", json!({}), &[("warstwa", "punkty")]);
+    same(&d, "delaunay", 1e-7);
+}
+
+#[test]
+fn shapes_like_qgis() {
+    let one = |name: &str, a: Value, f: &str| layer(name, a, &[("warstwa", f)]);
+    let boxes = one("prostokat", json!({ "obrocony": true }), "dzialki");
+    // Dwa prostokąty mogą mieć to samo najmniejsze pole i różne boki, więc porównujemy samo pole.
+    let e = expected()["prostokat"]["pole"].as_f64().unwrap();
+    assert!((total(&boxes).1 - e).abs() < 1e-2);
+    same(
+        &one("usun_otwory", json!({}), "strefy"),
+        "usun_otwory",
+        1e-7,
+    );
+    same(&one("wygladz", json!({}), "gaz"), "wygladz", 1e-6);
+    same(
+        &one("wygladz", json!({}), "dzialki"),
+        "wygladz_wieloboki",
+        1e-6,
+    );
+    let w = expected();
+    let l = one("zageszczenie", json!({ "odstep": 7 }), "dzialki");
+    let n: usize = l
+        .features
+        .iter()
+        .map(|f| f.geometry.as_ref().unwrap().all_coords().len())
+        .sum();
+    // Biblioteka nie powtarza pierwszego wierzchołka na końcu pierścienia, a QGIS go liczy.
+    assert_eq!(json!(n + l.features.len()), w["zageszczenie"]);
+    let l = one(
+        "punkty_wzdluz",
+        json!({ "odstep": 70, "koniec": false }),
+        "gaz",
+    );
+    let e = w["punkty_wzdluz"].as_array().unwrap();
+    assert_eq!(l.features.len(), e.len());
+    let at = |n: &str| l.schema.field_index(n).unwrap();
+    let (d, az) = (at("odleglosc"), at("azymut_g"));
+    for (f, e) in l.features.iter().zip(e) {
+        let c = f.geometry.as_ref().unwrap().all_coords()[0].clone();
+        let v = |k: usize| f.attributes[k].as_f64().unwrap();
+        assert!((v(d) - e[1].as_f64().unwrap()).abs() < 1e-3);
+        assert!((c.x - e[3].as_f64().unwrap()).abs() < 1e-6);
+        assert!((c.y - e[4].as_f64().unwrap()).abs() < 1e-6);
+        // W wierzchołku QGIS uśrednia kierunki, w pozostałych miejscach jest jeden.
+        let want = e[2].as_f64().unwrap() / 0.9;
+        assert!((v(az) - want).abs() < 0.01, "{} {want}", v(az));
+    }
+    let a = json!({ "ksztalt": "szesciokaty", "odstep": 30, "wyrownaj": false, "tylko_na": true });
+    let (n, area, _) = total(&one("siatka", a, "dzialki"));
+    let side = 30.0 / 3f64.sqrt();
+    assert!((area / n as f64 - 1.5 * side * 30.0).abs() < 1e-3);
+}
+
+#[test]
+fn reprojection_and_expressions() {
+    let l = layer(
+        "zmien_uklad",
+        json!({ "epsg": "EPSG:2178" }),
+        &[("warstwa", "dzialki")],
+    );
+    assert_eq!(l.crs.as_ref().and_then(|c| c.epsg), Some(2178));
+    same(&l, "zmien_uklad", 1e-7);
+    let a = json!({ "warunek": "\"cena\" > 50 AND \"obreb\" <> 'A' OR $area > 2000" });
+    let l = layer("filtruj", a, &[("warstwa", "dzialki")]);
+    let k = l.schema.field_index("nr").unwrap();
+    let mut n: Vec<i64> = l
+        .features
+        .iter()
+        .filter_map(|f| f.attributes[k].as_i64())
+        .collect();
+    n.sort_unstable();
+    assert_eq!(json!(n), expected()["filtruj"]);
+}
+
+#[test]
+fn interpolation() {
+    let a = json!({ "pole": "id", "komorka": 4 });
+    let d = made("interpoluj", a, &[("warstwa", "punkty")]);
+    let mut r = Raster::open_bytes(d.bytes, "r.tif", None).unwrap();
+    assert_eq!(r.epsg(), Some(2180));
+    let ds = r.whole().unwrap();
+    let (gt, cols) = (ds.geo_transform(), ds.raster.cols);
+    let v = ds.raster.band_to_vec_f64(0);
+    // Ta sama siatka komórek co we wzorcu, tylko większy zasięg.
+    let (mut n, mut sum) = (0, 0.0);
+    for (i, v) in v.iter().enumerate().filter(|(_, v)| **v != -9999.0) {
+        let x = gt[0] + ((i % cols) as f64 + 0.5) * gt[1];
+        let y = gt[3] + ((i / cols) as f64 + 0.5) * gt[5];
+        if x > 637_000.0 && x < 637_400.0 && y > 486_600.0 && y < 486_900.0 {
+            n += 1;
+            sum += v;
+        }
+    }
+    let w = &expected()["tin"];
+    assert_eq!(json!(n), w["liczba"]);
+    let e = w["suma"].as_f64().unwrap();
+    assert!((sum - e).abs() < 1e-3 * e, "{sum}, wzór {e}");
+}

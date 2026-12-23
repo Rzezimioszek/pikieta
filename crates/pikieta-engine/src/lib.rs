@@ -666,7 +666,8 @@ impl Engine {
 
     /// Narzędzie analizy (`pikieta-tools`). `args`: `params` parametry, `epsg` układ obliczeń, `out` ścieżka
     /// wyniku rastrowego, `layers` warstwy (`param`, `name` i `doc` z `class` i `list` albo kolejna pozycja
-    /// `files`), `rasters` rastry (`param`, `name`, `id`). Odpowiedź: opis wyniku w JSON i plik.
+    /// `files`), `rasters` rastry (`param`, `name`, `id`), `model` treść modelu zamiast narzędzia z rejestru,
+    /// `fresh` każe znaleźć wolną nazwę zamiast zastąpić plik `out`. Odpowiedź: opis wyniku w JSON i plik.
     pub fn tool(
         &self,
         name: &str,
@@ -676,6 +677,10 @@ impl Engine {
     ) -> Result<Reply, String> {
         let a = Args(args);
         let epsg = a.epsg();
+        let model = match &args["model"] {
+            Value::Null => None,
+            m => Some(pikieta_tools::model::parse(&m.to_string())?),
+        };
         let mut files = files.into_iter();
         let mut sources = Vec::new();
         let entries = |k: &str| args[k].as_array().cloned().unwrap_or_default();
@@ -721,10 +726,20 @@ impl Engine {
             });
         }
         let stop = || job.cancelled.load(Ordering::Relaxed);
-        let out = args["out"].as_str();
-        let d = pikieta_tools::run(name, &args["params"], epsg, sources, grids, out, &stop)?;
+        let out = args["out"].as_str().map(|p| {
+            if args["fresh"] == true {
+                free_path(p)
+            } else {
+                p.to_string()
+            }
+        });
+        let (p, to) = (&args["params"], out.as_deref());
+        let d = match &model {
+            Some(m) => pikieta_tools::model::run(m, p, epsg, sources, grids, to, &stop)?,
+            None => pikieta_tools::run(name, p, epsg, sources, grids, to, &stop)?,
+        };
         let head = serde_json::json!({
-            "ext": d.ext, "name": d.name, "count": d.count, "notes": d.notes
+            "ext": d.ext, "name": d.name, "count": d.count, "notes": d.notes, "path": out
         });
         Ok(Reply::Bytes(gml::with_head(d.bytes, &head)))
     }
@@ -750,6 +765,16 @@ impl Engine {
         let mut refs: Vec<&mut grid::Grid> = locks.iter_mut().map(|g| &mut **g).collect();
         grid::many(&mut refs, op, &Args(args))
     }
+}
+
+/// Ścieżka, pod którą nie ma jeszcze pliku: `wynik.tif`, `wynik_2.tif`…
+#[cfg(feature = "rasters")]
+fn free_path(path: &str) -> String {
+    let (stem, ext) = path.rsplit_once('.').unwrap_or((path, "tif"));
+    std::iter::once(path.to_string())
+        .chain((2..).map(|i| format!("{stem}_{i}.{ext}")))
+        .find(|p| !std::path::Path::new(p).exists())
+        .unwrap_or_default()
 }
 
 /// Pliki GML otwiera nasz sterownik: bezstratny zapis i polskie profile.

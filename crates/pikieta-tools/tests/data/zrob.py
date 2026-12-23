@@ -112,6 +112,39 @@ out['strefowe'] = {str(f['nr']): [f['r_count'], f['r_sum'], f['r_mean'], f['r_mi
 p = run('native:rastersampling', INPUT=punkty, RASTERCOPY=raster, COLUMN_PREFIX='v')
 out['probkuj'] = {str(f['id']): (float(f['v1']) if f['v1'] not in (None,) and str(f['v1']) != 'NULL' else None) for f in p.getFeatures()}
 
+# Narzędzia z etapu 9. `KIER` to linia przez kilka działek.
+kier = save('ciecia', 'LineString', ['nr:integer'], [
+    (f'LineString({E0 - 50} {N0 + 130}, {E0 + 600} {N0 + 175})', 1),
+    (f'LineString({E0 + 205} {N0 - 50}, {E0 + 230} {N0 + 400})', 2)])
+out['podziel'] = total(run('native:splitwithlines', INPUT=dzialki, LINES=kier))
+out['pierscienie'] = total(run('native:multiringconstantbuffer', INPUT=gaz, RINGS=3, DISTANCE=20))
+v = run('qgis:voronoipolygons' if app.processingRegistry().algorithmById('qgis:voronoipolygons') else 'native:voronoipolygons', INPUT=punkty, BUFFER=10)
+out['voronoi'] = {str(f['id']): f.geometry().area() for f in v.getFeatures()}
+d = run('qgis:delaunaytriangulation' if app.processingRegistry().algorithmById('qgis:delaunaytriangulation') else 'native:delaunaytriangulation', INPUT=punkty)
+out['delaunay'] = total(d)
+w = run('native:pointsalonglines', INPUT=gaz, DISTANCE=70, START_OFFSET=0, END_OFFSET=0)
+out['punkty_wzdluz'] = [[f['dn'], f['distance'], f['angle'], f.geometry().asPoint().x(), f.geometry().asPoint().y()] for f in w.getFeatures()]
+out['podziel_linie'] = total(run('native:splitlinesbylength', INPUT=gaz, LENGTH=70))
+linie = run('native:boundary', INPUT=dzialki)
+out['wieloboki_na_linie'] = total(linie)
+out['linie_na_wieloboki'] = total(run('native:polygonize', INPUT=run('native:mergevectorlayers', LAYERS=[run('native:splitwithlines', INPUT=linie, LINES=kier), run('native:splitwithlines', INPUT=kier, LINES=linie)])))
+out['zageszczenie'] = sum(f.geometry().constGet().nCoordinates() for f in run('native:densifygeometriesgivenaninterval', INPUT=dzialki, INTERVAL=7).getFeatures())
+out['prostokat'] = total(run('native:orientedminimumboundingbox', INPUT=dzialki))
+out['usun_otwory'] = total(run('native:deleteholes', INPUT=strefy, MIN_AREA=0))
+out['wygladz'] = total(run('native:smoothgeometry', INPUT=gaz, ITERATIONS=2, OFFSET=0.25, MAX_ANGLE=180))
+out['wygladz_wieloboki'] = total(run('native:smoothgeometry', INPUT=dzialki, ITERATIONS=2, OFFSET=0.25, MAX_ANGLE=180))
+p = run('native:lineintersections', INPUT=gaz, INTERSECT=kier)
+out['przeciecia'] = sorted([f.geometry().asPoint().x(), f.geometry().asPoint().y()] for f in p.getFeatures())
+e = dzialki.extent()
+out['siatka_szesciokaty'] = total(run('native:extractbylocation', INPUT=run('native:creategrid', TYPE=2, EXTENT=e, HSPACING=30, VSPACING=30, CRS='EPSG:2180'), INTERSECT=dzialki, PREDICATE=[0]))
+t = run('native:reprojectlayer', INPUT=dzialki, TARGET_CRS='EPSG:2178')
+out['zmien_uklad'] = total(t)
+out['filtruj'] = sorted(f['nr'] for f in run('native:extractbyexpression', INPUT=dzialki, EXPRESSION='"cena" > 50 AND "obreb" <> \'A\' OR $area > 2000').getFeatures())
+# Interpolacja: wartość to numer punktu.
+i = gdal.Grid('', 'punkty.fgb', format='MEM', zfield='id', outputBounds=[637000, 486900, 637400, 486600], width=100, height=75, outputType=gdal.GDT_Float32, algorithm='linear:radius=0:nodata=-9999')
+a = i.ReadAsArray()
+out['tin'] = {'liczba': int((a != -9999).sum()), 'suma': float(a[a != -9999].sum())}
+
 # GDAL: wektoryzacja i rasteryzacja.
 ds = gdal.Open(klasy)
 mem = ogr.GetDriverByName('MEM').CreateDataSource('m')

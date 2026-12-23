@@ -406,3 +406,368 @@ fn raster_outputs() {
     );
     assert_eq!(e.unwrap_err(), "Raster ma kanałów: 1.");
 }
+
+fn line(points: &[(f64, f64)]) -> Geometry {
+    Geometry::LineString(
+        points
+            .iter()
+            .map(|p| terrio::vector::Coord::xy(p.0, p.1))
+            .collect(),
+    )
+}
+fn point(x: f64, y: f64) -> Geometry {
+    Geometry::point(x, y)
+}
+fn rect(x: f64, y: f64, w: f64, h: f64) -> Geometry {
+    polygon(&[(x, y), (x + w, y), (x + w, y + h), (x, y + h), (x, y)])
+}
+fn one(name: &str, a: Value, l: Layer) -> (Done, Layer) {
+    go(name, a, vec![source("warstwa", "d", l)]).unwrap()
+}
+fn values(l: &Layer, name: &str) -> Vec<FieldValue> {
+    let k = l.schema.field_index(name).unwrap();
+    l.features.iter().map(|f| f.attributes[k].clone()).collect()
+}
+
+#[test]
+fn topology_finds_overlaps_gaps_and_loose_vertices() {
+    // Kwadraty wokół dziury 2 × 2; prawy zachodzi na dolny pasem 1 × 1, a dolny nie ma wierzchołka przy (4, 0).
+    let l = plots(vec![
+        (rect(0.0, 0.0, 6.0, 2.0), 1, "dolny"),
+        (rect(0.0, 4.0, 6.0, 2.0), 2, "górny"),
+        (rect(0.0, 2.0, 2.0, 2.0), 3, "lewy"),
+        (rect(4.0, 1.0, 2.0, 3.0), 4, "prawy"),
+    ]);
+    let (d, r) = one("topologia", json!({}), l.clone());
+    assert!(
+        d.notes.iter().any(|n| n.contains("luka: 1")),
+        "{:?}",
+        d.notes
+    );
+    let kinds = values(&r, "blad");
+    let count = |t: &str| {
+        let t = FieldValue::Text(t.into());
+        kinds.iter().filter(|k| **k == t).count()
+    };
+    assert_eq!((count("nakładanie"), count("luka")), (1, 1));
+    // (2, 2) i (6, 1) na dolnym, (2, 4) i (4, 4) na górnym, (6, 2) na prawym.
+    assert_eq!(count("wierzchołek bez pary"), 5, "{:?}", d.notes);
+    let (_, r) = one(
+        "topologia",
+        json!({ "postac": "obszary", "bledy": ["nakladanie", "luki"] }),
+        l,
+    );
+    let mut a: Vec<f64> = values(&r, "pow_m2")
+        .iter()
+        .filter_map(FieldValue::as_f64)
+        .collect();
+    a.sort_by(f64::total_cmp);
+    assert_eq!(a, [2.0, 4.0]);
+    // Czysta warstwa kończy się jasnym komunikatem.
+    let ok = plots(vec![
+        (rect(0.0, 0.0, 5.0, 5.0), 1, "a"),
+        (rect(5.0, 0.0, 5.0, 5.0), 2, "b"),
+    ]);
+    let e = go("topologia", json!({}), vec![source("warstwa", "d", ok)]);
+    assert_eq!(e.unwrap_err(), "Nie znaleziono żadnych błędów.");
+}
+
+#[test]
+fn merging_layers_and_lines() {
+    let mut other = Layer::new("x").with_epsg(2180);
+    other.add_field(FieldDef::new("POW", FieldType::Text));
+    other.add_field(FieldDef::new("uwagi", FieldType::Text));
+    other
+        .add_feature(
+            Some(point(1.0, 2.0)),
+            &[
+                ("POW", FieldValue::Text("duża".into())),
+                ("uwagi", FieldValue::Null),
+            ],
+        )
+        .unwrap();
+    let s = vec![
+        source("warstwy", "a", squares()),
+        source("warstwy", "b", other),
+    ];
+    let (d, l) = go("polacz_warstwy", json!({}), s).unwrap();
+    assert_eq!(d.count, 4);
+    let names: Vec<&str> = l.schema.fields().iter().map(|f| f.name.as_str()).collect();
+    assert_eq!(names, ["warstwa", "pow", "nazwa", "uwagi"]);
+    assert_eq!(values(&l, "pow")[0], FieldValue::Text("5".into()));
+    assert_eq!(values(&l, "warstwa")[3], FieldValue::Text("b".into()));
+    assert!(d.notes[0].contains("jako tekst: pow"));
+
+    // Trzy odcinki w łańcuchu (środkowy odwrócony), odnoga i pętla.
+    let l = plots(vec![
+        (line(&[(0.0, 0.0), (1.0, 0.0)]), 1, "a"),
+        (line(&[(2.0, 0.0), (1.0, 0.0)]), 1, "a"),
+        (line(&[(2.0, 0.0), (3.0, 0.0)]), 1, "a"),
+        (line(&[(3.0, 0.0), (4.0, 1.0)]), 1, "b"),
+        (line(&[(3.0, 0.0), (4.0, -1.0)]), 1, "b"),
+        (line(&[(9.0, 9.0), (10.0, 9.0), (10.0, 10.0)]), 1, "c"),
+        (line(&[(10.0, 10.0), (9.0, 9.0)]), 1, "c"),
+    ]);
+    let (_, r) = one("polacz_linie", json!({}), l.clone());
+    let mut n: Vec<i64> = values(&r, "liczba")
+        .iter()
+        .filter_map(FieldValue::as_i64)
+        .collect();
+    n.sort_unstable();
+    assert_eq!(n, [1, 1, 2, 3]);
+    let (_, r) = one("polacz_linie", json!({ "pola": ["nazwa"] }), l);
+    assert_eq!(r.features.len(), 3);
+    // Punkty kontrolne pętli zostają.
+    let (_, r) = one("zbierz", json!({ "pola": ["nazwa"] }), squares());
+    assert_eq!(values(&r, "liczba"), [2, 1].map(FieldValue::Integer));
+    assert!(matches!(
+        r.features[0].geometry,
+        Some(Geometry::MultiPolygon(_))
+    ));
+}
+
+#[test]
+fn points_into_lines_in_natural_order() {
+    let l = plots(
+        [("10", 3.0), ("2", 1.0), ("9a", 2.0), ("1", 0.0)]
+            .iter()
+            .map(|(t, x)| (point(*x, x * x), 1, *t))
+            .collect(),
+    );
+    let (_, r) = one(
+        "punkty_na_linie",
+        json!({ "kolejnosc": "nazwa" }),
+        l.clone(),
+    );
+    let x: Vec<f64> = r.features[0]
+        .geometry
+        .as_ref()
+        .unwrap()
+        .all_coords()
+        .iter()
+        .map(|c| c.x)
+        .collect();
+    assert_eq!(x, [0.0, 1.0, 2.0, 3.0]);
+    let (_, r) = one("punkty_na_linie", json!({ "zamknij": true }), l);
+    assert!(matches!(
+        r.features[0].geometry,
+        Some(Geometry::Polygon { .. })
+    ));
+}
+
+#[test]
+fn grids_and_random_points() {
+    let l = plots(vec![(rect(105.0, 205.0, 190.0, 90.0), 1, "x")]);
+    let (d, r) = one("siatka", json!({}), l.clone());
+    assert_eq!(d.count, 2);
+    let b = r.clone().bbox().unwrap();
+    assert_eq!(
+        (b.min_x, b.min_y, b.max_x, b.max_y),
+        (100.0, 200.0, 300.0, 300.0)
+    );
+    let n = |a: Value| one("siatka", a, l.clone()).0.count;
+    assert_eq!(n(json!({ "ksztalt": "punkty" })), 6);
+    assert_eq!(n(json!({ "ksztalt": "linie" })), 5);
+    assert_eq!(n(json!({ "wyrownaj": false, "odstep": 95 })), 2);
+    let a = json!({ "liczba": 20, "odstep": 5, "ziarno": 3 });
+    let (_, a1) = one("losowe_punkty", a.clone(), l.clone());
+    let (_, a2) = one("losowe_punkty", a, l.clone());
+    assert_eq!(a1.features.len(), 20);
+    assert_eq!(format!("{:?}", a1.features), format!("{:?}", a2.features));
+    let (d, _) = one(
+        "losowe_punkty",
+        json!({ "liczba": 50, "odstep": 100 }),
+        l.clone(),
+    );
+    assert!(d.count < 10 && d.notes[0].starts_with("Nie zmieściło się"));
+    assert!(go(
+        "siatka",
+        json!({ "odstep": 0.001 }),
+        vec![source("warstwa", "d", l)]
+    )
+    .unwrap_err()
+    .contains("Zwiększ odstęp"));
+}
+
+#[test]
+fn moving_and_calculating() {
+    let l = plots(vec![(line(&[(0.0, 0.0), (0.0, 10.0)]), 4, "x")]);
+    // 100 gradów w prawo: kierunek na północ staje się kierunkiem na wschód.
+    let a = json!({ "obrot": 100, "skala": 2, "wschod": 100, "polnoc": 1000 });
+    let (_, r) = one("przeksztalc", a, l.clone());
+    let c = r.features[0].geometry.as_ref().unwrap().all_coords();
+    let close = |a: f64, b: f64| (a - b).abs() < 1e-9;
+    assert!(close(c[0].x, 90.0) && close(c[0].y, 1005.0), "{c:?}");
+    assert!(close(c[1].x, 110.0) && close(c[1].y, 1005.0), "{c:?}");
+    let calc = |a: Value| one("oblicz_pole", a, l.clone()).1;
+    let r = calc(json!({ "pole": "pow", "wyrazenie": "\"pow\" * 1.5" }));
+    assert_eq!(values(&r, "pow"), [FieldValue::Float(6.0)]);
+    let r = calc(json!({ "pole": "dl", "wyrazenie": "$length", "rodzaj": "calkowita" }));
+    assert_eq!(values(&r, "dl"), [FieldValue::Integer(10)]);
+    let r = calc(json!({ "pole": "t", "wyrazenie": "'nr ' || \"nazwa\"" }));
+    assert_eq!(values(&r, "t"), [FieldValue::Text("nr x".into())]);
+    let e = go(
+        "filtruj",
+        json!({ "warunek": "\"brak\" = 1" }),
+        vec![source("warstwa", "d", l)],
+    );
+    assert_eq!(e.unwrap_err(), "Warstwa d nie ma pola brak.");
+}
+
+#[test]
+fn duplicates_ignore_start_and_direction() {
+    let l = plots(vec![
+        (rect(0.0, 0.0, 5.0, 5.0), 1, "a"),
+        (
+            polygon(&[(5.0, 5.0), (5.0, 0.0), (0.0, 0.0), (0.0, 5.0), (5.0, 5.0)]),
+            2,
+            "b",
+        ),
+        (rect(0.0, 0.0, 5.0, 6.0), 3, "a"),
+    ]);
+    let (d, _) = one("duplikaty", json!({}), l.clone());
+    assert_eq!(
+        (d.count, d.notes[0].as_str()),
+        (2, "Usunięte powtórzenia: 1")
+    );
+    let (_, r) = one(
+        "duplikaty",
+        json!({ "wedlug": "pola", "pola": ["nazwa"] }),
+        l,
+    );
+    assert_eq!(values(&r, "pow"), [1, 2].map(FieldValue::Integer));
+}
+
+fn small(epsg: u32, x: f64, v: &[f32]) -> Raster {
+    let g = |i: usize| rect(x + i as f64, 0.0, 1.0, 1.0);
+    let l = plots(
+        v.iter()
+            .enumerate()
+            .filter(|(_, v)| v.is_finite())
+            .map(|(i, v)| (g(i), *v as i64, ""))
+            .collect(),
+    );
+    let s = vec![source("warstwa", "d", l)];
+    let a = json!({ "pole": "pow" });
+    let d = run("rasteryzuj", &a, epsg, s, Vec::new(), None, &|| false).unwrap();
+    Raster::open_bytes(d.bytes, "r.tif", None).unwrap()
+}
+fn g<'a>(param: &str, raster: &'a mut Raster) -> Grid<'a> {
+    Grid {
+        param: param.into(),
+        name: "r.tif".into(),
+        raster,
+    }
+}
+fn cells(d: Done) -> Vec<f64> {
+    let mut r = Raster::open_bytes(d.bytes, "r.tif", None).unwrap();
+    let v = r.whole().unwrap().raster.band_to_vec_f64(0);
+    v.into_iter().filter(|v| *v != -9999.0).collect()
+}
+
+#[test]
+fn raster_tools() {
+    let (mut a, mut b) = (
+        small(2180, 0.0, &[1.0, 2.0, 3.0]),
+        small(2180, 2.0, &[7.0, 8.0]),
+    );
+    let go = |n: &str, a: Value, s: Vec<Source>, g: Vec<Grid>| {
+        run(n, &a, 2180, s, g, None, &|| false).unwrap()
+    };
+    let d = go(
+        "polacz_rastry",
+        json!({}),
+        vec![],
+        vec![g("rastry", &mut a), g("rastry", &mut b)],
+    );
+    // W komórce wspólnej wygrywa pierwszy raster.
+    assert_eq!(cells(d), [1.0, 2.0, 3.0, 8.0]);
+    let mask = plots(vec![(rect(0.9, -1.0, 1.0, 3.0), 1, "")]);
+    let s = vec![source("maska", "m", mask)];
+    let d = go("przytnij_raster", json!({}), s, vec![g("raster", &mut a)]);
+    assert_eq!(cells(d), [2.0]);
+    let mut c = small(2180, 0.0, &[4.0, f32::NAN, 4.0]);
+    let d = go(
+        "wypelnij",
+        json!({ "odleglosc": 1.5 }),
+        vec![],
+        vec![g("raster", &mut c)],
+    );
+    let v = cells(d);
+    assert_eq!(v, [4.0; 3]);
+}
+
+const MODEL: &str = r#"{ "format": "pikieta-model", "version": 1, "title": "Działki blisko", "about": "",
+  "params": [
+    { "name": "dzialki", "label": "Działki", "kind": { "type": "layer", "shape": "polygon" }, "default": null, "optional": false },
+    { "name": "os", "label": "Oś", "kind": { "type": "layer", "shape": "line" }, "default": null, "optional": false },
+    { "name": "odleglosc", "label": "Odległość [m]", "kind": { "type": "number", "min": 0, "max": null }, "default": 2, "optional": false }
+  ],
+  "steps": [
+    { "tool": "bufor", "values": { "warstwa": { "param": "os" }, "odleglosc": { "param": "odleglosc" }, "polacz": true } },
+    { "tool": "przytnij", "values": { "warstwa": { "param": "dzialki" }, "maska": { "step": 1 } } },
+    { "tool": "sql", "names": ["dane"], "values": { "warstwy": [{ "step": 2 }], "zapytanie": "SELECT * FROM dane WHERE pow > 5" } },
+    { "tool": "pomiary", "values": { "warstwa": { "step": 3 } } }
+  ] }"#;
+
+#[test]
+fn model_runs_steps_in_order() {
+    use pikieta_tools::model;
+    let m = model::parse(MODEL).unwrap();
+    assert_eq!((m.tool.name, m.tool.params.len()), ("działki_blisko", 3));
+    let axis = plots(vec![(line(&[(-50.0, 0.0), (60.0, 0.0)]), 1, "")]);
+    let s = || {
+        vec![
+            source("dzialki", "ewidencja", squares()),
+            source("os", "os", axis.clone()),
+        ]
+    };
+    let run = |a: Value, s: Vec<Source>| model::run(&m, &a, 2180, s, vec![], None, &|| false);
+    let d = run(json!({}), s()).unwrap();
+    assert_eq!((d.count, d.name.as_str()), (1, "ewidencja_działki_blisko"));
+    let ds = terrio::memory::open_vector_bytes(d.bytes, "w.fgb", &Default::default());
+    let l = ds.unwrap().into_resolved_layers().remove(0);
+    assert_eq!(values(&l, "pow_m2"), [FieldValue::Float(20.0)]);
+    let e = run(json!({ "odleglosc": -1 }), s()).unwrap_err();
+    assert_eq!(e, "Odległość [m]: najmniej 0.");
+    let e = run(json!({}), s()[..0].iter().map(|_| unreachable!()).collect());
+    assert_eq!(e.unwrap_err(), "Działki: podaj wartość.");
+    // Błąd w środku mówi, który krok go zgłosił.
+    let bad = MODEL.replace("pow > 5", "brak > 5");
+    let m = model::parse(&bad).unwrap();
+    let e = model::run(&m, &json!({}), 2180, s(), vec![], None, &|| false).unwrap_err();
+    assert!(e.starts_with("Krok 3 (Zapytanie SQL): "), "{e}");
+}
+
+#[test]
+fn broken_models_are_refused() {
+    let e = |from: &str, to: &str| {
+        assert!(MODEL.contains(from));
+        pikieta_tools::model::parse(&MODEL.replace(from, to)).unwrap_err()
+    };
+    assert!(e("pikieta-model", "inny").contains("nie jest plik modelu"));
+    assert!(e("\"version\": 1", "\"version\": 2").contains("nowszej"));
+    assert!(e("\"tool\": \"sql\"", "\"tool\": \"zly\"").contains("Krok 3"));
+    // Krok nie może brać wyniku późniejszego ani własnego.
+    assert!(e("{ \"step\": 1 }", "{ \"step\": 2 }").contains("Krok 2, Warstwa obszaru"));
+    assert!(e("{ \"param\": \"os\" }", "{ \"param\": \"brak\" }").contains("Krok 1"));
+    assert!(e("{ \"param\": \"os\" }", "5").contains("Krok 1"));
+}
+
+#[test]
+fn model_with_rasters() {
+    let text = r#"{ "format": "pikieta-model", "version": 1, "title": "Różnica", "about": "",
+      "params": [
+        { "name": "a", "label": "A", "kind": { "type": "raster" }, "default": null, "optional": false },
+        { "name": "b", "label": "B", "kind": { "type": "raster" }, "default": null, "optional": false }
+      ],
+      "steps": [
+        { "tool": "kalkulator_rastrow", "values": { "rastry": [{ "param": "a" }], "wyrazenie": "A * 10" } },
+        { "tool": "kalkulator_rastrow", "values": { "rastry": [{ "step": 1 }, { "param": "b" }], "wyrazenie": "A - B" } }
+      ] }"#;
+    let m = pikieta_tools::model::parse(text).unwrap();
+    let (mut a, mut b) = (small(2180, 0.0, &[1.0, 2.0]), small(2180, 0.0, &[3.0, 4.0]));
+    let grids = vec![g("a", &mut a), g("b", &mut b)];
+    let d = pikieta_tools::model::run(&m, &json!({}), 2180, vec![], grids, None, &|| false);
+    assert_eq!(cells(d.unwrap()), [7.0, 16.0]);
+}

@@ -2,12 +2,14 @@
 
 use std::fmt::Write;
 
-use pikieta_engine::files::{run_tool, Saved};
-use pikieta_tools::registry::{find, Kind, Options, Output, Param, Shape, Tool, TOOLS};
+use pikieta_engine::files::{run_batch, run_tool, Saved, Work};
+use pikieta_tools::registry::{Kind, Options, Output, Param, Shape, Tool, TOOLS};
 use serde_json::{json, Map, Value};
 
 /// Początek nazw narzędzi w MCP: odróżnia je od obliczeń.
 pub const PREFIX: &str = "gis_";
+/// Narzędzie MCP, które wykonuje model z pliku.
+const MODEL: &str = "model";
 
 fn choices(o: Options) -> String {
     let list: Vec<String> = o.iter().map(|(k, l)| format!("{k} ({l})")).collect();
@@ -19,6 +21,7 @@ fn kind(k: &Kind) -> String {
         Kind::Layer(s) => match s {
             Shape::Any => "plik warstwy",
             Shape::Polygon => "plik warstwy wieloboków",
+            Shape::Line => "plik warstwy linii",
             Shape::Point => "plik warstwy punktów",
         }
         .into(),
@@ -32,6 +35,8 @@ fn kind(k: &Kind) -> String {
         Kind::Field { of, .. } => format!("nazwa pola ({of})"),
         Kind::Fields { of, .. } => format!("nazwy pól po przecinku ({of})"),
         Kind::Text => "tekst".into(),
+        Kind::Expr { of } => format!("wyrażenie na polach i geometrii ({of})"),
+        Kind::Crs => "kod EPSG, np. 2178".into(),
         Kind::Sql { .. } => "zapytanie SELECT; warstwa nazywa się jak plik, małymi literami".into(),
     }
 }
@@ -62,7 +67,7 @@ pub fn list() -> String {
 }
 
 pub fn help(name: &str) -> Result<String, String> {
-    let t = find(name)?;
+    let t = Work::find(name)?.tool;
     let mut out = format!("{}: {}\n", t.title, t.about);
     for p in t.params {
         let state = match (p.optional, p.default) {
@@ -83,7 +88,8 @@ pub fn help(name: &str) -> Result<String, String> {
         }
     );
     Ok(out
-        + "\nWarstwę z pliku, który ma ich kilka, wskazuje się po znaku #, np. dane.gpkg#dzialki.")
+        + "\nWarstwę z pliku, który ma ich kilka, wskazuje się po znaku #, np. dane.gpkg#dzialki.\n\
+           Kilka plików naraz: --warstwa a.gpkg b.gpkg --wynik wyniki/{nazwa}.gpkg.")
 }
 
 /// Parametry wiersza poleceń: `--nazwa wartość`, `--nazwa=wartość` albo samo `--nazwa` dla „tak”.
@@ -99,26 +105,43 @@ fn parse(t: &Tool, args: &[String]) -> Result<Map<String, Value>, String> {
             Some((n, v)) => (n, Some(v.to_string())),
             None => (a, None),
         };
-        let p = t.params.iter().find(|p| p.name == name);
-        let flag = name == "nadpisz" || p.is_some_and(|p| p.kind == Kind::Bool);
-        let next = args.get(i).filter(|v| !v.starts_with("--"));
-        let value = match (value, next) {
-            (Some(v), _) => v,
-            (None, Some(v)) => {
-                i += 1;
-                v.clone()
+        let kind = t.params.iter().find(|p| p.name == name).map(|p| p.kind);
+        let data = kind.is_some_and(|k| k.is_data());
+        let mut values: Vec<String> = value.into_iter().collect();
+        // Pliki po jednym parametrze mogą być wymienione po kolei: tak powłoka rozwija `*.gpkg`.
+        while values.is_empty() || data {
+            match args.get(i).filter(|v| !v.starts_with("--")) {
+                Some(v) => values.push(v.clone()),
+                None => break,
             }
-            (None, None) if flag => "tak".into(),
-            _ => return Err(format!("parametr --{name} nie ma wartości")),
-        };
-        match (out.get_mut(name), p.map(|p| p.kind)) {
-            (Some(Value::Array(a)), _) => a.push(json!(value)),
-            (Some(_), _) => return Err(format!("parametr --{name} podano dwa razy")),
-            (None, Some(Kind::Layers | Kind::Rasters)) => {
-                out.insert(name.into(), json!([value]));
+            i += 1;
+        }
+        if values.is_empty() {
+            if name != "nadpisz" && kind != Some(Kind::Bool) {
+                return Err(format!("parametr --{name} nie ma wartości"));
             }
-            (None, _) => {
-                out.insert(name.into(), json!(value));
+            values.push("tak".into());
+        }
+        if !data {
+            if out.insert(name.into(), json!(values[0])).is_some() {
+                return Err(format!("parametr --{name} podano dwa razy"));
+            }
+            continue;
+        }
+        let list = out.entry(name).or_insert_with(|| json!([]));
+        if let Value::Array(a) = list {
+            a.extend(values.into_iter().map(Value::from));
+        }
+    }
+    // Jeden plik to zwykłe wykonanie, kilka: osobne dla każdego.
+    for p in t.params {
+        if !matches!(p.kind, Kind::Layer(_) | Kind::Raster) {
+            continue;
+        }
+        if let Some(Value::Array(a)) = out.get_mut(p.name) {
+            if a.len() == 1 {
+                let one = a.remove(0);
+                out.insert(p.name.into(), one);
             }
         }
     }
@@ -137,8 +160,11 @@ fn epsg(v: Option<Value>) -> Result<Option<u32>, String> {
         .map_err(|_| format!("„{text}” nie jest kodem EPSG"))
 }
 
+/// Wyniki: plik wejściowy (tylko przy kilku) i zapisany plik albo błąd.
+type Results = Vec<(Option<String>, Result<Saved, String>)>;
+
 /// Wspólne dla wiersza poleceń i MCP: `wynik`, `uklad` i `nadpisz` obok parametrów narzędzia.
-fn go(t: &Tool, mut a: Map<String, Value>) -> Result<Saved, String> {
+fn go(w: &Work, mut a: Map<String, Value>) -> Result<Results, String> {
     let Some(Value::String(out)) = a.remove("wynik") else {
         return Err("podaj plik wyniku (wynik)".into());
     };
@@ -146,25 +172,50 @@ fn go(t: &Tool, mut a: Map<String, Value>) -> Result<Saved, String> {
     let over = a
         .remove("nadpisz")
         .is_some_and(|v| v == json!(true) || v == "tak");
-    run_tool(t.name, &Value::Object(a), &out, crs, over)
+    let a = Value::Object(a);
+    match w.repeated(&a)? {
+        None => Ok(vec![(None, Ok(run_tool(w, &a, &out, crs, over)?))]),
+        Some((p, files)) => Ok(run_batch(w, &a, p, &files, &out, crs, over)?
+            .into_iter()
+            .map(|(f, r)| (Some(f), r))
+            .collect()),
+    }
 }
 
+/// Wykonuje narzędzie z rejestru albo model z pliku `.json`.
 pub fn run(name: &str, args: &[String]) -> Result<String, String> {
-    let t = find(name)?;
-    let s = go(t, parse(t, args)?)?;
-    let mut out = match s.count {
-        Some(n) => format!("Zapisano {}: obiektów {n}, EPSG:{}", s.path, s.epsg),
-        None => format!("Zapisano {}", s.path),
-    };
-    for n in s.notes {
-        let _ = write!(out, "\n  {n}");
+    let w = Work::find(name)?;
+    let results = go(&w, parse(w.tool, args)?)?;
+    let (all, mut failed, mut out) = (results.len(), 0, String::new());
+    for (from, r) in results {
+        if !out.is_empty() {
+            out.push('\n');
+        }
+        match r {
+            Ok(s) => {
+                let _ = match s.count {
+                    Some(n) => write!(out, "Zapisano {}: obiektów {n}, EPSG:{}", s.path, s.epsg),
+                    None => write!(out, "Zapisano {}", s.path),
+                };
+                for n in s.notes {
+                    let _ = write!(out, "\n  {n}");
+                }
+            }
+            Err(e) => {
+                failed += 1;
+                let _ = write!(out, "Błąd, {}: {e}", from.unwrap_or_default());
+            }
+        }
+    }
+    if failed > 0 {
+        return Err(format!("{out}\nNie udało się: {failed} z {all}"));
     }
     Ok(out)
 }
 
 /// Narzędzia w postaci dla MCP, ze schematem z rejestru.
 pub fn mcp_tools() -> Vec<Value> {
-    TOOLS
+    let mut all: Vec<Value> = TOOLS
         .iter()
         .map(|t| {
             let mut props = Map::new();
@@ -191,6 +242,10 @@ pub fn mcp_tools() -> Vec<Value> {
                     Kind::Layers | Kind::Rasters | Kind::Fields { .. } => {
                         json!({ "type": "array", "items": { "type": "string" } })
                     }
+                    Kind::Layer(_) | Kind::Raster => {
+                        json!({ "type": ["string", "array"], "items": { "type": "string" } })
+                    }
+                    Kind::Crs => json!({ "type": "integer" }),
                     _ => json!({ "type": "string" }),
                 };
                 s["description"] = json!(describe(p));
@@ -211,16 +266,62 @@ pub fn mcp_tools() -> Vec<Value> {
             required.push("wynik");
             json!({
                 "name": format!("{PREFIX}{}", t.name),
-                "description": format!("{}. {} Pliki podaje się ścieżkami; warstwę z pliku, który ma ich kilka, po znaku #, np. dane.gpkg#dzialki.", t.title, t.about),
+                "description": format!("{}. {} Pliki podaje się ścieżkami; warstwę z pliku, który ma ich kilka, po znaku #, np. dane.gpkg#dzialki. Lista plików w jednym parametrze warstwy albo rastra daje osobny wynik dla każdego; wynik ma wtedy w nazwie {{nazwa}}.", t.title, t.about),
                 "inputSchema": { "type": "object", "properties": props, "required": required }
             })
         })
-        .collect()
+        .collect();
+    all.push(json!({
+        "name": format!("{PREFIX}{MODEL}"),
+        "description": "Wykonuje model: kilka narzędzi gis_ po kolei, zapisane w pliku .json (z Pikiety: Analiza, Moje modele, Zapisz do pliku). Bez parametru wynik zwraca opis parametrów modelu.",
+        "inputSchema": { "type": "object", "properties": {
+            "plik": { "type": "string", "description": "Plik modelu .json" },
+            "parametry": { "type": "object", "description": "Parametry modelu; warstwy i rastry jako ścieżki" },
+            "wynik": { "type": "string", "description": "Ścieżka wyniku" },
+            "uklad": { "type": "integer", "description": "Układ obliczeń (EPSG)" },
+            "nadpisz": { "type": "boolean", "default": false }
+        }, "required": ["plik"] }
+    }));
+    all
 }
 
 pub fn mcp_call(name: &str, args: &Value) -> Result<Value, String> {
-    let s = go(find(name)?, args.as_object().cloned().unwrap_or_default())?;
-    Ok(json!({ "plik": s.path, "obiekty": s.count, "uklad": s.epsg, "uwagi": s.notes }))
+    let mut a = args.as_object().cloned().unwrap_or_default();
+    let file;
+    let name = if name == MODEL {
+        file = match a.remove("plik") {
+            Some(Value::String(s)) if s.to_ascii_lowercase().ends_with(".json") => s,
+            _ => return Err("podaj plik modelu .json (plik)".into()),
+        };
+        if !a.contains_key("wynik") {
+            return Ok(json!({ "opis": help(&file)? }));
+        }
+        if let Some(Value::Object(p)) = a.remove("parametry") {
+            for (k, v) in p {
+                a.entry(k).or_insert(v);
+            }
+        }
+        &file
+    } else {
+        name
+    };
+    let show =
+        |s: Saved| json!({ "plik": s.path, "obiekty": s.count, "uklad": s.epsg, "uwagi": s.notes });
+    let mut all = go(&Work::find(name)?, a)?;
+    if all.len() == 1 && all[0].0.is_none() {
+        return all.remove(0).1.map(show);
+    }
+    Ok(all
+        .into_iter()
+        .map(|(f, r)| match r {
+            Ok(s) => {
+                let mut v = show(s);
+                v["zrodlo"] = json!(f);
+                v
+            }
+            Err(e) => json!({ "zrodlo": f, "blad": e }),
+        })
+        .collect())
 }
 
 #[cfg(test)]
@@ -313,7 +414,7 @@ mod tests {
 
     #[test]
     fn arguments() {
-        let t = find("sql").unwrap();
+        let t = Work::find("sql").unwrap().tool;
         let v = |s: &[&str]| parse(t, &s.iter().map(|x| x.to_string()).collect::<Vec<_>>());
         assert_eq!(
             Value::Object(
@@ -335,6 +436,83 @@ mod tests {
         assert!(cli("nic", &[]).unwrap_err().contains("Nie ma narzędzia"));
         assert!(help("bufor").unwrap().contains("--odleglosc"));
         assert!(list().contains("czesc_wspolna"));
+        // Kilka plików po jednym parametrze i zwykły parametr po nich.
+        let t = Work::find("bufor").unwrap().tool;
+        let a: Vec<String> = "--warstwa a.fgb b.fgb --polacz --odleglosc 5"
+            .split(' ')
+            .map(String::from)
+            .collect();
+        assert_eq!(
+            Value::Object(parse(t, &a).unwrap()),
+            json!({ "warstwa": ["a.fgb", "b.fgb"], "polacz": "tak", "odleglosc": "5" })
+        );
+    }
+
+    #[test]
+    fn many_files_and_models() {
+        let dir = std::env::temp_dir().join(format!("pikieta-model-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let at = |f: &str| dir.join(f).to_string_lossy().into_owned();
+        let (gaz, dz, st) = (data("gaz.fgb"), data("dzialki.fgb"), data("strefy.fgb"));
+        let out = at("{nazwa}_punkty.gpkg");
+        let r = cli("centroidy", &["--warstwa", &dz, &st, "--wynik", &out]).unwrap();
+        assert_eq!(r.lines().count(), 2, "{r}");
+        assert!(std::fs::metadata(at("strefy_punkty.gpkg")).is_ok());
+        // Błąd jednego pliku nie zatrzymuje drugiego.
+        let out = at("{nazwa}_nowe.gpkg");
+        let e = cli(
+            "centroidy",
+            &["--warstwa", "brak.fgb", &dz, "--wynik", &out],
+        )
+        .unwrap_err();
+        assert!(
+            e.contains("Błąd, brak.fgb") && e.ends_with("Nie udało się: 1 z 2"),
+            "{e}"
+        );
+        assert!(std::fs::metadata(at("dzialki_nowe.gpkg")).is_ok());
+        assert!(cli("centroidy", &["--warstwa", &dz, &st, "--wynik", &gaz])
+            .unwrap_err()
+            .contains("{nazwa}"));
+        // Zmiana układu bez podawania układu obliczeń, także z danych geograficznych.
+        let (wgs, back) = (at("wgs.geojson"), at("powrot.fgb"));
+        cli(
+            "zmien_uklad",
+            &["--warstwa", &dz, "--epsg", "4326", "--wynik", &wgs],
+        )
+        .unwrap();
+        let r = cli(
+            "zmien_uklad",
+            &["--warstwa", &wgs, "--epsg", "2178", "--wynik", &back],
+        );
+        assert!(r.unwrap().contains("EPSG:2178"));
+
+        let model = at("blisko.json");
+        let text = json!({ "format": "pikieta-model", "version": 1, "title": "Działki blisko", "about": "Test",
+            "params": [
+                { "name": "os", "label": "Oś", "kind": { "type": "layer", "shape": "line" }, "default": null, "optional": false },
+                { "name": "dzialki", "label": "Działki", "kind": { "type": "layer", "shape": "polygon" }, "default": null, "optional": false },
+                { "name": "odleglosc", "label": "Odległość [m]", "kind": { "type": "number", "min": 0, "max": null }, "default": 50, "optional": false }
+            ],
+            "steps": [
+                { "tool": "wybierz", "values": { "warstwa": { "param": "dzialki" }, "druga": { "param": "os" }, "relacja": "odleglosc", "odleglosc": { "param": "odleglosc" } } },
+                { "tool": "pomiary", "values": { "warstwa": { "step": 1 } } }
+            ] });
+        std::fs::write(&model, text.to_string()).unwrap();
+        assert!(help(&model).unwrap().contains("--odleglosc"));
+        let csv = at("blisko.csv");
+        let r = cli(&model, &["--os", &gaz, "--dzialki", &dz, "--wynik", &csv]).unwrap();
+        let w: Value = serde_json::from_slice(&std::fs::read(data("wzor.json")).unwrap()).unwrap();
+        let n = w["wybierz_odleglosc"].as_array().unwrap().len();
+        assert!(r.contains(&format!("obiektów {n},")), "{r}");
+        let a = json!({ "plik": model, "parametry": { "os": gaz, "dzialki": dz, "odleglosc": 0 }, "wynik": at("0.csv") });
+        assert!(mcp_call("model", &a).unwrap()["obiekty"].as_u64().unwrap() < n as u64);
+        assert!(
+            mcp_call("model", &json!({ "plik": model })).unwrap()["opis"]
+                .as_str()
+                .unwrap()
+                .contains("Oś")
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

@@ -221,3 +221,146 @@ pub fn settle(l: &mut Layer) {
 pub fn round(v: f64) -> f64 {
     (v * 1e4).round() / 1e4
 }
+
+pub fn at(c: &Coord) -> [f64; 2] {
+    [c.x, c.y]
+}
+
+pub fn coord(p: [f64; 2]) -> Coord {
+    Coord::xy(p[0], p[1])
+}
+
+/// Pierścień z powtórzonym pierwszym punktem na końcu.
+pub fn ring(p: &[[f64; 2]]) -> Ring {
+    let mut v: Vec<Coord> = p.iter().map(|p| coord(*p)).collect();
+    if v.first() != v.last() {
+        v.extend(v.first().cloned());
+    }
+    Ring(v)
+}
+
+pub fn polygon(shell: &[[f64; 2]]) -> Geometry {
+    Geometry::Polygon {
+        exterior: ring(shell),
+        interiors: Vec::new(),
+    }
+}
+
+fn closed(r: &Ring) -> Vec<Coord> {
+    let mut v = r.0.clone();
+    if v.first().map(at) != v.last().map(at) {
+        v.extend(v.first().cloned());
+    }
+    v
+}
+
+/// Ciągi wierzchołków: linie i zamknięte granice wieloboków. Punkty nie mają żadnego.
+pub fn paths(g: &Geometry) -> Vec<Vec<Coord>> {
+    explode(g)
+        .iter()
+        .flat_map(|p| match p {
+            Geometry::LineString(c) => vec![c.clone()],
+            Geometry::Polygon {
+                exterior,
+                interiors,
+            } => std::iter::once(exterior)
+                .chain(interiors)
+                .map(closed)
+                .collect(),
+            _ => Vec::new(),
+        })
+        .filter(|c| c.len() > 1)
+        .collect()
+}
+
+/// Odcinki linii i granic, bez zerowej długości.
+pub fn segments(g: &Geometry) -> Vec<([f64; 2], [f64; 2])> {
+    paths(g)
+        .iter()
+        .flat_map(|p| {
+            p.windows(2)
+                .map(|w| (at(&w[0]), at(&w[1])))
+                .collect::<Vec<_>>()
+        })
+        .filter(|s| s.0 != s.1)
+        .collect()
+}
+
+/// Zmienia ciągi wierzchołków; `f` dostaje wierzchołki i to, czy ciąg jest zamknięty. Punkty to ciągi
+/// z jednym wierzchołkiem.
+pub fn remap(g: &Geometry, f: &dyn Fn(Vec<Coord>, bool) -> Vec<Coord>) -> Option<Geometry> {
+    let parts = explode(g)
+        .into_iter()
+        .filter_map(|p| match p {
+            Geometry::Point(c) => f(vec![c], false).pop().map(Geometry::Point),
+            Geometry::LineString(c) => Some(Geometry::LineString(f(c, false))),
+            Geometry::Polygon {
+                exterior,
+                interiors,
+            } => Some(Geometry::Polygon {
+                exterior: Ring(f(closed(&exterior), true)),
+                interiors: interiors.iter().map(|r| Ring(f(closed(r), true))).collect(),
+            }),
+            _ => None,
+        })
+        .collect();
+    gather(parts)
+}
+
+/// Prostokąt [min x, min y, max x, max y].
+pub fn bounds<'a>(all: impl Iterator<Item = &'a Geometry>) -> Option<[f64; 4]> {
+    let mut b: Option<[f64; 4]> = None;
+    for c in all.flat_map(|g| g.all_coords()) {
+        b = Some(match b {
+            None => [c.x, c.y, c.x, c.y],
+            Some(b) => [b[0].min(c.x), b[1].min(c.y), b[2].max(c.x), b[3].max(c.y)],
+        });
+    }
+    b
+}
+
+pub fn from_geo(m: &geo::MultiPolygon) -> Option<Geometry> {
+    let r = |l: &geo::LineString| ring(&l.0.iter().map(|c| [c.x, c.y]).collect::<Vec<_>>());
+    gather(
+        m.0.iter()
+            .map(|p| Geometry::Polygon {
+                exterior: r(p.exterior()),
+                interiors: p.interiors().iter().map(r).collect(),
+            })
+            .collect(),
+    )
+}
+
+/// Pusta warstwa bez pól, z układem i nazwą drugiej.
+pub fn blank(l: &Layer) -> Layer {
+    let mut out = Layer::new(l.name.clone());
+    out.crs = l.crs.clone();
+    out
+}
+
+pub fn push(l: &mut Layer, geometry: Option<Geometry>, attributes: Vec<FieldValue>) {
+    l.features.push(Feature {
+        fid: l.features.len() as u64 + 1,
+        geometry,
+        attributes,
+    });
+}
+
+/// Dodaje pola o wolnych nazwach.
+pub fn columns(l: &mut Layer, add: &[(&str, FieldType)]) {
+    for (n, t) in add {
+        let n = free(l, n);
+        l.schema.add_field(FieldDef::new(n, *t));
+    }
+}
+
+/// Wartość pola jako tekst; `None` dla braku.
+pub fn text(v: &FieldValue) -> Option<String> {
+    Some(match v {
+        FieldValue::Null | FieldValue::Blob(_) => return None,
+        FieldValue::Integer(i) => i.to_string(),
+        FieldValue::Float(x) => x.to_string(),
+        FieldValue::Boolean(b) => b.to_string(),
+        FieldValue::Text(s) | FieldValue::Date(s) | FieldValue::DateTime(s) => s.clone(),
+    })
+}

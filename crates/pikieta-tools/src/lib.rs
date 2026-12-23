@@ -1,7 +1,11 @@
 //! Narzędzia analizy. Warstwy wchodzą jako FlatGeobuf w jednym układzie płaskim (w metrach), rastry jako
 //! otwarte pliki; wynikiem jest FlatGeobuf albo GeoTIFF. Opis narzędzi jest w [`registry`].
 
+mod fields;
+mod graph;
 mod join;
+mod make;
+pub mod model;
 pub mod registry;
 mod shape;
 
@@ -9,7 +13,8 @@ use pikieta_grid::{process, Raster};
 use serde_json::{json, Value};
 use terrio::ops::layer_algebra::{layer_algebra, LayerAlgebraOperation as Op, LayerAlgebraOptions};
 use terrio::ops::{
-    coverage_simplify, geometry, hull, polygonize, rasterize, simplify, sql, topology, zonal,
+    coverage_simplify, fill_nodata, geometry, hull, polygonize, rasterize, simplify, sql, topology,
+    vector_grid, zonal,
 };
 use terrio::raster::DataType;
 use terrio::{Feature, FieldType, FieldValue, Geometry, Layer};
@@ -258,6 +263,23 @@ pub fn run(
     })
 }
 
+/// Wynik kroku modelu w układzie obliczeń: warstwice mają układ rastra, a zmiana układu dowolny.
+fn settled(bytes: Vec<u8>, epsg: u32) -> Result<Vec<u8>, String> {
+    let ds = terrio::memory::open_vector_bytes(bytes.clone(), "w.fgb", &Default::default())
+        .map_err(err)?;
+    let Some(mut l) = ds.into_resolved_layers().into_iter().next() else {
+        return Ok(bytes);
+    };
+    match l.crs.as_ref().and_then(|c| c.epsg) {
+        Some(from) if from != epsg && epsg != 0 => {
+            make::reproject(&mut l, from, epsg)?;
+            settle(&mut l);
+            to_bytes(l)
+        }
+        _ => Ok(bytes),
+    }
+}
+
 /// FlatGeobuf bez indeksu przestrzennego: z indeksem obiekty zmieniłyby kolejność.
 fn to_bytes(l: Layer) -> Result<Vec<u8>, String> {
     let mut o = terrio::VectorWriteOptions::default();
@@ -294,6 +316,7 @@ fn decode(tool: &Tool, s: Source, epsg: u32, notes: &mut Vec<String>) -> Result<
         .map(|p| p.kind);
     let want = match kind {
         Some(Kind::Layer(Shape::Polygon)) => Some((2, "wieloboków")),
+        Some(Kind::Layer(Shape::Line)) => Some((1, "linii")),
         Some(Kind::Layer(Shape::Point)) => Some((0, "punktów")),
         Some(Kind::Layer(_) | Kind::Layers) => None,
         _ => {
@@ -527,6 +550,38 @@ fn vector_tool(r: &mut Run, name: &str) -> Result<Layer, String> {
         "wybierz" => join::select(r),
         "najblizszy" => join::nearest(r),
         "sql" => query(r),
+        "pierscienie" => make::rings(r),
+        "polacz_warstwy" => make::concat(r),
+        "podziel" => make::split(r),
+        "siatka" => make::grid(r),
+        "losowe_punkty" => make::scatter(r),
+        "zbierz" => make::collect(r),
+        "voronoi" => make::voronoi(r),
+        "delaunay" => make::delaunay(r),
+        "punkty_wzdluz" => make::along(r),
+        "podziel_linie" => make::split_lines(r),
+        "polacz_linie" => make::merge_lines(r),
+        "linie_na_wieloboki" => make::from_lines(r),
+        "wieloboki_na_linie" => make::boundaries(r),
+        "punkty_na_linie" => make::connect(r),
+        "zageszczenie" => make::densify(r),
+        "prostokat" => make::frame(r),
+        "usun_otwory" => make::fill_holes(r),
+        "przeksztalc" => make::affine(r),
+        "wygladz" => make::smooth(r),
+        "przeciecia" => make::intersections(r),
+        "duplikaty" => make::duplicates(r),
+        "topologia" => make::check(r),
+        "filtruj" => fields::filter(r),
+        "oblicz_pole" => fields::calculate(r),
+        "zmien_uklad" => {
+            let mut l = r.layer("warstwa")?;
+            let lost = make::reproject(&mut l, r.epsg, r.number("epsg") as u32)?;
+            if lost > 0 {
+                r.note(format!("Obiekty poza zakresem układu, pominięte: {lost}"));
+            }
+            Ok(l)
+        }
         "statystyki_strefowe" => zones(r),
         "probkuj" => sample(r),
         "wektoryzuj" => vectorize(r),
@@ -773,6 +828,38 @@ fn raster_tool(r: &mut Run, name: &str) -> Result<process::Made, String> {
             process::many(&mut list, "calc", &a, r.out)
         }
         "rasteryzuj" => burn(r),
+        "interpoluj" => interpolate(r),
+        "przytnij_raster" => {
+            let l = r.valid("maska")?;
+            let a = json!({ "epsg": r.epsg, "polygon": make::area(&l)? });
+            let out = r.out;
+            process::one(r.raster("raster")?, "clip", &a, out)
+        }
+        "polacz_rastry" => {
+            // Biblioteka kładzie kolejne rastry na poprzednich.
+            let mut list: Vec<&mut Raster> =
+                r.grids.iter_mut().rev().map(|g| &mut *g.raster).collect();
+            process::many(&mut list, "mosaic", &Value::Null, r.out)
+        }
+        "uklad_rastra" => {
+            let a = json!({
+                "epsg": r.args["epsg"], "cell": r.args["komorka"], "resampling": r.args["metoda"]
+            });
+            let out = r.out;
+            process::one(r.raster("raster")?, "warp", &a, out)
+        }
+        "wypelnij" => {
+            let o = fill_nodata::FillNodataOptions {
+                band: r.band()?,
+                max_distance: r.number("odleglosc"),
+                ..Default::default()
+            };
+            let ds = r.raster("raster")?.whole()?;
+            if ds.nodata().is_none() {
+                return Err("Raster nie ma wartości „brak danych”, więc nie ma luk.".into());
+            }
+            process::finish(&fill_nodata::fill_nodata(&ds, &o).map_err(err)?, r.out)
+        }
         other => Err(format!("Nie ma narzędzia {other}.")),
     }
 }
@@ -827,5 +914,87 @@ fn burn(r: &mut Run) -> Result<process::Made, String> {
         o.target_aligned = true;
     }
     let ds = rasterize::rasterize(&[l], &o).map_err(err)?;
+    process::finish(&ds, r.out)
+}
+
+fn interpolate(r: &mut Run) -> Result<process::Made, String> {
+    let l = r.layer("warstwa")?;
+    let by = if r.text("pole").is_empty() {
+        Vec::new()
+    } else {
+        join::numbers(&l, r.field(&l, "pole")?)
+    };
+    let (mut x, mut y, mut z) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut seen, mut lost, mut same) = (std::collections::HashSet::new(), 0, 0);
+    for (i, f) in l.features.iter().enumerate() {
+        for c in f.geometry.iter().flat_map(|g| g.all_coords()) {
+            let v = if by.is_empty() { c.z } else { by[i] };
+            match v.filter(|v| v.is_finite()) {
+                None => lost += 1,
+                Some(_) if !seen.insert((c.x.to_bits(), c.y.to_bits())) => same += 1,
+                Some(v) => {
+                    x.push(c.x);
+                    y.push(c.y);
+                    z.push(v);
+                }
+            }
+        }
+    }
+    if x.is_empty() {
+        return Err("Punkty nie mają wysokości ani wartości. Wybierz pole z liczbami.".into());
+    }
+    if lost > 0 {
+        r.note(format!("Punkty bez wartości, pominięte: {lost}"));
+    }
+    if same > 0 {
+        r.note(format!("Punkty w tym samym miejscu, pominięte: {same}"));
+    }
+    let cell = r.number("komorka");
+    if cell <= 0.0 {
+        return Err("Komórka musi być większa od zera.".into());
+    }
+    let low = |v: &[f64]| (v.iter().copied().fold(f64::INFINITY, f64::min) / cell).floor();
+    let high = |v: &[f64]| (v.iter().copied().fold(f64::NEG_INFINITY, f64::max) / cell).ceil();
+    let (x0, y0, x1, y1) = (low(&x), low(&y), high(&x), high(&y));
+    let (cols, rows) = ((x1 - x0).max(1.0), (y1 - y0).max(1.0));
+    pikieta_grid::raster::fits(cols as usize, rows as usize, 1)?;
+    use vector_grid::{GridAlgorithm, GridMethod};
+    let mut a = match r.text("metoda") {
+        "idw" => {
+            let mut a = GridAlgorithm::new(GridMethod::InverseDistanceNearest);
+            a.power = r.number("potega");
+            // Najbliższe punkty bez względu na odległość.
+            a.radius = (cols.hypot(rows) + 1.0) * cell;
+            a.max_points = r.number("sasiadow") as u32;
+            a
+        }
+        "nearest" => GridAlgorithm::new(GridMethod::Nearest),
+        _ => {
+            if x.len() < 3 {
+                return Err("Trójkąty potrzebują co najmniej trzech punktów.".into());
+            }
+            let mut a = GridAlgorithm::new(GridMethod::Linear);
+            // Poza siatką trójkątów nie ma danych.
+            a.radius = 0.0;
+            a
+        }
+    };
+    a.nodata = -9999.0;
+    a.nodata_set = true;
+    let mut points = shape::blank(&l);
+    shape::columns(&mut points, &[("z", FieldType::Float)]);
+    for i in 0..x.len() {
+        let g = Geometry::Point(shape::coord([x[i], y[i]]));
+        shape::push(&mut points, Some(g), vec![FieldValue::Float(z[i])]);
+    }
+    let o = vector_grid::VectorGridOptions {
+        algorithm: a,
+        z_field: Some("z".into()),
+        extent: Some((x0 * cell, y0 * cell, (x0 + cols) * cell, (y0 + rows) * cell)),
+        size: Some((cols as usize, rows as usize)),
+        data_type: DataType::F32,
+        ..Default::default()
+    };
+    let ds = vector_grid::vector_grid(&[points], &o).map_err(err)?;
     process::finish(&ds, r.out)
 }

@@ -1,6 +1,7 @@
 //! Narzędzia analizy na plikach: ta sama droga dla wiersza poleceń i serwera MCP.
 
-use pikieta_tools::registry::{find, Kind, Output};
+use pikieta_tools::model;
+use pikieta_tools::registry::{find, Kind, Output, Tool};
 use serde_json::{json, Map, Value};
 
 use crate::{write_file, Engine, Job, Reply};
@@ -115,16 +116,112 @@ fn planar(given: Option<u32>, layers: &[(String, Opened)]) -> Result<u32, String
     }
 }
 
-/// Liczy narzędzie `name` na plikach. W `args` warstwy i rastry są ścieżkami (lista tam, gdzie może być
+/// Narzędzie z rejestru albo model z pliku `.json`.
+pub struct Work {
+    pub tool: &'static Tool,
+    /// Treść modelu.
+    model: Option<Value>,
+}
+
+impl Work {
+    pub fn find(name: &str) -> Result<Self, String> {
+        if !name.to_ascii_lowercase().ends_with(".json") {
+            return Ok(Work {
+                tool: find(name)?,
+                model: None,
+            });
+        }
+        let text = std::fs::read_to_string(name).map_err(|e| format!("{name}: {e}"))?;
+        let tool = model::parse(text.trim_start_matches('\u{feff}'))
+            .map_err(|e| format!("{name}: {e}"))?
+            .tool;
+        Ok(Work {
+            tool,
+            model: serde_json::from_str(text.trim_start_matches('\u{feff}')).ok(),
+        })
+    }
+
+    /// Parametr, dla którego podano kilka plików, choć bierze jeden: narzędzie ma się wykonać dla każdego.
+    pub fn repeated(&self, args: &Value) -> Result<Option<(&'static str, Vec<String>)>, String> {
+        let mut out = None;
+        for p in self.tool.params {
+            if !matches!(p.kind, Kind::Layer(_) | Kind::Raster) {
+                continue;
+            }
+            let list: Vec<String> = args[p.name]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|v| v.as_str().map(str::to_string))
+                .collect();
+            if list.len() > 1 {
+                if out.is_some() {
+                    return Err("Kilka plików można podać tylko dla jednego parametru.".into());
+                }
+                out = Some((p.name, list));
+            }
+        }
+        Ok(out)
+    }
+}
+
+/// Plik wejściowy i jego wynik.
+pub type Each = (String, Result<Saved, String>);
+
+/// Jedno narzędzie dla każdego pliku z listy. W `out` `{nazwa}` zastępuje nazwa pliku bez rozszerzenia.
+/// Błąd jednego pliku nie przerywa pozostałych.
+pub fn run_batch(
+    w: &Work,
+    args: &Value,
+    param: &str,
+    files: &[String],
+    out: &str,
+    epsg: Option<u32>,
+    overwrite: bool,
+) -> Result<Vec<Each>, String> {
+    if !out.contains("{nazwa}") {
+        return Err(
+            "Przy kilku plikach wynik musi mieć w nazwie {nazwa}, np. wyniki/{nazwa}.gpkg.".into(),
+        );
+    }
+    let mut taken = Vec::new();
+    Ok(files
+        .iter()
+        .map(|f| {
+            let file = f.rsplit(['/', '\\']).next().unwrap_or(f);
+            // Warstwa z pliku, który ma ich kilka: `dane.gpkg#dzialki` daje `dane_dzialki`.
+            let (file, class) = match file.rsplit_once('#') {
+                Some((a, b)) if !std::path::Path::new(f).exists() => (a, Some(b)),
+                _ => (file, None),
+            };
+            let stem = file.rsplit_once('.').map_or(file, |(s, _)| s);
+            let name = match class {
+                Some(c) => format!("{stem}_{}", c.replace(['/', '\\', ':'], "_")),
+                None => stem.to_string(),
+            };
+            let to = out.replace("{nazwa}", &name);
+            if taken.contains(&to) {
+                let e = format!("Inny plik z listy też nazywa się {name}. Policz go osobno.");
+                return (f.clone(), Err(e));
+            }
+            taken.push(to.clone());
+            let mut a = args.clone();
+            a[param] = json!(f);
+            (f.clone(), run_tool(w, &a, &to, epsg, overwrite))
+        })
+        .collect())
+}
+
+/// Liczy narzędzie na plikach. W `args` warstwy i rastry są ścieżkami (lista tam, gdzie może być
 /// kilka), pozostałe parametry jak w rejestrze. Istniejącego pliku wyniku bez `overwrite` nie rusza.
 pub fn run_tool(
-    name: &str,
+    work: &Work,
     args: &Value,
     out: &str,
     epsg: Option<u32>,
     overwrite: bool,
 ) -> Result<Saved, String> {
-    let tool = find(name)?;
+    let tool = work.tool;
     let raster = tool.output == Output::Raster;
     let format = if raster {
         let ok = out.to_ascii_lowercase();
@@ -167,16 +264,26 @@ pub fn run_tool(
             }
         }
     }
-    let epsg = planar(epsg, &layers)?;
+    // Zmiana układu liczy od razu w układzie wyniku: bez przeliczania w dwie strony i z danych geograficznych.
+    let target = (tool.name == "zmien_uklad" && work.model.is_none())
+        .then(|| pikieta_tools::registry::check(tool, &Value::Object(params.clone())))
+        .and_then(Result::ok)
+        .and_then(|a| a["epsg"].as_u64())
+        .map(|v| v as u32)
+        .filter(|c| pikieta_data::is_planar(*c) == Some(true));
+    let epsg = planar(epsg.or(target), &layers)?;
     let list: Vec<Value> = layers
         .iter()
         .map(|(p, l)| json!({ "param": p, "name": l.name, "doc": l.doc, "class": l.class }))
         .collect();
     let mut call = json!({ "params": params, "epsg": epsg, "layers": list, "rasters": rasters });
+    if let Some(m) = &work.model {
+        call["model"] = m.clone();
+    }
     if raster {
         call["out"] = json!(out);
     }
-    let r = bytes(engine.tool(name, &call, Vec::new(), &Job::NONE)?);
+    let r = bytes(engine.tool(tool.name, &call, Vec::new(), &Job::NONE)?);
     let (head, body) = split(&r)?;
     let mut notes: Vec<String> = head["notes"]
         .as_array()
