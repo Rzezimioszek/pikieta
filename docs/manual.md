@@ -58,6 +58,15 @@ Example: parcels within 50 m of a gas pipeline, with their area.
 
 **History** keeps past analyses with their parameters. Tools compute on the plane of the project coordinate system.
 
+**Separately for several layers**, below the first layer, runs the tool for each selected layer. An error in one does not stop the others.
+
+A **model** is several tools saved as one:
+1. Run the steps in order on sample data.
+2. In **History**, click **Create model**, select the steps and click **Next**.
+3. Name the input data and select the settings the model should ask for.
+
+The model then appears in the tool list under “My models”. **Save to file** gives a `.json` file for another person or the command line. The result of a model is the result of its last step.
+
 ## Layouts
 
 **Map → Layouts**. Choose the paper and a template, then move elements with the mouse or arrow keys (Shift: 10 mm steps).
@@ -74,7 +83,11 @@ The command-line tool is in Polish only.
 ```bash
 pikieta narzedzia
 pikieta narzedzie bufor --warstwa gas.gpkg --odleglosc 50 --polacz --wynik zone.gpkg
+pikieta narzedzie centroidy --warstwa data/*.gpkg --wynik 'results/{nazwa}.gpkg'
+pikieta narzedzie model.json --gas gas.gpkg --parcels parcels.gpkg --wynik result.gpkg
 ```
+
+Several files after one parameter give a separate result for each; `{nazwa}` is the input file name. A model file can be given instead of a tool name; `pikieta narzedzia model.json` lists its parameters.
 
 `pikieta mcp` is an MCP server with the same calculations and analyses for Claude Code and other agents. See the [README](../README.md) for setup.
 

@@ -6,7 +6,7 @@ Otwarty kalkulator geodezyjny z mapą, pisany w Ruście. Działa w przeglądarce
 
 - **Obliczenia geodezyjne:** 18 zadań z raportem, od azymutu po ciąg poligonowy, transformacje i podział działki.
 - **Mapa i warstwy:** GML (EGiB, GESUT, BDOT500) z zapisem bajt w bajt, GeoPackage, Shapefile, DXF i inne formaty, usługi GUGiK i powiatów, rastry i chmury punktów.
-- **Analiza:** 26 narzędzi na warstwach i rastrach, także w wierszu poleceń i jako serwer MCP dla agentów AI.
+- **Analiza:** 56 narzędzi na warstwach i rastrach, własne modele z kilku kroków i praca na wielu plikach; także w wierszu poleceń i jako serwer MCP dla agentów AI.
 - **Wydruki:** arkusze w skali z legendą, siatką i tabelką, seria arkuszy, PDF.
 - Interfejs po polsku i po angielsku.
 
@@ -58,6 +58,7 @@ cargo run -p pikieta-cli -- transformuj 2178 2180 5788456.49 7500833.51
 cargo run -p pikieta-cli -- pomoc
 cargo run -p pikieta-cli -- narzedzia
 cargo run -p pikieta-cli -- narzedzie bufor --warstwa gaz.gpkg --odleglosc 50 --polacz --wynik strefa.gpkg
+cargo run -p pikieta-cli -- narzedzie centroidy --warstwa dane/*.gpkg --wynik 'wyniki/{nazwa}.gpkg'
 ```
 
 Serwer MCP dla agentów AI (Claude Code, Claude Desktop, Cursor): obliczenia Pikiety i analizy warstw z plików jako narzędzia

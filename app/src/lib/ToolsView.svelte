@@ -8,7 +8,12 @@
   // Narzędzia analizy: lista, formularz tworzony z opisu parametrów (`tools.json`) i historia.
   import { untrack } from 'svelte'
   import { LOCALE, T } from './i18n'
+  import CrsPicker from './CrsPicker.svelte'
+  import ExprInput from './ExprInput.svelte'
+  import { findLayer } from './gml.svelte'
   import Icon from './Icon.svelte'
+  import ModelEditor from './ModelEditor.svelte'
+  import { exportModel, fromHistory, importModel, models, modelTools, removeModel } from './models.svelte'
   import { notify } from './project.svelte'
   import { picked } from './toolpick.svelte'
   import {
@@ -20,6 +25,8 @@
     layerChoices,
     nameOf,
     openResult,
+    pickFolder,
+    POINTS,
     rasterChoices,
     refOf,
     running,
@@ -30,6 +37,7 @@
     type Entry,
     type LayerRef,
     type Param,
+    type Shape,
     type Tool,
   } from './tools.svelte'
 
@@ -39,13 +47,81 @@
   let done = $state.raw<Entry | null>(null)
   let query = $state('')
 
+  // --- Kilka warstw naraz ---
+
+  /** Parametr, dla którego narzędzie wykona się osobno z każdą wybraną warstwą. */
+  let batch = $state<{ param: string; keys: string[] } | null>(null)
+  let summed = $state.raw<{ ok: Entry[]; bad: { name: string; error: string }[] } | null>(null)
+  let step = $state('')
   $effect.pre(() => {
     const t = tool
     // Lista warstw zmienia się po każdym wyniku; formularz ma zostać bez zmian.
     values = t ? untrack(() => forms[t.name] ?? defaults(t)) : {}
     error = ''
     done = null
+    batch = null
+    summed = null
   })
+
+  const main = $derived(tool?.params.find((p) => !p.optional && (p.kind.type === 'layer' || p.kind.type === 'raster')))
+  const choices = $derived.by((): { key: string; label: string; value: unknown }[] => {
+    if (!main) return []
+    if (main.kind.type === 'layer') return layerChoices(main.kind.shape).map((c) => ({ key: keyOf(c.ref), label: c.label, value: c.ref }))
+    return rasterChoices().map((l) => ({ key: l.id, label: l.name, value: l.id }))
+  })
+  const picks = $derived(batch ? choices.filter((c) => batch!.keys.includes(c.key)) : [])
+  function setBatch(keys: string[] | null) {
+    batch = keys && main ? { param: main.name, keys } : null
+    // Pola do wyboru są z pierwszej warstwy.
+    const first = choices.find((c) => keys?.includes(c.key))
+    const now = values[main!.name]
+    if (first && first.key !== (typeof now === 'string' ? now : now ? keyOf(now as LayerRef) : '')) set(main!, first.value)
+  }
+
+  let stopped = false
+  async function runBatch(t: Tool, base: Values) {
+    const out = { ok: [] as Entry[], bad: [] as { name: string; error: string }[] }
+    const folder = t.output === 'raster' ? await pickFolder() : undefined
+    if (folder === null) return
+    stopped = false
+    const list = picks
+    for (const [i, c] of list.entries()) {
+      if (stopped) break
+      step = T('{0} z {1}: {2}', i + 1, list.length, c.label)
+      try {
+        out.ok.push(await runTool(t, { ...base, [main!.name]: c.value }, folder))
+      } catch (e) {
+        out.bad.push({ name: c.label, error: e instanceof Error ? e.message : String(e) })
+      }
+    }
+    step = ''
+    if (tool?.name === t.name) summed = out
+    else notify(T('{0}: gotowe warstwy: {1}, błędy: {2}.', t.title, out.ok.length, out.bad.length), out.bad.length ? 'error' : undefined)
+  }
+
+  // --- Modele ---
+
+  /** Wpisy historii wybrane do modelu; `null`, gdy nie trwa wybór. */
+  let picking = $state<string[] | null>(null)
+  const usable = (e: Entry) => !e.error && !e.tool.startsWith('model:') && !!findTool(e.tool)
+  function makeModel() {
+    const chosen = history.list.filter((e) => picking?.includes(e.id))
+    models.draft = fromHistory($state.snapshot(chosen) as Entry[])
+    picking = null
+    picked.tool = 'model'
+  }
+  function editModel() {
+    models.draft = $state.snapshot(tool!.model!) as typeof models.draft
+    picked.tool = 'model'
+  }
+  function dropModel() {
+    const m = tool!.model!
+    if (!confirm(T('Usunąć model „{0}”?', m.title))) return
+    picked.tool = ''
+    removeModel(m.id)
+  }
+
+  let crsFor = $state<Param | null>(null)
 
   const isData = (p: Param) => ['layer', 'layers', 'raster', 'rasters'].includes(p.kind.type)
   function defaults(t: Tool): Values {
@@ -82,6 +158,7 @@
   const toggled = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
 
   const missing = $derived(
+    batch && !picks.length ? main :
     shown.find((p) => {
       const v = values[p.name]
       return !p.optional && (v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length))
@@ -92,11 +169,13 @@
     if (!tool) return
     error = ''
     done = null
+    summed = null
     const t = tool
+    const v = Object.fromEntries(shown.map((p) => [p.name, values[p.name]]))
+    if (batch) return runBatch(t, v)
     try {
-      const v = Object.fromEntries(shown.map((p) => [p.name, values[p.name]]))
       const e = await runTool(t, v)
-      if (tool === t) done = e
+      if (tool?.name === t.name) done = e
       else notify(T('{0}: gotowe, warstwa {1}.', t.title, e.result))
     } catch (e) {
       error = e instanceof Error ? e.message : String(e)
@@ -137,13 +216,16 @@
   const fold = (s: string) => s.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '')
   const groups = $derived.by(() => {
     const words = fold(query).split(/\s+/).filter(Boolean)
-    const hits = TOOLS.filter((t) => words.every((w) => fold(`${t.title} ${t.about} ${t.group} ${t.name}`).includes(w)))
+    const named = (t: Tool) => words.every((w) => fold(t.title).includes(w))
+    const hits = [...modelTools(), ...TOOLS].filter((t) => words.every((w) => fold(`${t.title} ${t.about} ${t.group} ${t.name}`).includes(w)))
+    // Trafienie w nazwie przed trafieniem w opisie; kolejność grup idzie za tym.
+    if (words.length) hits.sort((a, b) => Number(named(b)) - Number(named(a)))
     return [...new Set(hits.map((t) => t.group))].map((g) => ({ name: g, tools: hits.filter((t) => t.group === g) }))
   })
   const time = (ms: number) => (ms < 1000 ? T('{0} ms', ms) : T('{0} s', (ms / 1000).toLocaleString(LOCALE, { maximumFractionDigits: 1 })))
 </script>
 
-{#snippet layerPick(p: Param, shape: 'any' | 'polygon' | 'point')}
+{#snippet layerPick(p: Param, shape: Shape)}
   {@const list = layerChoices(shape)}
   {@const now = ref(p.name)}
   {@const count = now ? selectedOf(now.layer).length : 0}
@@ -177,15 +259,34 @@
       <h3>{tool.title}</h3>
     </div>
     <p class="hint">{tool.about}</p>
+    {#if tool.model}
+      <div class="row">
+        <button class="mini" onclick={editModel}>{T('Zmień model')}</button>
+        <button class="mini" onclick={() => exportModel(tool.model!)}>{T('Zapisz do pliku')}</button>
+        <button class="mini" onclick={dropModel}>{T('Usuń model')}</button>
+      </div>
+    {/if}
     <form
       onsubmit={(e) => {
         e.preventDefault()
-        if (!running.tool && !missing) run()
+        if (!running.tool && !step && !missing) run()
       }}
     >
       {#each shown as p (p.name)}
         {@const k = p.kind}
-        {#if k.type === 'layer'}
+        {#if batch?.param === p.name}
+          <fieldset class="field">
+            <legend>{p.label}</legend>
+            <div class="checks">
+              {#each choices as c (c.key)}
+                <label class="chk">
+                  <input type="checkbox" checked={batch.keys.includes(c.key)} onchange={() => setBatch(toggled(batch!.keys, c.key))} />
+                  {c.label}
+                </label>
+              {/each}
+            </div>
+          </fieldset>
+        {:else if k.type === 'layer'}
           {@render layerPick(p, k.shape)}
         {:else if k.type === 'layers'}
           {@const list = layerChoices('any')}
@@ -237,6 +338,19 @@
               </label>
             {/if}
           {/await}
+        {:else if k.type === 'crs'}
+          <div class="field">
+            <label for="tool-{p.name}">{p.label}</label>
+            <div class="pair">
+              <input id="tool-{p.name}" inputmode="numeric" placeholder={T('kod EPSG, np. 2178')} value={String(values[p.name] ?? '')} oninput={(e) => set(p, e.currentTarget.value)} />
+              <button type="button" class="mini" onclick={() => (crsFor = p)}>{T('Wybierz…')}</button>
+            </div>
+          </div>
+        {:else if k.type === 'expr' && ref(k.of) && ref(k.of)!.layer !== POINTS && findLayer(ref(k.of)!.layer)}
+          <div class="field">
+            <span>{p.label}</span>
+            <ExprInput live layer={findLayer(ref(k.of)!.layer)!} cls={ref(k.of)!.cls} label={p.label} value={String(values[p.name] ?? '')} onchange={(v) => set(p, v)} />
+          </div>
         {:else if k.type === 'sql'}
           {@const names = sqlNames(refs(k.of).map(nameOf))}
           <label class="field">
@@ -255,6 +369,9 @@
           </label>
         {/if}
         {#if p.help}<p class="hint">{p.help}</p>{/if}
+        {#if p === main && choices.length > 1}
+          <label class="chk"><input type="checkbox" checked={!!batch} onchange={(e) => setBatch(e.currentTarget.checked ? choices.map((c) => c.key) : null)} /> {T('Osobno dla kilku warstw')}</label>
+        {/if}
       {/each}
 
       {#if error}<p class="error" role="alert">{error}</p>{/if}
@@ -266,24 +383,60 @@
           <button type="button" class="mini" onclick={() => show(done!)}>{T('Pokaż warstwę')}</button>
         </div>
       {/if}
+      {#if summed}
+        <div class="card done" role="status">
+          <strong>{T('Gotowe warstwy: {0}', summed.ok.length)}</strong>
+          {#each summed.ok as e (e.id)}
+            <button type="button" class="mini" onclick={() => show(e)}>{e.result}{e.count === undefined ? '' : ` (${e.count.toLocaleString(LOCALE)})`}</button>
+          {/each}
+          {#each summed.bad as b (b.name)}<span class="error">{b.name}: {b.error}</span>{/each}
+        </div>
+      {/if}
       <div class="actions start">
-        <button class="primary" type="submit" disabled={!!running.tool || !!missing} title={missing ? T('Brakuje: {0}', missing.label) : undefined}>
-          {running.tool ? running.stage || T('liczę…') : T('Wykonaj')}
+        <button class="primary" type="submit" disabled={!!running.tool || !!step || !!missing} title={missing ? T('Brakuje: {0}', missing.label) : undefined}>
+          {running.tool || step ? [step, running.stage].filter(Boolean).join(', ') || T('liczę…') : T('Wykonaj')}
         </button>
-        {#if running.abort}<button type="button" onclick={() => running.abort?.abort()}>{T('Przerwij')}</button>{/if}
+        {#if running.abort || step}<button
+            type="button"
+            onclick={() => {
+              stopped = true
+              running.abort?.abort()
+            }}>{T('Przerwij')}</button
+          >{/if}
       </div>
     </form>
+  {:else if picked.tool === 'model' && models.draft}
+    <ModelEditor
+      model={models.draft}
+      onclose={() => (picked.tool = '')}
+      onsaved={(m) => {
+        delete forms[`model:${m.id}`]
+        picked.tool = `model:${m.id}`
+        notify(T('Zapisano model „{0}”.', m.title))
+      }}
+    />
   {:else if picked.tool === 'historia'}
     <div class="head">
       <button class="mini" onclick={() => (picked.tool = '')}><Icon name="chevronLeft" size={14} /> {T('Wszystkie')}</button>
       <h3>{T('Historia')}</h3>
-      {#if history.list.length}<button class="mini" onclick={() => forget()}>{T('Wyczyść')}</button>{/if}
+      {#if picking}
+        <button class="mini" onclick={() => (picking = null)}>{T('Anuluj')}</button>
+      {:else if history.list.length}
+        {#if history.list.some(usable)}<button class="mini" onclick={() => (picking = [])}>{T('Utwórz model')}</button>{/if}
+        <button class="mini" onclick={() => forget()}>{T('Wyczyść')}</button>
+      {/if}
     </div>
+    {#if picking}
+      <p class="hint">{T('Zaznacz kroki modelu. Wykonają się od najstarszego, a warstwa zrobiona w jednym kroku przejdzie do następnego.')}</p>
+      <div class="actions start"><button class="primary" disabled={!picking.length} onclick={makeModel}>{T('Dalej ({0})', picking.length)}</button></div>
+    {/if}
     <ul class="log">
       {#each history.list as e (e.id)}
         <li class:bad={!!e.error}>
           <div>
-            <strong>{findTool(e.tool)?.title ?? e.tool}</strong>
+            {#if picking && usable(e)}
+              <label class="chk"><input type="checkbox" checked={picking.includes(e.id)} onchange={() => (picking = toggled(picking!, e.id))} /> <strong>{findTool(e.tool)?.title}</strong></label>
+            {:else}<strong>{e.title ?? findTool(e.tool)?.title ?? e.tool}</strong>{/if}
             <span class="hint">{new Date(e.at).toLocaleString(LOCALE, { dateStyle: 'short', timeStyle: 'short' })}{e.error ? '' : `, ${time(e.ms)}`}</span>
           </div>
           <span class="hint">{e.inputs.join(', ')}</span>
@@ -291,8 +444,8 @@
           {#if e.error}<span class="error">{e.error}</span>
           {:else}<span>→ {e.result}{e.count === undefined ? '' : ` (${e.count.toLocaleString(LOCALE)})`}</span>{/if}
           <div class="row">
-            <button class="mini" disabled={!!running.tool} onclick={() => again(e)}>{T('Ponów')}</button>
-            <button class="mini" onclick={() => reuse(e)}>{T('Zmień parametry')}</button>
+            <button class="mini" disabled={!!running.tool || !findTool(e.tool)} onclick={() => again(e)}>{T('Ponów')}</button>
+            <button class="mini" disabled={!findTool(e.tool)} onclick={() => reuse(e)}>{T('Zmień parametry')}</button>
             {#if !e.error}<button class="mini" onclick={() => show(e)}>{T('Pokaż warstwę')}</button>{/if}
             <button class="mini" title={T('Usuń z historii')} aria-label={T('Usuń z historii')} onclick={() => forget(e.id)}><Icon name="x" size={14} /></button>
           </div>
@@ -312,8 +465,25 @@
         {/each}
       </section>
     {:else}<p class="hint">{T('Nie ma takiego narzędzia.')}</p>{/each}
+    <div class="row">
+      <button
+        class="mini"
+        onclick={async () => {
+          const m = await importModel()
+          if (m) picked.tool = `model:${m.id}`
+        }}>{T('Wczytaj model z pliku')}</button
+      >
+    </div>
   {/if}
 </div>
+<CrsPicker
+  open={!!crsFor}
+  onpick={(code) => {
+    if (crsFor) set(crsFor, code.replace(/^EPSG:/i, ''))
+    crsFor = null
+  }}
+  onclose={() => (crsFor = null)}
+/>
 
 <style>
   .analysis,
@@ -367,6 +537,14 @@
   .field legend {
     padding: 0;
     margin-bottom: 3px;
+  }
+  .pair {
+    display: flex;
+    gap: 6px;
+  }
+  .pair input {
+    flex: 1;
+    min-width: 0;
   }
   .checks {
     display: grid;

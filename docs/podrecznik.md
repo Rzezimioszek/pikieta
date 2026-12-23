@@ -67,6 +67,15 @@ Przykład: działki w strefie 50 m od gazociągu z powierzchnią.
 
 **Historia** pamięta wykonane analizy z parametrami. Narzędzia liczą na płaszczyźnie układu projektu.
 
+**Osobno dla kilku warstw** pod pierwszą warstwą wykonuje narzędzie dla każdej zaznaczonej. Błąd jednej nie zatrzymuje pozostałych.
+
+**Model** to kilka narzędzi zapisanych jako jedno:
+1. Wykonaj kroki po kolei na przykładowych danych.
+2. W **Historii** kliknij **Utwórz model**, zaznacz kroki i **Dalej**.
+3. Nazwij dane do podania i zaznacz ustawienia, o które model ma pytać.
+
+Model jest potem na liście narzędzi, w grupie „Moje modele”. **Zapisz do pliku** daje plik `.json` dla innej osoby albo wiersza poleceń. Wynikiem modelu jest wynik ostatniego kroku.
+
 ## Wydruki
 
 **Mapa → Wydruki**. Wybierz papier i wzór, a potem przesuwaj elementy myszą albo strzałkami (Shift: co 10 mm).
@@ -83,7 +92,11 @@ Wzory polskich map to punkt wyjścia. Pola tabelki sprawdź z wymaganiami ośrod
 ```bash
 pikieta narzedzia
 pikieta narzedzie bufor --warstwa gaz.gpkg --odleglosc 50 --polacz --wynik strefa.gpkg
+pikieta narzedzie centroidy --warstwa dane/*.gpkg --wynik 'wyniki/{nazwa}.gpkg'
+pikieta narzedzie model.json --gaz gaz.gpkg --dzialki dzialki.gpkg --wynik wynik.gpkg
 ```
+
+Kilka plików po jednym parametrze daje osobny wynik dla każdego, a `{nazwa}` to nazwa pliku wejściowego. Zamiast nazwy narzędzia można podać plik modelu; jego parametry pokaże `pikieta narzedzia model.json`.
 
 `pikieta mcp` to serwer MCP: te same obliczenia i analizy dla Claude Code i innych agentów. Konfiguracja jest w [README](../README.md).
 

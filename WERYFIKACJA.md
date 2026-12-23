@@ -483,6 +483,21 @@ z podstawionym Tauri. Nikt nie przeszedł jeszcze całej drogi w oknie aplikacji
 - [ ] **[D]** Windows: czy GDAL z instalacji QGIS ma sterownik PostgreSQL i czy połączenie działa.
 - [ ] **[D]** Duża tabela: postęp i „Przerwij”.
 
+## Etap 9: nowe narzędzia, wiele warstw, modele
+
+Sprawdzone automatycznie: zgodność z QGIS dla 16 narzędzi, testy pozostałych, model i wiele warstw w przeglądarce,
+w wierszu poleceń i przez MCP (dane testowe, w układzie PL-1992).
+
+- [ ] **[P]** Kontrola topologii na prawdziwych działkach: czy znalezione luki, nakładanie i wierzchołki bez pary są prawdziwymi
+  błędami i czy tolerancja 0,05 m oraz 0,01 m² nie daje ich za dużo.
+- [ ] **[P]** Podział liniami na prawdziwej działce, także z otworem i wieloczęściowej.
+- [ ] **[P]** Interpolacja TIN z własnego pomiaru wysokościowego i warstwice z wyniku.
+- [ ] **[P]** Duża warstwa (np. działki gminy): czas topologii, Voronoi i „Linie na wieloboki”.
+- [ ] **[P]** Model z historii: czy tworzenie jest zrozumiałe bez instrukcji.
+- [ ] **[D]** „Osobno dla kilku warstw” z wynikiem rastrowym: jedno pytanie o folder, istniejące pliki zostają (nowy dostaje `_2`).
+- [ ] **[D]** Model z wynikiem rastrowym: pytanie o plik wyniku i zapis.
+- [ ] **[D]** Zapis i wczytanie modelu przez okna systemowe.
+
 ## Błędy znalezione przez testy
 
 - 23.12.2026: cieniowanie rzeźby było oświetlone z południowego zachodu zamiast z północnego. Naprawione.

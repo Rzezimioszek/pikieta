@@ -17,8 +17,10 @@
     onvalid?: (ok: boolean) => void
     /** Puste wyrażenie jest dozwolone (filtr). */
     optional?: boolean
+    /** Oddaje tekst w trakcie pisania, a nie po wyjściu z pola. */
+    live?: boolean
   }
-  let { layer, cls, value, label, placeholder = '', onchange, onvalid, optional = false }: Props = $props()
+  let { layer, cls, value, label, placeholder = '', onchange, onvalid, optional = false, live = false }: Props = $props()
 
   const FUNCTIONS = [
     'round(|, 2)', 'coalesce(|, \'\')', 'if(|, , )', 'concat(|)', 'upper(|)', 'lower(|)', 'length(|)', 'left(|, 3)', 'right(|, 3)', 'substr(|, 1, 3)',
@@ -102,6 +104,7 @@
     spellcheck="false"
     class:bad={!!result.error || result.missing.length > 0}
     onblur={commit}
+    oninput={() => live && commit()}
     onkeydown={(e) => {
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault()

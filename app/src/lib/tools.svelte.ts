@@ -5,17 +5,19 @@ import { engine } from './gml-engine'
 import { addLayer, className, findLayer, geomKind, gml, gmlSelection, type GmlLayer } from './gml.svelte'
 import { grids, type ToolCall } from './grid-engine'
 import { coreText, T } from './i18n'
+import { modelTool, models, type Model } from './models.svelte'
 import { project, ui } from './project.svelte'
 import { addRaster, baseOf, rasters, showTerrain } from './raster.svelte'
 import registry from './tools.json'
 
+export type Shape = 'any' | 'polygon' | 'line' | 'point'
 export type Kind =
-  | { type: 'layer'; shape: 'any' | 'polygon' | 'point' }
-  | { type: 'layers' | 'raster' | 'rasters' | 'bool' | 'text' }
+  | { type: 'layer'; shape: Shape }
+  | { type: 'layers' | 'raster' | 'rasters' | 'bool' | 'text' | 'crs' }
   | { type: 'number'; min: number | null; max: number | null }
   | { type: 'choice' | 'choices'; options: [string, string][] }
   | { type: 'field' | 'fields'; of: string; numeric: boolean }
-  | { type: 'sql'; of: string }
+  | { type: 'sql' | 'expr'; of: string }
 export interface Param {
   name: string
   label: string
@@ -32,6 +34,8 @@ export interface Tool {
   about: string
   output: 'vector' | 'raster'
   params: Param[]
+  /** Kroki, gdy to model użytkownika. */
+  model?: Model
 }
 
 /** Opisy w języku programu; klucze i wartości wyboru zostają bez zmian. */
@@ -47,7 +51,11 @@ export const TOOLS: Tool[] = (registry as unknown as Tool[]).map((t) => ({
     kind: 'options' in p.kind ? { ...p.kind, options: p.kind.options.map(([v, l]): [string, string] => [v, coreText(l)]) } : p.kind,
   })),
 }))
-export const findTool = (name: string) => TOOLS.find((t) => t.name === name)
+export function findTool(name: string): Tool | undefined {
+  if (!name.startsWith('model:')) return TOOLS.find((t) => t.name === name)
+  const m = models.list.find((x) => `model:${x.id}` === name)
+  return m && modelTool(m)
+}
 
 // --- Dane do wyboru ---
 
@@ -77,17 +85,17 @@ export function nameOf(r: LayerRef): string {
 }
 
 /** Warstwy pasujące do parametru; `shape` odrzuca te, które na pewno mają inną geometrię. */
-export function layerChoices(shape: 'any' | 'polygon' | 'point'): { ref: LayerRef; label: string }[] {
+export function layerChoices(shape: Shape): { ref: LayerRef; label: string }[] {
   const out: { ref: LayerRef; label: string }[] = []
   for (const l of [...gml.layers].reverse().filter(ready)) {
     for (const [cls, n] of l.classes) {
       if (!n) continue
       const kind = geomKind(l, cls)
-      if ((shape === 'polygon' && kind !== 3) || (shape === 'point' && kind !== 1)) continue
+      if ((shape === 'polygon' && kind !== 3) || (shape === 'line' && kind !== 2) || (shape === 'point' && kind !== 1)) continue
       out.push({ ref: { layer: l.id, cls }, label: l.classes.length > 1 ? `${l.name}: ${className(cls)}` : l.name })
     }
   }
-  if (project.points.length && shape !== 'polygon') out.push({ ref: { layer: POINTS, cls: '' }, label: T('Punkty projektu') })
+  if (project.points.length && (shape === 'any' || shape === 'point')) out.push({ ref: { layer: POINTS, cls: '' }, label: T('Punkty projektu') })
   return out
 }
 export const rasterChoices = () => [...rasters.layers].reverse().filter((l) => l.info.kind === 'raster')
@@ -137,6 +145,8 @@ export type Values = Record<string, unknown>
 export interface Entry {
   id: string
   tool: string
+  /** Nazwa modelu: zostaje w historii po jego usunięciu. */
+  title?: string
   values: Values
   /** Nazwy warstw wejściowych. */
   inputs: string[]
@@ -177,17 +187,27 @@ export function forget(id?: string) {
 /** Trwające narzędzie; `abort` tylko w aplikacji na komputer. */
 export const running = $state<{ tool: string; stage: string; abort: AbortController | null }>({ tool: '', stage: '', abort: null })
 
-/** Liczy narzędzie i dodaje wynik jako warstwę. Błąd trafia do historii i do wołającego. */
-export async function runTool(tool: Tool, values: Values): Promise<Entry> {
+/** Folder na wyniki rastrowe wielu warstw (komputer); w przeglądarce niepotrzebny. */
+export async function pickFolder(): Promise<string | null | undefined> {
+  if (!isTauri() || !grids.native) return undefined
+  const { open } = await import('@tauri-apps/plugin-dialog')
+  return open({ directory: true })
+}
+
+/**
+ * Liczy narzędzie i dodaje wynik jako warstwę. Błąd trafia do historii i do wołającego. Z `folder` raster
+ * zapisuje się tam pod wolną nazwą, bez okna wyboru pliku.
+ */
+export async function runTool(tool: Tool, values: Values, folder?: string): Promise<Entry> {
   if (running.tool) throw new Error(T('Poprzednie narzędzie jeszcze liczy.'))
-  const entry: Entry = { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, tool: tool.name, values: $state.snapshot(values) as Values, inputs: [], at: Date.now(), ms: 0, notes: [] }
+  const entry: Entry = { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, tool: tool.name, ...(tool.model ? { title: tool.title } : {}), values: $state.snapshot(values) as Values, inputs: [], at: Date.now(), ms: 0, notes: [] }
   running.tool = tool.name
   running.stage = ''
   running.abort = grids.native ? new AbortController() : null
   const opened: string[] = []
   try {
     const epsg = epsgOf(project.crs)
-    const call: ToolCall = { params: {}, epsg, layers: [], rasters: [] }
+    const call: ToolCall = { params: {}, epsg, layers: [], rasters: [], ...(tool.model ? { model: $state.snapshot(tool.model) } : {}) }
     const files: Uint8Array[] = []
     for (const p of tool.params) {
       const v = values[p.name]
@@ -227,17 +247,20 @@ export async function runTool(tool: Tool, values: Values): Promise<Entry> {
       } else if (v !== undefined && v !== null && v !== '') call.params[p.name] = v
     }
     if (tool.output === 'raster' && isTauri() && grids.native) {
+      const name = `${stem(entry.inputs[0] ?? 'raster')}_${tool.model ? tool.title.replace(/[^\p{L}\p{N}]+/gu, '_') : tool.name}.tif`
       const { save: pick } = await import('@tauri-apps/plugin-dialog')
-      const path = await pick({ defaultPath: `${stem(entry.inputs[0] ?? tool.name)}_${tool.name}.tif`, filters: [{ name: 'GeoTIFF', extensions: ['tif'] }] })
+      const path = folder ? `${folder}${folder.includes('\\') ? '\\' : '/'}${name}` : await pick({ defaultPath: name, filters: [{ name: 'GeoTIFF', extensions: ['tif'] }] })
       if (!path) throw new Error(T('Nie wybrano pliku wyniku.'))
       call.out = path
+      call.fresh = !!folder
     }
     const t0 = performance.now()
     const r = await grids.tool(tool.name, call, files, { signal: running.abort?.signal, onprogress: (_, __, stage) => (running.stage = stage) })
     entry.ms = Math.round(performance.now() - t0)
     entry.notes = r.notes
     if (r.ext === 'tif') {
-      const l = await addRaster(call.out ? baseOf(call.out) : `${r.name}.tif`, call.out ? { path: call.out } : { blob: new Blob([r.bytes as BlobPart]) }, { quiet: true })
+      const path = r.path ?? call.out
+      const l = await addRaster(path ? baseOf(path) : `${r.name}.tif`, path ? { path } : { blob: new Blob([r.bytes as BlobPart]) }, { quiet: true })
       if (!l) throw new Error(T('Wyniku nie udało się wczytać.'))
       if (tool.name === 'teren') await showTerrain(l, String(call.params.rodzaj ?? 'slope'))
       Object.assign(entry, { result: l.name, layer: `r:${l.id}` })

@@ -572,3 +572,15 @@ mówi komunikat.
 
 **Co zostało:** podpisanie instalatorów (wymaga certyfikatu) i APK podpisany kluczem
 wydawcy; CI buduje APK tylko do testów.
+
+### Etap 9 (zrobiony 23.12.2026)
+
+| Zadanie | Stan |
+|---|---|
+| Narzędzia | 30 nowych, razem 56: łączenie warstw, podział liniami, strefy wielokrotne, siatka, losowe punkty, Voronoi, Delaunay, punkty wzdłuż linii, podział i łączenie linii, linie ↔ wieloboki, punkty na linię, zagęszczenie, prostokąt, otwory, przesunięcie z obrotem i skalą, wygładzenie, przecięcia, zebranie, wybór i kalkulator wyrażeniem, powtórzenia, zmiana układu, topologia, a z rastrów: interpolacja, przycięcie, połączenie, układ, wypełnienie luk |
+| Porównanie z QGIS | wyniki wzorcowe w `wzor.json` dla 16 z nich, pozostałe mają własne testy |
+| Wiele warstw naraz | w programie na wczytanych warstwach, w wierszu poleceń i MCP na plikach (`{nazwa}` w nazwie wyniku) |
+| Modele | `pikieta-tools/src/model.rs`: kroki z historii jako jedno narzędzie w pliku JSON; ten sam kod w programie, wierszu poleceń i MCP |
+
+**Ograniczenia:** wynikiem modelu jest tylko ostatni krok; model nie może zawierać innego modelu; w programie „osobno dla kilku warstw”
+dotyczy pierwszej warstwy narzędzia; interpolacja, podobnie jak inne operacje na rastrach, trzyma wynik w pamięci.

@@ -55,12 +55,17 @@ export interface ToolCall {
   rasters: { param: string; name: string; id: string }[]
   /** Ścieżka wyniku rastrowego (tylko komputer). */
   out?: string
+  /** Gdy plik `out` istnieje, silnik dobiera wolną nazwę i podaje ją w `path`. */
+  fresh?: boolean
+  /** Model użytkownika zamiast narzędzia z rejestru. */
+  model?: object
 }
 export interface ToolResult {
   ext: string
   name: string
   count: number
   notes: string[]
+  path?: string | null
   bytes: Uint8Array
 }
 
