@@ -117,6 +117,22 @@ fn window(
     Ok(Reply::Bytes(drawn.finish()))
 }
 
+/// Obiekty, które mogą mieć wierzchołek w jednym z miejsc.
+pub(crate) fn near(
+    t: &mut Table,
+    places: &[[f64; 2]],
+    epsg: u32,
+    tol: f64,
+    hidden: &[String],
+    job: &Job,
+) -> Result<Vec<usize>, String> {
+    let ctl = Ctl {
+        progress: job.progress,
+        cancelled: &|| job.cancelled.load(Ordering::Relaxed),
+    };
+    t.near(places, epsg, tol, hidden, &ctl)
+}
+
 pub(crate) fn run(
     t: &mut Table,
     op: &str,

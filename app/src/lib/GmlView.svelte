@@ -269,6 +269,14 @@
             <Icon name="trash" /> {T('Usuń {0}', selected.length > 1 ? `(${selected.length})` : '')}
           </button>
         </div>
+        <label class="shared" title={T('Przesunięcie, dodanie albo usunięcie wierzchołka zmienia też obiekty, które mają go wspólnego')}>
+          {T('Wspólne wierzchołki')}
+          <select bind:value={ui.shared}>
+            <option value="layer">{T('w tej warstwie')}</option>
+            <option value="all">{T('we wszystkich widocznych warstwach')}</option>
+            <option value="off">{T('bez zmian u sąsiadów')}</option>
+          </select>
+        </label>
         <dl class="card props">
           <dt>{T('Klasa')}</dt><dd>{className(layer.classOf(selected[0]))}</dd>
           {#if layer.isGml || layer.index?.saves}<dt>{layer.isGml ? 'gml:id' : T('Klucz')}</dt><dd>{layer.index?.id[selected[0]]}</dd>{/if}
@@ -315,6 +323,19 @@
 </div>
 
 <style>
+  .shared {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8rem;
+  }
+  .shared select {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+    padding: 3px 6px;
+    font-size: 0.8rem;
+  }
   .heights label {
     display: flex;
     align-items: center;

@@ -178,6 +178,25 @@ impl Gml {
         Value::Array(out)
     }
 
+    /// Obiekty klas spoza `hidden` z wierzchołkiem w jednym z miejsc układu `epsg` (wschód, północ).
+    pub(crate) fn near(
+        &self,
+        places: &[[f64; 2]],
+        epsg: u32,
+        tol: f64,
+        hidden: &[String],
+    ) -> Vec<usize> {
+        self.doc
+            .near(places, (epsg != 0).then_some(epsg), tol)
+            .into_iter()
+            .filter(|&i| !hidden.contains(&self.doc.features[i].class))
+            .collect()
+    }
+
+    pub(crate) fn has_arcs(&self, n: usize) -> bool {
+        self.doc.has_arcs(n)
+    }
+
     pub(crate) fn run(&mut self, op: &str, a: &Args) -> Result<Reply, String> {
         let epsg = a.epsg();
         let to = (epsg != 0).then_some(epsg);

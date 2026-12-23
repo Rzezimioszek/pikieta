@@ -1400,33 +1400,115 @@ export function featureGeometry(layer: GmlLayer, i: number): Promise<string> {
   return engine.geometry(layer.doc, i, epsgOf(project.crs))
 }
 
+/** Nowa geometria jednego obiektu. */
+interface GeomChange {
+  layer: GmlLayer
+  i: number
+  geojson: string
+}
+/** Zmiany geometrii idą po kolei. */
+let editQueue: Promise<unknown> = Promise.resolve()
+const why = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+/** Zapisuje geometrie w silniku i dzienniku, a mapę odświeża raz na warstwę. Zwraca dawne geometrie; po błędzie cofa to, co już zmienił. */
+async function putGeometries(list: GeomChange[], quiet = false): Promise<GeomChange[]> {
+  const epsg = epsgOf(project.crs)
+  const old: GeomChange[] = []
+  try {
+    for (const { layer, i, geojson } of list) {
+      // Z wysokościami: cofnięcie ma je przywrócić.
+      const was = await engine.geometry(layer.doc, i, epsg, true).catch(() => null)
+      const id = await idOf(layer, i)
+      const hint = await engine.setGeometry(layer.doc, i, geojson, epsg)
+      if (hint && !quiet) notify(hint)
+      logEdit(layer, { g: i, geo: geojson, epsg, id })
+      if (was !== null) old.push({ layer, i, geojson: was })
+    }
+  } catch (e) {
+    for (const { layer, i, geojson } of old.reverse()) {
+      await engine.setGeometry(layer.doc, i, geojson, epsg).then(
+        async () => logEdit(layer, { g: i, geo: geojson, epsg, id: await idOf(layer, i) }),
+        () => {},
+      )
+    }
+    throw e
+  } finally {
+    for (const layer of new Set(list.map((x) => x.layer))) await refreshGeometry(layer)
+  }
+  return old
+}
+
+/** Krok cofania dla zmienionych geometrii. */
+function recordGeometries(main: GmlLayer, label: string, old: GeomChange[], now: GeomChange[]) {
+  const keep = (l: GeomChange[]) => l.map((x) => ({ id: x.layer.id, name: x.layer.name, i: x.i, geojson: x.geojson }))
+  const apply = (l: ReturnType<typeof keep>) => {
+    const next = editQueue.then(async () => {
+      await putGeometries(l.map((x) => ({ layer: live(x.id, x.name), i: x.i, geojson: x.geojson })), true)
+      for (const x of l) gmlHooks.geometry?.(x.id, x.i, x.geojson)
+    })
+    editQueue = next.catch(() => {})
+    return next
+  }
+  const [was, is] = [keep(old), keep(now)]
+  record({ layer: main.id, label, size: [...was, ...is].reduce((s, x) => s + x.geojson.length, 64), undo: () => apply(was), redo: () => apply(is) })
+}
+
 /** Nowa geometria obiektu (GeoJSON w układzie projektu); krok cofania. */
 export async function setFeatureGeometry(layer: GmlLayer, i: number, geojson: string, recordStep = true): Promise<boolean> {
-  const epsg = epsgOf(project.crs)
-  let old: string | null = null
-  let id: string | undefined
+  const now = [{ layer, i, geojson }]
+  let old: GeomChange[]
   try {
-    // Z wysokościami: cofnięcie ma je przywrócić.
-    if (recordStep) old = await engine.geometry(layer.doc, i, epsg, true).catch(() => null)
-    id = await idOf(layer, i)
-    const hint = await engine.setGeometry(layer.doc, i, geojson, epsg)
-    if (hint) notify(hint)
+    old = await putGeometries(now)
   } catch (e) {
-    notify(T('Nie udało się zmienić geometrii: {0}', e instanceof Error ? e.message : String(e)), 'error')
+    notify(T('Nie udało się zmienić geometrii: {0}', why(e)), 'error')
     return false
   }
-  logEdit(layer, { g: i, geo: geojson, epsg, id })
-  await refreshGeometry(layer)
   if (!recordStep) gmlHooks.geometry?.(layer.id, i, geojson)
-  if (recordStep && old !== null && old !== geojson) {
-    const layerId = layer.id
-    const was = old
-    const apply = async (g: string) => {
-      if (!(await setFeatureGeometry(live(layerId, layer.name), i, g, false))) throw new Error(T('Nie udało się zmienić geometrii.'))
-    }
-    record({ layer: layerId, label: T('geometria {0} ({1})', layer.index?.label[i] ?? '', layer.name), size: was.length + geojson.length + 64, undo: () => apply(was), redo: () => apply(geojson) })
-  }
+  else if (old.length && old[0].geojson !== geojson) recordGeometries(layer, T('geometria {0} ({1})', layer.index?.label[i] ?? '', layer.name), old, now)
   return true
+}
+
+/** Wierzchołki bliżej siebie niż tyle metrów są wspólne. */
+const SHARED = 0.002
+
+/**
+ * Zmiana geometrii z mapy razem z obiektami, które mają te same wierzchołki (`ui.shared`: w tej warstwie
+ * albo we wszystkich widocznych). Zmiany idą po kolei: następna musi widzieć wynik poprzedniej.
+ */
+export function editGeometry(layer: GmlLayer, i: number, geojson: string): Promise<void> {
+  const run = async () => {
+    if (ui.shared === 'off') return void (await setFeatureGeometry(layer, i, geojson))
+    const now: GeomChange[] = [{ layer, i, geojson }]
+    const count = { left: 0, broken: 0, arcs: 0 }
+    try {
+      const epsg = epsgOf(project.crs)
+      const before = await engine.geometry(layer.doc, i, epsg)
+      const layers = ui.shared === 'all' ? gml.layers.filter((l) => l === layer || (l.on && l.status === 'ready' && !l.released)) : [layer]
+      for (const l of layers) {
+        const r = await engine.shared(l.doc, { epsg, feature: l === layer ? i : undefined, before, after: geojson, tolerance: SHARED, hidden: [...l.hidden] })
+        now.push(...r.list.map(([n, g]) => ({ layer: l, i: n, geojson: g })))
+        count.left += r.left
+        count.broken += r.broken
+        count.arcs += r.arcs
+      }
+      const old = await putGeometries(now, now.length > 1)
+      const name = T('geometria {0} ({1})', layer.index?.label[i] ?? '', layer.name)
+      if (old.length && (now.length > 1 || old[0].geojson !== geojson)) recordGeometries(layer, now.length > 1 ? T('{0} i {1} sąsiednich', name, now.length - 1) : name, old, now)
+    } catch (e) {
+      gmlHooks.geometry?.(layer.id, i, await engine.geometry(layer.doc, i, epsgOf(project.crs)).catch(() => geojson))
+      return notify(T('Nie udało się zmienić geometrii: {0}', why(e)), 'error')
+    }
+    const notes = [
+      now.length > 1 && T('Zmieniono też obiekty o wspólnych wierzchołkach: {0}.', now.length - 1),
+      count.arcs && T('W {0} z nich łuki zapisano jako łamane.', count.arcs),
+      count.left && T('W {0} obiektach usunięty wierzchołek został, bo łączy inne granice.', count.left),
+      count.broken && T('Pominięto {0} obiektów, które ta zmiana by zwinęła.', count.broken),
+    ].filter(Boolean)
+    if (notes.length) notify(notes.join(' '), count.broken || count.arcs ? 'error' : undefined)
+  }
+  const next = editQueue.then(run)
+  editQueue = next.catch(() => {})
+  return next
 }
 
 /** Dodaje narysowany obiekt (GeoJSON w układzie projektu, także z wysokościami); zwraca jego numer. */

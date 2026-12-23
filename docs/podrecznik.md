@@ -112,6 +112,18 @@ Długości muszą być już poziome i, jeśli to potrzebne, zredukowane na pozio
 - Warstwa **z wysokościami** ma H w każdym wierzchołku: z rastra (NMT) albo stałe.
 - **Zapisz** używa wybranego formatu. Do tego czasu warstwa jest w programie i w pliku projektu.
 
+## Edycja wspólnych granic
+
+Zaznacz obiekt i wybierz **Edytuj geometrię**. Przeciągnij wierzchołek, przeciągnij krawędź (nowy wierzchołek) albo usuń wierzchołek (Alt i kliknięcie).
+Pole **Wspólne wierzchołki** mówi, co się wtedy stanie z obiektami, które mają ten sam wierzchołek (z dokładnością do 2 mm):
+
+- **w tej warstwie** (domyślnie): zmieniają się razem ze zmienianym obiektem, np. sąsiednie działki, kontury i punkty graniczne z jednego pliku EGiB;
+- **we wszystkich widocznych warstwach**: także w innych plikach;
+- **bez zmian u sąsiadów**: tylko edytowany obiekt.
+
+Ctrl+Z cofa wszystkie te zmiany naraz. Obiekty ukryte (klasa wyłączona albo odfiltrowana) się nie zmieniają. Usunięty wierzchołek zostaje u sąsiada, jeśli łączy tam jeszcze inną
+granicę; program o tym mówi. Wierzchołek sąsiada leżący na środku boku, bez pary w edytowanym obiekcie, nie idzie za tym bokiem: znajdziesz takie miejsca kontrolą topologii.
+
 ## Modele 3D z teksturami
 
 Przycisk **Model 3D** w panelu **Warstwy** wczytuje OBJ, glTF, GLB, PLY ze ścianami oraz ZIP z takim zestawem. Model jest jedną warstwą: ma tekstury, ale nie

@@ -512,3 +512,108 @@ fn tools_read_open_layers() {
     let r = json_of(e.call(&r, "index", &json!({}), &Job::NONE).unwrap());
     assert_eq!((&r["epsg"], &r["count"]), (&json!(2178), &json!(2)));
 }
+
+/// Przesunięty narożnik działki przechodzi na sąsiadów: w GML razem z punktem granicznym, w tabeli także
+/// na obiekty wcześniej zmienione, bez klas ukrytych i usuniętych obiektów.
+#[test]
+fn shared_vertices_follow_the_edited_object() {
+    let e = Engine::default();
+    let gml = e.open_text(EGIB).unwrap();
+    let index = json_of(e.call(&gml, "index", &json!({}), &Job::NONE).unwrap());
+    let polygon = |d: &str, n: usize, epsg: u32| {
+        json_of(
+            e.call(
+                d,
+                "geometry",
+                &json!({ "feature": n, "epsg": epsg }),
+                &Job::NONE,
+            )
+            .unwrap(),
+        )
+    };
+    let geom = index["geom"].as_array().unwrap();
+    // Układ mapy inny niż układ pliku: strefa 7 i PL-1992.
+    for epsg in [2178, 2180] {
+        let mut most = 0;
+        for n in (0..geom.len()).filter(|n| geom[*n] == 3) {
+            let before = polygon(&gml, n, epsg);
+            let mut after = before.clone();
+            let p = after["coordinates"][0][1].clone();
+            let to = json!([p[0].as_f64().unwrap() + 1.0, p[1].as_f64().unwrap() - 2.0]);
+            after["coordinates"][0][1] = to.clone();
+            let a = json!({ "feature": n, "before": before.to_string(), "after": after.to_string(), "epsg": epsg, "tolerance": 0.002, "hidden": [] });
+            let r = json_of(e.call(&gml, "shared", &a, &Job::NONE).unwrap());
+            for x in r["list"].as_array().unwrap() {
+                assert_ne!(x[0], json!(n));
+                let old = polygon(&gml, x[0].as_u64().unwrap() as usize, epsg).to_string();
+                let new = x[1].as_str().unwrap();
+                assert!(
+                    new.contains(&to.to_string()[1..to.to_string().len() - 1]),
+                    "{old} {new}"
+                );
+            }
+            most = most.max(r["list"].as_array().unwrap().len());
+        }
+        assert!(most > 0, "przykład ma działki o wspólnych granicach");
+    }
+
+    let square = |x: i64, cls: &str| {
+        format!(
+            r#"{{"type":"Feature","properties":{{"nr":{x}{cls}}},"geometry":{{"type":"Polygon","coordinates":[[[{0},5788000],[{1},5788000],[{1},5788010],[{0},5788010],[{0},5788000]]]}}}}"#,
+            7_500_000 + x,
+            7_500_010 + x
+        )
+    };
+    let text = format!(
+        r#"{{"type":"FeatureCollection","crs":{{"type":"name","properties":{{"name":"urn:ogc:def:crs:EPSG::2178"}}}},"features":[{},{},{}]}}"#,
+        square(0, ""),
+        square(10, ""),
+        square(20, "")
+    );
+    let d = open(&e, "dzialki.geojson", &text);
+    let call = |op: &str, a: Value| json_of(e.call(&d, op, &a, &Job::NONE).unwrap());
+    let shared = |n: usize, from: Value, to: Value| {
+        let before = polygon(&d, n, 2178).to_string();
+        let after = before.replace(&from.to_string(), &to.to_string());
+        assert_ne!(before, after);
+        call(
+            "shared",
+            json!({ "feature": n, "before": before, "after": after, "epsg": 2178, "tolerance": 0.002, "hidden": [] }),
+        )
+    };
+    let r = shared(
+        1,
+        json!([7_500_010.0, 5_788_010.0]),
+        json!([7_500_011.0, 5_788_012.0]),
+    );
+    assert_eq!(r["list"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        (&r["list"][0][0], &r["left"], &r["broken"]),
+        (&json!(0), &json!(0), &json!(0))
+    );
+    // Zapisany sąsiad jest już obiektem zmienionym i dalej się znajduje.
+    call(
+        "setGeometry",
+        json!({ "feature": 0, "epsg": 2178, "geojson": r["list"][0][1] }),
+    );
+    let g = polygon(&d, 0, 2178)
+        .to_string()
+        .replace("7500011.0,5788012.0", "7500010.0,5788010.0");
+    call(
+        "setGeometry",
+        json!({ "feature": 0, "epsg": 2178, "geojson": g }),
+    );
+    let r = shared(
+        1,
+        json!([7_500_010.0, 5_788_010.0]),
+        json!([7_500_011.0, 5_788_012.0]),
+    );
+    assert_eq!(r["list"].as_array().unwrap().len(), 1);
+    call("feature", json!({ "feature": 0, "op": "delete" }));
+    let r = shared(
+        1,
+        json!([7_500_010.0, 5_788_010.0]),
+        json!([7_500_011.0, 5_788_012.0]),
+    );
+    assert_eq!(r["list"], json!([]));
+}

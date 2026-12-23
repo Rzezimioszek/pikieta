@@ -131,3 +131,69 @@ test('moduł formatów pobiera się dopiero przy pierwszym takim pliku', async (
   await app.classes()
   expect(seen.some((u) => /dane.*\.wasm/.test(u))).toBe(true)
 })
+
+test('wspólny wierzchołek: zmiana przechodzi na sąsiadów i drugą warstwę, a cofa się jednym krokiem', async ({ app, page }) => {
+  const [E, N] = [7501200, 5789200]
+  const square = (nr: string, x: number, y: number) => ({
+    type: 'Feature', properties: { nr },
+    geometry: { type: 'Polygon', coordinates: [[[x, y], [x + 10, y], [x + 10, y + 10], [x, y + 10], [x, y]].map(([a, b]) => [E + a, N + b])] },
+  })
+  const crs = { type: 'name', properties: { name: 'urn:ogc:def:crs:EPSG::2178' } }
+  const parcels = { type: 'FeatureCollection', crs, features: [square('1', -10, -10), square('2', 0, -10), square('3', -10, 0), square('4', 0, 0), square('5', 30, 30)] }
+  const marks = { type: 'FeatureCollection', crs, features: [{ type: 'Feature', properties: { znak: 'z' }, geometry: { type: 'Point', coordinates: [E, N] } }] }
+  await app.open({}, App.view(E, N, 0.05))
+  const load = async (name: string, data: object) => {
+    await app.tab('Projekt')
+    const chooser = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: 'Wczytaj warstwę', exact: true }).click()
+    await (await chooser).setFiles({ name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)) })
+    await expect(page.locator('strong.title')).toHaveText(name)
+  }
+  /** Wierzchołki obiektu z eksportu, względem środka. */
+  const read = async (layer: string) => {
+    await app.openLayer(layer)
+    const { bytes } = await app.save(() => page.getByLabel('Zapisz jako').selectOption('geojson'))
+    const f = JSON.parse(bytes.toString()).features as { geometry: { coordinates: number[][][] } }[]
+    return f.map((x) => JSON.stringify(x.geometry.coordinates))
+  }
+  await load('znaki.geojson', marks)
+  const start = (await read('znaki.geojson'))[0]
+  await load('dzialki.geojson', parcels)
+  await page.getByPlaceholder(/Działka, adres/).fill(App.view(E, N, 0.05))
+  await page.getByPlaceholder(/Działka, adres/).press('Enter')
+  await page.waitForTimeout(800)
+  await page.mouse.click(...(await app.at([E, N], [E - 5, N - 5], 0.05)))
+  await expect(page.locator('.props')).toContainText('nr')
+  await page.getByLabel('Wspólne wierzchołki').selectOption('all')
+  await page.getByRole('button', { name: 'Edytuj geometrię' }).click()
+  await page.waitForTimeout(300)
+  const drag = async (a: [number, number], b: [number, number]) => {
+    await page.mouse.move(...(await app.at([E, N], [E + a[0], N + a[1]], 0.05)))
+    await page.mouse.down()
+    await page.mouse.move(...(await app.at([E, N], [E + b[0], N + b[1]], 0.05)), { steps: 5 })
+    await page.mouse.up()
+  }
+  // Eksport GeoJSON jest w WGS 84.
+  await drag([0, 0], [2, 1])
+  await app.toast(/wspólnych wierzchołkach: 4/)
+  // Drugi wierzchołek na wspólnym boku działek 1 i 2.
+  await drag([1, -4.5], [-1, -5])
+  await app.toast(/wspólnych wierzchołkach: 1/)
+  await page.keyboard.press('Escape')
+  const moved = await read('dzialki.geojson')
+  const count = (s: string) => s.split('],[').length
+  expect(moved.map(count)).toEqual([6, 6, 5, 5, 5])
+  const mark = JSON.parse((await read('znaki.geojson'))[0]) as number[]
+  expect(JSON.stringify(mark)).not.toBe(start)
+  const text = mark.slice(0, 2).join(',')
+  for (const s of moved.slice(0, 4)) expect(s).toContain(text)
+  expect(moved[4]).not.toContain(text)
+
+  await page.locator('.map').click({ position: { x: 5, y: 300 } })
+  await page.keyboard.press('Control+z')
+  await page.waitForTimeout(500)
+  await page.keyboard.press('Control+z')
+  await page.waitForTimeout(500)
+  expect((await read('dzialki.geojson')).map(count)).toEqual([5, 5, 5, 5, 5])
+  expect(await read('znaki.geojson')).toEqual([start])
+})

@@ -33,6 +33,7 @@ type Methods =
   | 'showArea'
   | 'finishDrawing'
   | 'undoVertex'
+  | 'refreshSnap'
   | 'setVertexRemoval'
 
 export interface MapToolset {
@@ -134,6 +135,9 @@ export function createTools(map: Map, pointSource: VectorSource, gmlLayers: GmlM
       if (n < (g instanceof Polygon ? 3 : 2)) return false
       drawing.tool.finishDrawing()
       return true
+    },
+    refreshSnap() {
+      if (editTools.length) fillSnap()
     },
     undoVertex() {
       drawing?.tool.removeLastPoint()

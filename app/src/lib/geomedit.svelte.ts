@@ -2,7 +2,7 @@
 // na wzór zaznaczonego (ta sama klasa i atrybuty).
 import { T } from './i18n'
 import { heightsAt } from './raster.svelte'
-import { addFeature, copyFeature, featureGeometry, featureKey, featureOp, findLayer, geomKind, gmlHooks, gmlSelection, setFeatureGeometry, type DrawKind, type GmlLayer } from './gml.svelte'
+import { addFeature, copyFeature, editGeometry, featureGeometry, featureKey, featureOp, findLayer, geomKind, gmlHooks, gmlSelection, setFeatureGeometry, type DrawKind, type GmlLayer } from './gml.svelte'
 import { record } from './history.svelte'
 import { notify } from './project.svelte'
 
@@ -104,7 +104,7 @@ export async function addDrawn(layer: GmlLayer, cls: string, geojson: string): P
 /** Zmiana geometrii z mapy. */
 export function geometryChanged(geojson: string) {
   const layer = editing.layer ? findLayer(editing.layer) : undefined
-  if (layer) setFeatureGeometry(layer, editing.feature, geojson)
+  if (layer) void editGeometry(layer, editing.feature, geojson)
 }
 
 /** Narysowana geometria: kopia obiektu wzorcowego z nową geometrią (jeden krok cofania). */
@@ -139,5 +139,8 @@ export async function drawn(geojson: string) {
 
 // Cofnięcie albo ponowienie zmiany edytowanego obiektu: geometria na mapie od nowa.
 gmlHooks.geometry = (layer, i, geojson) => {
-  if (editing.layer === layer && editing.feature === i && !editing.draw) editing.start = geojson
+  if (editing.layer !== layer || editing.feature !== i || editing.draw) return
+  // Ta sama geometria co na początku (nieudana zmiana): narzędzie i tak trzeba założyć od nowa.
+  if (editing.start === geojson) editing.start = ''
+  queueMicrotask(() => editing.layer === layer && editing.feature === i && (editing.start = geojson))
 }

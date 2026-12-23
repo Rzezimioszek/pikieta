@@ -77,6 +77,7 @@ export function syncMap() {
         }
       })
     }
+    untrack(() => map.refreshSnap())
   })
   $effect(() => {
     for (const l of gml.layers) workspace.map?.setGmlVisibility(l.id, l.on, [...l.hidden])

@@ -238,6 +238,14 @@ function fileOf(buf: ArrayBuffer): { bytes: Uint8Array; notes: string[] } {
   return { bytes: new Uint8Array(buf, 4 + n), notes: (JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as string[]).map(coreText) }
 }
 
+/** Nowe geometrie sąsiadów i liczby obiektów: z pozostawionym wierzchołkiem, pominiętych i takich, w których łuki staną się łamanymi. */
+export interface SharedChange {
+  list: [number, string][]
+  left: number
+  broken: number
+  arcs: number
+}
+
 export const engine = {
   /** Natywny Rust (Tauri): czyta i zapisuje pliki po ścieżkach. */
   native: transport.native,
@@ -288,6 +296,8 @@ export const engine = {
   /** Kontrola jakości wieloboków (działek) w układzie `epsg`. */
   quality: (id: string, epsg: number, hidden: string[], tolerance: number) => call<QualityReport>(id, 'quality', { epsg, hidden, tolerance }),
   /** Numery obiektów stykających się z obiektami `selected`. */
+  /** Zmiana `before` na `after` przeniesiona na obiekty ze wspólnymi wierzchołkami; niczego nie zapisuje. */
+  shared: (id: string, a: { epsg: number; feature?: number; before: string; after: string; tolerance: number; hidden: string[] }) => call<SharedChange>(id, 'shared', a),
   neighbours: (id: string, epsg: number, selected: number[], tolerance: number) =>
     call<number[]>(id, 'neighbours', { epsg, selected, tolerance }),
   /** Ustawia wygląd (`looks`) i podaje klasy stylu oraz etykiety; z `list` tylko dla podanych obiektów. */

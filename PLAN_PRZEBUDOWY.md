@@ -341,7 +341,7 @@ Kolejność ustalona 23.12.2026: po etapach 7 i 8.
 
 ### Później
 
-Wtyczki WASM, praca w terenie z GNSS, edycja topologiczna, wyrównanie sieci MNK i pozostałe zadania z PLAN.md (etapy 4b, 5 i 7).
+Wtyczki WASM, praca w terenie z GNSS i pozostałe zadania z PLAN.md (etapy 4b, 5 i 7).
 
 ### Zależności
 
@@ -647,3 +647,12 @@ E57 powyżej 15 mln punktów otwiera tylko wersja na komputer.
 **Ograniczenia:** każdy skan wpasowuje się osobno, bez łączenia skanów po wspólnych powierzchniach; tarcz program sam nie rozpoznaje; pary do wpasowania nie są zapisywane
 w projekcie (położenie jest); na mapie wskazuje się punkt z podglądu, czyli z próbki, gdy chmura jest większa niż 2 mln punktów (na komputerze 6 mln);
 w przeglądarce zapis do 15 mln punktów; wpasowania nie ma w serwerze MCP.
+
+### Etap 15. Edycja topologiczna (zrobiony 24.12.2026)
+
+Zmiana wierzchołka przechodzi na obiekty, które mają go wspólnego: w tej samej warstwie albo we wszystkich widocznych. `pikieta-engine/src/topology.rs` porównuje geometrię
+przed zmianą i po niej (przesunięcia, dodane i usunięte wierzchołki) i zwraca nowe geometrie sąsiadów (polecenie `shared`), tak samo dla GML i pozostałych formatów. Interfejs zapisuje je razem i
+cofa jednym krokiem.
+
+**Ograniczenia:** wierzchołek sąsiada w środku boku, bez pary w edytowanym obiekcie, nie idzie za bokiem; łuki zmienianych sąsiadów w GML stają się łamanymi (program o tym mówi); rysowanie nowego
+obiektu i zmiana liczby pierścieni nie zmieniają sąsiadów.

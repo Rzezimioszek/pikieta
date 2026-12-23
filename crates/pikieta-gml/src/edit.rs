@@ -333,6 +333,41 @@ impl GmlDocument {
         Ok(geojson_coords(g, &out).to_string())
     }
 
+    /// Obiekty z wierzchołkiem w odległości najwyżej `tol` od jednego z miejsc (wschód, północ w układzie `target`).
+    pub fn near(&self, places: &[[f64; 2]], target: Option<u32>, tol: f64) -> Vec<usize> {
+        let mut re: Option<(Option<u32>, Option<Reproject>)> = None;
+        (0..self.features.len())
+            .filter(|&i| {
+                let Some(g) = &self.features[i].geometry else {
+                    return false;
+                };
+                let from = self.file_epsg(i);
+                if re.as_ref().is_none_or(|r| r.0 != from) {
+                    re = Some((from, Reproject::new(from, target)));
+                }
+                let re = re.as_ref().and_then(|r| r.1.as_ref());
+                g.any_vertex(&mut |p| {
+                    let [n, e] = re.map_or(p, |r| r.apply(p));
+                    places
+                        .iter()
+                        .any(|q| (q[0] - e).abs() <= tol && (q[1] - n).abs() <= tol)
+                })
+            })
+            .collect()
+    }
+
+    /// Czy geometria obiektu ma w pliku łuki. Zmiana geometrii zapisuje je jako łamane.
+    pub fn has_arcs(&self, feature: usize) -> bool {
+        fn arc(e: &Element) -> bool {
+            e.local_name().starts_with("Arc")
+                || e.local_name().starts_with("Circle")
+                || e.elements().any(arc)
+        }
+        self.element(feature)
+            .and_then(|e| self.names.find_geometry(e))
+            .is_some_and(arc)
+    }
+
     /// Zastępuje geometrię obiektu geometrią GeoJSON w układzie `target` (wschód, północ). Element
     /// geometrii zachowuje identyfikator i `srsName`; łuki stają się łamanymi, wysokości znikają.
     pub fn set_geometry_geojson(

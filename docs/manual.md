@@ -103,6 +103,18 @@ Distances must already be horizontal and, if needed, reduced to the reference le
 - A layer **with heights** has H at every vertex: from a raster (DEM) or constant.
 - **Save** uses the chosen format. Until then the layer is kept in the program and in the project file.
 
+## Editing shared boundaries
+
+Select an object and choose **Edit geometry**. Drag a vertex, drag an edge (new vertex) or remove a vertex (Alt and click).
+**Shared vertices** decides what happens to the objects that have the same vertex (within 2 mm):
+
+- **in this layer** (default): they change with the edited object, e.g. neighbouring parcels, contours and boundary points of one EGiB file;
+- **in all visible layers**: also in other files;
+- **leave neighbours unchanged**: only the edited object.
+
+Ctrl+Z undoes all of these changes at once. Hidden objects (class switched off or filtered out) do not change. A removed vertex stays in a neighbour if it joins another
+boundary there; the program tells you. A neighbour's vertex in the middle of an edge, with no counterpart in the edited object, does not follow that edge: the topology check finds such places.
+
 ## Textured 3D models
 
 The **3D model** button in the **Layers** panel loads OBJ, glTF, GLB, PLY with faces and a ZIP with such a set. A model is a single layer: it has textures but no

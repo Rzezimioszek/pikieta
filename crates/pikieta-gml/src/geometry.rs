@@ -30,6 +30,16 @@ impl Geometry {
         }
     }
 
+    /// Czy któryś wierzchołek spełnia warunek; bez kopiowania.
+    pub fn any_vertex(&self, f: &mut dyn FnMut(P) -> bool) -> bool {
+        match self {
+            Geometry::Point(p) => f(*p),
+            Geometry::Line(l) => l.iter().any(|p| f(*p)),
+            Geometry::Polygon(rings) => rings.iter().flatten().any(|p| f(*p)),
+            Geometry::Multi(parts) => parts.iter().any(|g| g.any_vertex(f)),
+        }
+    }
+
     /// Pierścienie wszystkich wieloboków.
     pub fn rings(&self) -> Vec<&Vec<P>> {
         match self {

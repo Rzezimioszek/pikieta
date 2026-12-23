@@ -675,6 +675,45 @@ impl Table {
         Ok((all[0] <= all[2]).then_some(all))
     }
 
+    /// Obiekty klas spoza `hidden`, których prostokąt obejmuje jedno z miejsc układu `epsg` (wschód, północ).
+    pub fn near(
+        &mut self,
+        places: &[[f64; 2]],
+        epsg: u32,
+        tol: f64,
+        hidden: &[String],
+        ctl: &Ctl,
+    ) -> Result<Vec<usize>, String> {
+        let to = Crs::epsg(epsg).ok();
+        let back = Re::new(to.as_ref(), self.crs.as_ref())?;
+        let areas: Vec<[f64; 4]> = places
+            .iter()
+            .map(|p| back.bbox([p[0] - tol, p[1] - tol, p[0] + tol, p[1] + tol]))
+            .collect();
+        self.boxes(ctl)?;
+        let hit = |b: [f64; 4]| areas.iter().any(|a| overlaps(&b, a));
+        let boxes = self.boxes.as_deref().unwrap_or_default();
+        let mut out: Vec<usize> = (0..boxes.len())
+            .filter(|&n| {
+                hit(boxes[n].map(f64::from))
+                    && !self.deleted.contains(&n)
+                    && !self.changed.contains_key(&n)
+            })
+            .collect();
+        out.extend(
+            self.overlay_geoms()
+                .filter(|(_, g)| g.bbox().is_some_and(hit))
+                .map(|(n, _)| n),
+        );
+        let off: Vec<bool> = self
+            .classes
+            .iter()
+            .map(|c| hidden.contains(&c.name))
+            .collect();
+        out.retain(|&n| !off[self.class_of(n)]);
+        Ok(out)
+    }
+
     /// Geometrie obiektów zmienionych i nowych.
     fn overlay_geoms(&self) -> impl Iterator<Item = (usize, &Geom)> {
         let changed = self.changed.iter().map(|(n, r)| (*n, r));

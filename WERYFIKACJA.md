@@ -562,6 +562,14 @@ Sprawdzone automatycznie: skan 1272 punktów z listą tarcz, wykrycie punktu bł
 - [ ] **[D]** Położenie chmury po zamknięciu i otwarciu programu oraz projektu.
 - [ ] **[P]** Wpasowanie na telefonie: panel chowa się na czas wskazywania punktu.
 
+## Etap 15: edycja topologiczna
+
+Sprawdzone automatycznie: cztery działki wokół punktu i punkt w drugiej warstwie, nowy wierzchołek na wspólnym boku, cofanie; przykład EGiB w PL-2000 i PL-1992.
+
+- [ ] **[P]** Prawdziwy plik EGiB: przesunięcie punktu granicznego zmienia działki, kontury klasyfikacyjne, użytki i `PunktGraniczny`; po zapisie kontrola topologii nie pokazuje luk.
+- [ ] **[D]** Duża warstwa GeoPackage (setki tysięcy działek): czas jednej zmiany.
+- [ ] **[P]** Telefon: przesunięcie wspólnego wierzchołka palcem.
+
 ## Błędy znalezione przez testy
 
 - 23.12.2026: długie narzędzie wydłużało swoje okno poza ekran i przewijała się cała strona. Naprawione, okno przewija się w środku.

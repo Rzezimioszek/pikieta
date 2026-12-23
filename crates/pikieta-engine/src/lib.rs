@@ -11,6 +11,7 @@ mod grid;
 mod look;
 #[cfg(feature = "tables")]
 mod table;
+mod topology;
 #[cfg(feature = "wasm")]
 pub mod wasm;
 
@@ -131,6 +132,10 @@ pub const COMMANDS: &[Command] = &[
     read("calculate", "podgląd nowych wartości pola z wyrażenia"),
     read("quality", "kontrola jakości wieloboków"),
     read("neighbours", "obiekty stykające się z podanymi"),
+    read(
+        "shared",
+        "nowe geometrie obiektów, które mają wierzchołki wspólne ze zmienianą geometrią",
+    ),
 ];
 
 pub(crate) enum Document {
@@ -219,6 +224,7 @@ impl Open {
                 )?)
             }
             "setMany" => self.set_many(a, job),
+            "shared" => self.shared(a, job),
             "features" => self
                 .features(
                     a.text("class")?,
@@ -281,6 +287,57 @@ impl Open {
                 pikieta_data::export::features(t, class, epsg, list.as_deref(), &hides)
             }
         }
+    }
+
+    /// Przenosi zmianę geometrii (`before` na `after`) na widoczne obiekty z tymi samymi wierzchołkami.
+    /// Niczego nie zapisuje: zwraca nowe geometrie i liczby obiektów, których nie dało się zmienić.
+    fn shared(&mut self, a: &Args, job: &Job) -> Result<Reply, String> {
+        let bad = |e: serde_json::Error| format!("błędny GeoJSON: {e}");
+        let before: Value = serde_json::from_str(a.text("before")?).map_err(bad)?;
+        let after: Value = serde_json::from_str(a.text("after")?).map_err(bad)?;
+        let change = topology::Change::between(&before, &after).ok_or("niepoprawna geometria")?;
+        let (epsg, tol) = (a.epsg(), a.real("tolerance")?);
+        let except = a.0["feature"].as_u64().map(|n| n as usize);
+        let places = change.places();
+        let (mut list, mut left, mut broken, mut arcs) = (Vec::new(), 0, 0, 0);
+        if places.is_empty() {
+            return Reply::json(
+                serde_json::json!({ "list": list, "left": left, "broken": broken, "arcs": arcs }),
+            );
+        }
+        let hidden = a.texts("hidden");
+        let near = match &mut self.doc {
+            Document::Gml(d) => d.near(&places, epsg, tol, &hidden),
+            #[cfg(feature = "tables")]
+            Document::Table(t) => table::near(t, &places, epsg, tol, &hidden, job)?,
+        };
+        #[cfg(not(feature = "tables"))]
+        let _ = job;
+        for n in near {
+            if Some(n) == except || self.look.as_ref().is_some_and(|l| l.hides(n)) {
+                continue;
+            }
+            let args = serde_json::json!({ "feature": n, "epsg": epsg, "z": true });
+            let Ok(Reply::Json(g)) = self.doc.run("geometry", &Args(&args), job, None) else {
+                continue;
+            };
+            let g: Value = serde_json::from_str(&g).map_err(bad)?;
+            match change.apply(&g, tol) {
+                topology::Applied::Untouched => {}
+                topology::Applied::Left => left += 1,
+                topology::Applied::Broken => broken += 1,
+                topology::Applied::Changed(g, l) => {
+                    left += usize::from(l);
+                    if let Document::Gml(d) = &self.doc {
+                        arcs += usize::from(d.has_arcs(n));
+                    }
+                    list.push(serde_json::json!([n, g.to_string()]));
+                }
+            }
+        }
+        Reply::json(
+            serde_json::json!({ "list": list, "left": left, "broken": broken, "arcs": arcs }),
+        )
     }
 
     fn look(&mut self, a: &Args) -> Result<Reply, String> {

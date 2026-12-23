@@ -145,6 +145,8 @@ export interface MapHandle {
   finishDrawing(): boolean
   /** Usuwa ostatni narysowany wierzchołek. */
   undoVertex(): void
+  /** Warstwy się zmieniły w trakcie edycji: przyciąganie do nowych wierzchołków. */
+  refreshSnap(): void
   /** Edycja geometrii: dotknięcie wierzchołka usuwa go (zamiast Alt+klik). */
   setVertexRemoval(on: boolean): void
   /** Zasięg widoku `[minE, minN, maxE, maxN]` i układ mapy. */

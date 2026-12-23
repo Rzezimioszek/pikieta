@@ -136,6 +136,8 @@ interface Ui {
   rasters: SavedRaster[]
   /** Skala opisów w eksporcie DXF (mianownik): wysokość tekstu 2 mm na papierze. */
   dxfScale: number
+  /** Które obiekty zmieniają się razem z edytowanym, gdy mają wspólne wierzchołki. */
+  shared: 'off' | 'layer' | 'all'
 }
 
 const PROJECT_KEY = 'pikieta.project.v1'
@@ -343,6 +345,7 @@ const UI_DEFAULTS: Ui = {
   tableTab: 'points',
   rasters: [],
   dxfScale: 500,
+  shared: 'layer',
 }
 const savedUi = read<Ui & { overlays?: unknown }>(UI_KEY)
 // Starsza wersja zapisywała same identyfikatory włączonych nakładek.
@@ -371,6 +374,7 @@ if (!Array.isArray(ui.layers)) ui.layers = []
 if (!Array.isArray(ui.rasters)) ui.rasters = []
 // Ustawienia zapisane przez starszą wersję mogą wskazywać kartę albo widok, których już nie ma.
 if (!['project', 'calc', 'map', 'tools', 'net'].includes(ui.ribbonTab)) ui.ribbonTab = UI_DEFAULTS.ribbonTab
+if (!['off', 'layer', 'all'].includes(ui.shared)) ui.shared = UI_DEFAULTS.shared
 if (!['hidden', 'half', 'full'].includes(ui.tableMode)) ui.tableMode = UI_DEFAULTS.tableMode
 if (!(ui.mapShare >= 0.15 && ui.mapShare <= 0.85)) ui.mapShare = UI_DEFAULTS.mapShare
 if (!['pan', 'select', 'info'].includes(ui.mapTool)) ui.mapTool = UI_DEFAULTS.mapTool
