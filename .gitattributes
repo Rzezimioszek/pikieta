@@ -1,0 +1,2 @@
+# Porównywany znak po znaku z rejestrem w crates/pikieta-tools, także na Windows.
+app/src/lib/tools.json text eol=lf
