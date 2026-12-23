@@ -24,8 +24,8 @@ fn startup_project() -> Result<Option<Startup>, String> {
     {
         return Ok(None);
     }
-    let text = std::fs::read_to_string(&path)
-        .map_err(|e| format!("Nie można odczytać pliku: {e}"))?;
+    let text =
+        std::fs::read_to_string(&path).map_err(|e| format!("Nie można odczytać pliku: {e}"))?;
     let name = path
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
