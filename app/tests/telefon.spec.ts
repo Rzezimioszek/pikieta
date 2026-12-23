@@ -122,3 +122,17 @@ test('drzewo warstw: przeciąganie palcem do grupy', async ({ app, page }) => {
   await swipe(cdp, page, [grip.x + grip.width / 2, grip.y + grip.height / 2], [group.x + 80, group.y + group.height * 0.7])
   await expect(page.locator('.tree ul .name')).toHaveText(['Działki, numery, budynki (KIEG)'])
 })
+
+test('narzędzia analizy: z menu do wyniku', async ({ app, page }) => {
+  test.slow()
+  await app.open({ points: POINTS })
+  await nav(page).getByRole('button', { name: 'Więcej' }).tap()
+  await page.getByRole('tab', { name: 'Analiza' }).tap()
+  await page.getByRole('button', { name: 'Bufor', exact: true }).tap()
+  const t = page.locator('.analysis')
+  await expect(t.getByRole('combobox', { name: 'Warstwa', exact: true })).toContainText('Punkty projektu')
+  await t.getByRole('button', { name: 'Wykonaj' }).tap()
+  await expect(t.getByRole('status')).toContainText('Gotowe: punkty_bufor', { timeout: 30_000 })
+  // Formularz mieści się na szerokość ekranu.
+  expect(await t.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
+})
