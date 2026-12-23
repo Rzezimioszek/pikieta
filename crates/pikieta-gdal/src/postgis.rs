@@ -45,6 +45,32 @@ pub struct Part {
     pub filter: String,
 }
 
+impl Part {
+    /// Warunek dla bazy. Prostokąt jest jego częścią, bo opcję `-spat` programu ogr2ogr sterownik PostgreSQL
+    /// pomija bez ostrzeżenia. Rzutowanie nic nie zmienia dla `geometry`, a pozwala czytać też `geography`.
+    fn condition(&self, table: &Table) -> Result<String, String> {
+        let filter = self.filter.trim();
+        let Some(b) = self.bbox else {
+            return Ok(filter.into());
+        };
+        if !b.iter().all(|v| v.is_finite()) || b[0] >= b[2] || b[1] >= b[3] || table.srid <= 0 {
+            return Err("Niepoprawny zasięg.".into());
+        }
+        // Boki prostokąta w innym układzie są krzywe: zagęszczone, żeby nie obciąć brzegu widoku.
+        let step = (b[2] - b[0]).max(b[3] - b[1]) / 16.0;
+        let area = format!(
+            "\"{}\"::geometry && ST_Transform(ST_Segmentize(ST_MakeEnvelope({}, {}, {}, {}, {}), {step}), {})",
+            table.column, b[0], b[1], b[2], b[3], self.epsg, table.srid
+        );
+        // Nowy wiersz: komentarz na końcu warunku użytkownika nie połknie nawiasu.
+        Ok(if filter.is_empty() {
+            area
+        } else {
+            format!("{area} AND ({filter}\n)")
+        })
+    }
+}
+
 const SSL: [&str; 5] = ["disable", "prefer", "require", "verify-ca", "verify-full"];
 
 const LIST: &str = "SELECT g.s, g.t, g.c, g.k, g.srid, \
@@ -214,16 +240,9 @@ impl Gdal {
         let mut c = at.command(self, password);
         c.args(["-progress", "-f", "GPKG", "-nlt", "CONVERT_TO_LINEAR"]);
         c.args(["-nln", &table.name]);
-        if let Some(b) = part.bbox {
-            if !b.iter().all(|v| v.is_finite()) || b[0] >= b[2] || b[1] >= b[3] {
-                return Err("Niepoprawny zasięg.".into());
-            }
-            c.arg("-spat").args(b.map(|v| v.to_string()));
-            c.args(["-spat_srs", &format!("EPSG:{}", part.epsg)]);
-        }
-        let filter = part.filter.trim();
-        if !filter.is_empty() {
-            c.args(["-where", filter]);
+        let condition = part.condition(table)?;
+        if !condition.is_empty() {
+            c.args(["-where", &condition]);
         }
         self.produce(
             c,
@@ -277,6 +296,31 @@ mod tests {
         c = local();
         c.host = " ".into();
         assert!(c.check().is_err());
+    }
+
+    #[test]
+    fn condition_for_part_of_table() {
+        let t = Table {
+            schema: "s".into(),
+            name: "t".into(),
+            column: "geom".into(),
+            kind: "POINT".into(),
+            srid: 2178,
+            count: None,
+        };
+        let mut p = Part {
+            filter: " a = 1 ".into(),
+            ..Default::default()
+        };
+        assert_eq!(p.condition(&t).unwrap(), "a = 1");
+        p.bbox = Some([0.0, 0.0, 16.0, 8.0]);
+        p.epsg = 2180;
+        assert_eq!(
+            p.condition(&t).unwrap(),
+            "\"geom\"::geometry && ST_Transform(ST_Segmentize(ST_MakeEnvelope(0, 0, 16, 8, 2180), 1), 2178) AND (a = 1\n)"
+        );
+        p.bbox = Some([f64::NAN, 0.0, 1.0, 1.0]);
+        assert!(p.condition(&t).is_err());
     }
 
     #[test]
@@ -369,7 +413,7 @@ mod tests {
         };
         copy(&part("ogc_fid = 1"), v[4]).unwrap();
         assert_eq!(count(), 1);
-        // Prostokąty w innych układach: ta sama liczba obiektów, co przy wycinaniu z pliku źródłowego.
+        // Prostokąty w innych układach: prawie ta sama liczba obiektów, co przy wycinaniu z pliku źródłowego.
         let mut wrong = Vec::new();
         for (epsg, b) in [
             (2180, [637_000.0, 486_600.0, 637_200.0, 486_750.0]),
@@ -390,7 +434,9 @@ mod tests {
             o.args(["-spat_srs", &format!("EPSG:{epsg}")]);
             let o = o.output().unwrap();
             let want = csv(&String::from_utf8_lossy(&o.stdout)).len() - 1;
-            if count() != want {
+            // Baza porównuje prostokąty obiektów, więc na brzegu może dodać kilka.
+            let extra = if want == 0 { 0 } else { 8 };
+            if !(want..=want + extra).contains(&count()) {
                 wrong.push(format!(
                     "EPSG:{epsg} {b:?}: {} zamiast {want}, {notes:?}",
                     count()
@@ -398,6 +444,13 @@ mod tests {
             }
         }
         assert!(wrong.is_empty(), "{}", wrong.join(" | "));
+        let both = Part {
+            bbox: Some([637_000.0, 486_600.0, 637_200.0, 486_750.0]),
+            epsg: 2180,
+            filter: "ogc_fid < 0 -- nic".into(),
+        };
+        copy(&both, v[4]).unwrap();
+        assert_eq!(count(), 0);
         // Błędny warunek i próba zapisu: baza odmawia, a poprzednia kopia zostaje.
         let before = std::fs::read(&to).unwrap();
         assert!(copy(&part("nie ma takiego pola = 1"), v[4]).is_err());
