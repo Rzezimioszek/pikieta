@@ -54,7 +54,18 @@
     ],
     "linux": {
       "deb": {
-        "section": "science"
+        "section": "science",
+        "recommends": [
+          "gdal-bin"
+        ],
+        "files": {
+          "/usr/share/mime/packages/pikieta.xml": "linux/pikieta.xml"
+        }
+      },
+      "rpm": {
+        "files": {
+          "/usr/share/mime/packages/pikieta.xml": "linux/pikieta.xml"
+        }
       }
     },
     "windows": {
