@@ -8,6 +8,7 @@ import { engine as layerEngine } from './gml-engine'
 import { grids, type GridInfo, type GridSource } from './grid-engine'
 import { notify, project, ui } from './project.svelte'
 import { RAMPS } from './style'
+import { convert, gdalInfo, gdalMissing, needsGdal } from './gdal.svelte'
 import { groupOn } from './tree.svelte'
 
 export type RasterMode = 'rgb' | 'ramp' | 'palette' | 'shade' | 'relief'
@@ -225,8 +226,14 @@ export async function importRaster() {
   let last: RasterLayer | null = null
   if (isTauri() && layerEngine.native) {
     const { open } = await import('@tauri-apps/plugin-dialog')
-    const picked = await open({ multiple: true, filters: [{ name: T('Rastry i chmury punktów (GeoTIFF, siatka ASCII, LAS, LAZ)'), extensions: RASTER_EXT }] })
-    for (const path of Array.isArray(picked) ? picked : picked ? [picked] : []) last = (await addRaster(baseOf(path), { path })) ?? last
+    const gdal = await gdalInfo()
+    const filters = [{ name: T('Rastry i chmury punktów (GeoTIFF, siatka ASCII, LAS, LAZ)'), extensions: RASTER_EXT }]
+    if (gdal) filters.push({ name: T('Inne, przez GDAL (IMG, JP2, NetCDF, GRIB)'), extensions: gdal.raster })
+    const picked = await open({ multiple: true, filters })
+    for (const path of Array.isArray(picked) ? picked : picked ? [picked] : []) {
+      const file = needsGdal(path) ? (await convert(path))?.path : path
+      if (file) last = (await addRaster(baseOf(file), { path: file })) ?? last
+    }
     if (last) show(last)
     return
   }
@@ -235,10 +242,19 @@ export async function importRaster() {
   input.multiple = true
   input.accept = RASTER_EXT.map((e) => `.${e}`).join(',')
   input.onchange = async () => {
-    for (const f of input.files ?? []) last = (await addRaster(f.name, { blob: f })) ?? last
+    for (const f of input.files ?? []) {
+      if (needsGdal(f.name)) notify(gdalMissing(f.name), 'error')
+      else last = (await addRaster(f.name, { blob: f })) ?? last
+    }
     if (last) show(last)
   }
   input.click()
+}
+
+/** Raster z dysku (komputer), np. po zamianie z innego formatu. */
+export async function openRasterPath(path: string) {
+  const l = await addRaster(baseOf(path), { path })
+  if (l) show(l)
 }
 
 /** Raster albo COPC pod adresem: czytane są tylko potrzebne kawałki pliku. */

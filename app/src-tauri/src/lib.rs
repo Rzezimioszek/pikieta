@@ -23,6 +23,8 @@ pub fn run() {
             engine::grid_open,
             engine::grid_call,
             engine::engine_tool,
+            engine::gdal_info,
+            engine::gdal_convert,
             engine::grid_close,
             engine::sparse_new,
             engine::sparse_missing,

@@ -39,6 +39,7 @@
     type Sheet,
   } from './lib/project.svelte'
   import { openProjectFile, saveProjectFile } from './lib/projectfile.svelte'
+  import { converting } from './lib/gdal.svelte'
   import { prints } from './lib/print/open.svelte'
   import { restoreRasters } from './lib/raster.svelte'
   import Ribbon from './lib/Ribbon.svelte'
@@ -164,6 +165,13 @@
 <ImportPreview {crsLabel} />
 <LayerCatalog />
 <GpkgDialog />
+{#if converting.name}
+  <div class="convert surface" role="status">
+    <span>{T('Zamiana {0} przez GDAL: {1}%', converting.name, converting.percent)}</span>
+    <progress max="100" value={converting.percent}></progress>
+    <button onclick={() => converting.cancel?.()}>{T('Przerwij')}</button>
+  </div>
+{/if}
 {#if prints.open}
   {#await import('./lib/print/PrintEditor.svelte') then { default: PrintEditor }}<PrintEditor />{/await}
 {/if}
@@ -273,6 +281,18 @@
 </div>
 
 <style>
+  .convert {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    transform: translateX(-50%);
+    font-size: 0.88rem;
+  }
   .app {
     display: grid;
     grid-template-rows: auto 1fr;

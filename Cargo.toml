@@ -19,6 +19,7 @@ default-members = [
     "crates/pikieta-grid",
     "crates/pikieta-tools",
     "crates/pikieta-print",
+    "crates/pikieta-gdal",
 ]
 
 [workspace.package]

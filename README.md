@@ -22,6 +22,7 @@ Projekt jest na wczesnym etapie. Interfejs ma wstążkę z obliczeniami, listę 
 | `crates/pikieta-engine` | silnik warstw: jeden protokół dla komputera i przeglądarki | MIT OR Apache-2.0 |
 | `crates/pikieta-tools` | narzędzia analizy z rejestrem: warstwy, rastry, SQL | MIT OR Apache-2.0 |
 | `crates/pikieta-print` | zapis arkuszy do PDF | MIT OR Apache-2.0 |
+| `crates/pikieta-gdal` | zamiana formatów programami GDAL z systemu | MIT OR Apache-2.0 |
 | `crates/pikieta-cli` | polecenie `pikieta` | MIT OR Apache-2.0 |
 | `crates/pikieta-wasm` | wiązania WebAssembly rdzenia | MIT OR Apache-2.0 |
 | `crates/pikieta-data-wasm`, `crates/pikieta-grid-wasm`, `crates/pikieta-print-wasm` | moduły formatów, rastrów z analizą i PDF dla przeglądarki, pobierane na żądanie | MIT OR Apache-2.0 |

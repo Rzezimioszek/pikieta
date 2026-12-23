@@ -13,7 +13,8 @@
     projectFile,
   } from './files.svelte'
   import { openProjectFile, saveProjectFile } from './projectfile.svelte'
-  import { exportLayerDxf, exportPointsGml, gml, importGml, replaceLayers } from './gml.svelte'
+  import { engine } from './gml-engine'
+  import { exportLayerDxf, exportPointsGml, gml, importGeodatabase, importGml, replaceLayers } from './gml.svelte'
   import type { IconName } from './icons'
   import { catalog } from './layers.svelte'
   import { measure } from './measure.svelte'
@@ -268,6 +269,9 @@
         <div class="group">
           <div class="btns">
             {@render big('layers', T('Wczytaj warstwę'), doImportGml, { title: T('Wczytaj warstwę: GML (np. EGiB), DXF, Shapefile, GeoJSON, KML/KMZ, GPX, CSV z WKT (także w ZIP)') })}
+            {#if engine.native}
+              {@render big('folder', T('Geobaza'), importGeodatabase, { title: T('Otwórz geobazę Esri (katalog .gdb) przez GDAL zainstalowany w systemie') })}
+            {/if}
             {@render big('download', T('Punkty do GML'), exportPointsGml, {
               title: T('Zapisz punkty projektu jako GML 3.2'),
               disabled: project.points.length === 0,

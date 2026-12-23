@@ -132,3 +132,13 @@ test('EGiB: eksport bez zmian jest identyczny bajt w bajt', async ({ app }) => {
   expect(await app.classes()).toMatchObject({ 'Działki': 2 })
   expect((await exportGml(app)).bytes.equals(readFileSync(file('egib.gml')))).toBe(true)
 })
+
+test('format tylko dla wersji na komputer: jasny komunikat', async ({ app, page }) => {
+  await app.open()
+  await app.tab('Projekt')
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Wczytaj warstwę', exact: true }).click()
+  await (await chooser).setFiles({ name: 'mapa.dgn', mimeType: 'application/octet-stream', buffer: Buffer.from('x') })
+  await app.toast('mapa.dgn: ten format otworzysz w wersji na komputer.')
+  await expect(page.getByRole('button', { name: 'Geobaza' })).toHaveCount(0)
+})

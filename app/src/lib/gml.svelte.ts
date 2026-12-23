@@ -1,5 +1,6 @@
 // Warstwy wektorowe z plików: GML i pozostałe formaty. Dokument żyje w silniku (Web Worker z WASM albo
 // natywny Rust w Tauri), tu jest lekki indeks, uwagi, dziennik zmian i bufor geometrii dla mapy.
+import { convert, gdalInfo, gdalMissing, needsGdal, pickGeodatabase } from './gdal.svelte'
 import { coreText, LOCALE, T, decimal } from './i18n'
 import { groupOn } from './tree.svelte'
 import { engineLook, readStyle, type LayerStyle } from './style'
@@ -634,6 +635,7 @@ const LAYER_EXT = ['gml', 'xml', ...DATA_EXT, 'zip']
 async function pickSources(): Promise<Picked[]> {
   if (engine.native) {
     const { open } = await import('@tauri-apps/plugin-dialog')
+    const gdal = await gdalInfo()
     const paths = await open({
       multiple: true,
       filters: [
@@ -642,6 +644,7 @@ async function pickSources(): Promise<Picked[]> {
         { name: 'GeoPackage', extensions: ['gpkg'] },
         { name: 'Shapefile', extensions: ['shp', 'zip'] },
         { name: T('Rysunek DXF'), extensions: ['dxf'] },
+        ...(gdal ? [{ name: T('Inne, przez GDAL (DGN, DWG, OSM, S-57)'), extensions: gdal.vector.filter((e) => e !== 'gdb') }] : []),
       ],
     })
     const list = Array.isArray(paths) ? paths : paths ? [paths] : []
@@ -692,9 +695,32 @@ async function importFiles(picked: Picked[]): Promise<GmlLayer | null> {
     else if (e === 'gpkg') last = (await openGpkg(p.name, p.src)) ?? last
     else if (e === 'gml' || e === 'xml') last = (await addLayer(p.name, p.src)) ?? last
     else if (DATA_EXT.includes(e)) last = (await addLayer(p.name, withSides(p, picked))) ?? last
+    else if (needsGdal(p.name)) last = (await viaGdal(p)) ?? last
     else notify(T('{0}: nieobsługiwany rodzaj pliku.', p.name), 'error')
   }
   return last
+}
+
+/** Plik w formacie dla GDAL: zamiana na GeoPackage i wczytanie wyniku. */
+async function viaGdal(p: Picked): Promise<GmlLayer | null> {
+  if (!('path' in p.src)) {
+    notify(gdalMissing(p.name), 'error')
+    return null
+  }
+  const r = await convert(p.src.path)
+  if (!r) return null
+  if (r.raster) {
+    const { openRasterPath } = await import('./raster.svelte')
+    await openRasterPath(r.path)
+    return null
+  }
+  return openGpkg(r.path.split(/[\\/]/).pop() ?? r.path, { path: r.path })
+}
+
+/** Geobaza Esri (katalog .gdb), tylko w wersji na komputer. */
+export async function importGeodatabase() {
+  const dir = await pickGeodatabase()
+  if (dir) await viaGdal({ name: dir.split(/[\\/]/).pop() ?? dir, src: { path: dir } })
 }
 
 /** Plik razem z towarzyszącymi o tej samej nazwie (na dysku rdzeń znajduje je sam). */

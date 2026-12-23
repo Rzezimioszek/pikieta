@@ -3107,6 +3107,7 @@ dependencies = [
  "log",
  "pikieta-data",
  "pikieta-engine",
+ "pikieta-gdal",
  "serde",
  "serde_json",
  "tauri",
@@ -3206,6 +3207,10 @@ dependencies = [
  "ruzstd",
  "serde_json",
 ]
+
+[[package]]
+name = "pikieta-gdal"
+version = "0.1.0"
 
 [[package]]
 name = "pikieta-geo"

@@ -316,6 +316,40 @@ pub fn sparse_close(key: String, state: State<'_, Layers>) {
     state.engine.sparse_close(&key);
 }
 
+/// GDAL w systemie: wersja i rozszerzenia, które otwiera; `null`, gdy go nie ma.
+#[tauri::command]
+pub async fn gdal_info() -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        pikieta_gdal::find().map_or(Value::Null, |g| {
+            serde_json::json!({
+                "version": g.version, "vector": pikieta_gdal::VECTOR, "raster": pikieta_gdal::RASTER
+            })
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// Zamiana pliku przez GDAL na GeoPackage albo GeoTIFF pod wskazaną ścieżką; zwraca ostrzeżenia.
+#[tauri::command]
+pub async fn gdal_convert(
+    path: String,
+    out: String,
+    job: u32,
+    progress: Progress,
+    state: State<'_, Layers>,
+) -> Result<Vec<String>, String> {
+    check_ext(&out, &["gpkg", "tif"])?;
+    state
+        .run(job, progress, move |_, j| {
+            let g = pikieta_gdal::find().ok_or("Nie znaleziono GDAL w systemie.")?;
+            g.convert(&path, &out, j.progress, &|| {
+                j.cancelled.load(Ordering::Relaxed)
+            })
+        })
+        .await
+}
+
 async fn blocking<T: Send + 'static>(
     state: &State<'_, Layers>,
     f: impl FnOnce(&Engine) -> Result<T, String> + Send + 'static,
