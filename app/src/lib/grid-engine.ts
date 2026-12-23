@@ -42,13 +42,18 @@ export interface CloudInfo {
   rgb: boolean
   heights: [number, number] | null
   intensities: [number, number] | null
+  /** Współrzędne bliskie zera: chmurę trzeba ustawić na mapie. */
+  local: boolean
+  place: Place
 }
-/** Położenie modelu 3D w układzie warstwy: przesunięcie (wschód, północ, wysokość), obrót w prawo [g], skala. */
+/** Położenie chmury albo modelu 3D w układzie warstwy: przesunięcie (wschód, północ, wysokość), obrót w prawo [g], skala. */
 export interface Place {
   at: [number, number, number]
   turn: number
   scale: number
-  /** Oś Y modelu pionowa (glTF); inaczej Z. */
+  /** Pochylenie wokół osi x i y pliku [g]. */
+  tilt?: [number, number]
+  /** Oś Y pliku pionowa (glTF); inaczej Z. */
   yUp: boolean
 }
 export interface ModelInfo {
@@ -288,6 +293,8 @@ export const grids = {
     const n = b.byteLength ? new DataView(b).getUint32(0, true) : 0
     return { xyz: new Float64Array(b, n ? 8 : 0, 3 * n), rgb: new Uint8Array(b, n ? 8 + 24 * n : 0, 3 * n) }
   },
+  /** Współrzędne w pliku punktu spod wskazania (wschód, północ); z `h` dokładnie to miejsce. */
+  pick: (id: string, epsg: number, at: [number, number], radius: number, h?: number) => call<[number, number, number] | null>(id, 'pick', { epsg, at, radius, h }),
   place: (id: string, place: Place) => call<null>(id, 'place', { place }),
   async scene(id: string, epsg: number): Promise<ModelScene> {
     interface Head extends Pick<ModelScene, 'origin' | 'parts'> {

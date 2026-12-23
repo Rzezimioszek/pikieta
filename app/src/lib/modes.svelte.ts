@@ -6,6 +6,7 @@ import { gugik } from './pl/gugik.svelte'
 import { eziudp } from './pl/eziudp.svelte'
 import { shapeTool } from './layers.svelte'
 import { measure } from './measure.svelte'
+import { placing, stopPlacing } from './placing.svelte'
 import { pin } from './portals.svelte'
 import { env, nextId, phone, picker, ui } from './project.svelte'
 
@@ -21,6 +22,7 @@ export interface Mode {
 
 export function currentMode(): Mode | null {
   const tap = env.touch || env.phone
+  if (placing.pair) return { text: T('{0} punkt warstwy {1}, który odpowiada punktowi {2}', tap ? T('Dotknij') : T('Kliknij'), placing.layer?.name ?? '', placing.pair.id || '?'), done: T('Anuluj') }
   if (picker.fill) return { text: T('{0} na mapie: {1}', tap ? T('Dotknij punktu') : T('Kliknij punkt'), picker.label), done: T('Gotowe') }
   if (ui.addByClick) return { text: T('{0}, żeby dodać punkt {1}', tap ? T('Dotknij mapy') : T('Kliknij na mapie'), nextId()), done: T('Gotowe') }
   if (editing.draw) {
@@ -54,7 +56,7 @@ export function currentMode(): Mode | null {
 }
 
 /** Czy tryb zajmuje mapę: na telefonie panel się wtedy chowa. Samo pole punktu jeszcze nie, bo numer można wpisać. */
-export const mapBusy = () => !!currentMode() && (!picker.fill || phone.picking)
+export const mapBusy = () => !!currentMode() && (!picker.fill || phone.picking || !!placing.pair)
 
 /** Kończy wszystkie tryby (Esc, przycisk na pasku). */
 export function stopModes() {
@@ -62,6 +64,7 @@ export function stopModes() {
   phone.picking = false
   ui.addByClick = false
   pin.active = false
+  stopPlacing()
   eziudp.picking = false
   gugik.drawing = false
   measure.kind = null

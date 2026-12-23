@@ -131,6 +131,23 @@ impl Grid {
                 m.set_place(&a.0["place"])?;
                 Reply::json(json!(null))
             }
+            ("place", Grid::Cloud(c)) => {
+                c.set_place(&a.0["place"])?;
+                Reply::json(json!(null))
+            }
+            ("pick", g @ (Grid::Cloud(_) | Grid::Model(_))) => {
+                let at: Vec<f64> = a.reals("at");
+                let at = at.try_into().map_err(|_| "brak argumentu at")?;
+                let h = a.0["h"].as_f64();
+                Reply::json(json!(match g {
+                    Grid::Cloud(c) => {
+                        let radius = a.0["radius"].as_f64().unwrap_or(0.5);
+                        c.pick(at, h, radius, a.epsg())?
+                    }
+                    Grid::Model(m) => m.pick(at, h, a.epsg())?,
+                    Grid::Raster(_) => None,
+                }))
+            }
             ("scene", Grid::Model(m)) => {
                 let (head, bytes) = m.scene(a.epsg())?;
                 let head = head.to_string();
@@ -193,6 +210,9 @@ impl Grid {
             }
             ("process", Grid::Raster(r)) => {
                 process::one(r, a.text("op")?, &a.0["args"], a.0["out"].as_str()).map(made)
+            }
+            ("process", Grid::Cloud(c)) if a.0["op"] == "save" => {
+                process::save_cloud(c, a.0["out"].as_str()).map(made)
             }
             ("process", Grid::Cloud(c)) => {
                 process::from_cloud(c, &a.0["args"], a.0["out"].as_str()).map(made)

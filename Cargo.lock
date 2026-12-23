@@ -3505,6 +3505,7 @@ version = "0.1.0"
 dependencies = [
  "flatgeobuf",
  "jpeg-decoder",
+ "pikieta-calc",
  "pikieta-geo",
  "png",
  "serde_json",

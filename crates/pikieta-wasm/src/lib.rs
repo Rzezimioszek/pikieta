@@ -67,6 +67,15 @@ pub fn adjust_network(json: &str, epsg: u32) -> Result<String, JsError> {
         .map_err(|e| JsError::new(&e))
 }
 
+/// Wpasowanie chmury punktów albo modelu 3D na punkty dostosowania; dane i wynik w JSON.
+#[wasm_bindgen]
+pub fn fit_place(json: &str) -> Result<String, JsError> {
+    let v = serde_json::from_str(json).map_err(|e| JsError::new(&e.to_string()))?;
+    pikieta_calc::place::place_json(&v)
+        .map(|r| r.to_string())
+        .map_err(|e| JsError::new(&e))
+}
+
 /// Wyrównanie sieci niwelacyjnej; dane i wynik w JSON.
 #[wasm_bindgen]
 pub fn adjust_levelling(json: &str) -> Result<String, JsError> {

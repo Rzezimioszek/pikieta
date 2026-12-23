@@ -10,6 +10,7 @@
   import { saveBytes } from './files.svelte'
   import { keepView3d, setLook, view3d, type Mode3d } from './view3d.svelte'
   import { showGmlFeature } from './workspace.svelte'
+  import { onScenePick, placing, stopPlacing } from './placing.svelte'
   import { openTool } from './toolpick.svelte'
   import { Builder, modeOf, surfaces } from './scene/scene.svelte'
   import { Stage, type Hit } from './scene/stage'
@@ -101,6 +102,7 @@
     if (!d || e.button !== 0 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5) return
     const hit = stage?.pick(e.clientX, e.clientY)
     if (!hit) return
+    if (placing.pair) return onScenePick(hit)
     if (drawing) return add(lifted(hit))
     if (view3d.tool === 'measure') return void (line = [...line, hit.at])
     if (ui.mapTool === 'pan') return
@@ -279,6 +281,11 @@
       {#if wantsZ(target)}<label>{T('nad powierzchnią [m]')} <input type="number" step="any" bind:value={view3d.above} /></label>{/if}
       {#if editing.draw !== 'Point'}<button class="primary" disabled={line.length < need} onclick={finish}>{T('Zakończ obiekt')}</button>{/if}
       <button onclick={stopEditing}>{T('Koniec rysowania')}</button>
+    </div>
+  {:else if placing.pair}
+    <div class="status" role="status">
+      <span>{T('Kliknij punkt warstwy {0}.', placing.layer?.name ?? '')}</span>
+      <button onclick={stopPlacing}>{T('Anuluj')}</button>
     </div>
   {:else if view3d.tool === 'measure'}
     <div class="status" role="status">

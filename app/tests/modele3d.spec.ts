@@ -101,3 +101,77 @@ test('LandXML: powierzchnia jako warstwa i zapis z powrotem', async ({ app, page
   expect(text.match(/<P id=/g)).toHaveLength(4)
   expect(text).toContain('486800.0000 637280.0000 108.0000')
 })
+
+test('skan w układzie lokalnym: wpasowanie na punkty z listy, wskazanie na mapie i zapis', async ({ app, page }) => {
+  // Skaner obrócony o 100 g w prawo: E = 637230 + y, N = 486780 − x, H = 100 + z.
+  const local: [string, number, number, number][] = [
+    ['T1', 0, 0, 1],
+    ['T2', 40, 0, 1],
+    ['T3', 40, 30, 1],
+    ['T4', 0, 30, 1],
+    ['M', 30.5, 10.5, 4],
+  ]
+  const points = local.map(([id, x, y, z]) => ({ id, x: 486780 - x, y: 637230 + y, h: 100 + z, code: '' }))
+  points[3].x += 0.2
+  await app.open({ crs: 'EPSG:2178', points }, App.view(637240, 486760, 0.1, 2178))
+  const panel = await app.layers()
+  await app.pick(() => panel.getByRole('button', { name: 'Wczytaj raster albo chmurę punktów z pliku' }).click(), 'skaner.ply')
+  await app.toast(/układ lokalny/)
+  await expect(page.locator('strong.title')).toHaveText('skaner.ply')
+  // Układ projektu, środek mapy.
+  await expect(page.getByLabel('Układ: skaner.ply')).toHaveValue('EPSG:2178')
+  const [x, y] = [page.getByLabel('X', { exact: true }), page.getByLabel('Y', { exact: true })]
+  await expect.poll(async () => Math.abs(Number(await x.inputValue()) + 15 - 486760)).toBeLessThan(1)
+  await expect.poll(async () => Math.abs(Number(await y.inputValue()) + 20 - 637240)).toBeLessThan(1)
+
+  await page.getByRole('button', { name: 'Wklej listę' }).click()
+  await page.getByLabel(/nr x y z/).fill(local.slice(0, 4).map((r) => r.join(' ')).join('\n'))
+  await page.getByRole('button', { name: 'Wczytaj listę' }).click()
+  const pairs = page.locator('.pair')
+  await expect(pairs).toHaveCount(4)
+  await expect(page.locator('.pairs dl')).toContainText('Najbardziej odstajeT4: 200 mm')
+  await expect(page.locator('.pair.bad')).toHaveCount(1)
+  // Bez błędnego punktu wpasowanie jest dokładne.
+  await page.getByLabel('Użyj pary 4').uncheck()
+  await expect(page.locator('.pairs dl')).toContainText('Błąd średni położenia0 mm')
+  await expect(page.locator('.pairs dl')).toContainText('100.0000 g')
+  await page.getByRole('button', { name: 'Wpasuj', exact: true }).click()
+  await app.toast(/wpasowano na 3 pkt/)
+  await expect(x).toHaveValue('486780')
+  await expect(y).toHaveValue('637230')
+  await expect(page.getByLabel('H', { exact: true })).toHaveValue('100')
+
+  // Punkt pliku wskazany na mapie: maszt stoi tam, gdzie punkt M.
+  await page.getByRole('button', { name: 'Dodaj punkt' }).click()
+  await pairs.nth(4).getByRole('combobox', { name: 'Punkt projektu' }).fill('M')
+  await pairs.nth(4).getByTitle(/Wskaż punkt pliku/).click()
+  await expect(page.locator('.map')).toBeVisible()
+  await page.mouse.click(...(await app.at([637240, 486760], [637240.5, 486749.5], 0.1)))
+  await expect(pairs.nth(4).getByLabel('W pliku: x y z')).toHaveValue('30.5 10.5 4')
+  await expect(page.locator('.pairs dl')).toContainText('Błąd średni położenia0 mm')
+
+  // To samo w widoku 3D: kliknięty punkt trafia we współrzędne pliku.
+  await app.tab('Mapa')
+  await page.locator('#ribbon-panel').getByRole('button', { name: 'Widok 3D', exact: true }).click()
+  await expect(page.locator('.scene')).toHaveAttribute('data-built', /[1-9]/, { timeout: 40_000 })
+  await page.getByRole('button', { name: /Z góry/ }).click()
+  await page.waitForTimeout(800)
+  await pairs.nth(0).getByTitle(/Wskaż punkt pliku/).click()
+  await expect(page.locator('.scene .status')).toContainText('Kliknij punkt warstwy skaner.ply')
+  const b = (await page.locator('.scene canvas').first().boundingBox())!
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2)
+  const input = pairs.nth(0).getByLabel('W pliku: x y z')
+  await expect(input).not.toHaveValue('0 0 1')
+  const [px, py, pz] = (await input.inputValue()).split(' ').map(Number)
+  expect(Math.hypot(px - 20, py - 10)).toBeLessThan(2)
+  expect(pz).toBeCloseTo(1, 2)
+  await page.getByRole('button', { name: 'Mapa 2D' }).click()
+
+  await page.getByLabel('Operacja').selectOption({ label: 'Zapis chmury do LAZ' })
+  const { name, bytes } = await app.save(() => page.getByRole('button', { name: 'Wykonaj' }).click())
+  expect(name).toBe('skaner_2178.laz')
+  expect(bytes.subarray(0, 4).toString()).toBe('LASF')
+  // Zasięg X w nagłówku LAS: maksimum i minimum.
+  expect(bytes.readDoubleLE(179)).toBeCloseTo(637260, 2)
+  expect(bytes.readDoubleLE(187)).toBeCloseTo(637230, 2)
+})

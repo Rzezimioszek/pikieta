@@ -342,6 +342,26 @@ export function adjustNetwork(
   return JSON.parse(w.adjust_network(JSON.stringify(input), epsg ?? 0))
 }
 
+/** Położenie warstwy z wpasowania: `at` to wschód, północ i wysokość, kąty w gradach, odchyłki w metrach. */
+export interface PlaceFit {
+  at: [number, number, number | null]
+  turn: number
+  tilt: [number, number]
+  scale: number
+  m0: number | null
+  m0h: number | null
+  /** `v`: odchyłki (wschód, północ, wysokość); `bez`: odległość od wpasowania na pozostałe punkty. */
+  punkty: { v: [number, number, number | null]; bez: number | null }[]
+}
+/** Wpasowanie chmury albo modelu 3D na punkty dostosowania. Rzuca wyjątek z opisem błędu. */
+export function fitPlace(input: { punkty: { plik: number[]; e: number; n: number; h: number | null }[]; skala: boolean; pochylenie: boolean; yUp: boolean }): PlaceFit {
+  try {
+    return JSON.parse(w.fit_place(JSON.stringify(input)))
+  } catch (e) {
+    throw new Error(coreText(e instanceof Error ? e.message : String(e)))
+  }
+}
+
 /** Wyrównanie sieci niwelacyjnej. Rzuca wyjątek z opisem błędu. */
 export function adjustLevelling(input: {
   repery: { id: string; h: number | null; staly: boolean }[]

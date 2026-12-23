@@ -5,7 +5,7 @@ import { coreText, LOCALE, T } from './i18n'
 import { isTauri } from '@tauri-apps/api/core'
 import { epsgOf } from './core'
 import { engine as layerEngine } from './gml-engine'
-import { grids, type GridInfo, type GridSource, type Place } from './grid-engine'
+import { grids, type CloudInfo, type GridInfo, type GridSource, type Place } from './grid-engine'
 import { note1965 } from './crs'
 import { closeLayerDoc, env, notify, openLayerDoc, project, ui } from './project.svelte'
 import { RAMPS } from './style'
@@ -34,6 +34,13 @@ export interface CloudStyle {
   colors?: string[]
 }
 
+/** Para do wpasowania: numer punktu projektu i jego współrzędne „x y z” w pliku. */
+export interface FitPair {
+  id: string
+  local: string
+  use: boolean
+}
+
 export class RasterLayer {
   readonly id: string
   name = $state('')
@@ -41,9 +48,12 @@ export class RasterLayer {
   crs = $state('EPSG:2180')
   visible = $state(true)
   opacity = $state(1)
-  style = $state.raw<RasterStyle | CloudStyle | Place>({ mode: 'ramp', bands: [1] })
+  style = $state.raw<RasterStyle | CloudStyle>({ mode: 'ramp', bands: [1] })
   info = $state.raw<GridInfo>({} as GridInfo)
-  /** Położenie zapisane w pliku modelu 3D. */
+  /** Położenie chmury albo modelu 3D. */
+  place = $state.raw<Place>({ at: [0, 0, 0], turn: 0, scale: 1, yUp: false })
+  pairs = $state<FitPair[]>([])
+  /** Położenie zapisane w pliku. */
   filePlace: Place | null = null
   /** Dokument w silniku. */
   readonly doc: string
@@ -94,7 +104,9 @@ export interface SavedRaster {
   crs: string
   visible: boolean
   opacity: number
+  /** Projekty sprzed pola `place` trzymały tu położenie modelu 3D. */
   style?: RasterStyle | CloudStyle | Place
+  place?: Place
 }
 
 /** Rastry, które da się otworzyć ponownie: z dysku i z adresu. */
@@ -108,7 +120,8 @@ export const savedRasters = (): SavedRaster[] =>
       crs: l.crs,
       visible: l.visible,
       opacity: l.opacity,
-      style: l.style,
+      ...(l.info.kind === 'model' ? {} : { style: l.style }),
+      ...(l.info.kind === 'raster' ? {} : { place: l.place }),
     }))
 
 function remember() {
@@ -132,8 +145,13 @@ export async function addRaster(name: string, source: GridSource, o: { crs?: str
     const info = await grids.info(doc)
     if (info.assumed && info.epsg !== epsgOf(crs)) await grids.setEpsg(doc, epsgOf(crs))
     const layer = new RasterLayer(name, doc, info, info.epsg ? `EPSG:${info.epsg}` : crs, source, o.saved?.id)
-    if (info.kind === 'model') await placeModel(layer, o.saved?.style as Place | undefined)
-    else layer.style = o.saved?.style ?? (info.kind === 'raster' ? ((await grids.paint(doc)) as RasterStyle) : cloudStyle(info))
+    // Chmura ze skanera nie ma układu, więc przyjmuje układ projektu, w którym będzie ustawiana.
+    if (info.kind === 'cloud' && info.local && !o.saved && layer.crs !== project.crs) {
+      await grids.setEpsg(doc, epsgOf(project.crs))
+      layer.crs = project.crs
+    }
+    if (info.kind !== 'raster') await placeLayer(layer, o.saved && (o.saved.place ?? (info.kind === 'model' ? (o.saved.style as Place) : info.place)))
+    if (info.kind !== 'model') layer.style = (o.saved?.style as RasterStyle | CloudStyle | undefined) ?? (info.kind === 'raster' ? ((await grids.paint(doc)) as RasterStyle) : cloudStyle(layer.info as CloudInfo))
     if (o.saved) {
       layer.visible = o.saved.visible
       layer.opacity = o.saved.opacity
@@ -141,7 +159,7 @@ export async function addRaster(name: string, source: GridSource, o: { crs?: str
     rasters.layers.push(layer)
     remember()
     if (!o.quiet) {
-      const extra = info.kind === 'model' ? [...(info.local ? [T('model ma układ lokalny i stoi na środku mapy, położenie ustawisz w panelu')] : []), ...info.notes.map(coreText)] : []
+      const extra = info.kind === 'raster' ? [] : [...(info.local ? [T('ma układ lokalny i stoi na środku mapy, położenie ustawisz w panelu')] : []), ...(info.kind === 'model' ? info.notes.map(coreText) : [])]
       notify([`${name}: ${describe(layer)}`, ...extra].join('; ') + '.')
     }
     const note = o.quiet ? '' : note1965(layer.crs, project.crs)
@@ -162,10 +180,10 @@ export const cloudStyle = (i: { rgb: boolean; classes: [number, number][]; heigh
     ? { by: 'height', classes: [], size: 2, range: [i.heights], colors: RAMPS.viridis }
     : { by: i.rgb ? 'rgb' : 'class', classes: [], size: 2 }
 
-/** Ustawia model w miejscu `place`; nowy model w układzie lokalnym staje na środku mapy, dołem na terenie. */
-async function placeModel(layer: RasterLayer, place?: Place) {
+/** Ustawia chmurę albo model w miejscu `place`; nowy plik w układzie lokalnym staje na środku mapy, dołem na terenie. */
+async function placeLayer(layer: RasterLayer, place?: Place) {
   const i = layer.info
-  if (i.kind !== 'model') return
+  if (i.kind === 'raster') return
   layer.filePlace ??= i.place
   let to = place ?? i.place
   if (!place && i.local) {
@@ -184,13 +202,17 @@ async function placeModel(layer: RasterLayer, place?: Place) {
     // „Lokalny” opisuje plik, więc zostaje także po ustawieniu.
     layer.info = { ...((await grids.info(layer.doc)) as typeof i), local: i.local }
   }
-  layer.style = to
+  layer.place = to
 }
 
-/** Zmienia położenie modelu 3D. */
+/** Zmienia położenie chmury albo modelu 3D. */
 export async function setPlace(layer: RasterLayer, place: Place) {
   try {
-    await placeModel(layer, place)
+    await placeLayer(layer, place)
+    const i = layer.info
+    const s = layer.style as CloudStyle
+    // Zakres barw wysokości idzie za chmurą.
+    if (i.kind === 'cloud' && s.by === 'height' && i.heights) layer.style = { ...s, range: [i.heights] }
     layer.rev++
     remember()
   } catch (e) {

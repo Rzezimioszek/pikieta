@@ -119,10 +119,26 @@ ma tabeli obiektów. Bryły z atrybutami (CityGML, CityJSON, OBJ bez tekstur, La
 
 - **OBJ:** w przeglądarce zaznacz razem plik OBJ, MTL i zdjęcia. Na komputerze wystarczy OBJ, resztę program znajdzie w tym samym katalogu.
 - **Położenie:** przesunięcie jest czytane z `offset.xyz` (Pix4D) albo `metadata.xml` obok modelu. Model w układzie lokalnym staje na środku mapy;
-  współrzędne, obrót i skalę ustawisz w jego właściwościach.
+  współrzędne, obrót, pochylenie i skalę ustawisz w jego właściwościach albo wpasujesz model na punkty (niżej).
 - Na mapie 2D model widać z góry. Wysokości punktów, rysowanie z wysokością i pomiar w widoku 3D działają na jego powierzchni.
 - **Operacje:** model wysokościowy z góry i ortofotomapa, obie jako GeoTIFF.
 - Modeli skompresowanych (Draco, meshopt) program nie czyta. Zapisz je bez kompresji albo jako OBJ.
+
+## Wpasowanie chmury albo modelu na punkty
+
+Skan bez georeferencji staje na środku mapy w układzie projektu. We właściwościach warstwy, w części **Położenie**, można go przesunąć i obrócić ręcznie albo
+wpasować na punkty projektu:
+
+1. Wczytaj do projektu współrzędne tarcz albo innych punktów dostosowania.
+2. **Wklej listę** ze współrzędnymi tych punktów w układzie skanera (nr x y z). Pary tworzą się po numerach. Zamiast tego możesz użyć **Dodaj punkt** i
+   wskazać miejsce w chmurze na mapie albo w widoku 3D.
+3. Sprawdź odchyłki. Punkt najbardziej niezgodny z pozostałymi jest zaznaczony na czerwono; odznacz go, jeśli jest błędny.
+4. **Wpasuj**.
+
+- Bez dodatkowych opcji zmienia się przesunięcie i obrót wokół pionu: wystarczą 2 punkty, a wysokość jest średnią z punktów, które ją mają.
+- **Dopasuj skalę** jest potrzebne przy modelach ze zdjęć. Skaner ma własną skalę, więc przy chmurach jest wyłączone.
+- **Dopasuj pochylenie** służy do plików, których oś z nie jest pionowa. Potrzeba 3 punktów z wysokością, nie na jednej prostej.
+- Plik się nie zmienia. **Zapis chmury do LAZ** w **Operacjach** zapisuje całą chmurę w nowym położeniu, z układem współrzędnych. Zamienia też E57 i PLY na LAZ.
 
 ## Widok 3D
 

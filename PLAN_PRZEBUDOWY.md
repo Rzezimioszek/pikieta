@@ -632,5 +632,18 @@ odniesienia nie są liczone; długości skośnych nie da się podać.
 Wydajność w przeglądarce: OBJ z 2 mln trójkątów (108 MB) i teksturą 4096 px wczytuje się w ok. 2 s, a scena 3D powstaje w ok. 4 s.
 
 **Ograniczenia:** bez kompresji Draco i meshopt, bez STL, IFC i 3D Tiles; WebP widać tylko w 3D; tekstury powyżej 8192 px są w 3D pomniejszane;
-model w całości jest w pamięci; z LandXML nie są czytane trasy, działki i przekroje; chmury w układzie lokalnym skanera nie da się przesunąć;
+model w całości jest w pamięci; z LandXML nie są czytane trasy, działki i przekroje;
 E57 powyżej 15 mln punktów otwiera tylko wersja na komputer.
+
+### Etap 14. Ustawianie i wpasowanie skanów (zrobiony 23.12.2026)
+
+| Zadanie | Stan |
+|---|---|
+| Położenie | `pikieta-grid/src/place.rs`: przesunięcie, obrót, pochylenie, skala i oś pionowa, wspólne dla chmur i modeli; działa na mapie, w 3D, w modelu wysokościowym i w COPC |
+| Wpasowanie | `pikieta-calc/src/place.rs`: płaskie (od 2 punktów, wysokość osobno) i przestrzenne (od 3 punktów), z ustaloną albo wyznaczaną skalą; odchyłki, błąd średni i odległość każdego punktu od wpasowania na pozostałe |
+| Program | lista ze skanera łączona z punktami po numerach, wskazywanie punktu chmury na mapie i w 3D |
+| Zapis | cała chmura do LAZ w nowym położeniu, także E57 i PLY; na komputerze kawałkami, bez trzymania całości w pamięci |
+
+**Ograniczenia:** każdy skan wpasowuje się osobno, bez łączenia skanów po wspólnych powierzchniach; tarcz program sam nie rozpoznaje; pary do wpasowania nie są zapisywane
+w projekcie (położenie jest); na mapie wskazuje się punkt z podglądu, czyli z próbki, gdy chmura jest większa niż 2 mln punktów (na komputerze 6 mln);
+w przeglądarce zapis do 15 mln punktów; wpasowania nie ma w serwerze MCP.

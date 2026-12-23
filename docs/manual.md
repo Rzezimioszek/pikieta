@@ -110,10 +110,26 @@ feature table. Load solids with attributes (CityGML, CityJSON, OBJ without textu
 
 - **OBJ:** in the browser select the OBJ, the MTL and the images together. On the desktop the OBJ is enough, the program finds the rest in the same folder.
 - **Position:** the offset is read from `offset.xyz` (Pix4D) or `metadata.xml` beside the model. A model with local coordinates is placed at the map centre;
-  set its coordinates, rotation and scale in its properties.
+  set its coordinates, rotation, tilt and scale in its properties, or fit it to points (below).
 - The 2D map shows the model from above. Point heights, drawing with heights and measuring in the 3D view work on its surface.
 - **Operations:** a height model from above and an orthophoto, both as GeoTIFF.
 - Compressed models (Draco, meshopt) are not read. Save them without compression or as OBJ.
+
+## Fitting a cloud or a model to points
+
+A scan without georeferencing is placed at the map centre in the project CRS. In the layer properties, under **Position**, you can move and rotate it by hand or
+fit it to project points:
+
+1. Load the coordinates of the targets or other control points into the project.
+2. **Paste a list** with the coordinates of these points in the scanner system (no. x y z). Pairs are made by number. Instead, you can use **Add point** and
+   pick the place in the cloud on the map or in the 3D view.
+3. Check the residuals. The point that disagrees most with the others is marked in red; uncheck it if it is wrong.
+4. **Fit**.
+
+- Without extra options only the shift and the rotation about the vertical change: 2 points are enough, and the height is the mean of the points that have one.
+- **Fit scale** is needed for models made from photos. A scanner has its own scale, so it is off for clouds.
+- **Fit tilt** is for files whose z axis is not vertical. It needs 3 points with heights, not on one straight line.
+- The file does not change. **Save cloud as LAZ** under **Operations** writes the whole cloud in its new position, with the CRS. It also converts E57 and PLY to LAZ.
 
 ## 3D view
 

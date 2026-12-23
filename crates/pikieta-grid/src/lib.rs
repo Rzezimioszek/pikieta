@@ -7,11 +7,13 @@ pub mod cloud;
 pub mod model;
 mod model_read;
 pub mod paint;
+pub mod place;
 pub mod process;
 pub mod raster;
 
 pub use cloud::Cloud;
 pub use model::Model;
+pub use place::Place;
 pub use raster::Raster;
 pub use terrio::sparse::SparseFile;
 
@@ -95,4 +97,21 @@ pub(crate) fn rebox(b: [f64; 4], from: &SpatialRef, to: &SpatialRef) -> Option<[
 
 pub(crate) fn overlap(a: &[f64; 4], b: &[f64; 4]) -> bool {
     a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1]
+}
+
+/// Punkt układu `epsg` w układzie `to`.
+pub(crate) fn convert(at: [f64; 2], epsg: u32, to: &SpatialRef) -> Result<[f64; 2], String> {
+    let from = srs(epsg)?;
+    if from.same_as(to) || to.is_unknown() {
+        return Ok(at);
+    }
+    terrio::crs::Transformer::new(&exact(&from), &exact(to))
+        .and_then(|t| t.transform(at[0], at[1]))
+        .map(|(x, y)| [x, y])
+        .map_err(err)
+}
+
+/// Współrzędne bliskie zera: układ lokalny, plik trzeba ustawić na mapie.
+pub(crate) fn local(e: &[f64; 4]) -> bool {
+    e.iter().all(|v| v.abs() < 50_000.0)
 }

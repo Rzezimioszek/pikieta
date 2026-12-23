@@ -262,7 +262,7 @@ export class Stage {
         xyz as unknown as number[],
         Array.from(rgb, (v) => v / 255),
         size,
-        {},
+        { layer: id },
       )
       this.layers.set(id, o)
       this.world.add(o)
@@ -324,6 +324,7 @@ export class Stage {
     })
     const mesh = new Mesh(g, materials)
     mesh.name = id
+    mesh.userData = { layer: id }
     mesh.position.set(...this.local(m.origin))
     const old = this.layers.get(id)
     if (old) Stage.drop(old)

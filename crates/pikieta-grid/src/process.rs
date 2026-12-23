@@ -312,7 +312,6 @@ pub fn many(
     finish(&ds, out)
 }
 
-/// Model terenu z chmury punktów.
 /// Raster z modelu 3D: `kind` to `dsm` (wysokości) albo `ortho` (barwy widoku z góry).
 pub fn from_model(
     m: &mut crate::Model,
@@ -324,6 +323,12 @@ pub fn from_model(
     finish(&ds, out)
 }
 
+/// Chmura w ustawionym położeniu jako plik LAZ.
+pub fn save_cloud(c: &mut Cloud, out: Option<&str>) -> Result<Made, String> {
+    c.save(out).map(|bytes| Made { ext: "laz", bytes })
+}
+
+/// Model terenu z chmury punktów.
 pub fn from_cloud(c: &mut Cloud, a: &Value, out: Option<&str>) -> Result<Made, String> {
     let ds = c.grid(&ToGrid {
         cell: a["cell"].as_f64().unwrap_or(1.0),

@@ -1,7 +1,7 @@
 //! Model 3D z teksturami (OBJ, glTF, GLB, PLY): kafle mapy z widokiem z góry, wysokości, bufor sceny 3D
 //! oraz model wysokościowy i ortofotomapa jako rastry.
 //!
-//! Model bywa w układzie lokalnym, więc ma położenie: przesunięcie, obrót, skalę i oś pionową.
+//! Model bywa w układzie lokalnym, więc ma położenie ([`Place`]).
 
 use serde_json::{json, Value};
 use terrio::crs::SpatialRef;
@@ -9,6 +9,7 @@ use terrio::raster::{CrsInfo, DataType, Raster as Pixels, RasterConfig, RasterDa
 use terrio::RasterDataset;
 
 use crate::model_read::{self as read, Mesh};
+use crate::place::{bounds, Motion, Place};
 use crate::raster::fits;
 use crate::{epsg_of, err, exact, srs, Tile};
 
@@ -18,17 +19,6 @@ const TEXTURES: usize = 192 << 20;
 #[cfg(not(target_family = "wasm"))]
 const TEXTURES: usize = 768 << 20;
 const NODATA: f64 = -9999.0;
-
-/// Położenie modelu w układzie warstwy.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Place {
-    /// Wschód, północ i wysokość początku układu modelu.
-    pub at: [f64; 3],
-    /// Obrót w prawo [rad].
-    pub turn: f64,
-    pub scale: f64,
-    pub y_up: bool,
-}
 
 /// Obraz z kolejnymi pomniejszeniami o połowę (RGB).
 struct Picture {
@@ -210,9 +200,8 @@ impl Model {
         };
         let place = Place {
             at: mesh.shift.unwrap_or([0.0; 3]),
-            turn: 0.0,
-            scale: 1.0,
             y_up: mesh.y_up,
+            ..Default::default()
         };
         let mut m = Model {
             mesh,
@@ -228,33 +217,14 @@ impl Model {
     }
 
     /// Wierzchołek w układzie warstwy.
-    fn world(&self, i: usize) -> [f64; 3] {
+    fn world(&self, m: &Motion, i: usize) -> [f64; 3] {
         let p = self.mesh.at[i];
-        let v: [f64; 3] = std::array::from_fn(|k| f64::from(p[k]) + self.mesh.base[k]);
-        let [x, y, z] = if self.place.y_up {
-            [v[0], -v[2], v[1]]
-        } else {
-            v
-        };
-        let (s, c) = self.place.turn.sin_cos();
-        let k = self.place.scale;
-        [
-            self.place.at[0] + k * (x * c + y * s),
-            self.place.at[1] + k * (y * c - x * s),
-            self.place.at[2] + k * z,
-        ]
+        m.apply(std::array::from_fn(|k| f64::from(p[k]) + self.mesh.base[k]))
     }
 
     fn measure(&mut self) {
-        let mut e = [[f64::INFINITY; 3], [f64::NEG_INFINITY; 3]];
-        for i in 0..self.mesh.at.len() {
-            let p = self.world(i);
-            for k in 0..3 {
-                e[0][k] = e[0][k].min(p[k]);
-                e[1][k] = e[1][k].max(p[k]);
-            }
-        }
-        self.extent = e;
+        let m = self.place.motion();
+        self.extent = bounds((0..self.mesh.at.len()).map(|i| self.world(&m, i)));
         self.view = None;
     }
 
@@ -268,28 +238,28 @@ impl Model {
         epsg_of(&self.crs)
     }
 
-    /// Ustawia położenie: `at` (wschód, północ, wysokość), `turn` w gradach, `scale`, `yUp`.
     pub fn set_place(&mut self, v: &Value) -> Result<(), String> {
-        let bad = || "Położenie modelu jest niepoprawne.".to_string();
-        let mut at = [0.0; 3];
-        for (k, a) in at.iter_mut().enumerate() {
-            *a = v["at"][k].as_f64().ok_or_else(bad)?;
-        }
-        let p = Place {
-            at,
-            turn: v["turn"].as_f64().unwrap_or(0.0).to_radians() * 0.9,
-            scale: v["scale"].as_f64().unwrap_or(1.0),
-            y_up: v["yUp"].as_bool().unwrap_or(self.place.y_up),
-        };
-        if !(at.iter().chain([&p.turn]).all(|x| x.is_finite())
-            && p.scale > 0.0
-            && p.scale.is_finite())
-        {
-            return Err(bad());
-        }
-        self.place = p;
+        self.place = Place::read(v, self.place.y_up)?;
         self.measure();
         Ok(())
+    }
+
+    /// Punkt powierzchni pod wskazaniem: współrzędne w pliku. Bez `h` liczy się najwyższa ściana.
+    pub fn pick(
+        &mut self,
+        at: [f64; 2],
+        h: Option<f64>,
+        epsg: u32,
+    ) -> Result<Option<[f64; 3]>, String> {
+        let h = match h {
+            Some(h) => h,
+            None => self.values(&[at], epsg)?[0],
+        };
+        if !h.is_finite() {
+            return Ok(None);
+        }
+        let [x, y] = crate::convert(at, epsg, &self.crs)?;
+        Ok(Some(self.place.motion().invert([x, y, h])))
     }
 
     pub fn extent(&self) -> [f64; 4] {
@@ -312,13 +282,8 @@ impl Model {
             "format": self.mesh.format,
             "notes": self.mesh.notes,
             // Współrzędne bliskie zera: model trzeba ustawić na mapie.
-            "local": self.place.at == [0.0; 3] && a[0].abs().max(a[1].abs()).max(b[0].abs()).max(b[1].abs()) < 50_000.0,
-            "place": {
-                "at": self.place.at,
-                "turn": self.place.turn.to_degrees() / 0.9,
-                "scale": self.place.scale,
-                "yUp": self.place.y_up,
-            },
+            "local": self.place.at == [0.0; 3] && crate::local(&self.extent()),
+            "place": self.place.json(),
         })
     }
 
@@ -334,6 +299,7 @@ impl Model {
             Some(terrio::crs::Transformer::new(&exact(&self.crs), &exact(&to)).map_err(err)?)
         };
         let n = self.mesh.at.len();
+        let motion = self.place.motion();
         let mut origin = [0.0; 3];
         let mut at = Vec::with_capacity(n);
         let mut e = [
@@ -343,7 +309,7 @@ impl Model {
             f64::NEG_INFINITY,
         ];
         for i in 0..n {
-            let mut p = self.world(i);
+            let mut p = self.world(&motion, i);
             if let Some(t) = &convert {
                 (p[0], p[1]) = t.transform(p[0], p[1]).map_err(err)?;
             }

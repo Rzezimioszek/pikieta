@@ -359,8 +359,9 @@ pub const GRID_COMMANDS: &[Command] = &[
     ),
     read("scene", "model 3D dla sceny: opis JSON, wierzchołki, tekstury i ściany"),
     edit("setEpsg", "układ pliku, który go nie podaje"),
-    edit("place", "położenie modelu 3D: przesunięcie, obrót, skala, oś pionowa"),
-    read("process", "operacja z wynikiem w pliku: przeliczenie, przycięcie, analiza terenu, warstwice, siatka z chmury, raster z modelu 3D"),
+    edit("place", "położenie chmury albo modelu 3D: przesunięcie, obrót, pochylenie, skala, oś pionowa"),
+    read("pick", "punkt chmury albo modelu 3D pod wskazaniem, we współrzędnych pliku"),
+    read("process", "operacja z wynikiem w pliku: przeliczenie, przycięcie, analiza terenu, warstwice, siatka z chmury, chmura do LAZ, raster z modelu 3D"),
 ];
 
 /// Argumenty polecenia: obiekt JSON z czytelnym błędem, gdy czegoś brakuje.

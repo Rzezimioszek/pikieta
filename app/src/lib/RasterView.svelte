@@ -4,9 +4,10 @@
   import { crsLabel, epsgOf } from './crs'
   import { engine } from './gml-engine'
   import { addLayer, findLayer, gml, gmlSelection, mapView } from './gml.svelte'
-  import { grids, type Place } from './grid-engine'
+  import { grids } from './grid-engine'
   import Icon from './Icon.svelte'
   import { fitTo } from './layers.svelte'
+  import PlaceEdit from './PlaceEdit.svelte'
   import { notify, project } from './project.svelte'
   import {
     addRaster,
@@ -15,7 +16,6 @@
     describe,
     rasters,
     removeRaster,
-    setPlace,
     setRasterCrs,
     setRasterStyle,
     showTerrain,
@@ -32,23 +32,6 @@
   const info = $derived(layer.info)
   const rs = $derived(layer.style as RasterStyle)
   const cs = $derived(layer.style as CloudStyle)
-  const place = $derived(layer.style as Place)
-  function move(axis: 0 | 1 | 2, text: string) {
-    const v = Number(text.replace(/\s/g, '').replace(',', '.'))
-    if (text.trim() === '' || !Number.isFinite(v)) return
-    const at: Place['at'] = [...place.at]
-    at[axis] = v
-    setPlace(layer, { ...place, at })
-  }
-  function toMiddle() {
-    const v = mapView.get?.()
-    if (!v) return
-    const e = layer.extent
-    // Widok mapy jest w układzie projektu, więc działa wprost tylko dla modelu w tym samym układzie.
-    if (layer.crs !== project.crs) return notify(T('Najpierw ustaw układ modelu taki jak układ projektu.'), 'error')
-    const by = [0, 1].map((k) => (v.extent[k] + v.extent[k + 2] - e[k] - e[k + 2]) / 2)
-    setPlace(layer, { ...place, at: [+(place.at[0] + by[0]).toFixed(3), +(place.at[1] + by[1]).toFixed(3), place.at[2]] })
-  }
   const PLANAR = $derived((void project.crs, KNOWN_CRS.filter((c) => c !== 'EPSG:4326' && c !== 'EPSG:3857')))
   const f = (v: number, d = 2) => v.toLocaleString(LOCALE, { maximumFractionDigits: d })
 
@@ -143,7 +126,7 @@
 
   // --- Operacje ---
 
-  type Op = 'dsm' | 'ortho' | 'dtm' | 'slope' | 'aspect' | 'hillshade' | 'tri' | 'tpi' | 'roughness' | 'contour' | 'warp' | 'clip' | 'calc' | 'mosaic'
+  type Op = 'dsm' | 'ortho' | 'dtm' | 'save' | 'slope' | 'aspect' | 'hillshade' | 'tri' | 'tpi' | 'roughness' | 'contour' | 'warp' | 'clip' | 'calc' | 'mosaic'
   const OPS = $derived.by((): [Op, string][] =>
     info.kind === 'model'
       ? [
@@ -151,7 +134,10 @@
           ['ortho', T('Ortofotomapa z modelu')],
         ]
       : info.kind === 'cloud'
-      ? [['dtm', T('Model wysokościowy z punktów')]]
+      ? [
+          ['dtm', T('Model wysokościowy z punktów')],
+          ['save', T('Zapis chmury do LAZ')],
+        ]
       : [
           ['slope', T('Spadki')],
           ['aspect', T('Ekspozycja')],
@@ -234,6 +220,7 @@
     const title = OPS.find(([k]) => k === op)![1]
     const base = `${layer.name.replace(/\.\w+$/, '')}_${op}`
     try {
+      if (op === 'save') return await saveCloud()
       const a = await parameters()
       const vector = op === 'contour'
       let out: string | undefined
@@ -258,6 +245,20 @@
     } finally {
       busy = false
     }
+  }
+  /** Cała chmura w obecnym położeniu i układzie warstwy. */
+  async function saveCloud() {
+    const name = `${layer.name.replace(/\.\w+$/, '')}_${epsgOf(layer.crs)}.laz`
+    if (grids.native) {
+      const { save } = await import('@tauri-apps/plugin-dialog')
+      const path = await save({ defaultPath: name, filters: [{ name: 'LAZ', extensions: ['laz'] }] })
+      if (!path) return
+      await grids.process(layer.doc, 'save', {}, path)
+      return notify(T('Zapisano {0}.', baseOf(path)))
+    }
+    const { saveBytes } = await import('./files.svelte')
+    const saved = await saveBytes(name, (await grids.process(layer.doc, 'save', {})).bytes, { name: 'LAZ', extensions: ['laz'], mime: 'application/octet-stream' })
+    if (saved) notify(T('Zapisano {0}.', saved))
   }
   /** Zapis wyniku z przeglądarki do pliku. */
   async function download() {
@@ -327,17 +328,7 @@
         </div>
       {/if}
     {:else if info.kind === 'model'}
-      <div class="opts">
-        <label>X <input class="xy" inputmode="decimal" value={place.at[1]} onchange={(e) => move(1, e.currentTarget.value)} /></label>
-        <label>Y <input class="xy" inputmode="decimal" value={place.at[0]} onchange={(e) => move(0, e.currentTarget.value)} /></label>
-        <label>H <input class="num" inputmode="decimal" value={place.at[2]} onchange={(e) => move(2, e.currentTarget.value)} /></label>
-        <label>{T('Obrót [g]')}<input type="number" step="any" value={place.turn} onchange={(e) => setPlace(layer, { ...place, turn: +e.currentTarget.value || 0 })} /></label>
-        <label>{T('Skala')}<input type="number" step="any" min="0" value={place.scale} onchange={(e) => setPlace(layer, { ...place, scale: +e.currentTarget.value || 1 })} /></label>
-        <label>{T('Oś w górę')}<select value={place.yUp ? 'y' : 'z'} onchange={(e) => setPlace(layer, { ...place, yUp: e.currentTarget.value === 'y' })}><option value="z">Z</option><option value="y">Y</option></select></label>
-        <button class="mini" onclick={toMiddle}>{T('Na środek mapy')}</button>
-        <button class="mini" onclick={() => layer.filePlace && setPlace(layer, layer.filePlace)}>{T('Jak w pliku')}</button>
-      </div>
-      <p class="hint">{T('Współrzędne początku układu modelu. Model z georeferencją ma tu zera albo przesunięcie z pliku obok.')}</p>
+      <PlaceEdit {layer} />
     {:else}
       <div class="opts">
         <label>{T('Kolor')}
@@ -361,6 +352,13 @@
       </ul>
     {/if}
   </section>
+
+  {#if info.kind === 'cloud'}
+    <details open={info.local}>
+      <summary>{T('Położenie')}</summary>
+      <section><PlaceEdit {layer} /></section>
+    </details>
+  {/if}
 
   <section>
     <h3>{T('Operacje')}</h3>
@@ -407,6 +405,14 @@
 </div>
 
 <style>
+  details section {
+    padding-top: 8px;
+  }
+  summary {
+    cursor: pointer;
+    font-size: 0.86rem;
+    font-weight: 600;
+  }
   .raster section {
     display: grid;
     gap: 8px;
@@ -444,9 +450,6 @@
   }
   .num {
     width: 84px !important;
-  }
-  .xy {
-    width: 110px !important;
   }
   .wide input {
     flex: 1;

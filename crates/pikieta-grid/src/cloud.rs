@@ -2,16 +2,23 @@
 //!
 //! Plik COPC jest czytany kawałkami z drzewa zapisanego w pliku. Zwykły LAS i LAZ nie ma takiego
 //! indeksu, więc podgląd to równomierna próbka trzymana w pamięci; siatka liczy się z całego pliku.
+//!
+//! Chmura ze skanera bywa w układzie lokalnym, więc ma położenie ([`Place`]). Punkty zostają w pamięci
+//! tak jak w pliku, a przelicza się dopiero te, które są potrzebne.
 
 use serde_json::{json, Value};
 use terrio::crs::SpatialRef;
-use terrio::pointcloud::grid::{grid_reader, GridMethod, GridOptions, GridStat};
-use terrio::pointcloud::{self, PointCloud, PointCloudReader, PointFilter, PointReadOptions};
+use terrio::pointcloud::grid::{grid, grid_reader, GridBuilder, GridMethod, GridOptions, GridStat};
+use terrio::pointcloud::{
+    self, from_dimensions, Dimension, PointCloud, PointCloudReader, PointFilter, PointReadOptions,
+    PointWriteOptions, Values,
+};
 use terrio::raster::DataType;
 use terrio::sparse::SparseFile;
 use terrio::RasterDataset;
 
 use crate::paint::{ramp, CLASS_COLORS};
+use crate::place::{bounds, hull, Motion, Place};
 use crate::raster::fits;
 use crate::{epsg_of, err, exact, overlap, rebox, srs, Tile};
 
@@ -25,6 +32,9 @@ const PREVIEW: u64 = 6_000_000;
 const MAX_TIN: u64 = 3_000_000;
 #[cfg(not(target_family = "wasm"))]
 const MAX_TIN: u64 = 20_000_000;
+/// Najwięcej punktów zapisywanych w przeglądarce, gdzie wynik powstaje w pamięci.
+#[cfg(target_family = "wasm")]
+const MAX_SAVE: u64 = 15_000_000;
 
 /// Punkty do rysowania: kolumny, bez zbędnych wymiarów.
 #[derive(Default)]
@@ -65,6 +75,13 @@ impl Points {
                 .map(|((r, g), b)| [r, g, b].map(|v| (v / k) as u8))
                 .collect(),
         }
+    }
+}
+
+impl Points {
+    /// Współrzędne w pliku.
+    fn at(&self, i: usize) -> [f64; 3] {
+        [self.x[i], self.y[i], f64::from(self.z[i])]
     }
 }
 
@@ -193,14 +210,15 @@ impl Dots {
         }
     }
 
-    fn color(&self, p: &Points, i: usize) -> [u8; 3] {
+    /// Barwa punktu `i`; `z` to jego wysokość po ustawieniu chmury.
+    fn color(&self, p: &Points, i: usize, z: f64) -> [u8; 3] {
         let unit = |v: f64| (v - self.range[0]) / (self.range[1] - self.range[0]).max(1e-9);
         match self.by {
             By::Class => {
                 let c = p.class.get(i).copied().unwrap_or(0) as usize;
                 CLASS_COLORS.get(c).copied().unwrap_or([150; 3])
             }
-            By::Height => ramp(&self.colors, unit(f64::from(p.z[i]))),
+            By::Height => ramp(&self.colors, unit(z)),
             By::Intensity => {
                 [(unit(f64::from(p.intensity.get(i).copied().unwrap_or(0))).clamp(0.0, 1.0) * 255.0)
                     as u8; 3]
@@ -230,12 +248,20 @@ pub struct Cloud {
     /// Liczba punktów klas w próbce.
     classes: Vec<(u8, usize)>,
     sampled: bool,
+    place: Place,
+    /// Zasięg po ustawieniu: minimum i maksimum trzech osi.
+    world: [[f64; 3]; 2],
+    /// Plik na dysku.
+    #[cfg(not(target_family = "wasm"))]
+    path: Option<String>,
 }
 
 impl Cloud {
     #[cfg(not(target_family = "wasm"))]
     pub fn open_path(path: &str, fallback: Option<u32>) -> Result<Self, String> {
-        Self::new(pointcloud::open_points(path).map_err(err)?, fallback, None)
+        let mut c = Self::new(pointcloud::open_points(path).map_err(err)?, fallback, None)?;
+        c.path = Some(path.into());
+        Ok(c)
     }
 
     pub fn open_bytes(bytes: Vec<u8>, name: &str, fallback: Option<u32>) -> Result<Self, String> {
@@ -290,6 +316,10 @@ impl Cloud {
         let mut n = [0usize; 256];
         points.class.iter().for_each(|c| n[usize::from(*c)] += 1);
         Ok(Cloud {
+            place: Place::default(),
+            world: [h.min, h.max],
+            #[cfg(not(target_family = "wasm"))]
+            path: None,
             sampled: (points.x.len() as u64) < h.point_count,
             classes: (0..=255u8)
                 .filter(|c| n[usize::from(*c)] > 0)
@@ -309,13 +339,39 @@ impl Cloud {
         Ok(())
     }
 
+    /// Ustawia chmurę w układzie warstwy (opis w [`Place::read`]).
+    pub fn set_place(&mut self, v: &Value) -> Result<(), String> {
+        self.place = Place::read(v, false)?;
+        let m = self.place.motion();
+        let h = self.reader.header();
+        self.world = match &self.preview {
+            // Zasięg obróconego prostopadłościanu jest za duży, więc gdy są wszystkie punkty, liczy się z nich.
+            Some(p) if !(m.same || self.sampled || self.copc) => {
+                let p = &p.points;
+                bounds((0..p.x.len()).map(|i| m.apply(p.at(i))))
+            }
+            _ => hull([h.min, h.max], |p| m.apply(p)),
+        };
+        Ok(())
+    }
+
+    /// Prostokąt układu warstwy w układzie pliku.
+    fn back(&self, m: &Motion, b: [f64; 4]) -> [f64; 4] {
+        if m.same {
+            return b;
+        }
+        let z = [self.world[0][2], self.world[1][2]];
+        let [a, b] = hull([[b[0], b[1], z[0]], [b[2], b[3], z[1]]], |p| m.invert(p));
+        [a[0], a[1], b[0], b[1]]
+    }
+
     pub fn epsg(&self) -> Option<u32> {
         epsg_of(&self.crs)
     }
 
     pub fn extent(&self) -> [f64; 4] {
-        let h = self.reader.header();
-        [h.min[0], h.min[1], h.max[0], h.max[1]]
+        let [a, b] = self.world;
+        [a[0], a[1], b[0], b[1]]
     }
 
     pub fn info(&self) -> Value {
@@ -329,20 +385,26 @@ impl Cloud {
             };
             (!v.is_empty()).then(|| [at(&mut v, 0.02), at(&mut v, 0.98)])
         };
-        let area = ((h.max[0] - h.min[0]) * (h.max[1] - h.min[1])).max(1e-9);
+        let m = self.place.motion();
+        let side = |k: usize| (h.max[k] - h.min[k]) * self.place.scale;
+        let area = (side(0) * side(if self.place.y_up { 2 } else { 1 })).max(1e-9);
+        let [low, high] = self.world;
         json!({
             "count": h.point_count,
             "epsg": self.epsg(),
             "crs": self.crs.name(),
             "assumed": self.assumed,
             "extent": self.extent(),
-            "z": [h.min[2], h.max[2]],
+            "z": [low[2], high[2]],
             "density": h.point_count as f64 / area,
             "format": self.reader.format_name(),
             "sampled": self.sampled && !self.copc,
             "classes": self.classes,
             "rgb": p.is_some_and(|p| !p.rgb.is_empty()),
-            "heights": p.and_then(|p| range(p.z.iter().map(|v| f64::from(*v)).collect())),
+            "heights": p.and_then(|p| range((0..p.x.len()).map(|i| m.apply(p.at(i))[2]).collect())),
+            // Współrzędne bliskie zera: chmurę trzeba ustawić na mapie.
+            "local": m.same && self.assumed && crate::local(&self.extent()),
+            "place": self.place.json(),
             "intensities": p.and_then(|p| range(p.intensity.iter().map(|v| f64::from(*v)).collect())),
         })
     }
@@ -367,16 +429,20 @@ impl Cloud {
         let Some(area) = rebox(wide, &to, &self.crs).filter(|a| overlap(a, &self.extent())) else {
             return Ok(None);
         };
+        let m = self.place.motion();
+        let inside = self.back(&m, area);
         let read;
         let (points, list) = if self.copc {
             let cloud = self
                 .reader
                 .read(&PointReadOptions {
                     filter: PointFilter {
-                        bounds: Some(area),
+                        bounds: Some(inside),
                         ..Default::default()
                     },
-                    resolution: Some((area[2] - area[0]) / t.width as f64 * dots.size as f64),
+                    resolution: Some(
+                        (area[2] - area[0]) / t.width as f64 * dots.size as f64 / self.place.scale,
+                    ),
                     ..Default::default()
                 })
                 .map_err(err)?;
@@ -385,7 +451,7 @@ impl Cloud {
             (&read, (0..n).collect())
         } else {
             match &self.preview {
-                Some(p) => (&p.points, p.within(&area)),
+                Some(p) => (&p.points, p.within(&inside)),
                 None => return Ok(None),
             }
         };
@@ -397,7 +463,13 @@ impl Cloud {
                     .is_some_and(|c| dots.classes.contains(c))
         };
         let list: Vec<usize> = list.into_iter().filter(|&i| keep(i)).collect();
-        let mut xy: Vec<(f64, f64)> = list.iter().map(|&i| (points.x[i], points.y[i])).collect();
+        let (mut xy, z): (Vec<(f64, f64)>, Vec<f64>) = list
+            .iter()
+            .map(|&i| {
+                let [x, y, z] = m.apply(points.at(i));
+                ((x, y), z)
+            })
+            .unzip();
         if !to.same_as(&self.crs) && !self.crs.is_unknown() {
             terrio::crs::Transformer::new(&exact(&self.crs), &exact(&to))
                 .and_then(|t| t.transform_slice(&mut xy))
@@ -412,8 +484,8 @@ impl Cloud {
             if !(c.is_finite() && r.is_finite()) {
                 continue;
             }
-            let color = dots.color(points, i);
-            let z = points.z[i];
+            let color = dots.color(points, i, z[k]);
+            let z = z[k] as f32;
             for dr in 0..dots.size as isize {
                 for dc in 0..dots.size as isize {
                     let (x, y) = (c as isize + dc - half, r as isize + dr - half);
@@ -446,6 +518,8 @@ impl Cloud {
         let Some(area) = rebox(bbox, &to, &self.crs).filter(|a| overlap(a, &self.extent())) else {
             return Ok(Default::default());
         };
+        let m = self.place.motion();
+        let inside = self.back(&m, area);
         let read;
         let (points, mut list): (&Points, Vec<usize>) = if self.copc {
             let size = ((area[2] - area[0]) * (area[3] - area[1])).max(1e-9);
@@ -453,10 +527,10 @@ impl Cloud {
                 .reader
                 .read(&PointReadOptions {
                     filter: PointFilter {
-                        bounds: Some(area),
+                        bounds: Some(inside),
                         ..Default::default()
                     },
-                    resolution: Some((size / max.max(1) as f64).sqrt()),
+                    resolution: Some((size / max.max(1) as f64).sqrt() / self.place.scale),
                     ..Default::default()
                 })
                 .map_err(err)?;
@@ -465,12 +539,12 @@ impl Cloud {
             (&read, (0..n).collect())
         } else {
             match &self.preview {
-                Some(p) => (&p.points, p.within(&area)),
+                Some(p) => (&p.points, p.within(&inside)),
                 None => return Ok(Default::default()),
             }
         };
         list.retain(|&i| {
-            let (x, y) = (points.x[i], points.y[i]);
+            let [x, y, _] = m.apply(points.at(i));
             x >= area[0]
                 && x <= area[2]
                 && y >= area[1]
@@ -486,7 +560,13 @@ impl Cloud {
             let step = list.len() as f64 / max as f64;
             list = (0..max).map(|k| list[(k as f64 * step) as usize]).collect();
         }
-        let mut xy: Vec<(f64, f64)> = list.iter().map(|&i| (points.x[i], points.y[i])).collect();
+        let (mut xy, z): (Vec<(f64, f64)>, Vec<f64>) = list
+            .iter()
+            .map(|&i| {
+                let [x, y, z] = m.apply(points.at(i));
+                ((x, y), z)
+            })
+            .unzip();
         if !to.same_as(&self.crs) && !self.crs.is_unknown() {
             terrio::crs::Transformer::new(&exact(&self.crs), &exact(&to))
                 .and_then(|t| t.transform_slice(&mut xy))
@@ -494,10 +574,13 @@ impl Cloud {
         }
         Ok((
             xy.iter()
-                .zip(&list)
-                .flat_map(|(p, &i)| [p.0, p.1, f64::from(points.z[i])])
+                .zip(&z)
+                .flat_map(|(p, z)| [p.0, p.1, *z])
                 .collect(),
-            list.iter().flat_map(|&i| dots.color(points, i)).collect(),
+            list.iter()
+                .zip(&z)
+                .flat_map(|(&i, z)| dots.color(points, i, *z))
+                .collect(),
         ))
     }
 
@@ -546,6 +629,197 @@ impl Cloud {
             data_type: DataType::F32,
             ..Default::default()
         };
-        grid_reader(&mut self.reader, &read, &options, Some(&self.crs)).map_err(err)
+        let m = self.place.motion();
+        if m.same {
+            return grid_reader(&mut self.reader, &read, &options, Some(&self.crs)).map_err(err);
+        }
+        self.reader.start_chunks(&read, 0).map_err(err)?;
+        if tin {
+            let mut all: [Vec<f64>; 3] = Default::default();
+            while let Some(c) = self.reader.next_chunk().map_err(err)? {
+                for (a, v) in all.iter_mut().zip(moved(&c, &m)) {
+                    a.extend(v);
+                }
+            }
+            return grid(&cloud_of(all, &self.crs), &options).map_err(err);
+        }
+        let mut g = GridBuilder::new(&options, b, self.crs.clone()).map_err(err)?;
+        while let Some(c) = self.reader.next_chunk().map_err(err)? {
+            g.add(&cloud_of(moved(&c, &m), &self.crs)).map_err(err)?;
+        }
+        g.finish().map_err(err)
     }
+
+    /// Punkt chmury pod wskazaniem: współrzędne w pliku. Bez `h` jest to punkt z wierzchu w promieniu
+    /// `radius`; z `h` dokładnie podane miejsce.
+    pub fn pick(
+        &mut self,
+        at: [f64; 2],
+        h: Option<f64>,
+        radius: f64,
+        epsg: u32,
+    ) -> Result<Option<[f64; 3]>, String> {
+        let [x, y] = crate::convert(at, epsg, &self.crs)?;
+        let m = self.place.motion();
+        if let Some(h) = h {
+            return Ok(Some(m.invert([x, y, h])));
+        }
+        let area = [x - radius, y - radius, x + radius, y + radius];
+        let inside = self.back(&m, area);
+        let read;
+        let (points, list) = if self.copc {
+            let cloud = self
+                .reader
+                .read(&PointReadOptions {
+                    filter: PointFilter {
+                        bounds: Some(inside),
+                        ..Default::default()
+                    },
+                    ..Default::default()
+                })
+                .map_err(err)?;
+            read = Points::from(&cloud);
+            (&read, (0..read.x.len()).collect())
+        } else {
+            match &self.preview {
+                Some(p) => (&p.points, p.within(&inside)),
+                None => return Ok(None),
+            }
+        };
+        let near: Vec<(usize, f64, f64)> = list
+            .into_iter()
+            .map(|i| {
+                let p = m.apply(points.at(i));
+                (i, (p[0] - x).hypot(p[1] - y), p[2])
+            })
+            .filter(|p| p.1 <= radius)
+            .collect();
+        let top = near.iter().fold(f64::NEG_INFINITY, |a, p| a.max(p.2));
+        // Mapa pokazuje wierzch, więc punkt pod spodem nie wygrywa bliskością.
+        Ok(near
+            .iter()
+            .filter(|p| p.2 >= top - radius)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|p| points.at(p.0)))
+    }
+
+    /// Cała chmura w ustawionym położeniu jako LAZ (albo LAS, gdy tak kończy się `out`).
+    pub fn save(&mut self, out: Option<&str>) -> Result<Vec<u8>, String> {
+        let m = self.place.motion();
+        let unit = if self.crs.is_geographic() {
+            1e-7
+        } else {
+            0.001
+        };
+        let options = PointWriteOptions {
+            scale: Some([unit, unit, 0.001]),
+            offset: Some(self.world[0].map(f64::floor)),
+            ..Default::default()
+        };
+        // LAS trzyma intensywność i barwy jako liczby 16-bitowe; w PLY i E57 bywają ułamki i bajty.
+        let sample = self
+            .reader
+            .read(&PointReadOptions {
+                max_points: Some(100_000),
+                ..Default::default()
+            })
+            .map_err(err)?;
+        let top = |names: &[&str]| {
+            names
+                .iter()
+                .filter_map(|n| sample.dim(n))
+                .flat_map(|d| d.to_f64())
+                .fold(0.0, f64::max)
+        };
+        let foreign = matches!(self.reader.format_name(), "PLY" | "E57");
+        let (shine, deep) = (top(&["intensity"]), top(&["red", "green", "blue"]));
+        let shine = if foreign && shine <= 1.0 {
+            65535.0
+        } else {
+            1.0
+        };
+        let deep = if foreign && deep <= 255.0 { 257.0 } else { 1.0 };
+        let crs = self.crs.clone();
+        let fix = move |mut c: PointCloud| -> PointCloud {
+            for (name, v) in ["x", "y", "z"].into_iter().zip(moved(&c, &m)) {
+                put(&mut c, name, Values::F64(v));
+            }
+            if foreign {
+                for (name, k) in [
+                    ("intensity", shine),
+                    ("red", deep),
+                    ("green", deep),
+                    ("blue", deep),
+                ] {
+                    if let Some(v) = c.dim(name).map(|d| d.to_f64()) {
+                        let v = v.iter().map(|v| (v * k).round() as u16).collect();
+                        put(&mut c, name, Values::U16(v));
+                    }
+                }
+            }
+            c.assign_crs(crs.clone());
+            c
+        };
+        #[cfg(not(target_family = "wasm"))]
+        if let Some(path) = out {
+            let same = |a: &str| std::fs::canonicalize(a).ok();
+            if self
+                .path
+                .as_deref()
+                .is_some_and(|p| same(p).is_some() && same(p) == same(path))
+            {
+                return Err("Zapisz chmurę pod inną nazwą: ten plik jest właśnie czytany.".into());
+            }
+            let template = fix(self.reader.template().map_err(err)?);
+            let mut w = pointcloud::PointWriter::create(path, &template, &options).map_err(err)?;
+            self.reader
+                .start_chunks(&PointReadOptions::default(), 0)
+                .map_err(err)?;
+            while let Some(c) = self.reader.next_chunk().map_err(err)? {
+                w.write(&fix(c)).map_err(err)?;
+            }
+            w.finish().map_err(err)?;
+            return Ok(Vec::new());
+        }
+        #[cfg(target_family = "wasm")]
+        if self.reader.header().point_count > MAX_SAVE {
+            return Err("Tak dużą chmurę zapisze tylko wersja na komputer.".into());
+        }
+        let _ = out;
+        let c = self
+            .reader
+            .read(&PointReadOptions::default())
+            .map_err(err)?;
+        pointcloud::write_points_bytes(&fix(c), "chmura.laz", &options).map_err(err)
+    }
+}
+
+fn put(c: &mut PointCloud, name: &str, v: Values) {
+    if let Some(d) = c.dim_mut(name) {
+        *d = Dimension::new(name, v);
+    }
+}
+
+/// Kolumny x, y, z po ustawieniu chmury.
+fn moved(c: &PointCloud, m: &Motion) -> [Vec<f64>; 3] {
+    let mut v = ["x", "y", "z"].map(|n| c.dim(n).map(|d| d.to_f64()).unwrap_or_default());
+    if !m.same {
+        for i in 0..v[0].len() {
+            let p = m.apply([v[0][i], v[1][i], v[2][i]]);
+            (0..3).for_each(|k| v[k][i] = p[k]);
+        }
+    }
+    v
+}
+
+fn cloud_of(v: [Vec<f64>; 3], crs: &SpatialRef) -> PointCloud {
+    let [x, y, z] = v.map(Values::F64);
+    from_dimensions(
+        vec![
+            Dimension::new("x", x),
+            Dimension::new("y", y),
+            Dimension::new("z", z),
+        ],
+        crs.clone(),
+    )
 }

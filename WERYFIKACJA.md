@@ -551,6 +551,17 @@ formatach, rysowanie, cofanie, widok 3D i rzut na TIN w przeglądarce. Dane test
 - [ ] **[D]** „Zapisz” nowej warstwy drugi raz do tego samego pliku, także po ponownym uruchomieniu.
 - [ ] **[D]** Wczytanie CityGML z dysku.
 
+## Etap 14: wpasowanie skanów
+
+Sprawdzone automatycznie: skan 1272 punktów z listą tarcz, wykrycie punktu błędnego o 20 cm, wskazanie na mapie i w 3D, zapis do LAZ; kąty i skala na danych, dla których wynik jest znany.
+
+- [ ] **[P]** Prawdziwy skan w układzie skanera z tarczami pomierzonymi tachimetrem: odchyłki takie jak w programie skanera (Cyclone, SCENE, CloudCompare).
+- [ ] **[P]** Model ze zdjęć bez georeferencji: wpasowanie ze skalą i pochyleniem.
+- [ ] **[P]** Zapisany LAZ otwarty w QGIS albo CloudCompare: położenie, barwy, układ współrzędnych.
+- [ ] **[D]** Zapis dużej chmury (ponad 100 mln punktów) do LAZ: czas i zużycie pamięci.
+- [ ] **[D]** Położenie chmury po zamknięciu i otwarciu programu oraz projektu.
+- [ ] **[P]** Wpasowanie na telefonie: panel chowa się na czas wskazywania punktu.
+
 ## Błędy znalezione przez testy
 
 - 23.12.2026: długie narzędzie wydłużało swoje okno poza ekran i przewijała się cała strona. Naprawione, okno przewija się w środku.

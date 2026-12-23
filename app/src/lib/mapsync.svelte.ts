@@ -9,6 +9,7 @@ import { arrangeLayers, mapStack, overlaySelection, serviceOf, shapeTool } from 
 import { layerData, overlaySpecs, rasterSpecs } from './mapdata.svelte'
 import { measure, measureLabel } from './measure.svelte'
 import { timed } from './perf'
+import { onPlacePick, placing } from './placing.svelte'
 import { pin } from './portals.svelte'
 import { env, notify, project, selection, ui } from './project.svelte'
 import { quality, qualityMarks } from './quality.svelte'
@@ -88,7 +89,7 @@ export function syncMap() {
   $effect(() => workspace.map?.setSelection(new Set(selection)))
   $effect(() => workspace.map?.setSketch(ui.active?.kind === 'calc' ? workspace.sketch : { paths: [] }))
   $effect(() => workspace.map?.setCrs(project.crs))
-  $effect(() => workspace.map?.setPinTool(pin.active ? onPinPick : eziudp.picking ? onUnitPick : null))
+  $effect(() => workspace.map?.setPinTool(pin.active ? onPinPick : eziudp.picking ? onUnitPick : placing.pair ? onPlacePick : null))
   // Obszar pobierania GUGiK: rysowanie prostokąta i jego ramka, gdy panel pobierania jest otwarty.
   $effect(() =>
     workspace.map?.setRectTool(
