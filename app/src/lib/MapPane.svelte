@@ -8,8 +8,7 @@
   import { gugik, setSelectionSource, setViewSource } from './pl/gugik.svelte'
   import { history } from './history.svelte'
   import Icon from './Icon.svelte'
-  import IdentifyPanel from './IdentifyPanel.svelte'
-  import { identify, layerStatus, overlaySelection, setFitTarget } from './layers.svelte'
+  import { layerStatus, overlaySelection, setFitTarget } from './layers.svelte'
   import { createMap } from './map'
   import { syncMap } from './mapsync.svelte'
   import MapTools from './MapTools.svelte'
@@ -21,10 +20,7 @@
   import SearchBox from './SearchBox.svelte'
   import { view3d } from './view3d.svelte'
   import { openViewLink, setViewTarget } from './viewlink.svelte'
-  import ViewSwitch from './ViewSwitch.svelte'
-  import { clearSelection, closeIdentify, onMapClick, showMap, tableOverlays, workspace } from './workspace.svelte'
-
-  let { toolVisible }: { toolVisible: boolean } = $props()
+  import { clearSelection, onMapClick, showMap, tableOverlays, workspace } from './workspace.svelte'
 
   let mapEl = $state<HTMLDivElement>()
   let cursor = $state<XY | null>(null)
@@ -122,12 +118,6 @@
     </header>
   {/if}
 
-  {#if !toolVisible && !env.phone}<div class="corner"><ViewSwitch /></div>{/if}
-
-  {#if identify.items.length && !env.phone}
-    <div class="tr" class:below={!toolVisible}><IdentifyPanel onclose={closeIdentify} /></div>
-  {/if}
-
   {#if !view3d.open}<div class="tl">
     <div class="tlrow">
       {#if !env.phone && !(ui.sidebar && ui.side === 'layers')}
@@ -213,25 +203,6 @@
     align-items: flex-start;
     width: 100%;
   }
-  /* Prawy górny róg mapy: informacje o obiektach (pod przełącznikiem widoku, gdy jest). */
-  .tr {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    bottom: 10px;
-    z-index: 3;
-    display: flex;
-    justify-content: flex-end;
-    align-items: flex-start;
-    width: min(360px, calc(100% - 20px));
-    pointer-events: none;
-  }
-  .tr.below {
-    top: 58px;
-  }
-  .tr > :global(*) {
-    pointer-events: auto;
-  }
   .layersbtn {
     display: flex;
     align-items: center;
@@ -248,13 +219,6 @@
   .layersbtn :global(svg) {
     color: var(--accent);
   }
-  .corner {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    z-index: 2;
-  }
-
   .pill {
     position: absolute;
     z-index: 2;

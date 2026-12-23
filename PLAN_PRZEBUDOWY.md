@@ -201,14 +201,15 @@ Nasz renderer WebGL2 (dziś tylko GML) staje się rendererem wszystkich warstw w
 
 ## 6. Interfejs
 
-Układ jak w QGIS, z zachowaniem dzisiejszego wyglądu:
+Układ na komputerze zmieniony 23.12.2026 na życzenie użytkownika (etap 11):
 
 | Miejsce | Zawartość |
 |---|---|
-| Lewa strona | drzewo warstw z grupami i przeciąganiem; druga karta: przeglądarka danych (pliki, usługi, katalogi) |
+| Lewa strona | drzewo warstw i historia obliczeń, pod nimi właściwości warstwy z atrybutami klikniętego obiektu i tabela |
 | Środek | mapa |
-| Prawa strona | właściwości warstwy, styl, narzędzie albo obliczenie |
-| Dół | tabele atrybutów, pasek stanu z układem, skalą i zadaniami w tle |
+| Prawa krawędź mapy | bąbelki otwartych narzędzi i obliczeń z oknem; zamykanie krzyżykiem albo na kosz |
+| Prawa strona | pionowa wstążka, zwijana do ikon |
+| Dół | tabela atrybutów na całą szerokość, na życzenie |
 | Wstążka | Projekt, Mapa, Dane, Edycja, Analiza, Geodezja, Polska, Wydruk |
 
 - **Obliczenia** zostają w całości na karcie „Geodezja”, z historią i raportem.
@@ -600,3 +601,9 @@ Kolejność ustalona 23.12.2026: po etapie 9.
 **Ograniczenia:** scena obejmuje widok mapy z chwili otwarcia (najwyżej 768 węzłów terenu na bok), bez doczytywania przy oddalaniu;
 bryły nie mają tekstur ani rozróżnienia dachów i ścian; wierzchołków istniejących obiektów nie przesuwa się w 3D; zwykły GML (EGiB, GESUT)
 jest dalej czytany bez wysokości; TIN i bryły nie są sprawdzane pod kątem szczelności.
+
+### Etap 11. Nowy układ okna na komputerze (zrobiony 23.12.2026)
+
+Wstążka przeszła z góry na prawą stronę, a mapa sięga góry okna. Właściwości warstwy, atrybuty klikniętego obiektu, odpowiedzi usług
+i tabela są pod drzewem warstw (`SidePanel.svelte`, `LayerDoc.svelte`). Narzędzia i obliczenia otwierają się jako bąbelki
+(`Bubbles.svelte`, stan `ui.bubbles`), kilka naraz; warstwa nie zamyka już otwartego narzędzia. Telefon ma dotychczasowy układ.

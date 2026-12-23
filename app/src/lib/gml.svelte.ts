@@ -14,7 +14,7 @@ import { NORTH_FIRST } from './vectorshared'
 import { saveBytes, type FileType, saveText } from './files.svelte'
 import { note, perfLog } from './perf'
 import { forget, record } from './history.svelte'
-import { addPoints, findPoint, notify, project, ui } from './project.svelte'
+import { addPoints, closeLayerDoc, findPoint, notify, openLayerDoc, project, ui } from './project.svelte'
 import { points_to_gml } from './wasm/pikieta.js'
 import { unzipBytes } from './sheets'
 import { invoke } from '@tauri-apps/api/core'
@@ -837,7 +837,7 @@ export async function addLayer(name: string, src: GmlSource, table?: string, sho
   const layer = new GmlLayer(newId(), name, origin)
   layer.zoomOnLoad = true
   gml.layers.push(layer)
-  if (show) ui.active = { kind: 'gml', id: layer.id }
+  if (show) openLayerDoc('gml', layer.id)
   ui.tableTab = layer.id
   if ('files' in src) storeCopy(layer, file || city ? src.files : src.files[0].file)
   if ('text' in src) storeCopy(layer, new Blob([src.text], { type: 'application/gml+xml' }))
@@ -1088,7 +1088,7 @@ export function removeLayer(layer: GmlLayer, ask = true) {
     return
   unload(layer)
   gml.layers = gml.layers.filter((l) => l !== layer)
-  if (ui.active?.kind === 'gml' && ui.active.id === layer.id) ui.active = null
+  closeLayerDoc('gml', layer.id)
   tx('gml', (s) => s.delete(layer.id))
   tx('gmlsrc', (s) => s.delete(layer.id))
 }

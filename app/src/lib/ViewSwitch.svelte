@@ -6,7 +6,7 @@
   import type { IconName } from './icons'
 
   const MODES: [ViewMode, IconName, string][] = [
-    ['map', 'map', T('Mapa')],
+    ['map', 'map', T('Okno nad mapą')],
     ['split', 'split', T('Mapa i obliczenie obok siebie')],
     ['calc', 'panel', T('Obliczenie na pełnym ekranie')],
   ]

@@ -10,7 +10,7 @@ import { hasTable, identify, overlaySelection, serviceOf } from './layers.svelte
 import type { MapHandle, Sketch } from './mapapi'
 import { untilFrame } from './perf'
 import { currentPortal, openExternal, pin, portalUrl, type PinPick } from './portals.svelte'
-import { addPoints, env, nextId, notify, openSheet, phone, picker, project, selection, ui } from './project.svelte'
+import { addPoints, env, nextId, notify, openLayerDoc, openSheet, phone, picker, project, selection, showLower, ui } from './project.svelte'
 import { isAbove } from './tree.svelte'
 
 class Workspace {
@@ -173,6 +173,8 @@ function runIdentify(p: XY) {
     else identify.items[i] = item
   })
   if (!n) closeIdentify()
+  // Odpowiedź usług jest tam, gdzie atrybuty warstw z plików.
+  else if (!env.phone) showLower('props')
 }
 
 export function closeIdentify() {
@@ -198,8 +200,8 @@ export function showGmlFeature(key: string, zoom: boolean) {
   if (!layer?.index) return
   revealGml(key)
   // Telefon: obiekt otwiera widok warstwy z jego atrybutami, chyba że widać właśnie obliczenie.
-  if (ui.active?.kind !== 'calc' || (env.phone && phone.sheet !== 'doc')) {
-    ui.active = { kind: 'gml', id: layer.id }
+  if (!env.phone || ui.active?.kind !== 'calc' || phone.sheet !== 'doc') {
+    openLayerDoc('gml', layer.id)
     if (env.phone && phone.sheet !== 'table') openSheet('doc')
   }
   if (zoom) zoomToGml([key])

@@ -35,7 +35,8 @@ export class App {
     const now = Date.UTC(2026, 0, 2)
     const calcs = (seed.calcs ?? []).map((c, i) => ({ id: `c${i}`, name: null, open: true, created: now, updated: now, ...c }))
     const project = { crs: seed.crs ?? 'EPSG:2178', points: seed.points ?? [], calcs, report: [] }
-    const ui = { basemap: 'none', ...(calcs.length ? { active: { kind: 'calc', id: 'c0' }, view: 'split' } : {}), ...seed.ui }
+    // Tabela pod mapą: szeroka, więc testy widzą wszystkie kolumny.
+    const ui = { basemap: 'none', wideTable: true, side: 'history', ...(calcs.length ? { active: { kind: 'calc', id: 'c0' }, view: 'split' } : {}), ...seed.ui }
     // Tylko przy pierwszym otwarciu: przeładowanie w teście ma czytać to, co zapisała aplikacja.
     await this.page.addInitScript(
       ([p, u, pk, uk]) => {

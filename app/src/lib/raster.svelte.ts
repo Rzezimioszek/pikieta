@@ -7,7 +7,7 @@ import { epsgOf } from './core'
 import { engine as layerEngine } from './gml-engine'
 import { grids, type GridInfo, type GridSource } from './grid-engine'
 import { note1965 } from './crs'
-import { notify, project, ui } from './project.svelte'
+import { closeLayerDoc, env, notify, openLayerDoc, project, ui } from './project.svelte'
 import { RAMPS } from './style'
 import { convert, gdalInfo, gdalMissing, needsGdal } from './gdal.svelte'
 import { groupOn } from './tree.svelte'
@@ -161,7 +161,7 @@ export function describe(l: RasterLayer): string {
 
 export function removeRaster(layer: RasterLayer) {
   rasters.layers = rasters.layers.filter((l) => l !== layer)
-  if (ui.active?.kind === 'raster' && ui.active.id === layer.id) ui.active = null
+  closeLayerDoc('raster', layer.id)
   grids.close(layer.doc)
   remember()
 }
@@ -270,8 +270,8 @@ export async function addRasterUrl(url: string): Promise<boolean> {
 function show(l: RasterLayer) {
   // Profil czeka właśnie na ten raster, więc jego formularz zostaje na ekranie.
   const a = ui.active
-  if (a?.kind === 'calc' && project.calcs.find((c) => c.id === a.id)?.type === 'profile') return
-  ui.active = { kind: 'raster', id: l.id }
+  if (env.phone && a?.kind === 'calc' && project.calcs.find((c) => c.id === a.id)?.type === 'profile') return
+  openLayerDoc('raster', l.id)
 }
 
 /** Przywraca rastry zapamiętane w ustawieniach. */

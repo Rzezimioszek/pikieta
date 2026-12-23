@@ -6,7 +6,7 @@ import { addLayer, className, findLayer, geomKind, gml, gmlSelection, type GmlLa
 import { grids, type ToolCall } from './grid-engine'
 import { coreText, T } from './i18n'
 import { modelTool, models, type Model } from './models.svelte'
-import { project, ui } from './project.svelte'
+import { openLayerDoc, project, ui } from './project.svelte'
 import { addRaster, baseOf, rasters, showTerrain } from './raster.svelte'
 import registry from './tools.json'
 
@@ -287,12 +287,12 @@ export async function runTool(tool: Tool, values: Values, folder?: string): Prom
 export function openResult(e: Entry): boolean {
   const [kind, id] = [e.layer?.[0], e.layer?.slice(2)]
   if (kind === 'g' && findLayer(id!)) {
-    ui.active = { kind: 'gml', id: id! }
+    openLayerDoc('gml', id!)
     ui.tableTab = id!
     return true
   }
   if (kind === 'r' && rasters.layers.some((l) => l.id === id)) {
-    ui.active = { kind: 'raster', id: id! }
+    openLayerDoc('raster', id!)
     return true
   }
   return false

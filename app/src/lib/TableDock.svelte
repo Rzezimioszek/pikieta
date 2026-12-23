@@ -22,7 +22,15 @@
   const layer = $derived(ui.tableTab === 'points' ? undefined : findLayer(ui.tableTab))
   const overlays = $derived(tableOverlays())
   const overlay = $derived(ui.tableTab.startsWith('ov:') ? overlays.find((l) => `ov:${l.id}` === ui.tableTab) : undefined)
-  const closeTable = () => (env.phone ? openSheet(null) : (ui.table = false))
+  function closeTable() {
+    if (env.phone) openSheet(null)
+    else if (ui.wideTable) {
+      // Z powrotem do panelu bocznego, a nie do niczego: tabela ma jedno stałe miejsce.
+      ui.wideTable = false
+      ui.lower = 'table'
+      ui.table = true
+    } else ui.table = false
+  }
 </script>
 
 {#if gml.layers.length || overlays.length}

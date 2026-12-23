@@ -54,7 +54,15 @@ Karta **Usługi sieciowe**:
 - **EZiUDP**: usługi powiatów i gmin. Po wpisaniu kodu TERYT **Wczytaj zestaw** włącza gotową grupę usług dla jednostki, przybliża mapę i w pustym projekcie ustawia strefę PL-2000.
 - **Pobierz dane**: działki, budynki i granice z usług zbiorczych.
 
-Bez polskich usług działa po odznaczeniu **Polska** na górnym pasku.
+Bez polskich usług działa po odznaczeniu **Polska** na dole wstążki.
+
+## Układ okna
+
+- **Z lewej** są warstwy i historia obliczeń, a pod nimi **Właściwości** i **Tabela**. Kliknięty na mapie obiekt pokazuje tam atrybuty. Szerokość panelu i podział zmienisz, przeciągając granice.
+- Tabelę rozwiniesz na całą szerokość pod mapą przyciskiem obok kart; krzyżyk w tabeli odsyła ją z powrotem.
+- **Z prawej** jest wstążka z kartami. Strzałka u góry zwija ją do samych ikon.
+- Każde otwarte narzędzie ma **bąbelek** przy prawej krawędzi mapy. Kliknięcie otwiera albo zwija jego okno. Zamykasz je krzyżykiem albo przeciągnięciem bąbelka na kosz. Zamknięte obliczenie zostaje w historii.
+- Okno narzędzia może leżeć nad mapą, obok niej albo zająć cały obszar: wybierasz to w jego nagłówku.
 
 ## Analiza
 

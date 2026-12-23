@@ -197,6 +197,8 @@ async function openProjectText(file: { name: string; text: string }): Promise<Pt
   const files = replaceLayers(Array.isArray(doc.gml) ? doc.gml : [])
   selection.clear()
   ui.active = null
+  ui.layerDoc = null
+  ui.bubbles = []
   projectFile.name = file.name
   if (doc.map) await applyMap(doc.map, files)
   notify(

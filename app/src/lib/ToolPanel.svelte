@@ -6,11 +6,6 @@
   import ReportView from './ReportView.svelte'
   import NetView from './NetView.svelte'
   import { netLog } from './net.svelte'
-  import StartSteps from './StartSteps.svelte'
-  import GmlView from './GmlView.svelte'
-  import RasterView from './RasterView.svelte'
-  import { rasters } from './raster.svelte'
-  import { findLayer, type GmlLayer } from './gml.svelte'
   import ViewSwitch from './ViewSwitch.svelte'
   import { CALCS, calcTitle, type CalcType } from './calcs'
   import AngleInt from './calcs/AngleInt.svelte'
@@ -31,23 +26,17 @@
   import Stakeout from './calcs/Stakeout.svelte'
   import Tachy from './calcs/Tachy.svelte'
   import Traverse from './calcs/Traverse.svelte'
-  import type { XY } from './core'
   import type { Sketch } from './mapapi'
-  import { closeCalc, env, findCalc, openSheet, picker, project, ui } from './project.svelte'
+  import { closeBubble, docKey, env, findCalc, openSheet, picker, project, ui } from './project.svelte'
 
   interface Props {
     ready: boolean
     epsg: number
     crsLabel: string
     onsketch: (s: Sketch) => void
-    onzoomgml: (target: string[] | { layer: string }) => void
-    onfocusgml: (layer: GmlLayer, feature: number) => void
-    onzoom: (points: XY[]) => void
   }
-  let { ready, epsg, crsLabel, onsketch, onzoomgml, onfocusgml, onzoom }: Props = $props()
+  let { ready, epsg, crsLabel, onsketch }: Props = $props()
 
-  const raster = $derived(ui.active?.kind === 'raster' ? rasters.layers.find((l) => l.id === (ui.active as { id: string }).id) : undefined)
-  const gmlLayer = $derived(ui.active?.kind === 'gml' ? findLayer(ui.active.id) : undefined)
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const VIEWS: Record<CalcType, Component<any>> = {
@@ -75,7 +64,7 @@
   const View = $derived(session ? VIEWS[session.type] : null)
 
   /** Telefon: powrót do listy, z której otwarto dokument. */
-  const back = () => openSheet(ui.active?.kind === 'gml' || ui.active?.kind === 'raster' ? 'layers' : ui.active?.kind === 'calc' || ui.active?.kind === 'report' ? 'calc' : 'menu')
+  const back = () => openSheet(ui.active?.kind === 'calc' || ui.active?.kind === 'report' ? 'calc' : 'menu')
 
   let renaming = $state(false)
   let nameDraft = $state('')
@@ -127,11 +116,7 @@
             ? T('Pobierz dane GUGiK')
             : ui.active?.kind === 'eziudp'
               ? T('Usługi powiatów i gmin (EZiUDP)')
-          : gmlLayer
-            ? gmlLayer.name
-            : raster
-              ? raster.name
-              : T('Nowe obliczenie')}
+              : T('Narzędzia analizy')}
   </h2>
   <header>
     {#if env.phone && ui.active}
@@ -167,63 +152,40 @@
     {:else if ui.active?.kind === 'report'}
       <span class="ic"><Icon name="report" size={20} /></span>
       <div class="titles">
-        <strong class="title">{T('Raport obliczeń')}</strong>
+        <strong class="heading">{T('Raport obliczeń')}</strong>
         <span class="sub">{T('Pozycje: {0} · {1}', project.report.length, crsLabel)}</span>
       </div>
     {:else if ui.active?.kind === 'net'}
       <span class="ic"><Icon name="pulse" size={20} /></span>
       <div class="titles">
-        <strong class="title">{T('Debuger usług')}</strong>
+        <strong class="heading">{T('Debuger usług')}</strong>
         <span class="sub">{T('Zapytania do usług sieciowych{0}', netLog.errors ? ' ' + T('· błędy: {0}', netLog.errors) : '')}</span>
       </div>
     {:else if ui.active?.kind === 'tools'}
       <span class="ic"><Icon name="gear" size={20} /></span>
       <div class="titles">
-        <strong class="title">{T('Narzędzia analizy')}</strong>
+        <strong class="heading">{T('Narzędzia analizy')}</strong>
         <span class="sub">{T('Wynik jest nową warstwą; dane wejściowe się nie zmieniają')}</span>
       </div>
     {:else if ui.active?.kind === 'download'}
       <span class="ic"><Icon name="download" size={20} /></span>
       <div class="titles">
-        <strong class="title">{T('Pobierz dane GUGiK')}</strong>
+        <strong class="heading">{T('Pobierz dane GUGiK')}</strong>
         <span class="sub">{T('Usługi zbiorcze WFS: EGiB, RCN, PRG')}</span>
       </div>
     {:else if ui.active?.kind === 'eziudp'}
       <span class="ic"><Icon name="search" size={20} /></span>
       <div class="titles">
-        <strong class="title">{T('Usługi powiatów i gmin')}</strong>
+        <strong class="heading">{T('Usługi powiatów i gmin')}</strong>
         <span class="sub">{T('Ewidencja zbiorów i usług danych przestrzennych (EZiUDP)')}</span>
-      </div>
-    {:else if gmlLayer}
-      <span class="ic"><Icon name="layers" size={20} /></span>
-      <div class="titles">
-        <strong class="title" title={gmlLayer.name}>{gmlLayer.name}</strong>
-        <span class="sub">
-          {gmlLayer.isGml ? T('Warstwa GML') : T('Warstwa')} · {gmlLayer.status === 'loading' ? T('wczytywanie…') : T('{0} obiektów', gmlLayer.count.toLocaleString(LOCALE))}{gmlLayer.dirty ? ' ' + T('· zmieniona') : ''}
-        </span>
-      </div>
-    {:else if raster}
-      <span class="ic"><Icon name="mountain" size={20} /></span>
-      <div class="titles">
-        <strong class="title" title={raster.name}>{raster.name}</strong>
-        <span class="sub">{raster.info.kind === 'cloud' ? T('Chmura punktów') : 'Raster'}</span>
-      </div>
-    {:else}
-      <span class="ic"><Icon name="panel" size={20} /></span>
-      <div class="titles">
-        <strong class="title">{T('Nowe obliczenie')}</strong>
-        <span class="sub">{T('Nie ma otwartego obliczenia')}</span>
       </div>
     {/if}
     <div class="right">
       {#if !env.phone}<ViewSwitch />{/if}
-      {#if session}
-        <button class="close" title={T('Zamknij (zostaje w historii)')} onclick={() => closeCalc(session.id)}>
-          <Icon name="x" />
-        </button>
-      {:else if ui.active?.kind === 'report' || ui.active?.kind === 'net' || ui.active?.kind === 'tools' || ui.active?.kind === 'download' || ui.active?.kind === 'eziudp' || gmlLayer || raster}
-        <button class="close" title={T('Zamknij')} onclick={() => (ui.active = null)}><Icon name="x" /></button>
+      {#if !env.phone}
+        <button class="close" title={T('Zwiń do bąbelka')} aria-label={T('Zwiń do bąbelka')} onclick={() => (ui.active = null)}><Icon name="chevronRight" /></button>
       {/if}
+      <button class="close" title={session ? T('Zamknij (zostaje w historii)') : T('Zamknij')} aria-label={T('Zamknij')} onclick={() => closeBubble(docKey(ui.active))}><Icon name="x" /></button>
     </div>
   </header>
 
@@ -244,12 +206,6 @@
       {#await import('./pl/DownloadView.svelte') then { default: DownloadView }}<DownloadView />{/await}
     {:else if ui.active?.kind === 'eziudp'}
       {#await import('./pl/EziudpView.svelte') then { default: EziudpView }}<EziudpView />{/await}
-    {:else if raster}
-      {#key raster.id}<RasterView layer={raster} />{/key}
-    {:else if gmlLayer}
-      {#key gmlLayer.id}<GmlView layer={gmlLayer} onzoom={onzoomgml} onfocus={onfocusgml} />{/key}
-    {:else}
-      <StartSteps {onzoom} />
     {/if}
   </div>
 </section>
@@ -284,6 +240,7 @@
     min-width: 0;
     flex: 1;
   }
+  .heading,
   .title {
     justify-self: start;
     max-width: 100%;
@@ -342,6 +299,8 @@
     gap: 10px;
     padding: 0 12px 10px;
   }
+  /* Nad mapą ikonę narzędzia pokazuje bąbelek, a nazwa potrzebuje miejsca. */
+  :global(.view-map) .ic,
   :global(.phone) .ic {
     display: none;
   }

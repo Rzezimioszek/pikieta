@@ -498,6 +498,16 @@ w wierszu poleceń i przez MCP (dane testowe, w układzie PL-1992).
 - [ ] **[D]** Model z wynikiem rastrowym: pytanie o plik wyniku i zapis.
 - [ ] **[D]** Zapis i wczytanie modelu przez okna systemowe.
 
+## Etap 11: nowy układ okna
+
+Sprawdzone automatycznie: położenie paneli, zwijanie wstążki, tabela i atrybuty pod warstwami, bąbelki (klik, krzyżyk, kosz, Delete),
+powrót układu po przeładowaniu. Obejrzane na zrzutach 1366 × 768, 1600 × 900, 1920 × 1080 i 880 × 700, jasny i ciemny.
+
+- [ ] **[P]** Czy tabela w panelu bocznym jest wygodna w codziennej pracy, czy domyślnie powinna być szersza.
+- [ ] **[P]** Okno narzędzia nad mapą: czy nie zasłania za dużo na Twoim ekranie.
+- [ ] **[P]** Przeciąganie bąbelka na kosz myszą i palcem (tablet).
+- [ ] **[D]** Układ w oknie aplikacji na Windows i Linux, także przy skalowaniu ekranu 125% i 150%.
+
 ## Etap 10: 3D i nowe warstwy
 
 Sprawdzone automatycznie: wysokości i objętości ze wzorami dla prostych kształtów, ściany pionowe po zapisie i odczycie w sześciu

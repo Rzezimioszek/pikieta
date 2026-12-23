@@ -34,6 +34,7 @@
   import { history } from './history.svelte'
   import {
     env,
+    layerDoc,
     notify,
     openTaskPicker,
     project,
@@ -63,7 +64,7 @@
   const recent = $derived(recentTypes(4))
   /** Warstwa GML do DXF: otwarta w panelu, a gdy jest jedna, ta jedna. */
   const dxfLayer = $derived(
-    gml.layers.find((l) => ui.active?.kind === 'gml' && ui.active.id === l.id && !l.released) ??
+    gml.layers.find((l) => layerDoc()?.kind === 'gml' && layerDoc()!.id === l.id && !l.released) ??
       (gml.layers.filter((l) => !l.released).length === 1 ? gml.layers.find((l) => !l.released) : undefined),
   )
 
@@ -95,6 +96,7 @@
     else onchangecrs(code, true)
   }
 
+  const TAB_ICONS: Record<RibbonTab, IconName> = { project: 'folder', calc: 'calculator', map: 'map', tools: 'gear', net: 'globe' }
   const TABS: [RibbonTab, string][] = [
     ['project', T('Projekt')],
     ['calc', T('Obliczenia')],
@@ -171,6 +173,8 @@
     project.layouts = []
     selection.clear()
     ui.active = null
+    ui.layerDoc = null
+    ui.bubbles = []
     projectFile.name = ''
     notify(T('Nowy projekt.'))
   }
@@ -221,11 +225,13 @@
         <button
           role="tab"
           id="ribbon-tab-{id}"
+          aria-label={label}
+          title={label}
           aria-selected={tab === id}
           aria-controls={collapsed ? undefined : 'ribbon-panel'}
           tabindex={tab === id ? 0 : -1}
           class:on={tab === id && !collapsed} onclick={() => pickTab(id)}>
-          {label}
+          <Icon name={TAB_ICONS[id]} size={19} /><span>{env.phone ? label : id === 'net' ? T('Usługi') : id === 'calc' ? T('Oblicz') : label}</span>
         </button>
       {/each}
     </div>
@@ -242,7 +248,7 @@
       aria-expanded={!ui.ribbonCollapsed}
       onclick={() => (ui.ribbonCollapsed = !ui.ribbonCollapsed)}
     >
-      <Icon name={ui.ribbonCollapsed ? 'chevronDown' : 'chevronUp'} />
+      <Icon name={ui.ribbonCollapsed ? 'chevronLeft' : 'chevronRight'} />
     </button>
   </div>
 
@@ -676,6 +682,147 @@
   .stack.wide select {
     min-width: 210px;
   }
+  /* Komputer: pionowa wstążka z prawej strony okna. */
+  :global(html:not(.phone)) .ribbon {
+    flex: none;
+    grid-template: auto auto minmax(0, 1fr) auto auto / auto 1fr auto auto auto;
+    gap: 6px 2px;
+    width: 236px;
+    min-height: 0;
+    padding: 8px;
+  }
+  :global(html:not(.phone)) .strip {
+    display: contents;
+  }
+  :global(html:not(.phone)) .brand {
+    align-self: center;
+    margin: 0;
+  }
+  :global(html:not(.phone)) .tabs {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 3px;
+    border-radius: 14px;
+    border: 1px solid var(--field-edge);
+    background: var(--field-bg);
+  }
+  :global(html:not(.phone)) .tabs button {
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    min-width: 0;
+    padding: 6px 0 4px;
+    font-size: 0.62rem;
+    font-weight: 600;
+  }
+  :global(html:not(.phone)) .tabs button span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  :global(html:not(.phone)) .tabs button.on {
+    border-color: transparent;
+    background: var(--surface);
+    box-shadow: 0 1px 3px rgb(15 23 42 / 0.15);
+  }
+  :global(html:not(.phone)) .tabs button.on :global(svg) {
+    color: var(--accent);
+  }
+  :global(html:not(.phone)) .body {
+    grid-row: 3;
+    grid-column: 1 / -1;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+    padding: 6px 2px 8px;
+    border: none;
+    overflow: hidden auto;
+  }
+  :global(html:not(.phone)) .group {
+    grid-template-rows: auto auto;
+    justify-items: stretch;
+    gap: 4px;
+    padding: 0;
+    border: none;
+  }
+  :global(html:not(.phone)) .cap {
+    order: -1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0 4px;
+    font-size: 0.7rem;
+    font-weight: 650;
+    letter-spacing: 0.03em;
+  }
+  :global(html:not(.phone)) .btns {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    align-items: stretch;
+  }
+  :global(html:not(.phone)) .big {
+    align-content: center;
+    min-width: 0;
+    min-height: 60px;
+    padding: 6px 2px;
+    background: var(--field-bg);
+    font-size: 0.7rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  :global(html:not(.phone)) .big.on {
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  :global(html:not(.phone)) .stack {
+    grid-column: 1 / -1;
+    padding: 0 2px;
+  }
+  :global(html:not(.phone)) .stack.wide select {
+    min-width: 0;
+  }
+  :global(html:not(.phone)) .crs {
+    grid-row: 4;
+    grid-column: 1 / -1;
+    justify-content: center;
+    margin: 0;
+  }
+  :global(html:not(.phone)) .lang {
+    grid-row: 5;
+    grid-column: 1 / 3;
+  }
+  :global(html:not(.phone)) .pl {
+    grid-row: 5;
+    grid-column: 3 / -1;
+    justify-self: end;
+    padding-right: 4px;
+  }
+  /* Zwinięta: wąski pasek z samymi ikonami. */
+  :global(html:not(.phone)) .ribbon.collapsed {
+    grid-template: auto auto auto 1fr auto / 1fr;
+    width: 58px;
+  }
+  :global(html:not(.phone)) .ribbon.collapsed :is(.brand, .crs, .lang, .pl) {
+    display: none;
+  }
+  :global(html:not(.phone)) .ribbon.collapsed :is(.burger, .fold) {
+    justify-self: center;
+  }
+  :global(html:not(.phone)) .ribbon.collapsed .fold {
+    order: -1;
+  }
+  :global(html:not(.phone)) .ribbon.collapsed .tabs {
+    grid-area: auto;
+    grid-template-columns: 1fr;
+    align-content: start;
+  }
+  :global(html:not(.phone)) .ribbon.collapsed .tabs button {
+    padding: 9px 0;
+  }
+  :global(html:not(.phone)) .ribbon.collapsed .tabs span {
+    display: none;
+  }
   /* Menu telefonu: te same polecenia jako siatka przewijana w pionie, z nazwą grupy nad nią. */
   :global(.phone) .ribbon {
     grid-template-rows: auto minmax(0, 1fr);
@@ -689,6 +836,9 @@
   }
   :global(.phone) .strip {
     padding: 0 12px 8px;
+  }
+  :global(.phone) .tabs button :global(svg) {
+    display: none;
   }
   :global(.phone) .tabs {
     flex: 1;

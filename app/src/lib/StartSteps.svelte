@@ -35,7 +35,7 @@
         {#if done[0]}
           {T('W projekcie: {0} pkt.', project.points.length)}
         {:else}
-          {T('Wczytaj wykaz współrzędnych (TXT), wpisz punkty w tabeli{0} albo dodaj je {1}.', env.phone ? ' ' + T('(karta Tabele)') : ' ' + T('pod mapą'), env.touch ? T('dotknięciem mapy') : T('kliknięciem na mapie'))}
+          {T('Wczytaj wykaz współrzędnych (TXT), wpisz punkty w tabeli{0} albo dodaj je {1}.', env.phone ? ' ' + T('(karta Tabele)') : ' ' + T('(karta Tabela)'), env.touch ? T('dotknięciem mapy') : T('kliknięciem na mapie'))}
         {/if}
       </p>
       <div class="acts">

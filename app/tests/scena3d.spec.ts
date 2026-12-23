@@ -181,6 +181,8 @@ test('rzut warstwy na warstwę 3D: TIN jako teren i wysokości w danych', async 
   await t.getByRole('combobox', { name: 'Wysokość z', exact: true }).selectOption('warstwa')
   await t.getByRole('combobox', { name: 'Warstwa z powierzchnią', exact: true }).selectOption({ label: 'grunty_centroidy_wysokosci_tin' })
   await run('grunty_wysokosci')
+  // Okno narzędzia leży nad sceną: zwinięte zostawia bąbelek.
+  await page.getByRole('button', { name: 'Zwiń do bąbelka' }).click()
 
   await open3d(app)
   const s = page.getByRole('region', { name: 'Ustawienia widoku 3D' })

@@ -84,7 +84,7 @@ export type ActiveDoc =
   | { kind: 'gml'; id: string }
   | { kind: 'raster'; id: string }
   | { kind: 'net' }
-  | { kind: 'tools' }
+  | { kind: 'tools'; tool?: string }
   | { kind: 'download' }
   | { kind: 'eziudp' }
   | null
@@ -92,14 +92,30 @@ export type ActiveDoc =
 /** `pan`: nic (tylko przesuwanie), `select`: zaznaczanie, `info`: zaznaczenie i atrybuty obiektu. */
 export type MapTool = 'pan' | 'select' | 'info'
 
+/** Warstwa z otwartymi właściwościami. */
+export type LayerDoc = { kind: 'gml' | 'raster'; id: string }
+
 interface Ui {
   view: ViewMode
   sidebar: boolean
+  /** Dolna część panelu bocznego (właściwości i tabela). */
   table: boolean
   tableHeight: number
   ribbonTab: RibbonTab
   ribbonCollapsed: boolean
+  /** Otwarte narzędzie: okno przy bąbelkach; `null`, gdy wszystkie są zwinięte. Na telefonie także warstwa. */
   active: ActiveDoc
+  /** Otwarte narzędzia (`docKey`), od najstarszego: bąbelki przy prawej krawędzi mapy. */
+  bubbles: string[]
+  /** Komputer: warstwa w panelu pod drzewem warstw. */
+  layerDoc: LayerDoc | null
+  /** Karta dolnej części panelu bocznego: właściwości albo tabela. */
+  lower: 'props' | 'table'
+  /** Udział górnej części panelu bocznego (0–1) i jego szerokość [px]. */
+  sideSplit: number
+  sideWidth: number
+  /** Tabela na całą szerokość pod mapą zamiast w panelu bocznym. */
+  wideTable: boolean
   /** Kolejność kolumn w importowanych i eksportowanych plikach: Nr Y X. */
   yx: boolean
   /** Podkład: identyfikator usługi albo `none`. */
@@ -273,6 +289,7 @@ function restoreParts(p: Parts) {
     const open = new Set(project.calcs.filter((c) => c.open).map((c) => c.id))
     project.calcs = (JSON.parse(p.calcs) as CalcSession[]).map((c) => ({ ...c, open: open.has(c.id) }))
     if (ui.active?.kind === 'calc' && !findCalc(ui.active.id)) ui.active = null
+    ui.bubbles = ui.bubbles.filter((k) => !k.startsWith('calc:') || findCalc(k.slice(5)))
   }
   // Następny zapis porównuje z przywróconą migawką, więc nie tworzy nowego kroku.
   lastParts = partsOf(p)
@@ -312,13 +329,19 @@ const UI_DEFAULTS: Ui = {
   ribbonTab: 'calc',
   ribbonCollapsed: false,
   active: null,
+  bubbles: [],
+  layerDoc: null,
+  lower: 'props',
+  sideSplit: 0.45,
+  sideWidth: 330,
+  wideTable: false,
   yx: false,
   basemap: DEFAULT_BASEMAP,
   layers: [],
   services: [],
   pointsVisible: true,
   tree: [],
-  side: 'history',
+  side: 'layers',
   addByClick: false,
   mapTool: 'info',
   tableTab: 'points',
@@ -357,6 +380,12 @@ if (!['pan', 'select', 'info'].includes(ui.mapTool)) ui.mapTool = UI_DEFAULTS.ma
 if (ui.active?.kind === 'calc' && !project.calcs.some((s) => s.id === (ui.active as { id: string }).id)) {
   ui.active = null
 }
+
+if (!Array.isArray(ui.bubbles)) ui.bubbles = []
+ui.bubbles = ui.bubbles.filter((k) => typeof k === 'string' && (!k.startsWith('calc:') || project.calcs.some((s) => `calc:${s.id}` === k)))
+if (!['props', 'table'].includes(ui.lower)) ui.lower = UI_DEFAULTS.lower
+if (!(ui.sideSplit > 0.1 && ui.sideSplit < 0.9)) ui.sideSplit = UI_DEFAULTS.sideSplit
+if (!(ui.sideWidth >= 240 && ui.sideWidth <= 1200)) ui.sideWidth = UI_DEFAULTS.sideWidth
 
 export function saveUi() {
   write(UI_KEY, ui)
@@ -554,13 +583,74 @@ export function findCalc(id: string): CalcSession | undefined {
   return project.calcs.find((s) => s.id === id)
 }
 
-function show(doc: ActiveDoc) {
-  ui.active = doc
-  if (env.phone) openSheet('doc')
-  else if (env.narrow) {
-    if (ui.view === 'map') ui.view = 'split'
-    ui.sidebar = false
+// --- Bąbelki: otwarte narzędzia ---
+
+const isLayer = (d: ActiveDoc): d is LayerDoc => d?.kind === 'gml' || d?.kind === 'raster'
+
+/** Klucz bąbelka: obliczenie, narzędzie analizy albo jedno z pozostałych okien. */
+export const docKey = (d: ActiveDoc) => (!d || isLayer(d) ? '' : d.kind === 'calc' ? `calc:${d.id}` : d.kind === 'tools' ? `tools:${d.tool ?? ''}` : d.kind)
+
+export function docOf(key: string): ActiveDoc {
+  const [kind, ...rest] = key.split(':')
+  const id = rest.join(':')
+  if (kind === 'calc') return { kind, id }
+  if (kind === 'tools') return { kind, tool: id }
+  return { kind } as ActiveDoc
+}
+
+/** Zamyka narzędzie: znika bąbelek, a obliczenie zostaje w historii. */
+export function closeBubble(key: string) {
+  ui.bubbles = ui.bubbles.filter((k) => k !== key)
+  if (docKey(ui.active) === key) ui.active = null
+  if (key.startsWith('calc:')) {
+    const s = findCalc(key.slice(5))
+    if (s) s.open = false
   }
+}
+
+/** Okno narzędzia pokazuje teraz co innego (wybór z listy narzędzi): bąbelek zmienia się razem z nim. */
+export function swapBubble(from: string, to: string) {
+  const i = ui.bubbles.indexOf(from)
+  if (i < 0 || from === to) return
+  if (ui.bubbles.includes(to)) ui.bubbles.splice(i, 1)
+  else ui.bubbles[i] = to
+}
+
+/** Właściwości warstwy: pod drzewem warstw, a na telefonie w wysuwanym panelu. */
+export function openLayerDoc(kind: LayerDoc['kind'], id: string) {
+  const doc = { kind, id }
+  if (env.phone) return void (ui.active = doc)
+  ui.layerDoc = doc
+  showLower('props')
+}
+export const layerDoc = (): LayerDoc | null => (env.phone ? (isLayer(ui.active) ? ui.active : null) : ui.layerDoc)
+export function closeLayerDoc(kind?: LayerDoc['kind'], id?: string) {
+  const mine = (d: LayerDoc) => !kind || (d.kind === kind && d.id === id)
+  if (ui.layerDoc && mine(ui.layerDoc)) ui.layerDoc = null
+  if (isLayer(ui.active) && mine(ui.active)) ui.active = null
+}
+/** Odsłania dolną część panelu bocznego. */
+export function showLower(tab: Ui['lower']) {
+  if (env.narrow && !ui.sidebar) return
+  ui.lower = tab
+  ui.table = true
+  ui.sidebar = true
+}
+/** Ustawienia ze starszej wersji albo zmiana układu z telefonu: warstwa nie jest narzędziem. */
+export function settleDocs() {
+  if (env.phone || !ui.active) return
+  if (isLayer(ui.active)) {
+    ui.layerDoc = { kind: ui.active.kind, id: ui.active.id }
+    ui.active = null
+  } else if (!ui.bubbles.includes(docKey(ui.active))) ui.bubbles.push(docKey(ui.active))
+}
+
+export function show(doc: ActiveDoc) {
+  ui.active = doc
+  const key = docKey(doc)
+  if (key && !ui.bubbles.includes(key)) ui.bubbles.push(key)
+  if (env.phone) openSheet('doc')
+  else if (env.narrow) ui.sidebar = false
 }
 
 export function startCalc(type: CalcType) {
@@ -588,6 +678,7 @@ export function openCalc(id: string) {
 
 /** Zamknięcie aktywnego obliczenia zostawia pusty panel; inne obliczenia otwiera się z historii. */
 function activateNext(closed: string) {
+  ui.bubbles = ui.bubbles.filter((k) => k !== `calc:${closed}`)
   if (ui.active?.kind === 'calc' && ui.active.id === closed) ui.active = null
 }
 
@@ -610,8 +701,8 @@ export function showNetLog() {
   show({ kind: 'net' })
 }
 
-export function showTools() {
-  show({ kind: 'tools' })
+export function showTools(tool = '') {
+  show({ kind: 'tools', tool })
 }
 
 export function showDownload() {

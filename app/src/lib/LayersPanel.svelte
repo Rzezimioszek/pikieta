@@ -31,7 +31,7 @@
     zoomToService,
     fitTo,
   } from './layers.svelte'
-  import { env, notify, openSheet, project, showNetLog, ui, type OverlayEntry } from './project.svelte'
+  import { env, layerDoc, notify, openLayerDoc, openSheet, project, showLower, showNetLog, ui, type OverlayEntry } from './project.svelte'
   import { grouped, KIND_LABEL, type WmsService } from './services'
   import { newLayer } from './newlayer.svelte'
   import { describe, importRaster, persistRaster, rasters, removeRaster, type RasterLayer } from './raster.svelte'
@@ -57,20 +57,20 @@
   const toggleOpened = (ref: string) => (opened = opened === ref ? '' : ref)
 
   const isActive = (ref: string) =>
-    (ui.active?.kind === 'gml' && `g:${ui.active.id}` === ref) || (ui.active?.kind === 'raster' && `r:${ui.active.id}` === ref)
+    layerDoc() !== null && `${layerDoc()!.kind === 'gml' ? 'g' : 'r'}:${layerDoc()!.id}` === ref
 
   function openGml(l: GmlLayer) {
-    ui.active = { kind: 'gml', id: l.id }
+    openLayerDoc('gml', l.id)
     ui.tableTab = l.id
     if (env.phone) openSheet('doc')
   }
   function openRaster(l: RasterLayer) {
-    ui.active = { kind: 'raster', id: l.id }
+    openLayerDoc('raster', l.id)
     if (env.phone) openSheet('doc')
   }
   function openTable(tab: string) {
     ui.tableTab = tab
-    ui.table = true
+    if (!env.phone && !ui.wideTable) showLower('table')
     if (env.phone) openSheet('table')
   }
 

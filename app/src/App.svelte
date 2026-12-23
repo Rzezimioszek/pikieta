@@ -1,9 +1,9 @@
 <script lang="ts">
-  // Układ okna: wstążka, panel boczny, mapa, narzędzie i tabele (na telefonie wysuwany panel), a do tego
+  // Układ okna: panel boczny z warstwami i tabelą, mapa z oknami narzędzi, wstążka z prawej (na telefonie wysuwany panel), a do tego
   // skróty klawiszowe i zapis stanu. Praca na mapie jest w `workspace.svelte.ts` i `MapPane.svelte`.
   import { T } from './lib/i18n'
   import { onMount, untrack } from 'svelte'
-  import { rovingKeys } from './lib/a11y'
+  import Bubbles from './lib/Bubbles.svelte'
   import CalcList from './lib/CalcList.svelte'
   import { coreReady, epsgOf } from './lib/core'
   import { crsLabel as labelOf } from './lib/crs'
@@ -16,6 +16,7 @@
   import ImportPreview from './lib/ImportPreview.svelte'
   import LayerCatalog from './lib/LayerCatalog.svelte'
   import { identify, restored } from './lib/layers.svelte'
+  import LayerDoc from './lib/LayerDoc.svelte'
   import LayersPanel from './lib/LayersPanel.svelte'
   import MapPane from './lib/MapPane.svelte'
   import { stopModes } from './lib/modes.svelte'
@@ -25,6 +26,7 @@
     addPoints,
     env,
     flushProjectSave,
+    layerDoc,
     openSheet,
     openTaskPicker,
     phone,
@@ -34,6 +36,7 @@
     saveUi,
     selection,
     setReportSketch,
+    settleDocs,
     stepHistory,
     toasts,
     trackProject,
@@ -45,6 +48,8 @@
   import { prints } from './lib/print/open.svelte'
   import { restoreRasters } from './lib/raster.svelte'
   import Ribbon from './lib/Ribbon.svelte'
+  import SidePanel from './lib/SidePanel.svelte'
+  import StartSteps from './lib/StartSteps.svelte'
   import TableDock from './lib/TableDock.svelte'
   import TaskPicker from './lib/TaskPicker.svelte'
   import ToolPanel from './lib/ToolPanel.svelte'
@@ -53,9 +58,13 @@
   let coreVersion = $state('')
   const crsLabel = $derived(labelOf(project.crs))
   const epsg = $derived(epsgOf(project.crs))
-  /** Panel narzędzia: zawsze w podziale i pełnym ekranie, w trybie mapy z otwartym dokumentem albo
-   *  z paskiem startowym, dopóki w projekcie nie ma żadnego obliczenia. */
-  const toolVisible = $derived(ui.view !== 'map' || ui.active !== null || project.calcs.length === 0)
+  /** Otwarte narzędzie ma okno nad mapą, obok niej albo zamiast niej (`ui.view`). */
+  const toolVisible = $derived(ui.active !== null && !env.phone)
+  const mode = $derived(toolVisible ? ui.view : 'map')
+  $effect(() => {
+    void [ui.active, env.phone]
+    untrack(settleDocs)
+  })
 
   /** Część mapy zasłonięta przez panel i pasek telefonu. */
   let cover = $state.raw<[number, number, number, number]>([0, 0, 0, 0])
@@ -197,9 +206,6 @@
               workspace.sketch = s
               setReportSketch(s, crsLabel)
             }}
-            onzoomgml={zoomToGml}
-            onfocusgml={focusGml}
-            onzoom={zoomTo}
           />
 {/snippet}
 
@@ -214,72 +220,49 @@
     <Ribbon {crsLabel} onzoom={zoomTo} onchangecrs={changeCrs} />
   {:else if kind === 'info'}
     <IdentifyPanel onclose={() => openSheet(null)} />
-  {:else}
+  {:else if layerDoc()}
+    <LayerDoc onzoomgml={zoomToGml} onfocusgml={focusGml} />
+  {:else if ui.active}
     {@render docPane()}
+  {:else}
+    <div class="sheetpad scroll"><StartSteps onzoom={zoomTo} /></div>
   {/if}
 {/snippet}
 
 <div class="app" class:phone={env.phone} style:--cover-bottom={`${cover[2]}px`} style:--cover-left={`${cover[3]}px`}>
-  {#if !env.phone}<Ribbon {crsLabel} onzoom={zoomTo} onchangecrs={changeCrs} />{/if}
+  {#if ui.sidebar && !env.phone}
+    {#if env.narrow}<button class="scrim" aria-label={T('Zamknij panel boczny')} onclick={() => (ui.sidebar = false)}></button>{/if}
+    <SidePanel {coreVersion} />
+  {/if}
 
-  <div class="main" class:with-sidebar={ui.sidebar && !env.phone}>
-    {#if ui.sidebar && !env.phone}
-      {#if env.narrow}<button class="scrim" aria-label={T('Zamknij panel boczny')} onclick={() => (ui.sidebar = false)}></button>{/if}
-      <aside class="sidebar surface" aria-label={ui.side === 'layers' ? T('Warstwy mapy') : T('Historia obliczeń')}>
-        <div class="sidetabs" role="tablist" aria-label={T('Panel boczny')} use:rovingKeys>
-          <button role="tab" aria-selected={ui.side === 'history'} tabindex={ui.side === 'history' ? 0 : -1} class:on={ui.side === 'history'} onclick={() => (ui.side = 'history')}>
-            <Icon name="menu" size={15} /> {T('Historia')}
-          </button>
-          <button role="tab" aria-selected={ui.side === 'layers'} tabindex={ui.side === 'layers' ? 0 : -1} class:on={ui.side === 'layers'} onclick={() => (ui.side = 'layers')}>
-            <Icon name="layers" size={15} /> {T('Warstwy')}
-          </button>
-        </div>
-        {#if ui.side === 'layers'}
-          <LayersPanel onzoomgml={zoomToGml} />
-        {:else}
-          <CalcList {coreVersion} />
-        {/if}
-      </aside>
-    {/if}
+  <main id="workspace" tabindex="-1" class="workspace" class:with-table={ui.wideTable && !env.phone} style:--table-h={`${ui.tableHeight}px`}>
+    <div class="top view-{mode}" class:bubbled={ui.bubbles.length > 0 && !env.phone}>
+      <MapPane />
+      {#if toolVisible}<div class="window">{@render docPane()}</div>{/if}
+      {#if !env.phone}<Bubbles />{/if}
+    </div>
 
-    <main
-      id="workspace"
-      tabindex="-1"
-      class="workspace"
-      class:with-table={ui.table && !env.phone}
-      style:--table-h={`${ui.tableHeight}px`}
-    >
-      <div class="top view-{env.phone ? 'map' : ui.view}" class:has-tool={toolVisible && !env.phone}>
-        <MapPane {toolVisible} />
-
-        {#if toolVisible && !env.phone}
-          {@render docPane()}
-        {/if}
+    {#if ui.wideTable && !env.phone}
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+      <div
+        class="splitter"
+        role="separator"
+        tabindex="0"
+        aria-orientation="horizontal"
+        aria-label={T('Wysokość tabeli')}
+        aria-valuemin={120}
+        aria-valuemax={tableMax()}
+        aria-valuenow={ui.tableHeight}
+        onpointerdown={startTableResize}
+        onkeydown={resizeTableByKey}
+      ></div>
+      <div class="tabledock surface">
+        <TableDock />
       </div>
+    {/if}
+  </main>
 
-      {#if env.phone}
-        <!-- Tabele są w wysuwanym panelu. -->
-      {:else if ui.table}
-        <div
-          class="splitter"
-          role="separator"
-          tabindex="0"
-          aria-orientation="horizontal"
-          aria-label={T('Wysokość tabeli')}
-          aria-valuemin={120}
-          aria-valuemax={tableMax()}
-          aria-valuenow={ui.tableHeight}
-          onpointerdown={startTableResize}
-          onkeydown={resizeTableByKey}
-        ></div>
-        <div class="tabledock surface">
-          <TableDock />
-        </div>
-      {:else}
-        <button class="reopen" onclick={() => (ui.table = true)}><Icon name="table" size={16} /> {T('Tabela punktów ({0})', project.points.length)}</button>
-      {/if}
-    </main>
-  </div>
+  {#if !env.phone}<Ribbon {crsLabel} onzoom={zoomTo} onchangecrs={changeCrs} />{/if}
 
   {#if env.phone}<PhoneShell content={sheet} oncover={(p) => (cover = p)} onclosed={(s) => s === 'info' && closeIdentify()} />{/if}
 
@@ -305,80 +288,58 @@
     transform: translateX(-50%);
     font-size: 0.88rem;
   }
+  /* Trzy kolumny: panel boczny, mapa, wstążka z narzędziami. */
   .app {
-    display: grid;
-    grid-template-rows: auto 1fr;
+    display: flex;
     gap: 8px;
     height: 100dvh;
     padding: 8px;
     overflow: hidden;
   }
-  .main {
-    position: relative;
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 8px;
-    min-height: 0;
-  }
-  .main.with-sidebar {
-    grid-template-columns: 300px 1fr;
-  }
-  .sidebar {
-    display: grid;
-    grid-template-rows: auto 1fr;
-    gap: 10px;
-    min-height: 0;
-    padding: 10px 12px 12px;
-  }
-  .sidetabs {
-    display: flex;
-    gap: 4px;
-    padding: 3px;
-    border-radius: 12px;
-    background: var(--field-bg);
-    border: 1px solid var(--field-edge);
-  }
-  .sidetabs button {
+  .workspace {
     flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    padding: 5px 8px;
-    border: none;
-    border-radius: 9px;
-    background: none;
-    font-size: 0.85rem;
-    font-weight: 500;
-  }
-  .sidetabs button.on {
-    background: var(--surface);
-    box-shadow: 0 1px 3px rgb(15 23 42 / 0.15);
-    font-weight: 650;
-  }
-  .sidetabs button.on :global(svg) {
-    color: var(--accent);
   }
   .workspace {
     display: grid;
-    grid-template-rows: 1fr auto;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     min-width: 0;
     min-height: 0;
   }
   .workspace.with-table {
-    grid-template-rows: 1fr 8px var(--table-h);
+    grid-template-rows: minmax(0, 1fr) 8px var(--table-h);
   }
   .top {
+    position: relative;
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
+    min-width: 0;
     min-height: 0;
   }
-  .top.view-map.has-tool {
-    grid-template-columns: 1fr minmax(360px, 34%);
+  .window {
+    display: grid;
+    min-width: 0;
+    min-height: 0;
+  }
+  /* Okno obok bąbelków, nad mapą. */
+  .top.view-map > .window {
+    position: absolute;
+    top: 10px;
+    right: 70px;
+    z-index: 6;
+    width: min(400px, calc(100% - 84px));
+    max-height: calc(100% - 20px);
+  }
+  .top.view-map > .window > :global(.tool) {
+    background: var(--menu-bg);
+    box-shadow: 0 10px 34px rgb(15 23 42 / 0.28);
   }
   .top.view-split {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  /* Obok mapy i na pełnym obszarze bąbelki mają własny pasek, żeby nie zasłaniały okna. */
+  .top.bubbled:is(.view-split, .view-calc) {
+    padding-right: 62px;
   }
 
   .splitter {
@@ -399,21 +360,11 @@
   }
   .tabledock {
     display: grid;
-    grid-template-rows: auto 1fr;
+    grid-template: auto 1fr / minmax(0, 1fr);
     gap: 6px;
     min-height: 0;
     padding: 10px 12px;
   }
-  .reopen {
-    justify-self: start;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-top: 8px;
-    padding: 5px 12px;
-    font-size: 0.8rem;
-  }
-
   .scrim {
     position: fixed;
     inset: 0;
@@ -469,6 +420,9 @@
     min-height: 0;
     padding: 0 14px 10px;
   }
+  .sheetpad.scroll {
+    overflow: auto;
+  }
   .phone .tabledock,
   .tabledock:not(.surface) {
     padding: 0 10px 10px;
@@ -482,21 +436,16 @@
       padding: 6px;
       gap: 6px;
     }
-    .main.with-sidebar {
-      grid-template-columns: 1fr;
-    }
-    .main :global(.sidebar) {
+    .app > :global(.sidebar) {
       position: fixed;
       top: 6px;
       bottom: 6px;
       left: 6px;
       z-index: 31;
-      width: min(300px, calc(100vw - 48px));
-      background: var(--menu-bg);
+      width: min(var(--side-width), calc(100vw - 48px));
     }
-    .top.view-map.has-tool,
     .top.view-split {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       grid-template-rows: 1fr 1fr;
     }
   }

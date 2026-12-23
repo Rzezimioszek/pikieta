@@ -444,10 +444,16 @@
     font-size: 0.8rem;
   }
   .props {
-    grid-template-columns: max-content 1fr;
+    display: grid;
+    grid-template-columns: fit-content(45%) 1fr;
+    gap: 4px 14px;
     font-size: 0.8rem;
     max-height: 260px;
     overflow: auto;
+  }
+  .props dt {
+    color: var(--ink-soft);
+    word-break: break-word;
   }
   .props dd {
     text-align: left;

@@ -47,6 +47,14 @@ server, database, user and password, choose a table and load all of it, only the
 SQL condition. Pikieta only reads the database: the table goes to a GeoPackage file in the place you choose, and your changes stay
 there. A remembered password is kept in the system credential store, not in the project file.
 
+## Window layout
+
+- **On the left** are the layers and the calculation history, with **Properties** and **Table** below them. A feature clicked on the map shows its attributes there. Drag the borders to change the panel width and split.
+- The button next to the tabs moves the table to full width below the map; the cross in the table sends it back.
+- **On the right** is the ribbon with tabs. The arrow at the top collapses it to icons.
+- Every open tool has a **bubble** at the right edge of the map. Clicking it opens or minimises the tool window. Close it with the cross or by dragging the bubble to the bin. A closed calculation stays in the history.
+- A tool window can lie over the map, next to it, or fill the whole area: choose this in its header.
+
 ## Analysis
 
 The **Analysis** tab has tools for layers and rasters. The result is always a new layer.
