@@ -136,3 +136,17 @@ test('narzędzia analizy: z menu do wyniku', async ({ app, page }) => {
   // Formularz mieści się na szerokość ekranu.
   expect(await t.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
 })
+
+test('karty menu nie nachodzą na siebie przy szerokiej czcionce', async ({ app, page }) => {
+  await app.open({ points: POINTS })
+  await page.addStyleTag({ content: ':root { font-family: "DejaVu Sans", monospace !important; letter-spacing: 0.05em }' })
+  await nav(page).getByRole('button', { name: 'Więcej' }).tap()
+  const tabs = page.getByRole('tablist', { name: 'Wstążka' })
+  // Napis mieści się w swojej karcie, więc dotknięcie trafia w tę, którą widać.
+  const over = await tabs.getByRole('tab').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent!.trim()))
+  expect(over).toEqual([])
+  for (const name of ['Analiza', 'Usługi sieciowe', 'Mapa']) {
+    await tabs.getByRole('tab', { name }).tap()
+    await expect(tabs.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true')
+  }
+})

@@ -528,6 +528,7 @@ formatach, rysowanie, cofanie, widok 3D i rzut na TIN w przeglądarce. Dane test
 
 ## Błędy znalezione przez testy
 
+- 23.12.2026: na telefonie z szeroką czcionką karty menu „Więcej” nachodziły na siebie i „Analiza” nie reagowała na dotyk. Naprawione.
 - 23.12.2026: cieniowanie rzeźby było oświetlone z południowego zachodu zamiast z północnego. Naprawione.
 - 22.12.2026: opis źródła usługi trafiał na mapę jako HTML, więc spreparowany odnośnik do widoku mógł uruchomić skrypt. Naprawione.
 - 22.12.2026: otwarcie projektu nie pytało o zgodę, gdy otwarte były tylko warstwy (bez punktów i obliczeń). Naprawione.

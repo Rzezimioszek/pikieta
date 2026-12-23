@@ -844,7 +844,9 @@
     flex: 1;
   }
   :global(.phone) .tabs button {
-    flex: 1;
+    /* Szersza czcionka: karty się przewijają, zamiast nachodzić na siebie. */
+    display: block;
+    flex: 1 0 auto;
     min-height: 42px;
     padding: 6px;
   }
