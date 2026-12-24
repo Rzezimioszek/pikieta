@@ -120,6 +120,10 @@ export class App {
   static view(e: number, n: number, res = 1, epsg = 2178) {
     return `?widok=${e},${n},${res},${epsg}&podklad=none`
   }
+  /** Koniec trwających animacji (okna, panele): przed pomiarem położenia elementów. */
+  async settled() {
+    await this.page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null))))
+  }
   /** Położenie punktu na ekranie, gdy środek mapy to `center`. */
   async at(center: [number, number], p: [number, number], res = 1): Promise<[number, number]> {
     const b = (await this.page.locator('.map').boundingBox())!

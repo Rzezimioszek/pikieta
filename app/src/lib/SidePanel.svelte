@@ -10,6 +10,7 @@
   import LayersPanel from './LayersPanel.svelte'
   import { layerDoc, ui } from './project.svelte'
   import StartSteps from './StartSteps.svelte'
+  import { fadeIn, slideFrom } from './motion'
   import { closeIdentify, focusGml, zoomTo, zoomToGml } from './workspace.svelte'
 
   let { coreVersion }: { coreVersion: string } = $props()
@@ -40,6 +41,7 @@
 </script>
 
 <aside
+  transition:slideFrom|global={{ side: 'left' }}
   class="sidebar"
   class:split={ui.props}
   aria-label={ui.side === 'layers' ? T('Warstwy mapy') : T('Historia obliczeń')}
@@ -57,18 +59,18 @@
         <Icon name="clock" size={15} /> {T('Historia')}
       </button>
     </div>
-    {#if ui.side === 'layers'}<LayersPanel onzoomgml={zoomToGml} />{:else}<CalcList {coreVersion} />{/if}
+    {#key ui.side}<div class="pane" in:fadeIn>{#if ui.side === 'layers'}<LayersPanel onzoomgml={zoomToGml} />{:else}<CalcList {coreVersion} />{/if}</div>{/key}
   </div>
 
   {#if ui.props}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
     <div class="grip h" role="separator" tabindex="0" aria-orientation="horizontal" aria-label={T('Granica między warstwami a właściwościami')} aria-valuemin={15} aria-valuemax={85} aria-valuenow={Math.round(ui.sideSplit * 100)} onpointerdown={(e) => drag(e, 'split')} onkeydown={(e) => keys(e, 'split')}></div>
-    <div class="lower surface">
+    <div class="lower surface" in:fadeIn>
       <div class="head">
         <h2><Icon name="info" size={15} /> {identify.items.length ? T('Informacje') : T('Właściwości')}</h2>
         <button class="ib" title={T('Zwiń właściwości')} aria-label={T('Zwiń właściwości')} onclick={() => (ui.props = false)}><Icon name="chevronDown" size={15} /></button>
       </div>
-      <div class="content">
+      {#key identify.items.length ? 'info' : (layerDoc()?.id ?? '')}<div class="content" in:fadeIn>
         {#if identify.items.length}
           <IdentifyPanel onclose={closeIdentify} />
         {:else if layerDoc()}
@@ -76,10 +78,10 @@
         {:else}
           <div class="start"><StartSteps onzoom={zoomTo} /></div>
         {/if}
-      </div>
+      </div>{/key}
     </div>
   {:else}
-    <button class="reopen surface" onclick={() => (ui.props = true)}><Icon name="info" size={16} /> {T('Właściwości')}</button>
+    <button class="reopen surface" in:fadeIn onclick={() => (ui.props = true)}><Icon name="info" size={16} /> {T('Właściwości')}</button>
   {/if}
 
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
@@ -158,6 +160,13 @@
   }
   .sidetabs button.on :global(svg) {
     color: var(--accent);
+  }
+  /* Karta panelu (warstwy albo historia): wypełnia resztę górnej części jak wcześniej jej treść. */
+  .pane {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    min-width: 0;
+    min-height: 0;
   }
   .content {
     display: grid;

@@ -56,6 +56,7 @@
   import TaskPicker from './lib/TaskPicker.svelte'
   import ToolPanel from './lib/ToolPanel.svelte'
   import { view3d } from './lib/view3d.svelte'
+  import { dur, fadeIn, MOTION, pop, slideFrom } from './lib/motion'
   import { changeCrs, closeIdentify, focusGml, workspace, zoomTo, zoomToGml } from './lib/workspace.svelte'
 
   let coreVersion = $state('')
@@ -118,6 +119,15 @@
   }
   // Inny rozmiar okna programu: przesunięcie mogłoby wypchnąć narzędzie poza widok.
   const recenter = () => (shift = { x: 0, y: 0 })
+  // Inny dokument w otwartym oknie: treść pojawia się tak jak nowe okno (samo okno zostaje na miejscu).
+  let shownKey = ''
+  $effect(() => {
+    const key = toolVisible ? docKey(ui.active) : ''
+    const was = shownKey
+    shownKey = key
+    if (!key || !was || key === was || !win || !dur(1)) return
+    win.animate([{ opacity: 0.35, transform: 'translateY(4px) scale(0.985)' }, { opacity: 1, transform: 'none' }], { duration: MOTION.base, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' })
+  })
   const share = (v: number) => (ui.mapShare = Math.min(0.85, Math.max(0.15, v)))
   /** Granica z klawiatury: strzałki co 4%, PageUp i PageDown co 15%, Home i End skrajne. */
   function resizeTableByKey(e: KeyboardEvent) {
@@ -280,12 +290,12 @@
         ></div>
       {/if}
       {#if ui.tableMode === 'hidden'}
-        <button class="reopen" onclick={() => (ui.tableMode = 'half')}><Icon name="table" size={16} /> {T('Pokaż tabelę')}</button>
+        <button class="reopen" in:fadeIn onclick={() => (ui.tableMode = 'half')}><Icon name="table" size={16} /> {T('Pokaż tabelę')}</button>
       {:else}
-        <div class="tabledock surface"><TableDock /></div>
+        <div class="tabledock surface" in:slideFrom={{ side: 'bottom' }}><TableDock /></div>
       {/if}
       {#if toolVisible}
-        <div class="window" class:wide={isWide(docKey(ui.active))} role="presentation" bind:this={win} style:translate={`${shift.x}px ${shift.y}px`} onpointerdown={moveWindow} ondblclick={(e) => (e.target as HTMLElement).closest('header') && !(e.target as HTMLElement).closest('button, input') && recenter()}>{@render docPane()}</div>
+        <div class="window" class:wide={isWide(docKey(ui.active))} role="presentation" bind:this={win} in:pop out:pop={{ duration: MOTION.fast }} style:translate={`${shift.x}px ${shift.y}px`} onpointerdown={moveWindow} ondblclick={(e) => (e.target as HTMLElement).closest('header') && !(e.target as HTMLElement).closest('button, input') && recenter()}>{@render docPane()}</div>
       {/if}
       <Bubbles />
     {/if}
@@ -352,13 +362,14 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
-    width: min(400px, calc(100% - 84px));
+    /* Lewa krawędź zamiast szerokości: przejście do szerokiego okna i z powrotem jest płynne. */
+    left: calc(100% - 70px - min(400px, calc(100% - 84px)));
     max-height: calc(100% - 20px);
+    transition: left var(--motion-base) var(--ease-in-out);
   }
   /* Szerokie okno: od lewej krawędzi mapy do bąbelków, nad mapą i tabelą. */
   .window.wide {
     left: 10px;
-    width: auto;
   }
   .window > :global(.tool > header) {
     cursor: move;

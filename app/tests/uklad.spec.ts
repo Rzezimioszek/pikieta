@@ -101,6 +101,7 @@ test('narzędzia jako bąbelki: zwijanie, krzyżyk, kosz', async ({ app, page })
   await expect(bubble(app, 'Narzędzia analizy')).toBeVisible()
   // Okno przesuwa się za nagłówek, ale nie da się go wyrzucić poza obszar roboczy.
   const at = async () => (await page.locator('.window').boundingBox())!
+  await app.settled()
   const w = await at()
   await page.mouse.move(w.x + 60, w.y + 58)
   await page.mouse.down()
@@ -155,4 +156,23 @@ test('długie narzędzie przewija się w swoim oknie, a nie razem ze stroną', a
   expect(box.y).toBeGreaterThanOrEqual(0)
   expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height)
   expect(await page.evaluate(() => document.documentElement.scrollTop)).toBe(0)
+})
+
+test('animacje: okno narzędzia pojawia się płynnie, a przy „ogranicz ruch” od razu', async ({ app, page }) => {
+  await app.open({ crs: 'EPSG:2180', ui: own }, VIEW)
+  const opened = async () => {
+    await page.keyboard.press('Control+k')
+    await page.getByRole('dialog').getByRole('button', { name: /Azymut/ }).first().click()
+    await expect(page.locator('.window')).toHaveCount(1)
+    return page.evaluate(() => document.getAnimations().length)
+  }
+  expect(await opened()).toBeGreaterThan(0)
+  await app.settled()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await app.reload()
+  await page.keyboard.press('Control+k')
+  await page.getByRole('dialog').getByRole('button', { name: /Azymut/ }).first().click()
+  await expect(page.locator('.window')).toHaveCount(1)
+  const running = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && Number(a.effect?.getTiming().duration) > 1).length)
+  expect(running).toBe(0)
 })

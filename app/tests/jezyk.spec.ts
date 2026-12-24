@@ -73,6 +73,8 @@ test('główne widoki po angielsku', async ({ app, page }) => {
 })
 
 test('narzędzia analizy po angielsku', async ({ app, page }) => {
+  // Kilkadziesiąt narzędzi po kolei, każde z animacją okna.
+  test.slow()
   await english(page)
   await app.open({ points: POINTS })
   const left: Record<string, string[]> = {}
