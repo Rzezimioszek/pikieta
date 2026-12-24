@@ -678,3 +678,13 @@ same zera w trzeciej współrzędnej są traktowane jako brak wysokości; przewo
 
 **Ograniczenia:** tylko położenie poziome, bez wysokości z GNSS; odstęp quasi-geoidy jest jedną liczbą dla całej sieci; korelacje między wektorami jednej sesji nie są uwzględniane; wektory wkleja się jako tekst,
 bez odczytu plików programów producentów; różnica między ITRF a ETRF nie jest poprawiana.
+
+### Etap 18–20. Uwagi z pierwszego użycia: okna, identyfikacja, pasek edycji (zrobione 24.12.2026)
+
+| Zadanie | Stan |
+|---|---|
+| Okna | narzędzie poszerza się na mapę i tabelę (`ui.wide`); EZiUDP, pobieranie, debuger i wyrównanie sieci domyślnie szerokie |
+| Układ | plakietka układu na wstążce zmienia układ projektu |
+| 3D | przycisk **3D** na pasku narzędzi mapy |
+| Identyfikacja | zakres: wierzchni obiekt, wszystkie widoczne, wszystkie wczytane, bieżąca warstwa; lista obiektów według warstw (`GmlMapLayers::pickAll`), wartości rastrów, **Pokaż** |
+| Edycja | poziomy pasek `EditBar.svelte`: wierzchołki, usuwanie wierzchołków, przesuwanie obiektu (`Translate`), przyciąganie, wspólne wierzchołki, cofanie, usuwanie obiektu |

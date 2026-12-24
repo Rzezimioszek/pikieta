@@ -14,6 +14,8 @@ import type Interaction from 'ol/interaction/Interaction'
 import Modify from 'ol/interaction/Modify'
 import PointerInteraction from 'ol/interaction/Pointer'
 import Snap from 'ol/interaction/Snap'
+import Translate from 'ol/interaction/Translate'
+import Collection from 'ol/Collection'
 import VectorLayer from 'ol/layer/Vector'
 import { transformExtent } from 'ol/proj'
 import VectorSource from 'ol/source/Vector'
@@ -35,6 +37,7 @@ type Methods =
   | 'undoVertex'
   | 'refreshSnap'
   | 'setVertexRemoval'
+  | 'setEditOptions'
 
 export interface MapToolset {
   methods: Pick<MapHandle, Methods>
@@ -76,6 +79,10 @@ export function createTools(map: Map, pointSource: VectorSource, gmlLayers: GmlM
     tool.on(['drawend', 'drawabort'], () => (d.sketch = null))
   }
   let removeVertex = false
+  /** Narzędzie edycji i przyciąganie (pasek edycji). */
+  let edit: { mode: 'vertex' | 'delete' | 'move'; snap: boolean } = { mode: 'vertex', snap: true }
+  /** Trwająca edycja geometrii: obiekt i odbiorca zmian, do przełączania narzędzi bez utraty obiektu. */
+  let editing: { feature: Feature; onChange: (geojson: string) => void } | null = null
   let shapeTool: Draw | null = null
   // Edycja geometrii: obiekt na osobnej warstwie z wierzchołkami, przyciąganie do punktów i GML.
   const editSource = new VectorSource()
@@ -110,6 +117,33 @@ export function createTools(map: Map, pointSource: VectorSource, gmlLayers: GmlM
     editTools = []
     editSource.clear()
     snapSource.clear()
+  }
+  /** Narzędzia edytowanego obiektu: wierzchołki (przesuwanie, wstawianie, usuwanie) albo przesuwanie całości. */
+  const addEditTools = () => {
+    if (!editing) return
+    const { feature: f, onChange } = editing
+    const changed = () => {
+      const g = f.getGeometry()
+      if (g) onChange(geojson.writeGeometry(g, { decimals: 4 }))
+    }
+    const tools: Interaction[] = []
+    if (edit.mode === 'move') {
+      const t = new Translate({ features: new Collection([f]) })
+      t.on('translateend', changed)
+      tools.push(t)
+    } else {
+      const modify = new Modify({
+        source: editSource,
+        pixelTolerance: 10,
+        deleteCondition: (e) => singleClick(e) && (removeVertex || altKeyOnly(e)),
+        insertVertexCondition: () => !removeVertex,
+      })
+      modify.on('modifyend', changed)
+      tools.push(modify)
+    }
+    if (edit.snap) tools.push(new Snap({ source: snapSource, pixelTolerance: 10 }))
+    editTools = tools
+    editTools.forEach((t) => map.addInteraction(t))
   }
   /** Przyciąganie: punkty projektu i obiekty GML w widoku (z zapasem). */
   const fillSnap = () => {
@@ -147,23 +181,22 @@ export function createTools(map: Map, pointSource: VectorSource, gmlLayers: GmlM
     },
     setGeometryEdit(text, onChange) {
       dropEditTools()
+      editing = null
       if (!text) return
       const f = new Feature(geojson.readGeometry(text) ?? undefined)
       editSource.addFeature(f)
+      editing = { feature: f, onChange }
       fillSnap()
-      const modify = new Modify({
-        source: editSource,
-        pixelTolerance: 10,
-        deleteCondition: (e) => singleClick(e) && (removeVertex || altKeyOnly(e)),
-        insertVertexCondition: () => !removeVertex,
-      })
-      modify.on('modifyend', () => {
-        const g = f.getGeometry()
-        if (g) onChange(geojson.writeGeometry(g, { decimals: 4 }))
-      })
-      const snap = new Snap({ source: snapSource, pixelTolerance: 10 })
-      editTools = [modify, snap]
-      editTools.forEach((t) => map.addInteraction(t))
+      addEditTools()
+    },
+    setEditOptions(o) {
+      edit = o
+      removeVertex = o.mode === 'delete'
+      if (editing) {
+        for (const t of editTools) map.removeInteraction(t)
+        editTools = []
+        addEditTools()
+      }
     },
     setDrawTool(kind, onDone) {
       dropEditTools()
@@ -177,7 +210,7 @@ export function createTools(map: Map, pointSource: VectorSource, gmlLayers: GmlM
         setTimeout(() => editSource.clear())
       })
       const snap = new Snap({ source: snapSource, pixelTolerance: 10 })
-      editTools = [draw, snap]
+      editTools = edit.snap ? [draw, snap] : [draw]
       editTools.forEach((t) => map.addInteraction(t))
     },
     setMeasureTool(kind, label) {

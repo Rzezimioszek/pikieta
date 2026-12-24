@@ -234,7 +234,13 @@
         </button>
       {/each}
     </div>
-    <span class="crs" title={T('Układ współrzędnych projektu')}><Icon name="globe" size={14} /> {crsLabel}</span>
+    <label class="crs" title={T('Układ współrzędnych projektu: kliknij, żeby zmienić')}>
+      <Icon name="globe" size={14} />
+      <select aria-label={T('Układ współrzędnych projektu')} value={project.crs} onchange={pickCrs}>
+        {#each crsOptions as c (c.code)}<option value={c.code}>{c.label}</option>{/each}
+        <option value="other">{T('Inny układ…')}</option>
+      </select>
+    </label>
     <select class="lang" aria-label="Język / Language" title="Język / Language" value={lang} onchange={(e) => setLanguage(e.currentTarget.value as Lang)}>
       {#each LANGUAGES as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
     </select>
@@ -613,6 +619,21 @@
     font-size: 0.74rem;
     color: var(--ink-soft);
     white-space: nowrap;
+    cursor: pointer;
+  }
+  .crs:hover {
+    border-color: var(--accent);
+  }
+  .crs select {
+    min-width: 0;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-overflow: ellipsis;
+    cursor: pointer;
   }
   .body {
     display: flex;

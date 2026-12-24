@@ -62,7 +62,12 @@ Bez polskich usług działa po odznaczeniu **Polska** na dole wstążki.
 - **Pod mapą** jest tabela. Trzy przyciski nad nią: ukryj tabelę, mapa i tabela pół na pół, sama tabela. Granicę możesz też przeciągnąć. Ukrytą tabelę przywraca przycisk na mapie albo **Mapa → Tabela**.
 - **Z prawej** jest wstążka z kartami. Strzałka u góry zwija ją do samych ikon.
 - Każde otwarte narzędzie ma **bąbelek** przy prawej krawędzi mapy. Kliknięcie otwiera albo zwija jego okno. Zamykasz je krzyżykiem albo przeciągnięciem bąbelka na kosz. Zamknięte obliczenie zostaje w historii.
-- Okno narzędzia przesuniesz za nagłówek, gdy zasłania potrzebne miejsce; dwuklik odsyła je z powrotem.
+- Okno narzędzia przesuniesz za nagłówek, gdy zasłania potrzebne miejsce; dwuklik odsyła je z powrotem. Przycisk ze strzałkami w nagłówku poszerza okno
+  na całą mapę i tabelę (EZiUDP i pobieranie danych są szerokie od razu).
+- **Układ współrzędnych** projektu zmienisz też, klikając jego nazwę na dole wstążki.
+- Pasek z lewej strony mapy wybiera, co robi kliknięcie: **Przesuń**, **Zaznacz** albo **Atrybuty**. Przy **Atrybutach** wybierasz zakres: wierzchni obiekt,
+  wszystkie widoczne warstwy, wszystkie wczytane albo bieżąca warstwa. Przy szerszym zakresie okno **Informacje** pokazuje listę obiektów w klikniętym miejscu,
+  pogrupowaną według warstw, z wartościami rastrów. Każdy obiekt rozwiniesz, a **Pokaż** zaznacza go i przybliża mapę. Przycisk **3D** otwiera widok 3D.
 
 ## Analiza
 
@@ -123,8 +128,17 @@ Wyrównanie jest poziome: z GNSS nie powstają wysokości.
 
 ## Edycja wspólnych granic
 
-Zaznacz obiekt i wybierz **Edytuj geometrię**. Przeciągnij wierzchołek, przeciągnij krawędź (nowy wierzchołek) albo usuń wierzchołek (Alt i kliknięcie).
-Pole **Wspólne wierzchołki** mówi, co się wtedy stanie z obiektami, które mają ten sam wierzchołek (z dokładnością do 2 mm):
+Zaznacz obiekt i wybierz **Edytuj geometrię**. Na górze mapy pojawia się pasek edycji:
+
+- **Wierzchołki**: przeciągnij wierzchołek albo krawędź (nowy wierzchołek); Alt i kliknięcie usuwa wierzchołek;
+- **Usuwanie**: kliknięty wierzchołek znika;
+- **Przesuń obiekt**: przeciągasz cały obiekt;
+- **Przyciąganie** do punktów projektu i wierzchołków obiektów, włączane i wyłączane;
+- cofnij i ponów, **Usuń obiekt** i **Zakończ edycję** (albo Esc).
+
+Ten sam pasek pojawia się przy rysowaniu nowego obiektu: cofa wierzchołek, kończy obiekt i ustawia wysokość wierzchołków warstwy 3D.
+
+Pole **Wspólne** na pasku (i **Wspólne wierzchołki** w panelu warstwy) mówi, co się wtedy stanie z obiektami, które mają ten sam wierzchołek (z dokładnością do 2 mm):
 
 - **w tej warstwie** (domyślnie): zmieniają się razem ze zmienianym obiektem, np. sąsiednie działki, kontury i punkty graniczne z jednego pliku EGiB;
 - **we wszystkich widocznych warstwach**: także w innych plikach;
@@ -163,7 +177,7 @@ wpasować na punkty projektu:
 
 ## Widok 3D
 
-**Mapa → Widok 3D** pokazuje obszar, który widać na mapie.
+**Mapa → Widok 3D** albo przycisk **3D** na pasku z lewej strony mapy pokazuje obszar, który widać na mapie.
 
 - **Teren** pochodzi z widocznego rastra wysokościowego albo z warstwy TIN. Bez nich jest płaszczyzną.
 - Mapa 2D (podkład, usługi, warstwy) leży na terenie jak obraz.

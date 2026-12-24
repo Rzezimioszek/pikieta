@@ -3,12 +3,23 @@
   import { T } from './i18n'
   import Icon from './Icon.svelte'
   import { identify } from './layers.svelte'
+  import { ui } from './project.svelte'
+  import { pointGml } from './workspace.svelte'
 
   let { onclose }: { onclose: () => void } = $props()
+
+  const SCOPES: [typeof ui.identify, string][] = [
+    ['top', T('wierzchni obiekt')],
+    ['visible', T('wszystkie widoczne warstwy')],
+    ['all', T('wszystkie wczytane warstwy')],
+    ['current', T('bieżąca warstwa')],
+  ]
+  const show = pointGml
 
   const fmt = (v: number) => v.toFixed(2)
   const found = $derived(identify.items.filter((i) => i.state !== 'empty'))
   const loading = $derived(identify.items.some((i) => i.state === 'loading'))
+  const count = $derived(found.reduce((s, i) => s + i.features.length, 0))
 </script>
 
 <section class="identify" aria-labelledby="identify-title" aria-busy={loading}>
@@ -16,22 +27,29 @@
     <h2 id="identify-title"><Icon name="search" size={16} /> {T('Informacje o obiektach')}</h2>
     <button class="ib" title={T('Zamknij')} aria-label={T('Zamknij informacje o obiektach')} onclick={onclose}><Icon name="x" size={16} /></button>
   </header>
+  <label class="scope" title={T('Co pokazuje kliknięcie narzędziem „Atrybuty”')}>
+    {T('Zakres')}
+    <select bind:value={ui.identify}>{#each SCOPES as [k, l] (k)}<option value={k}>{l}</option>{/each}</select>
+  </label>
   {#if identify.at}
-    <p class="at">X {fmt(identify.at.x)} · Y {fmt(identify.at.y)}</p>
+    <p class="at">X {fmt(identify.at.x)} · Y {fmt(identify.at.y)}{#if count > 1} · {T('obiekty: {0}', count)}{/if}</p>
   {/if}
 
   <div class="list" role="status" aria-live="polite">
     {#each found as item (item.id)}
-      <section class="layer">
-        <h3>{item.label}{#if item.source}<small> · {item.source}</small>{/if}</h3>
+      <details class="layer" open>
+        <summary class="lh">{item.label}{#if item.source}<small> · {item.source}</small>{/if}</summary>
         {#if item.state === 'loading'}
           <p class="muted">{T('wczytywanie…')}</p>
         {:else if item.state === 'error'}
           <p class="err">{item.error}</p>
         {:else}
           {#each item.features as f, i (i)}
-            <details open={item.features.length <= 3}>
-              <summary>{f.title}</summary>
+            <details open={count <= 3}>
+              <summary>
+                <span>{f.title}</span>
+                {#if f.key}<button class="mini show" title={T('Zaznacz obiekt i przybliż mapę')} onclick={(e) => (e.preventDefault(), show(f.key!))}><Icon name="fit" size={13} /> {T('Pokaż')}</button>{/if}
+              </summary>
               <table>
                 <tbody>
                   {#each f.props as [k, v] (k)}<tr><th scope="row">{k}</th><td>{v}</td></tr>{/each}
@@ -47,10 +65,10 @@
             <p class="muted">{T('Serwer nie zezwala na odczyt danych, więc pokazuję jego odpowiedź w oryginalnej postaci.')}</p>
           {/if}
         {/if}
-      </section>
+      </details>
     {/each}
     {#if !loading && !found.length}
-      <p class="muted">{T('W tym miejscu nakładki nie mają obiektów. Kliknij dokładniej albo przybliż mapę.')}</p>
+      <p class="muted">{ui.identify === 'top' ? T('W tym miejscu nakładki nie mają obiektów. Kliknij dokładniej albo przybliż mapę.') : T('W tym miejscu nie ma obiektów. Kliknij dokładniej albo zmień zakres.')}</p>
     {/if}
   </div>
 </section>
@@ -58,7 +76,7 @@
 <style>
   .identify {
     display: grid;
-    grid-template-rows: auto auto 1fr;
+    grid-template-rows: auto auto auto 1fr;
     gap: 6px;
     width: min(360px, 100%);
     max-height: 100%;
@@ -85,6 +103,44 @@
   h2 :global(svg) {
     color: var(--accent);
   }
+  .scope {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.78rem;
+    color: var(--ink-soft);
+  }
+  .scope select {
+    flex: 1;
+    min-width: 0;
+    padding: 3px 6px;
+    font-size: 0.8rem;
+  }
+  .lh {
+    font-size: 0.86rem;
+    padding: 2px 0;
+  }
+  details.layer {
+    border: 0;
+    background: none;
+  }
+  summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  summary > span {
+    flex: 1;
+    min-width: 0;
+  }
+  .show {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 7px;
+    font-size: 0.72rem;
+    font-weight: 500;
+  }
   .at {
     margin: 0;
     font-size: 0.76rem;
@@ -100,13 +156,10 @@
   }
   .layer {
     display: grid;
+    padding-left: 0;
     gap: 4px;
     padding-top: 8px;
     border-top: 1px solid var(--field-edge);
-  }
-  h3 {
-    margin: 0;
-    font-size: 0.86rem;
   }
   small {
     font-weight: 400;

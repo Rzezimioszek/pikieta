@@ -6,6 +6,7 @@
   import type { IconName } from './icons'
   import { mapBusy } from './modes.svelte'
   import { ui, type MapTool } from './project.svelte'
+  import { view3d } from './view3d.svelte'
 
   let { selected, onclear }: { selected: number; onclear: () => void } = $props()
 
@@ -14,6 +15,13 @@
     { id: 'select', label: T('Zaznacz'), icon: 'cursor', title: T('Zaznaczanie punktów i obiektów bez otwierania atrybutów (kolejne: Ctrl+klik albo palcem)') },
     { id: 'info', label: T('Atrybuty'), icon: 'info', title: T('Atrybuty klikniętego obiektu') },
   ]
+  const SCOPES: [typeof ui.identify, string, string][] = [
+    ['top', T('wierzchni'), T('wierzchni obiekt')],
+    ['visible', T('widoczne'), T('wszystkie widoczne warstwy')],
+    ['all', T('wszystkie'), T('wszystkie wczytane warstwy')],
+    ['current', T('bieżąca'), T('bieżąca warstwa')],
+  ]
+  let scopes = $state(false)
 </script>
 
 {#if !mapBusy()}
@@ -23,6 +31,24 @@
         <Icon name={t.icon} size={20} /><span>{t.label}</span>
       </button>
     {/each}
+    {#if ui.mapTool === 'info'}
+      <div class="scopewrap">
+        <button class="scope" aria-expanded={scopes} title={T('Zakres informacji: {0}', SCOPES.find((s) => s[0] === ui.identify)![2])} onclick={() => (scopes = !scopes)}>
+          <Icon name="list" size={16} /><span>{SCOPES.find((s) => s[0] === ui.identify)![1]}</span>
+        </button>
+        {#if scopes}
+          <div class="menu" role="menu" aria-label={T('Zakres informacji o obiektach')}>
+            {#each SCOPES as [k, , l] (k)}
+              <button role="menuitemradio" aria-checked={ui.identify === k} onclick={() => ((ui.identify = k), (scopes = false))}>{l}</button>
+            {/each}
+          </div>
+        {/if}
+      </div>
+    {/if}
+    <span class="sep" aria-hidden="true"></span>
+    <button class="d3" title={T('Widok 3D: teren, bryły, chmury punktów i modele')} onclick={() => (view3d.open = true)}>
+      <Icon name="cube" size={20} /><span>3D</span>
+    </button>
     {#if ui.mapTool === 'select' && selected}
       <button class="clear" title={T('Czyści całe zaznaczenie')} aria-label={T('Wyczyść zaznaczenie ({0})', selected)} onclick={onclear}>
         <Icon name="deselect" size={20} /><span>{selected}</span>
@@ -68,6 +94,49 @@
   button[aria-pressed='true'] {
     background: var(--accent);
     color: var(--on-accent);
+  }
+  .scopewrap {
+    position: relative;
+  }
+  .scope {
+    min-height: 34px;
+    font-size: 0.64rem;
+    color: var(--ink-soft);
+  }
+  .menu {
+    position: absolute;
+    top: 0;
+    left: calc(100% + 8px);
+    z-index: 5;
+    display: grid;
+    min-width: 210px;
+    padding: 4px;
+    border-radius: 12px;
+    border: 1px solid var(--glass-edge);
+    background: var(--menu-bg);
+    box-shadow: 0 6px 18px var(--glass-shadow);
+  }
+  .menu button {
+    flex-direction: row;
+    justify-content: flex-start;
+    width: auto;
+    min-height: 32px;
+    padding: 4px 10px;
+    font-size: 0.8rem;
+  }
+  .menu button[aria-checked='true'] {
+    background: var(--select-bg);
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .sep {
+    height: 1px;
+    margin: 2px 6px;
+    background: var(--field-edge);
+  }
+  .d3 {
+    color: var(--accent);
+    font-weight: 600;
   }
   .clear {
     color: var(--danger);

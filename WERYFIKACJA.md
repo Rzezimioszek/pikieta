@@ -586,8 +586,19 @@ Sprawdzone automatycznie: siedem wektorów z kowariancją, pozycja RTN i tachime
 - [ ] **[P]** Pomiar RTN razem z tachimetrią na jednym obiekcie: czy domyślne 20 mm dla pozycji daje m₀ bliskie 1.
 - [ ] **[P]** Wektory na punktach starej osnowy: obrót i skala o sensownej wielkości.
 
+## Etap 18–20: okna, identyfikacja, pasek edycji (24.12.2026, po Twoich uwagach)
+
+Sprawdzone automatycznie: zmiana układu z plakietki, przycisk 3D, poszerzanie okna, lista obiektów dwóch warstw w jednym miejscu, przesuwanie i usuwanie obiektu z paska edycji.
+
+- [ ] **[D]** Plakietka układu na dole wstążki: czy lista układów jest wygodna, czy wolisz okno wyszukiwania od razu.
+- [ ] **[D]** Atrybuty z zakresem „wszystkie widoczne” na Twoim EGiB i GESUT (setki tysięcy obiektów): czas i czytelność listy.
+- [ ] **[D]** Pasek edycji: czy brakuje narzędzi (np. obrót, wpisanie współrzędnych wierzchołka, podział obiektu).
+- [ ] **[D]** Szerokie okno EZiUDP i pobierania na Twoim ekranie.
+
 ## Błędy znalezione przez testy
 
+- 24.12.2026: po usunięciu ostatniego obiektu warstwy tabela dalej pokazywała jego wiersz. Naprawione.
+- 24.12.2026 (Twoje zrzuty): okno aplikacji na komputerze działa; EGiB 126 991 i GESUT 187 163 obiektów się wczytują.
 - 24.12.2026: część „Położenie” we właściwościach chmury zwijała się po każdej zmianie. Naprawione.
 - 24.12.2026: linie w widoku 3D miały za jasne barwy, a linie warstw GML były białe. Naprawione.
 - 23.12.2026: długie narzędzie wydłużało swoje okno poza ekran i przewijała się cała strona. Naprawione, okno przewija się w środku.

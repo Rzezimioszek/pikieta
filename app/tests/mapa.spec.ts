@@ -93,7 +93,7 @@ test('edycja geometrii działki: przeciągnięcie wierzchołka i cofnięcie', as
   await page.waitForTimeout(600)
   await click(page, await app.at(C, C, 0.5))
   await page.getByRole('button', { name: 'Edytuj geometrię' }).click()
-  await expect(page.locator('.modebar')).toBeVisible()
+  await expect(page.locator('.editbar')).toBeVisible()
   const v = await app.at(C, [7500800, 5788400], 0.5)
   await page.mouse.move(...v)
   await page.mouse.down()

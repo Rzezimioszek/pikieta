@@ -76,6 +76,8 @@
     // Zmiana geometrii i obiektów daje nowy indeks; wycinek mapy nie, więc nie odświeża tabeli.
     void layer.index
     error = ''
+    // Usunięty ostatni obiekt warstwy: nie ma już klasy, a dawne wiersze nie mogą zostać.
+    if (ready && !c) found = null
     if (!ready || !c) return
     loading = true
     const abort = new AbortController()

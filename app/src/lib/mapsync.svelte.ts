@@ -2,7 +2,7 @@
 import { T } from './i18n'
 import { untrack } from 'svelte'
 import { eziudp } from './pl/eziudp.svelte'
-import { drawn, editing, geometryChanged } from './geomedit.svelte'
+import { drawn, editTools, editing, geometryChanged } from './geomedit.svelte'
 import { gml, gmlHooks, gmlSelection, render as renderGml, viewChanged } from './gml.svelte'
 import { bboxExtent, gugik, viewBbox } from './pl/gugik.svelte'
 import { arrangeLayers, mapStack, overlaySelection, serviceOf, shapeTool } from './layers.svelte'
@@ -25,6 +25,7 @@ export function syncMap() {
     for (const l of tableOverlays()) workspace.map?.setOverlaySelection(l.id, [...overlaySelection(l.id)])
   })
   $effect(() => workspace.map?.setMeasureTool(measure.kind, measureLabel))
+  $effect(() => workspace.map?.setEditOptions({ mode: editTools.mode, snap: editTools.snap }))
   // Edycja geometrii GML albo rysowanie nowego obiektu (jedno narzędzie naraz).
   $effect(() => {
     const [start, draw] = [editing.start, editing.draw]

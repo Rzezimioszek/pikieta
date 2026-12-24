@@ -38,7 +38,7 @@ async function newLayer(app: App, o: { name: string; geometry: string; z?: boole
   if (o.z) await d.getByLabel(/Z wysokościami/).check()
   await d.getByRole('button', { name: 'Utwórz i rysuj' }).click()
   await expect(app.page.locator('strong.title')).toHaveText(o.name)
-  await expect(app.page.getByText(/^(Nowy obiekt|Narysuj nowy obiekt)/)).toBeVisible()
+  await expect(app.page.getByRole('toolbar', { name: 'Rysowanie obiektu' })).toBeVisible()
 }
 
 test('siatka terenu: wysokość, promień, trójkąty', () => {

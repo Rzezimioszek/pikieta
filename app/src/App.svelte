@@ -24,7 +24,9 @@
   import PhoneShell from './lib/PhoneShell.svelte'
   import {
     addPoints,
+    docKey,
     env,
+    isWide,
     flushProjectSave,
     layerDoc,
     openSheet,
@@ -283,7 +285,7 @@
         <div class="tabledock surface"><TableDock /></div>
       {/if}
       {#if toolVisible}
-        <div class="window" role="presentation" bind:this={win} style:translate={`${shift.x}px ${shift.y}px`} onpointerdown={moveWindow} ondblclick={(e) => (e.target as HTMLElement).closest('header') && !(e.target as HTMLElement).closest('button, input') && recenter()}>{@render docPane()}</div>
+        <div class="window" class:wide={isWide(docKey(ui.active))} role="presentation" bind:this={win} style:translate={`${shift.x}px ${shift.y}px`} onpointerdown={moveWindow} ondblclick={(e) => (e.target as HTMLElement).closest('header') && !(e.target as HTMLElement).closest('button, input') && recenter()}>{@render docPane()}</div>
       {/if}
       <Bubbles />
     {/if}
@@ -352,6 +354,11 @@
     min-width: 0;
     width: min(400px, calc(100% - 84px));
     max-height: calc(100% - 20px);
+  }
+  /* Szerokie okno: od lewej krawędzi mapy do bąbelków, nad mapą i tabelą. */
+  .window.wide {
+    left: 10px;
+    width: auto;
   }
   .window > :global(.tool > header) {
     cursor: move;

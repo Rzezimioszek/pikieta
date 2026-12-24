@@ -28,7 +28,7 @@
   import Tachy from './calcs/Tachy.svelte'
   import Traverse from './calcs/Traverse.svelte'
   import type { Sketch } from './mapapi'
-  import { closeBubble, docKey, env, findCalc, openSheet, picker, project, ui } from './project.svelte'
+  import { closeBubble, docKey, env, findCalc, isWide, openSheet, picker, project, ui } from './project.svelte'
 
   interface Props {
     ready: boolean
@@ -185,6 +185,14 @@
     {/if}
     <div class="right">
       {#if !env.phone}
+        {@const wide = isWide(docKey(ui.active))}
+        <button
+          class="close"
+          aria-pressed={wide}
+          title={wide ? T('Zwęź okno') : T('Poszerz okno na mapę i tabelę')}
+          aria-label={wide ? T('Zwęź okno') : T('Poszerz okno na mapę i tabelę')}
+          onclick={() => (ui.wide = { ...ui.wide, [docKey(ui.active)]: !wide })}><Icon name={wide ? 'narrow' : 'widen'} /></button
+        >
         <button class="close" title={T('Zwiń do bąbelka')} aria-label={T('Zwiń do bąbelka')} onclick={() => (ui.active = null)}><Icon name="chevronRight" /></button>
       {/if}
       <button class="close" title={session ? T('Zamknij (zostaje w historii)') : T('Zamknij')} aria-label={T('Zamknij')} onclick={() => closeBubble(docKey(ui.active))}><Icon name="x" /></button>

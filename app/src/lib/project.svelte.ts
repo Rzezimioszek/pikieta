@@ -130,12 +130,16 @@ interface Ui {
   addByClick: boolean
   /** Co robi kliknięcie na mapie, gdy nie trwa rysowanie ani wskazywanie. */
   mapTool: MapTool
+  /** Co pokazuje kliknięcie narzędziem „Atrybuty”: wierzchni obiekt, wszystkie obiekty widocznych warstw, wszystkich warstw albo bieżącej. */
+  identify: 'top' | 'visible' | 'all' | 'current'
   /** Karta dolnej tabeli: `points` albo identyfikator warstwy GML. */
   tableTab: string
   /** Rastry z plików na dysku (desktop), wczytywane przy starcie. */
   rasters: SavedRaster[]
   /** Skala opisów w eksporcie DXF (mianownik): wysokość tekstu 2 mm na papierze. */
   dxfScale: number
+  /** Okna narzędzi poszerzone na mapę i tabelę (`docKey`): true albo false; brak to ustawienie domyślne narzędzia. */
+  wide: Record<string, boolean>
   /** Które obiekty zmieniają się razem z edytowanym, gdy mają wspólne wierzchołki. */
   shared: 'off' | 'layer' | 'all'
 }
@@ -342,9 +346,11 @@ const UI_DEFAULTS: Ui = {
   side: 'layers',
   addByClick: false,
   mapTool: 'info',
+  identify: 'top',
   tableTab: 'points',
   rasters: [],
   dxfScale: 500,
+  wide: {},
   shared: 'layer',
 }
 const savedUi = read<Ui & { overlays?: unknown }>(UI_KEY)
@@ -374,6 +380,8 @@ if (!Array.isArray(ui.layers)) ui.layers = []
 if (!Array.isArray(ui.rasters)) ui.rasters = []
 // Ustawienia zapisane przez starszą wersję mogą wskazywać kartę albo widok, których już nie ma.
 if (!['project', 'calc', 'map', 'tools', 'net'].includes(ui.ribbonTab)) ui.ribbonTab = UI_DEFAULTS.ribbonTab
+if (!['top', 'visible', 'all', 'current'].includes(ui.identify)) ui.identify = 'top'
+if (!ui.wide || typeof ui.wide !== 'object') ui.wide = {}
 if (!['off', 'layer', 'all'].includes(ui.shared)) ui.shared = UI_DEFAULTS.shared
 if (!['hidden', 'half', 'full'].includes(ui.tableMode)) ui.tableMode = UI_DEFAULTS.tableMode
 if (!(ui.mapShare >= 0.15 && ui.mapShare <= 0.85)) ui.mapShare = UI_DEFAULTS.mapShare
@@ -589,6 +597,11 @@ const isLayer = (d: ActiveDoc): d is LayerDoc => d?.kind === 'gml' || d?.kind ==
 
 /** Klucz bąbelka: obliczenie, narzędzie analizy albo jedno z pozostałych okien. */
 export const docKey = (d: ActiveDoc) => (!d || isLayer(d) ? '' : d.kind === 'calc' ? `calc:${d.id}` : d.kind === 'tools' ? `tools:${d.tool ?? ''}` : d.kind)
+
+/** Narzędzia z szerokimi tabelami i listami: domyślnie na całą szerokość mapy i tabeli. */
+const WIDE = new Set(['eziudp', 'download', 'net', 'locate'])
+/** Czy okno narzędzia zajmuje całą szerokość obszaru roboczego. */
+export const isWide = (key: string) => ui.wide[key] ?? (WIDE.has(key) || (key.startsWith('calc:') && findCalc(key.slice(5))?.type === 'network'))
 
 export function docOf(key: string): ActiveDoc {
   const [kind, ...rest] = key.split(':')

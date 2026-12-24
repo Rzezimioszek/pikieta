@@ -17,10 +17,14 @@ export const editing = $state<{
   cls: string
 }>({ layer: null, feature: -1, start: '', draw: null, cls: '' })
 
+/** Narzędzie paska edycji i przyciąganie. */
+export const editTools = $state<{ mode: 'vertex' | 'delete' | 'move'; snap: boolean }>({ mode: 'vertex', snap: true })
+
 /** Wysokości wierzchołków rysowanych na mapie 2D: z rastra wysokościowego albo stała. */
 export const drawHeight = $state<{ from: 'raster' | 'value'; value: number }>({ from: 'raster', value: 0 })
 
 export function stopEditing() {
+  editTools.mode = 'vertex'
   Object.assign(editing, { layer: null, feature: -1, start: '', draw: null, cls: '' })
 }
 

@@ -251,6 +251,10 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks, o: Ma
     keepGmlLayers: (ids) => gmlLayers.keep(ids),
     setGmlSelection: (keys) => gmlLayers.setSelection(keys),
     gmlExtent: (keys) => (keys.length ? gmlLayers.extent(keys) : null),
+    pickGml(p, touch, layers, hidden) {
+      const res = map.getView().getResolution() ?? 1
+      return gmlLayers.pickAll(toOl(p), (touch ? 10 : 5) * res, res, layers && new Set(layers), hidden)
+    },
     zoomToGml(target) {
       const ext = gmlLayers.extent(target)
       if (!ext) return

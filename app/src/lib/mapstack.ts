@@ -326,7 +326,7 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
       })
       return { geojson, rows }
     },
-    identify(p, onItem) {
+    identify(p, onItem, only) {
       identifyCtrl?.abort()
       highlightSource.clear()
       const ctrl = new AbortController()
@@ -340,7 +340,7 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
       for (const spec of [...overlaySpecs].reverse()) {
         const slot = overlays.get(spec.service.id)
         const layer = slot?.layer
-        if (!spec.visible || !layer) continue
+        if (!spec.visible || !layer || (only && !only.includes(spec.service.id))) continue
         const vector = !!layer.get('vector')
         const wms = layer instanceof ImageLayer && layer.getSource() instanceof ImageWMS
         if (!vector && !wms) continue

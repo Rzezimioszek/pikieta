@@ -12,3 +12,4 @@ __pycache__/
 /test_gml/
 /app/src/lib/wasm-grid/
 /app/src/lib/wasm-print/
+/test_formaty/

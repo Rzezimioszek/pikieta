@@ -574,6 +574,28 @@ export class GmlMapLayers {
     return out
   }
 
+  /**
+   * Wszystkie obiekty pod kursorem, w kolejności jak `pick`. `layers` ogranicza warstwy; `hidden` bierze też warstwy
+   * wyłączone i obiekty poza skalą widoczności (klasy ukryte zostają pominięte).
+   */
+  pickAll(coordinate: number[], tolerance: number, resolution: number, layers: Set<string> | null, hidden: boolean): string[] {
+    const [x, y] = coordinate
+    const out: { key: string; prio: number; area: number }[] = []
+    for (const [id, e] of this.entries) {
+      if ((!e.visible && !hidden) || (layers && !layers.has(id))) continue
+      for (const i of e.index.query(x, y, tolerance)) {
+        const s = e.styles[i]
+        if (e.hidden.has(e.data.classes[e.data.cls[i]])) continue
+        if (!hidden && (resolution > s.maxRes || resolution < (s.minRes ?? 0))) continue
+        if (!hits(e.data.decoded, i, x, y, tolerance)) continue
+        const b = e.index.bbox.subarray(4 * i, 4 * i + 4)
+        const area = (b[2] - b[0]) * (b[3] - b[1])
+        out.push({ key: `${id}:${numOf(e, i)}`, prio: pickPriority(s, area === 0), area })
+      }
+    }
+    return out.sort((a, b) => b.prio - a.prio || a.area - b.area).map((c) => c.key)
+  }
+
   /** Obiekt pod kursorem: punkty przed liniami i powierzchniami, wyższe warstwy przed niższymi, mniejsze przed większymi. */
   pick(coordinate: number[], tolerance: number, resolution: number): string | null {
     const [x, y] = coordinate

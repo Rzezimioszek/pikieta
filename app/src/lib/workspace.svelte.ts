@@ -4,7 +4,10 @@ import { T } from './i18n'
 import { crsLabel } from './crs'
 import { epsgOf, transformXY, type XY } from './core'
 import { eziudp, unitsAt } from './pl/eziudp.svelte'
-import { featureKey, findLayer, gmlSelection, gmlTableClass, type GmlLayer } from './gml.svelte'
+import { describeFeature, featureKey, findLayer, gmlSelection, gmlTableClass, type GmlLayer } from './gml.svelte'
+import { grids } from './grid-engine'
+import type { IdentifyItem, InfoFeature } from './identify'
+import { rasters } from './raster.svelte'
 import { engine } from './gml-engine'
 import { hasTable, identify, overlaySelection, serviceOf } from './layers.svelte'
 import type { MapHandle, Sketch } from './mapapi'
@@ -121,11 +124,12 @@ export function onMapClick(p: XY, pointId: string | null, additive: boolean, gml
     selection.clear()
     gmlSelection.clear()
   }
+  if (ui.identify !== 'top' && !additive) return void runIdentify(p, touch)
   if (gmlKey) {
     if (!gmlSelection.delete(gmlKey) || !additive) gmlSelection.add(gmlKey)
     showGmlFeature(gmlKey, false)
     closeIdentify()
-  } else if (!additive) runIdentify(p)
+  } else if (!additive) runIdentify(p, touch)
 }
 
 /**
@@ -162,20 +166,84 @@ export function clearSelection() {
   for (const l of tableOverlays()) overlaySelection(l.id).clear()
 }
 
-/** Informacje o obiektach nakładek w klikniętym miejscu (GetFeatureInfo, WFS, OGC API). */
-function runIdentify(p: XY) {
+/** Najwięcej obiektów jednej warstwy z atrybutami w oknie informacji. */
+const MAX_IDENTIFY = 50
+/** Numer kliknięcia: odpowiedzi poprzedniego się nie liczą. */
+let asked = 0
+
+/**
+ * Informacje o obiektach w klikniętym miejscu: nakładek (GetFeatureInfo, WFS, OGC API) i, poza zakresem
+ * „wierzchni obiekt”, także warstw z plików i wartości rastrów.
+ */
+function runIdentify(p: XY, touch = false) {
   const map = workspace.map
   if (!map) return
   identify.items = []
   identify.at = p
-  const n = map.identify(p, (item) => {
+  const now = ++asked
+  const put = (item: IdentifyItem) => {
+    if (now !== asked) return
     const i = identify.items.findIndex((x) => x.id === item.id)
     if (i < 0) identify.items.push(item)
     else identify.items[i] = item
-  })
+  }
+  const scope = ui.identify
+  const current = ui.layerDoc?.kind === 'gml' ? ui.layerDoc.id : null
+  let n = scope === 'current' ? 0 : map.identify(p, put)
+  if (scope !== 'top') {
+    if (scope === 'current' && !current) {
+      put({ id: 'none', label: T('Bieżąca warstwa'), state: 'error', features: [], error: T('Najpierw wybierz warstwę z pliku w panelu warstw.') })
+      n++
+    }
+    const keys = scope === 'current' && !current ? [] : map.pickGml(p, touch, scope === 'current' ? [current!] : null, scope === 'all')
+    const byLayer = new Map<string, number[]>()
+    for (const k of keys) {
+      const [id, i] = k.split(':')
+      byLayer.set(id, [...(byLayer.get(id) ?? []), Number(i)])
+    }
+    // Wierzchni obiekt zostaje zaznaczony, żeby było widać, którego dotyczą informacje.
+    gmlSelection.clear()
+    if (keys[0]) gmlSelection.add(keys[0])
+    for (const [id, list] of byLayer) {
+      const layer = findLayer(id)
+      if (!layer) continue
+      n++
+      const base = { id: `g:${id}`, label: layer.name, source: T('{0} obiektów', list.length) }
+      put({ ...base, state: 'loading', features: [] })
+      void Promise.all(
+        list.slice(0, MAX_IDENTIFY).map(async (i): Promise<InfoFeature> => {
+          await describeFeature(layer, i)
+          const props = await engine.properties(layer.doc, i).catch(() => [] as [string, string, boolean][])
+          const cls = layer.classOf(i)
+          return { key: featureKey(id, i), title: `${layer.index?.label[i] ?? i} · ${cls}`, props: props.map(([k, v]): [string, string] => [k, v]) }
+        }),
+      ).then((features) => put({ ...base, state: 'done', features, ...(list.length > MAX_IDENTIFY ? { text: T('Pokazano {0} z {1} obiektów.', MAX_IDENTIFY, list.length) } : {}) }))
+    }
+    if (scope !== 'current') n += rasterValues(p, scope === 'all', put)
+  }
   if (!n) closeIdentify()
   // Odpowiedź usług jest tam, gdzie atrybuty warstw z plików.
   else if (!env.phone) showProps()
+}
+
+/** Wartości kanałów rastrów w punkcie; zwraca liczbę pytanych rastrów. */
+function rasterValues(p: XY, all: boolean, put: (item: IdentifyItem) => void): number {
+  const list = rasters.layers.filter((l) => (all || l.on) && l.info.kind === 'raster')
+  const epsg = epsgOf(project.crs)
+  for (const l of list) {
+    const info = l.info as Extract<typeof l.info, { kind: 'raster' }>
+    const base = { id: `r:${l.id}`, label: l.name, source: T('raster') }
+    put({ ...base, state: 'loading', features: [] })
+    const bands = info.bands.slice(0, 8).map((_, k) => k + 1)
+    void Promise.all(bands.map((b) => grids.values(l.doc, b, [p.y, p.x], epsg).then((v) => v[0])))
+      .then((v) => {
+        if (!v.some(Number.isFinite)) return put({ ...base, state: 'empty', features: [] })
+        const props = v.map((x, k): [string, string] => [info.bands[k].name || T('kanał {0}', k + 1), Number.isFinite(x) ? String(+x.toFixed(4)) : T('brak danych')])
+        put({ ...base, state: 'done', features: [{ title: T('Wartość w punkcie'), props }] })
+      })
+      .catch((e: Error) => put({ ...base, state: 'error', features: [], error: e.message }))
+  }
+  return list.length
 }
 
 export function closeIdentify() {
@@ -193,6 +261,14 @@ function revealGml(key: string) {
   gmlTableClass[layer.id] = layer.classOf(Number(index))
   // Tabela klasy wczytuje się asynchronicznie; przewijamy, gdy już jest.
   setTimeout(() => tables.gml?.reveal(key), 300)
+}
+
+/** Zaznacza obiekt GML, pokazuje go w tabeli i przybliża mapę, bez zmiany panelu (np. z listy informacji). */
+export function pointGml(key: string) {
+  gmlSelection.clear()
+  gmlSelection.add(key)
+  revealGml(key)
+  void zoomToGml([key])
 }
 
 /** Pokazuje obiekt GML w tabeli i w panelu warstwy. */

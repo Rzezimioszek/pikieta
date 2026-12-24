@@ -149,6 +149,8 @@ export interface MapHandle {
   refreshSnap(): void
   /** Edycja geometrii: dotknięcie wierzchołka usuwa go (zamiast Alt+klik). */
   setVertexRemoval(on: boolean): void
+  /** Narzędzie edycji (wierzchołki, usuwanie wierzchołków, przesuwanie obiektu) i przyciąganie. */
+  setEditOptions(o: { mode: 'vertex' | 'delete' | 'move'; snap: boolean }): void
   /** Zasięg widoku `[minE, minN, maxE, maxN]` i układ mapy. */
   viewExtent(): { extent: number[]; crs: string }
   /** Dopasowuje mapę do nowego rozmiaru kontenera i czeka na narysowanie (najwyżej `timeout` ms). */
@@ -167,7 +169,9 @@ export interface MapHandle {
    * Informacje o obiektach nakładek pod punktem (od wierzchniej). `onItem` jest wołane dla każdej
    * nakładki najpierw ze stanem „loading”, potem z wynikiem. Przerywa poprzednie zapytanie.
    */
-  identify(p: GeoPoint, onItem: (item: IdentifyItem) => void): number
+  identify(p: GeoPoint, onItem: (item: IdentifyItem) => void, only?: string[] | null): number
+  /** Klucze wszystkich obiektów GML pod punktem; `layers`: tylko te warstwy, `hidden`: także wyłączone. */
+  pickGml(p: GeoPoint, touch: boolean, layers: string[] | null, hidden: boolean): string[]
   clearIdentify(): void
   /** Czeka, aż wszystkie warstwy usług powstaną, a etykiety zostaną rozmieszczone (obrazy doczytują się dalej). */
   layersReady(): Promise<void>

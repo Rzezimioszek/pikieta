@@ -12,6 +12,8 @@ import { nativeHttp, request } from './net.svelte'
 export interface InfoFeature {
   title: string
   props: [string, string][]
+  /** Obiekt warstwy z pliku (`warstwa:numer`): można go zaznaczyć i pokazać. */
+  key?: string
 }
 
 export interface IdentifyItem {

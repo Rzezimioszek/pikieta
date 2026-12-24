@@ -53,7 +53,12 @@ there. A remembered password is kept in the system credential store, not in the 
 - **Below the map** is the table, with three buttons above it: hide the table, map and table half and half, table only. You can also drag the border. The button on the map or **Map → Table** brings a hidden table back.
 - **On the right** is the ribbon with tabs. The arrow at the top collapses it to icons.
 - Every open tool has a **bubble** at the right edge of the map. Clicking it opens or minimises the tool window. Close it with the cross or by dragging the bubble to the bin. A closed calculation stays in the history.
-- Drag a tool window by its header when it covers the place you need; a double click sends it back.
+- Drag a tool window by its header when it covers the place you need; a double click sends it back. The arrows button in the header widens the window
+  over the whole map and table (EZiUDP and data download are wide from the start).
+- You can also change the project **coordinate system** by clicking its name at the bottom of the ribbon.
+- The bar on the left of the map chooses what a click does: **Pan**, **Select** or **Attributes**. With **Attributes** you choose the scope: top object,
+  all visible layers, all loaded layers or the current layer. With a wider scope the **Information** window lists the objects at the clicked place,
+  grouped by layer, with raster values. Expand any object; **Show** selects it and zooms the map. The **3D** button opens the 3D view.
 
 ## Analysis
 
@@ -114,8 +119,17 @@ The adjustment is horizontal: no heights come from GNSS.
 
 ## Editing shared boundaries
 
-Select an object and choose **Edit geometry**. Drag a vertex, drag an edge (new vertex) or remove a vertex (Alt and click).
-**Shared vertices** decides what happens to the objects that have the same vertex (within 2 mm):
+Select an object and choose **Edit geometry**. An editing bar appears at the top of the map:
+
+- **Vertices**: drag a vertex or an edge (new vertex); Alt and click removes a vertex;
+- **Delete**: the clicked vertex is removed;
+- **Move object**: drag the whole object;
+- **Snapping** to project points and object vertices, on or off;
+- undo and redo, **Delete object** and **Finish editing** (or Esc).
+
+The same bar appears when drawing a new object: it undoes a vertex, finishes the object and sets vertex heights of a 3D layer.
+
+**Shared** on the bar (and **Shared vertices** in the layer panel) decides what happens to the objects that have the same vertex (within 2 mm):
 
 - **in this layer** (default): they change with the edited object, e.g. neighbouring parcels, contours and boundary points of one EGiB file;
 - **in all visible layers**: also in other files;
@@ -154,7 +168,7 @@ fit it to project points:
 
 ## 3D view
 
-**Map → 3D view** shows the area visible on the map.
+**Map → 3D view**, or the **3D** button on the bar on the left of the map, shows the area visible on the map.
 
 - The **terrain** comes from the visible elevation raster or from a TIN layer. Without them it is a plane.
 - The 2D map (basemap, services, layers) lies on the terrain as an image.

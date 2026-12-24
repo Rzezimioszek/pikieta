@@ -100,7 +100,7 @@ test('duża warstwa: wycinek mapy, tabela, zaznaczanie i edycja', async ({ app, 
   await page.mouse.click(...(await app.at([7501244, 5789254], [7501254, 5789254], 0.1)))
   await expect(page.locator('.props')).toContainText('125/125')
   await page.getByRole('button', { name: 'Edytuj geometrię' }).click()
-  await expect(page.locator('.modebar')).toBeVisible()
+  await expect(page.locator('.editbar')).toBeVisible()
   await page.waitForTimeout(300)
   const v = await app.at([7501244, 5789254], [7501250, 5789250], 0.1)
   await page.mouse.move(...v)
