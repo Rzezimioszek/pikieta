@@ -595,6 +595,18 @@ Sprawdzone automatycznie: zmiana układu z plakietki, przycisk 3D, poszerzanie o
 - [ ] **[D]** Pasek edycji: czy brakuje narzędzi (np. obrót, wpisanie współrzędnych wierzchołka, podział obiektu).
 - [ ] **[D]** Szerokie okno EZiUDP i pobierania na Twoim ekranie.
 
+## Etap 21–24: EZiUDP, lokalizator, pobieranie GUGiK, EVR
+
+Sprawdzone automatycznie: EZiUDP w dwóch kolumnach z filtrem, lokalizator na zapisanych odpowiedziach ULDK i UUG (działka 844/34: 0,0256 ha jak w KW), pobranie do warstwy i do GeoJSON, paczka BDOT10k
+w przeglądarce, EVR zbudowany w teście; `a20.evr` z `test_formaty`: 12 poziomów, kafel mapy w 6–19 ms (test ręczny, `--ignored`).
+
+- [ ] **[D]** `a20.evr` w programie: położenie na ortofotomapie GUGiK, barwy, przezroczyste tło, płynność przy przybliżaniu.
+- [ ] **[D]** Inne pliki EVR (starsze i nowsze wersje EWMAPY): czy się otwierają; jeśli nie, przyślij komunikat.
+- [ ] **[D]** EZiUDP w dwóch kolumnach na Twoim ekranie: czy przypomina Power EZiUDP na tyle, na ile chciałeś.
+- [ ] **[P]** Lokalizator: adresy z numerem lokalu, gminy po nazwie, „co tu jest?” w terenie, nawigacja.
+- [ ] **[D]** Pobieranie EGiB do GeoPackage: plik otwiera się w QGIS, warstwa wraca z pliku.
+- [ ] **[D]** Paczki BDOT10k, BDOO i budynków 3D: zapis na dysk; LoD2 dla powiatu spoza 10 województw daje komunikat.
+
 ## Błędy znalezione przez testy
 
 - 24.12.2026: po usunięciu ostatniego obiektu warstwy tabela dalej pokazywała jego wiersz. Naprawione.

@@ -7,6 +7,7 @@ import { eziudp } from './pl/eziudp.svelte'
 import { shapeTool } from './layers.svelte'
 import { measure } from './measure.svelte'
 import { placing, stopPlacing } from './placing.svelte'
+import { locate } from './pl/locate.svelte'
 import { pin } from './portals.svelte'
 import { env, nextId, phone, picker, ui } from './project.svelte'
 
@@ -51,6 +52,7 @@ export function currentMode(): Mode | null {
       : { text: T('Zaznaczanie: {0} {1}', tap ? T('dotknij') : T('kliknij'), shapeTool.kind === 'box' ? T('dwa przeciwległe rogi') : T('środek, a potem brzeg okręgu')), done: T('Anuluj') }
   if (gugik.drawing) return { text: T('Przeciągnij {0}po mapie, żeby zaznaczyć obszar pobierania', tap ? 'palcem ' : ''), done: T('Anuluj') }
   if (pin.active) return { text: T('{0} miejsce, które otworzyć w portalu (przeciągnięcie wskazuje kierunek)', tap ? T('Dotknij') : T('Kliknij')), done: T('Anuluj') }
+  if (locate.picking) return { text: T('{0} miejsce na mapie: co tu jest?', tap ? T('Dotknij') : T('Kliknij')), done: T('Anuluj') }
   if (eziudp.picking) return { text: T('{0} miejsce na mapie: gmina i powiat', tap ? T('Dotknij') : T('Kliknij')), done: T('Anuluj') }
   return null
 }
@@ -66,6 +68,7 @@ export function stopModes() {
   pin.active = false
   stopPlacing()
   eziudp.picking = false
+  locate.picking = false
   gugik.drawing = false
   measure.kind = null
   shapeTool.kind = null

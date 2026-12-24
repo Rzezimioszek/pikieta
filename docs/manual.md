@@ -34,7 +34,7 @@ non-commercial use. Results are in PL-ETRF2000; for old work in PL-ETRF89 change
 
 **Project → Load layer** opens GML, GeoPackage, Shapefile, GeoJSON, DXF, KML, GPX, FlatGeobuf, GeoParquet, MapInfo and CSV with WKT, also inside a ZIP archive. In the browser select a Shapefile together with its `.dbf` and `.prj` files.
 
-Rasters (GeoTIFF, ASCII grid) and point clouds (LAS, LAZ, E57, PLY) are loaded with the raster button in the **Layers** panel. GeoTIFF and COPC can also be opened from a URL.
+Rasters (GeoTIFF, ASCII grid, EWMAPA `.evr` orthophotos) and point clouds (LAS, LAZ, E57, PLY) are loaded with the raster button in the **Layers** panel. GeoTIFF and COPC can also be opened from a URL.
 
 Drag layers in the panel to change their order. Click a name to see its properties: style, filter, labels and export. Styles can be read from QML and SLD files.
 
@@ -47,6 +47,17 @@ server, database, user and password, choose a table and load all of it, only the
 SQL condition. Pikieta only reads the database: the table goes to a GeoPackage file in the place you choose, and your changes stay
 there. A remembered password is kept in the system credential store, not in the project file.
 
+
+### Polish services
+
+**Web services** tab:
+- **EZiUDP**: county and municipality services, as in the Power EZiUDP plugin. On the left the list of datasets with a filter, service type and sorting; on the right the services of the
+  chosen dataset (add, preview in Geoportal, validator, copy address).
+- **Locator**: address (UUG), parcel, building, precinct, municipality, county or voivodeship (ULDK); municipalities and counties also by town name. **What is here?** shows everything
+  at the clicked place. For a result: area from geometry (in PL-2000), coordinates in several systems, a point or boundary vertices to the project, the outline as a layer, copying and
+  navigation in Google Maps. The last 20 searches stay on the list.
+- **Download data**: parcels, buildings, transactions and boundaries from GUGiK services. The **Result** is a layer in the program with no file (fastest) or a GeoPackage, FlatGeobuf,
+  GeoParquet, GeoJSON, Shapefile or original GML file. The **Packages** group downloads ready files of a whole county or voivodeship: BDOT10k, BDOO, EGiB and LoD1/LoD2 3D buildings.
 ## Window layout
 
 - **On the left** are the layers and the calculation history, with **Properties** below them. A feature clicked on the map shows its attributes there. Drag the borders to change the panel width and split.

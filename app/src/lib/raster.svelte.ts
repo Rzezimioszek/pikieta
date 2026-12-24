@@ -290,7 +290,7 @@ export const hasHeights = () => rasters.layers.some((l) => l.on && l.heights)
 
 // --- Wczytywanie ---
 
-const RASTER_EXT = ['tif', 'tiff', 'asc', 'las', 'laz', 'e57', 'ply']
+const RASTER_EXT = ['tif', 'tiff', 'asc', 'evr', 'las', 'laz', 'e57', 'ply']
 const MODEL_EXT = ['obj', 'gltf', 'glb', 'ply', 'zip']
 /** Materiały, tekstury i przesunięcia obok modelu: w przeglądarce wybiera się je razem z nim. */
 const MODEL_SIDE = ['mtl', 'jpg', 'jpeg', 'png', 'webp', 'bin', 'xyz', 'xml']
@@ -308,7 +308,7 @@ export async function importRaster(model = false) {
     const gdal = model ? null : await gdalInfo()
     const filters = model
       ? [{ name: T('Modele 3D (OBJ, glTF, GLB, PLY, ZIP)'), extensions: MODEL_EXT }]
-      : [{ name: T('Rastry i chmury punktów (GeoTIFF, siatka ASCII, LAS, LAZ, E57, PLY)'), extensions: RASTER_EXT }]
+      : [{ name: T('Rastry i chmury punktów (GeoTIFF, siatka ASCII, EVR, LAS, LAZ, E57, PLY)'), extensions: RASTER_EXT }]
     if (gdal) filters.push({ name: T('Inne, przez GDAL (IMG, JP2, NetCDF, GRIB)'), extensions: gdal.raster })
     const picked = await open({ multiple: true, filters })
     for (const path of Array.isArray(picked) ? picked : picked ? [picked] : []) {

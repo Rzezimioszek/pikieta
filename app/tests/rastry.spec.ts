@@ -154,3 +154,35 @@ test('GeoTIFF spod adresu: pobierane są kawałki, warstwa wraca po przeładowan
   await app.layers()
   await expect(page.locator('.tree .name')).toContainText(['teren.tif'])
 })
+
+test('ortofotomapa EWMAPY (EVR): kafle, przezroczystość, układ z współrzędnych', async ({ app, page }) => {
+  await app.open({ crs: 'EPSG:2178' }, App.view(7500864, 5788464, 0.5))
+  const panel = await app.layers()
+  await app.pick(() => panel.getByRole('button', { name: 'Wczytaj raster albo chmurę punktów z pliku' }).click(), 'orto.evr')
+  await expect(page.locator('strong.title')).toHaveText('orto.evr')
+  await expect(page.locator('.raster')).toContainText('EVR')
+  await expect(page.locator('.raster')).toContainText('PL-2000 strefa 7')
+  await expect(page.locator('.raster')).toContainText('Ortofotomapa EWMAPY')
+  await expect(page.locator('.raster').getByRole('button', { name: 'Wykonaj' })).toHaveCount(0)
+  const box = page.getByPlaceholder(/Działka, adres/)
+  await box.fill(App.view(7500864, 5788464, 0.5))
+  await box.press('Enter')
+  const color = async (e: number, n: number) => {
+    const [x, y] = await app.at([7500864, 5788464], [e, n], 0.5)
+    const shot = await page.screenshot({ clip: { x: Math.round(x), y: Math.round(y), width: 1, height: 1 } })
+    return page.evaluate(async (src) => {
+      const img = new Image()
+      img.src = src
+      await img.decode()
+      const g = document.createElement('canvas').getContext('2d')!
+      g.drawImage(img, 0, 0)
+      return [...g.getImageData(0, 0, 1, 1).data.slice(0, 3)]
+    }, `data:image/png;base64,${shot.toString('base64')}`)
+  }
+  // Lewy górny kafel czerwony, prawy górny pusty (tło mapy), w dolnym lewym zielona połowa.
+  await expect.poll(async () => (await color(7500816, 5788512))[0]).toBeGreaterThan(180)
+  const empty = await color(7500900, 5788512)
+  expect(empty[0]).toBeGreaterThan(200)
+  expect(empty[1]).toBeGreaterThan(200)
+  await expect.poll(async () => (await color(7500850, 5788440))[1]).toBeGreaterThan(120)
+})

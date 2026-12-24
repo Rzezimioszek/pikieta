@@ -10,7 +10,7 @@ type Source = { blob: Blob } | { url: string } | { files: { name: string; file: 
 const docs = new Map<string, { key: string; read: Reader } | null>()
 type Reader = (offset: number, length: number) => Promise<Uint8Array>
 
-const inPieces = (name: string) => /\.(tiff?|copc\.laz)$/i.test(name)
+const inPieces = (name: string) => /\.(tiff?|copc\.laz|evr)$/i.test(name)
 
 /** Długość pliku pod adresem i odczyt zakresów; `whole`, gdy serwer nie obsługuje zakresów. */
 async function remote(url: string): Promise<{ size: number; read: Reader } | { whole: Uint8Array }> {

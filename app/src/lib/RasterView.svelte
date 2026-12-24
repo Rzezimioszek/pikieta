@@ -362,6 +362,9 @@
     </details>
   {/if}
 
+  {#if info.kind === 'raster' && info.format === 'EVR'}
+    <p class="hint">{T('Ortofotomapa EWMAPY (EVR): do oglądania i wysokości kolorów w punktach. Układu plik nie zapisuje; program rozpoznał go po współrzędnych, a zmienisz go wyżej.')}</p>
+  {:else}
   <section>
     <h3>{T('Operacje')}</h3>
     <div class="opts">
@@ -403,6 +406,7 @@
       <button class="primary" disabled={busy || (op === 'mosaic' && inputs.length < 2)} onclick={run}>{busy ? T('liczę…') : T('Wykonaj')}</button>
     </div>
   </section>
+  {/if}
   <p class="hint">{T('Krycie i kolejność ustawisz w panelu Warstwy.')}</p>
 </div>
 

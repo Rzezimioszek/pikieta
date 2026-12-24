@@ -16,7 +16,8 @@ import { quality, qualityMarks } from './quality.svelte'
 import { searchState } from './search.svelte'
 import { DEFAULT_BASEMAP } from './services'
 import { groupOn, POINTS } from './tree.svelte'
-import { onPinPick, onUnitPick, tableOverlays, workspace, zoomToGml } from './workspace.svelte'
+import { locate } from './pl/locate.svelte'
+import { onLocatePick, onPinPick, onUnitPick, tableOverlays, workspace, zoomToGml } from './workspace.svelte'
 
 /** Zakłada efekty; wołane raz, przy tworzeniu komponentu mapy. */
 export function syncMap() {
@@ -91,7 +92,7 @@ export function syncMap() {
   $effect(() => workspace.map?.setSelection(new Set(selection)))
   $effect(() => workspace.map?.setSketch(ui.active?.kind === 'calc' ? workspace.sketch : { paths: [] }))
   $effect(() => workspace.map?.setCrs(project.crs))
-  $effect(() => workspace.map?.setPinTool(pin.active ? onPinPick : eziudp.picking ? onUnitPick : placing.pair ? onPlacePick : null))
+  $effect(() => workspace.map?.setPinTool(pin.active ? onPinPick : eziudp.picking ? onUnitPick : locate.picking ? onLocatePick : placing.pair ? onPlacePick : null))
   // Obszar pobierania GUGiK: rysowanie prostokąta i jego ramka, gdy panel pobierania jest otwarty.
   $effect(() =>
     workspace.map?.setRectTool(

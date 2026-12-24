@@ -28,6 +28,7 @@
     }
     if (key === 'report') return { icon: 'report', label: T('Raport obliczeń'), badge: project.report.length ? String(project.report.length) : undefined }
     if (key === 'net') return { icon: 'pulse', label: T('Debuger usług') }
+    if (key === 'locate') return { icon: 'pin', label: T('Lokalizator') }
     if (key === 'download') return { icon: 'download', label: T('Pobierz dane GUGiK') }
     return { icon: 'search', label: T('Usługi powiatów i gmin') }
   }

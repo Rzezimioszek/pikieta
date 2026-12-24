@@ -34,7 +34,7 @@ Wyniki są w PL-ETRF2000; dla starych opracowań w PL-ETRF89 zmień układ odnie
 
 **Projekt → Wczytaj warstwę** otwiera GML (EGiB, GESUT, BDOT500), GeoPackage, Shapefile, GeoJSON, DXF, KML, GPX, FlatGeobuf, GeoParquet, MapInfo i CSV z WKT, także w archiwum ZIP. Shapefile w przeglądarce wybierz razem z plikami `.dbf` i `.prj`.
 
-Rastry (GeoTIFF, siatka ASCII) i chmury punktów (LAS, LAZ, E57, PLY) wczytuje przycisk **Raster, LAS** w panelu **Warstwy**. GeoTIFF i COPC można też otworzyć spod adresu.
+Rastry (GeoTIFF, siatka ASCII, ortofotomapa EWMAPY `.evr`) i chmury punktów (LAS, LAZ, E57, PLY) wczytuje przycisk **Raster, LAS** w panelu **Warstwy**. GeoTIFF i COPC można też otworzyć spod adresu.
 
 Kolejność warstw zmienisz, przeciągając je w panelu. Kliknięcie nazwy pokazuje właściwości: styl, filtr, etykiety i eksport. Styl wczytasz też z pliku QML albo SLD.
 
@@ -51,8 +51,14 @@ systemowy magazyn haseł, a nie plik projektu.
 
 Karta **Usługi sieciowe**:
 - **Z katalogu**: ortofotomapa, działki, sieci uzbrojenia, plany miejscowe i inne usługi GUGiK.
-- **EZiUDP**: usługi powiatów i gmin. Po wpisaniu kodu TERYT **Wczytaj zestaw** włącza gotową grupę usług dla jednostki, przybliża mapę i w pustym projekcie ustawia strefę PL-2000.
-- **Pobierz dane**: działki, budynki i granice z usług zbiorczych.
+- **EZiUDP**: usługi powiatów i gmin, jak we wtyczce Power EZiUDP. Z lewej lista zbiorów z filtrem, rodzajem usługi i sortowaniem, z prawej usługi wybranego zbioru
+  (dodaj, podgląd w Geoportalu, walidator, kopiuj adres). **Zestawy danych i praca bez sieci**: **Wczytaj zestaw** włącza gotową grupę usług dla jednostki, przybliża mapę i w pustym projekcie ustawia strefę PL-2000.
+- **Lokalizator**: adres (UUG), działka, budynek, obręb, gmina, powiat albo województwo (ULDK); gminę i powiat znajdziesz też po nazwie miejscowości. **Co tu jest?** pokazuje
+  wszystko w klikniętym miejscu. Dla wyniku: pole z geometrii (w PL-2000), współrzędne w kilku układach, punkt albo punkty załamania do projektu, obrys jako warstwa, kopiowanie
+  i nawigacja w Google Maps. Ostatnie 20 wyszukiwań zostaje na liście.
+- **Pobierz dane**: działki, budynki, transakcje i granice z usług zbiorczych. **Wynik** to warstwa w programie bez pliku (najszybciej) albo plik GeoPackage, FlatGeobuf, GeoParquet,
+  GeoJSON, Shapefile lub oryginalny GML. Grupa **Paczki** pobiera gotowe pliki całego powiatu albo województwa: BDOT10k, BDOO, EGiB oraz modele 3D budynków LoD1 i LoD2.
+  Na komputerze plik trafia na dysk, w przeglądarce pobiera go przeglądarka.
 
 Bez polskich usług działa po odznaczeniu **Polska** na dole wstążki.
 

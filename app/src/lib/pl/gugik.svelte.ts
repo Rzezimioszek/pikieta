@@ -48,7 +48,14 @@ export interface Dataset {
   wcs?: { coverage: string; format: string; cell: number }
   /** OGC API Features GUGiK (`url` to adres API, `layer` kolekcja): GeoJSON w CRS84, strony po 100. */
   ogc?: boolean
+  /** Gotowa paczka całego powiatu albo województwa z opendata GUGiK: adres pliku dla kodu TERYT. */
+  pkg?: (teryt: string) => Package | null
 }
+
+const OPEN = 'https://opendata.geoportal.gov.pl'
+const B3D = 'https://integracja.gugik.gov.pl/Budynki3D/pobierz.php?plik=powiaty'
+const county = (t: string) => (/^\d{4}/.test(t) ? t.slice(0, 4) : null)
+const voiv = (t: string) => (/^\d{2}/.test(t) ? t.slice(0, 2) : null)
 
 export const DATASETS: Dataset[] = [
   { id: 'egib-dz', label: T('Działki'), group: T('EGiB (usługa zbiorcza)'), url: EGIB, layer: 'ms:dzialki', geom: 'geom', idField: 'id_dzialki', cors: true, sort: 'ID_DZIALKI' },
@@ -88,6 +95,16 @@ export const DATASETS: Dataset[] = [
     cors: true,
     ogc: true,
   })),
+  ...(
+    [
+      ['pkg-bdot-gpkg', T('BDOT10k powiatu (GeoPackage)'), (t: string) => !county(t) ? null : { label: T('BDOT10k powiatu {0} (GeoPackage)', county(t)), url: `${OPEN}/bdot10k/schemat2021/GPKG/${voiv(t)}/${county(t)}_GPKG.zip` }],
+      ['pkg-bdot-shp', T('BDOT10k powiatu (Shapefile)'), (t: string) => !county(t) ? null : { label: T('BDOT10k powiatu {0} (Shapefile)', county(t)), url: `${OPEN}/bdot10k/schemat2021/SHP/${voiv(t)}/${county(t)}_SHP.zip` }],
+      ['pkg-bdoo', T('BDOO województwa (ogólnogeograficzna)'), (t: string) => !voiv(t) ? null : { label: T('BDOO województwa {0}', voiv(t)), url: `${OPEN}/bdoo/PL.PZGiK.201.${voiv(t)}.zip` }],
+      ['pkg-lod1', T('Modele 3D budynków LoD1 powiatu (CityGML)'), (t: string) => !county(t) ? null : { label: T('Budynki 3D LoD1 powiatu {0}', county(t)), url: `${B3D}/lod1/${county(t)}_gml.zip` }],
+      ['pkg-lod2', T('Modele 3D budynków LoD2 powiatu (CityGML)'), (t: string) => !county(t) ? null : { label: T('Budynki 3D LoD2 powiatu {0} (10 województw)', county(t)), url: `${B3D}/${county(t)}_gml.zip` }],
+      ['pkg-egib', T('EGiB powiatu: działki i budynki (GeoPackage)'), (t: string) => !county(t) ? null : { label: T('GeoPackage powiatu {0} (działki i budynki EGiB)', county(t)), url: `${OPEN}/InneDane/latest_exports/eziudp_wfs/GPKG/${county(t)}.gpkg.zip` }],
+    ] as [string, string, (t: string) => Package | null][]
+  ).map(([id, label, pkg]) => ({ id, label, group: T('Paczki całego powiatu albo województwa (opendata GUGiK)'), url: '', layer: '', geom: '', sort: '', pkg, cors: true })),
   ...(
     [
       ['nmt-kron', T('NMT 1 m, Kronsztad 86 (GeoTIFF)'), 'NMT/GRID1/WCS/DigitalTerrainModelFormatTIFF', 'DTM_PL-KRON86-NH_TIFF', 'image/tiff', 1],
@@ -586,6 +603,8 @@ export const gugik = $state({
   /** Rok skorowidza (warstwy rocznikowe); 0 to najnowszy z arkuszami w obszarze. */
   year: null as number | null,
   geomOnly: false,
+  /** Wynik: warstwa w programie bez pliku albo zapis do formatu. */
+  output: 'gpkg' as 'temp' | 'gml' | 'gpkg' | 'fgb' | 'geojson' | 'shp' | 'parquet',
   /** Prostokąt narysowany na mapie (EPSG:2180) i stan rysowania. */
   rect: null as Bbox2180 | null,
   drawing: false,

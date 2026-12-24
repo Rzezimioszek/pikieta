@@ -688,3 +688,15 @@ bez odczytu plików programów producentów; różnica między ITRF a ETRF nie j
 | 3D | przycisk **3D** na pasku narzędzi mapy |
 | Identyfikacja | zakres: wierzchni obiekt, wszystkie widoczne, wszystkie wczytane, bieżąca warstwa; lista obiektów według warstw (`GmlMapLayers::pickAll`), wartości rastrów, **Pokaż** |
 | Edycja | poziomy pasek `EditBar.svelte`: wierzchołki, usuwanie wierzchołków, przesuwanie obiektu (`Translate`), przyciąganie, wspólne wierzchołki, cofanie, usuwanie obiektu |
+
+### Etap 21–24. EZiUDP, lokalizator, pobieranie GUGiK, EVR (zrobione 24.12.2026)
+
+| Zadanie | Stan |
+|---|---|
+| EZiUDP | dwie kolumny jak w Power EZiUDP: lista z filtrem, rodzajem usługi i sortowaniem, szczegóły z usługami według kategorii |
+| Lokalizator | `pl/locate.svelte.ts` jak w GK2: UUG (warianty zapisu adresu, najbliższy adres), ULDK (działka, budynek, obręb, gmina, powiat, województwo; gmina i powiat po miejscowości), „co tu jest?”, pole w PL-2000, punkt wewnątrz obiektu, historia |
+| Pobieranie | wynik do warstwy w programie albo do GeoPackage, FlatGeobuf, GeoParquet, GeoJSON, Shapefile, GML; paczki opendata: BDOT10k (GPKG, SHP), BDOO, EGiB, budynki 3D LoD1 i LoD2 |
+| EVR | `pikieta-grid/src/evr.rs`: piramida kafli JPEG 128 px z EWMAPY, czytana kawałkami (komputer: z dysku, przeglądarka: zakresy pliku), puste kafle i czarne tło przezroczyste, układ rozpoznany po współrzędnych |
+
+**Ograniczenia:** EVR tylko do oglądania (bez operacji, przeliczeń i zapisu do GeoTIFF); format odczytany z budowy plików, bez opisu producenta, sprawdzony na jednym pliku; paczki ZIP trzeba
+rozpakować i wczytać samemu; lokalizator nie przyciąga punktu do granicy działki (SnapToPoint z GK2).

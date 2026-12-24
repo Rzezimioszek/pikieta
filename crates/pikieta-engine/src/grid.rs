@@ -1,7 +1,7 @@
 //! Sterownik rastrów, chmur punktów i modeli 3D: opis, kafle mapy, wartości w punktach i operacje.
 
 use pikieta_grid::paint::Paint;
-use pikieta_grid::{model::is_model, process, Cloud, Model, Raster, SparseFile, Tile};
+use pikieta_grid::{model::is_model, process, Cloud, Evr, Model, Raster, SparseFile, Tile};
 use serde_json::json;
 
 use crate::gml::with_notes;
@@ -17,6 +17,8 @@ pub(crate) enum Grid {
     Raster(Box<Raster>),
     Cloud(Box<Cloud>),
     Model(Box<Model>),
+    /// Ortofotomapa EWMAPY.
+    Evr(Box<Evr>),
 }
 
 /// Skąd czytać plik.
@@ -80,6 +82,16 @@ impl Grid {
             Origin::Files(mut f) if f.len() == 1 => Origin::Bytes(f.remove(0).1),
             f => f,
         };
+        if name.to_ascii_lowercase().ends_with(".evr") {
+            let e = match from {
+                #[cfg(not(target_family = "wasm"))]
+                Origin::Path(p) => Evr::open_path(&p, epsg),
+                Origin::Bytes(b) => Evr::open_bytes(b, epsg),
+                Origin::Files(_) => Err(MANY.into()),
+                Origin::Sparse(f) => Evr::open_sparse(f, epsg),
+            }?;
+            return Ok(Grid::Evr(Box::new(e)));
+        }
         if is_cloud(name) {
             let c = match from {
                 #[cfg(not(target_family = "wasm"))]
@@ -127,6 +139,20 @@ impl Grid {
                 v["kind"] = json!("model");
                 Reply::json(v)
             }
+            ("info", Grid::Evr(e)) => Reply::json(e.info()),
+            ("paint", Grid::Evr(_)) => Reply::json(json!({ "mode": "rgb", "bands": [1, 2, 3], "range": [[0, 255], [0, 255], [0, 255]] })),
+            ("stats", Grid::Evr(_)) => Reply::json(json!({ "min": 0, "max": 255, "low": 0, "high": 255, "exact": false })),
+            ("tile", Grid::Evr(e)) => Ok(Reply::Bytes(e.tile(tile()?)?.unwrap_or_default())),
+            ("setEpsg", Grid::Evr(e)) => {
+                e.set_epsg(a.epsg())?;
+                Reply::json(json!(null))
+            }
+            ("values", Grid::Evr(e)) => {
+                let xy = a.reals("points");
+                let v = e.values(a.num("band")?, xy.as_chunks::<2>().0, a.epsg())?;
+                Ok(Reply::Bytes(v.iter().flat_map(|x| x.to_le_bytes()).collect()))
+            }
+            ("process", Grid::Evr(_)) => Err("Ortofotomapa EVR służy do oglądania; żeby ją przetwarzać, zapisz ją najpierw jako GeoTIFF w EWMAPIE albo GDAL.".into()),
             ("place", Grid::Model(m)) => {
                 m.set_place(&a.0["place"])?;
                 Reply::json(json!(null))
@@ -145,7 +171,7 @@ impl Grid {
                         c.pick(at, h, radius, a.epsg())?
                     }
                     Grid::Model(m) => m.pick(at, h, a.epsg())?,
-                    Grid::Raster(_) => None,
+                    Grid::Raster(_) | Grid::Evr(_) => None,
                 }))
             }
             ("scene", Grid::Model(m)) => {
@@ -231,7 +257,7 @@ pub(crate) fn many(list: &mut [&mut Grid], op: &str, a: &Args) -> Result<Reply, 
     for g in list {
         match g {
             Grid::Raster(r) => rasters.push(r),
-            Grid::Cloud(_) | Grid::Model(_) => {
+            Grid::Cloud(_) | Grid::Model(_) | Grid::Evr(_) => {
                 return Err("Ta operacja działa tylko na rastrach.".into())
             }
         }

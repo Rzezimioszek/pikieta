@@ -1,7 +1,8 @@
 <script lang="ts">
   import { LOCALE, T, decimal } from '../i18n'
   import Icon from '../Icon.svelte'
-  import { addLayer, gmlSelection } from '../gml.svelte'
+  import { addLayer, EXPORT_FORMATS, gmlSelection, removeLayer, type GmlLayer } from '../gml.svelte'
+  import { engine } from '../gml-engine'
   import { saveBytes, saveText, type FileType } from '../files.svelte'
   import { cellCount, extensionOf, fetchCoverage } from '../wcs'
   import { addRaster } from '../raster.svelte'
@@ -25,9 +26,9 @@
     TERYT_HINT,
     type Area,
   } from './gugik.svelte'
-  import { nativeHttp } from '../net.svelte'
+  import { nativeHttp, request } from '../net.svelte'
   import { openExternal } from '../portals.svelte'
-  import { notify, project, showNetLog, ui } from '../project.svelte'
+  import { notify, openLayerDoc, project, showNetLog, ui } from '../project.svelte'
   import { epsgOf, isPolish } from '../crs'
 
   /** Największy wycinek modelu wysokościowego (komórek), ok. 4 × 4 km przy 1 m. */
@@ -72,6 +73,83 @@
   const TXT_FILE: FileType = { name: T('Lista adresów'), extensions: ['txt'], mime: 'text/plain' }
 
   const GML_FILE: FileType = { name: T('Plik GML'), extensions: ['gml'], mime: 'application/gml+xml' }
+  /** Wynik pobierania: warstwa w programie albo plik. GeoPackage z warstwy GML zapisuje tylko wersja na komputer. */
+  const OUTPUTS = $derived(
+    (
+      [
+        ['temp', T('warstwa w programie, bez pliku (najszybciej)')],
+        ['gpkg', 'GeoPackage'],
+        ['fgb', 'FlatGeobuf'],
+        ['parquet', 'GeoParquet'],
+        ['geojson', T('GeoJSON (WGS 84)')],
+        ['shp', T('Shapefile w ZIP')],
+        ['gml', T('GML z usługi, bez zmian')],
+      ] as [typeof gugik.output, string][]
+    ).filter(([k]) => k !== 'gpkg' || nativeHttp),
+  )
+  $effect(() => {
+    if (!OUTPUTS.some(([k]) => k === gugik.output)) gugik.output = 'temp'
+  })
+  /** Zapis wyniku w wybranym formacie; na komputerze warstwa wraca z zapisanego pliku. */
+  async function finish(name: string, gml: string, count: number) {
+    const out = gugik.output
+    const base = name.replace(/\.gml$/, '')
+    if (out === 'temp') {
+      gugik.progress = T('Pobrano {0} obiektów do warstwy w programie (bez pliku). Zapiszesz ją z panelu warstwy.', count.toLocaleString(LOCALE))
+      return void (await addLayer(base, { text: gml }))
+    }
+    if (out === 'gml') {
+      if (!nativeHttp) {
+        const saved = (await saveText(name, gml, GML_FILE)) ?? name
+        gugik.progress = T('Pobrano {0} obiektów.', count.toLocaleString(LOCALE))
+        return void (await addLayer(saved, { text: gml }))
+      }
+      const { save } = await import('@tauri-apps/plugin-dialog')
+      const { writeTextFile } = await import('@tauri-apps/plugin-fs')
+      const path = await save({ defaultPath: name, filters: [{ name: T('Plik GML'), extensions: ['gml'] }] })
+      if (!path) return void (gugik.progress = T('Nie zapisano pliku.'))
+      await writeTextFile(path, gml)
+      const file = path.split(/[\\/]/).pop() ?? path
+      gugik.progress = T('Zapisano {0} ({1} obiektów).', file, count.toLocaleString(LOCALE))
+      return void (await addLayer(file, { path }))
+    }
+    // Inny format: GML trafia do silnika jako warstwa, a z niej powstaje plik.
+    const layer = await addLayer(base, { text: gml }, undefined, false)
+    if (!layer) return
+    const f = EXPORT_FORMATS.find(([k]) => k === out)!
+    gugik.progress = T('Zamiana na {0}…', f[1])
+    const { bytes, notes } = await engine.exportAs(layer.doc, out, epsgOf(project.crs), [], base)
+    const saved = await saveBytes(`${base}.${f[2]}`, bytes, { name: f[1], extensions: [f[2]], mime: 'application/octet-stream' })
+    if (!saved) {
+      gugik.progress = T('Nie zapisano pliku; dane zostały w warstwie w programie.')
+      return void showLayer(layer)
+    }
+    const file = saved.split(/[\\/]/).pop() ?? saved
+    gugik.progress = [T('Zapisano {0} ({1} obiektów).', file, count.toLocaleString(LOCALE)), ...notes.map((n) => `${n}.`)].join(' ')
+    if (isTauri()) {
+      removeLayer(layer, false)
+      await addLayer(file, { path: saved })
+    } else showLayer(layer)
+  }
+  function showLayer(layer: GmlLayer) {
+    layer.visible = true
+    openLayerDoc('gml', layer.id)
+  }
+  /** Paczka opendata: na komputerze plik na dysk, w przeglądarce pobiera ją przeglądarka. */
+  async function runPackage(signal: AbortSignal) {
+    const p = ds.pkg!(gugik.teryt.trim())
+    if (!p) throw new Error(T('Podaj kod TERYT powiatu (4 cyfry) albo województwa (2 cyfry).'))
+    if (!nativeHttp) {
+      await openExternal(p.url)
+      return void (gugik.progress = T('Przeglądarka pobiera {0}.', p.label))
+    }
+    gugik.progress = T('Pobieranie {0}…', p.label)
+    const res = await request(p.url, { kind: 'other', service: T('opendata GUGiK: {0}', p.label), binary: true, signal })
+    if (!res.ok || !res.data) throw new Error(res.status === 404 ? T('Nie ma takiej paczki dla tej jednostki (np. LoD2 jest tylko dla 10 województw).') : T('Usługa odpowiedziała błędem HTTP {0}.', res.status))
+    const file = decodeURIComponent(p.url.split(/[=/]/).pop() ?? 'paczka.zip')
+    const saved = await saveBytes(file, res.data, { name: T('Archiwum ZIP'), extensions: ['zip'], mime: 'application/zip' })
+    gugik.progress = saved ? T('Zapisano {0} ({1}). Rozpakuj archiwum i wczytaj pliki przyciskiem „Z pliku”.', saved.split(/[\\/]/).pop(), sizeOf(res.data.length)) : T('Nie zapisano pliku.')
+  }
   const groups = [...new Set(DATASETS.map((d) => d.group))]
   const ds = $derived(DATASETS.find((d) => d.id === gugik.dataset) ?? DATASETS[0])
   /** Duży zasięg bez TERYT obciąża usługę: ostrzegamy powyżej tej powierzchni. */
@@ -149,6 +227,7 @@
   const whyDisabled = $derived.by(() => {
     if (!nativeHttp && !ds.cors) return T('Ta usługa GUGiK nie zezwala na pobieranie ze stron internetowych (brak CORS). Działa w aplikacji na komputer.')
     if (gugik.busy) return T('Trwa pobieranie.')
+    if (ds.pkg && gugik.areaKind !== 'unit') return T('Paczkę wybiera się kodem TERYT: zaznacz „Jednostka”.')
     if (gugik.areaKind === 'unit' && !gugik.teryt.trim()) return T('Wpisz kod TERYT jednostki.')
     if (gugik.areaKind === 'ids' && !ds.idField) return T('Ten rodzaj danych nie ma identyfikatorów; wybierz jednostkę albo widok mapy.')
     if (gugik.areaKind === 'ids' && ids.length === 0) return T('Wklej identyfikatory, po jednym w wierszu.')
@@ -186,6 +265,7 @@
         area = { kind: 'ids', ids }
       }
       gugik.sheets = []
+      if (ds.pkg) return await runPackage(ctrl.signal)
       if (ds.wcs) {
         await runWcs(area, ctrl.signal)
         return
@@ -213,28 +293,10 @@
             : T('Usługa nie zwróciła żadnych obiektów dla tego obszaru{0}.', year ? ' ' + T('(rok {0}; spróbuj innego albo „najnowszy z arkuszami”)', year) : '')
         return
       }
-      gugik.progress = T('Pobrano {0} obiektów. Wybierz, gdzie zapisać plik…', result.count.toLocaleString(LOCALE))
       if (result.truncated) {
         notify(T('Pobrano pierwsze {0} obiektów; zawęź obszar, żeby pobrać resztę.', MAX_FEATURES.toLocaleString(LOCALE)), 'error')
       }
-      if (!nativeHttp) {
-        // Przeglądarka: plik do pobrania i warstwa z kopią w programie.
-        const name = (await saveText(suggestedName(ds, area, year), result.gml, GML_FILE)) ?? suggestedName(ds, area, year)
-        gugik.progress = T('Pobrano {0} obiektów.', result.count.toLocaleString(LOCALE))
-        await addLayer(name, { text: result.gml })
-        return
-      }
-      const { save } = await import('@tauri-apps/plugin-dialog')
-      const { writeTextFile } = await import('@tauri-apps/plugin-fs')
-      const path = await save({ defaultPath: suggestedName(ds, area, year), filters: [{ name: T('Plik GML'), extensions: ['gml'] }] })
-      if (!path) {
-        gugik.progress = T('Nie zapisano pliku.')
-        return
-      }
-      await writeTextFile(path, result.gml)
-      const name = path.split(/[\\/]/).pop() ?? path
-      gugik.progress = T('Zapisano {0} ({1} obiektów).', name, result.count.toLocaleString(LOCALE))
-      await addLayer(name, { path })
+      await finish(suggestedName(ds, area, year), result.gml, result.count)
     } catch (e) {
       if (ctrl?.signal.aborted) {
         gugik.progress = T('Anulowano.')
@@ -372,7 +434,13 @@
     <p class="hint">
       {T('Model wysokościowy trafia do pliku {0} w układzie PL-1992 (komórka {1} m) do otwarcia w QGIS; Pikieta go nie wyświetla. Najwyżej {2} mln komórek naraz.', ds.wcs.format.includes('tiff') ? 'GeoTIFF' : T('siatki ASCII (.asc)'), decimal(ds.wcs.cell), MAX_CELLS / 1e6)}
     </p>
+  {:else if ds.pkg}
+    <p class="hint">{T('Gotowy plik dla całego powiatu albo województwa z serwera opendata GUGiK; wystarczy kod TERYT.')}</p>
   {:else if !ds.sheets}
+    <label class="field">
+      <span>{T('Wynik')}</span>
+      <select aria-label={T('Format wyniku')} bind:value={gugik.output} disabled={gugik.busy}>{#each OUTPUTS as [k, l] (k)}<option value={k}>{l}</option>{/each}</select>
+    </label>
     <label class="check">
       <input type="checkbox" bind:checked={gugik.geomOnly} disabled={gugik.busy} />
       {T('Tylko geometria i identyfikator (szybciej, mniejszy plik)')}
@@ -381,7 +449,7 @@
 
   <div class="actions start">
     <button class="primary" onclick={run} disabled={!!whyDisabled} title={whyDisabled ?? ''}>
-      <Icon name="download" /> {ds.wcs ? T('Pobierz i zapisz plik') : T('Pobierz i zapisz GML')}
+      <Icon name="download" /> {ds.pkg ? T('Pobierz paczkę') : ds.wcs ? T('Pobierz i zapisz plik') : gugik.output === 'temp' ? T('Pobierz do warstwy') : T('Pobierz i zapisz')}
     </button>
     {#if gugik.busy}<button onclick={() => ctrl?.abort()}>{T('Anuluj')}</button>{/if}
   </div>

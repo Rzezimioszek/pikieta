@@ -119,7 +119,9 @@
             ? T('Pobierz dane GUGiK')
             : ui.active?.kind === 'eziudp'
               ? T('Usługi powiatów i gmin (EZiUDP)')
-              : T('Narzędzia analizy')}
+              : ui.active?.kind === 'locate'
+                ? T('Lokalizator')
+                : T('Narzędzia analizy')}
   </h2>
   <header>
     {#if env.phone && ui.active}
@@ -182,6 +184,12 @@
         <strong class="heading">{T('Usługi powiatów i gmin')}</strong>
         <span class="sub">{T('Ewidencja zbiorów i usług danych przestrzennych (EZiUDP)')}</span>
       </div>
+    {:else if ui.active?.kind === 'locate'}
+      <span class="ic"><Icon name="pin" size={20} /></span>
+      <div class="titles">
+        <strong class="heading">{T('Lokalizator')}</strong>
+        <span class="sub">{T('Adresy (UUG), działki, budynki i jednostki (ULDK)')}</span>
+      </div>
     {/if}
     <div class="right">
       {#if !env.phone}
@@ -216,6 +224,8 @@
       {#await import('./pl/DownloadView.svelte') then { default: DownloadView }}<DownloadView />{/await}
     {:else if ui.active?.kind === 'eziudp'}
       {#await import('./pl/EziudpView.svelte') then { default: EziudpView }}<EziudpView />{/await}
+    {:else if ui.active?.kind === 'locate'}
+      {#await import('./pl/LocateView.svelte') then { default: LocateView }}<LocateView />{/await}
     {/if}
   </div>
 </section>

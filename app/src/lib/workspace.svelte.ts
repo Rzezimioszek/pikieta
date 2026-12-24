@@ -13,8 +13,9 @@ import { hasTable, identify, overlaySelection, serviceOf } from './layers.svelte
 import type { MapHandle, Sketch } from './mapapi'
 import { untilFrame } from './perf'
 import { placing } from './placing.svelte'
+import { locate, whatIsHere } from './pl/locate.svelte'
 import { currentPortal, openExternal, pin, portalUrl, type PinPick } from './portals.svelte'
-import { addPoints, env, nextId, notify, openLayerDoc, openSheet, phone, picker, project, selection, showProps, ui } from './project.svelte'
+import { addPoints, env, nextId, notify, openLayerDoc, openSheet, phone, picker, project, selection, showEziudp, showLocate, showProps, ui } from './project.svelte'
 import { isAbove } from './tree.svelte'
 
 class Workspace {
@@ -80,6 +81,7 @@ export function onPinPick(pick: PinPick) {
 /** EZiUDP: jednostki we wskazanym miejscu i wyszukiwanie dla jednostki pasującej do rodzaju. */
 export function onUnitPick(pick: PinPick) {
   eziudp.picking = false
+  if (!env.phone) showEziudp()
   pinPickedAt = Date.now()
   unitsAt(pick.p0, pick.crs).then(
     (place) => {
@@ -92,8 +94,28 @@ export function onUnitPick(pick: PinPick) {
   )
 }
 
+/** Lokalizator: „co tu jest?” w klikniętym miejscu. */
+export function onLocatePick(pick: PinPick) {
+  locate.picking = false
+  if (!env.phone) showLocate()
+  pinPickedAt = Date.now()
+  const q = transformXY(epsgOf(pick.crs), 2180, { x: pick.p0[1], y: pick.p0[0] })
+  if (!q) return notify(T('Tego miejsca nie da się przeliczyć do układu PL-1992.'), 'error')
+  locate.busy = true
+  locate.error = ''
+  locate.picked = null
+  whatIsHere(q.y, q.x).then(
+    (r) => {
+      locate.results = r
+      locate.picked = r.find((p) => p.kind === 'parcel') ?? r[0] ?? null
+      if (!r.length) locate.error = T('W tym miejscu usługi nic nie znalazły (poza Polską?).')
+    },
+    (e: Error) => (locate.error = e.message),
+  ).finally(() => (locate.busy = false))
+}
+
 export function onMapClick(p: XY, pointId: string | null, additive: boolean, gmlKey: string | null, touch: boolean) {
-  if (pin.active || eziudp.picking || placing.pair || Date.now() - placing.at < 800 || Date.now() - pinPickedAt < 800) return
+  if (pin.active || eziudp.picking || locate.picking || placing.pair || Date.now() - placing.at < 800 || Date.now() - pinPickedAt < 800) return
   workspace.tapped = null
   if (picker.fill && pointId !== null) return picker.fill(pointId)
   // Telefon, wskazywanie punktu: chybione dotknięcie niczego nie zaznacza ani nie otwiera.

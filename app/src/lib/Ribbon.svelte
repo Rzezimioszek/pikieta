@@ -42,6 +42,7 @@
     selection,
     showDownload,
     showEziudp,
+    showLocate,
     showNetLog,
     showReport,
     startCalc,
@@ -501,6 +502,10 @@
             {@render big('search', 'EZiUDP', showEziudp, {
               on: ui.active?.kind === 'eziudp',
               title: T('Usługi WMS i WFS powiatów i gmin z ewidencji zbiorów i usług danych przestrzennych'),
+            })}
+            {@render big('pin', T('Lokalizator'), showLocate, {
+              on: ui.active?.kind === 'locate',
+              title: T('Adres, działka, budynek, obręb, gmina, powiat albo „co tu jest?” w miejscu na mapie'),
             })}
             {@render big('download', T('Pobierz dane'), showDownload, {
               on: ui.active?.kind === 'download',

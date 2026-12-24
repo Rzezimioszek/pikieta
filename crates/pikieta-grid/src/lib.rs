@@ -4,6 +4,7 @@
 //! Współrzędne są zawsze w kolejności wschód, północ.
 
 pub mod cloud;
+pub mod evr;
 pub mod model;
 mod model_read;
 pub mod paint;
@@ -12,6 +13,7 @@ pub mod process;
 pub mod raster;
 
 pub use cloud::Cloud;
+pub use evr::Evr;
 pub use model::Model;
 pub use place::Place;
 pub use raster::Raster;

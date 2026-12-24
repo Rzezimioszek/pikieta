@@ -88,6 +88,7 @@ export type ActiveDoc =
   | { kind: 'tools'; tool?: string }
   | { kind: 'download' }
   | { kind: 'eziudp' }
+  | { kind: 'locate' }
   | null
 
 /** `pan`: nic (tylko przesuwanie), `select`: zaznaczanie, `info`: zaznaczenie i atrybuty obiektu. */
@@ -723,6 +724,10 @@ export function showDownload() {
 
 export function showEziudp() {
   show({ kind: 'eziudp' })
+}
+
+export function showLocate() {
+  show({ kind: 'locate' })
 }
 
 /** Szkic otwartego obliczenia, dołączany do pozycji raportu przy zapisie. */
