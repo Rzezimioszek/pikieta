@@ -607,6 +607,18 @@ w przeglądarce, EVR zbudowany w teście; `a20.evr` z `test_formaty`: 12 poziom�
 - [ ] **[D]** Pobieranie EGiB do GeoPackage: plik otwiera się w QGIS, warstwa wraca z pliku.
 - [ ] **[D]** Paczki BDOT10k, BDOO i budynków 3D: zapis na dysk; LoD2 dla powiatu spoza 10 województw daje komunikat.
 
+## Etap 25: rysunki DWG
+
+Sprawdzone automatycznie: rysunek DWG zapisany w teście (odcinek, polilinia, ściana 3D, punkt, tekst na warstwach), działki
+z `dzialki.dxf` zapisane jako DWG dają ten sam zasięg co DXF (także w przeglądarce), 200 uszkodzonych wersji pliku bez przerwania
+programu; cztery pliki z `test_formaty` czytane w teście ręcznym (`--ignored`, liczby w PLAN_PRZEBUDOWY.md, etap 25).
+
+- [ ] **[D]** `BUDYNKI3D.dwg` i `20230630_MODEL_LOD300.dwg` w programie na komputerze: położenie, bryły w widoku 3D, płynność.
+- [ ] **[D]** `MDCP_numeryczny_model_terenu_(3D).dwg`: 174 635 ścian terenu na mapie i w 3D.
+- [ ] **[D]** `NMT_AMST_TIN.dwg`: komunikat o powierzchni Civil 3D; jeśli masz eksport LandXML tej powierzchni, wczytaj go.
+- [ ] **[D]** Twoje rysunki 2D z blokami (mapy zasadnicze, projekty): czy bloki, opisy i kreskowania są na miejscu.
+- [ ] **[P]** DWG w przeglądarce: bryły pominięte z uwagą, reszta rysunku się wczytuje.
+
 ## Błędy znalezione przez testy
 
 - 24.12.2026: po usunięciu ostatniego obiektu warstwy tabela dalej pokazywała jego wiersz. Naprawione.

@@ -37,6 +37,8 @@ pub enum Geom {
     Polygon(Vec<[f64; 3]>),
     /// Wielobok z otworami (obrys HATCH): pierwszy pierścień zewnętrzny.
     Rings(Vec<Vec<[f64; 3]>>),
+    /// Powierzchnia z wielu ścian (bryła DWG po podziale na trójkąty): każda ściana to osobny wielobok.
+    Faces(Vec<Vec<[f64; 3]>>),
 }
 
 /// Obiekt rysunku: X to wschód, Y północ, Z wysokość (0, gdy jej nie ma).
@@ -65,7 +67,7 @@ fn decode(bytes: &[u8]) -> (String, &'static str) {
 }
 
 /// Tekst DXF: `\U+XXXX`, kody formatowania MTEXT (`\P` nowy wiersz, `\f…;`, `{}`), `%%c`, `%%d`, `%%p`.
-fn clean_text(s: &str) -> String {
+pub(crate) fn clean_text(s: &str) -> String {
     let mut out = String::new();
     let mut it = s.chars().peekable();
     while let Some(c) = it.next() {
@@ -111,7 +113,7 @@ fn clean_text(s: &str) -> String {
 }
 
 /// Łuk z `bulge` (tangens ćwiartki kąta środkowego) między dwoma punktami jako punkty pośrednie.
-fn bulge_points(a: [f64; 3], b: [f64; 3], bulge: f64) -> Vec<[f64; 3]> {
+pub(crate) fn bulge_points(a: [f64; 3], b: [f64; 3], bulge: f64) -> Vec<[f64; 3]> {
     if bulge.abs() < 1e-9 {
         return Vec::new();
     }
@@ -140,7 +142,7 @@ fn bulge_points(a: [f64; 3], b: [f64; 3], bulge: f64) -> Vec<[f64; 3]> {
         .collect()
 }
 
-fn arc_points(c: [f64; 3], r: f64, start: f64, end: f64) -> Vec<[f64; 3]> {
+pub(crate) fn arc_points(c: [f64; 3], r: f64, start: f64, end: f64) -> Vec<[f64; 3]> {
     let mut sweep = end - start;
     while sweep <= 0.0 {
         sweep += 2.0 * PI;
@@ -202,7 +204,7 @@ pub fn read(bytes: &[u8]) -> Result<(Vec<Entity>, DxfReport), String> {
     let first = entities.iter().find_map(|e| match &e.geom {
         Geom::Point(p) => Some(*p),
         Geom::Line(v) | Geom::Polygon(v) => v.first().copied(),
-        Geom::Rings(r) => r.first().and_then(|v| v.first()).copied(),
+        Geom::Rings(r) | Geom::Faces(r) => r.first().and_then(|v| v.first()).copied(),
     });
     report.epsg_guess = first
         .and_then(|p| pikieta_crs::guess_epsg(p[0], p[1]))
@@ -522,7 +524,7 @@ fn hatch_rings(g: &[Pair<'_>]) -> Vec<Vec<[f64; 3]>> {
 }
 
 /// Linia z wierzchołków z wybrzuszeniami; zamknięta i co najmniej 3 wierzchołki: wielobok.
-fn poly(verts: &[([f64; 3], f64)], closed: bool) -> Geom {
+pub(crate) fn poly(verts: &[([f64; 3], f64)], closed: bool) -> Geom {
     let mut pts = Vec::with_capacity(verts.len());
     for (k, (p, bulge)) in verts.iter().enumerate() {
         pts.push(*p);

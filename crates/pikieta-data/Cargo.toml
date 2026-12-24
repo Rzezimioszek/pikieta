@@ -10,7 +10,7 @@ pikieta-core.workspace = true
 pikieta-crs.workspace = true
 pikieta-geo.workspace = true
 pikieta-gml = { path = "../pikieta-gml" }
-pikieta-io.workspace = true
+pikieta-io = { workspace = true, features = ["dwg"] }
 pikieta-formats.workspace = true
 # Wersja przypięta dokładnie: biblioteka często zmienia API (PLAN_PRZEBUDOWY.md, p. 3.2).
 terrio = { version = "=0.15.0", default-features = false, features = ["flatgeobuf", "sqlite"] }
@@ -23,6 +23,8 @@ rusqlite = { version = "0.43", features = ["bundled", "functions"], optional = t
 [features]
 # GeoPackage czytany i zapisywany w miejscu (SQLite z kodu C): komputer, nie WASM.
 gpkg = ["dep:rusqlite"]
+# Bryły ACIS z DWG jako trójkąty (moduł rysujący acadrust): komputer, nie WASM.
+dwg-solids = ["pikieta-io/dwg-solids"]
 
 [dev-dependencies]
 pikieta-data = { path = ".", features = ["gpkg"] }

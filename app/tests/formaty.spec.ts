@@ -26,6 +26,7 @@ for (const [name, attr] of [
   ['dzialki-shp.zip', '999999_9.0101.12/1'],
   ['dzialki.gpkg', '999999_9.0101.12/1'],
   ['dzialki.dxf', ''],
+  ['dzialki.dwg', ''],
 ]) {
   test(`wczytanie ${name}: obiekty, atrybuty i współrzędne`, async ({ app }) => {
     await app.open()

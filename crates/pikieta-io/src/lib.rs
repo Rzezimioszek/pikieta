@@ -4,6 +4,8 @@
 //! Pola mogą być rozdzielone spacjami, tabulatorami, średnikami albo (gdy nie ma
 //! innych separatorów) przecinkami. Liczby mogą mieć kropkę albo przecinek dziesiętny.
 
+#[cfg(feature = "dwg")]
+pub mod dwg_read;
 pub mod dxf;
 pub mod dxf_read;
 

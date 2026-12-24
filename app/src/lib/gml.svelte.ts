@@ -664,7 +664,7 @@ const newId = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toSt
 type Picked = { name: string; src: GmlSource }
 
 /** Formaty czytane przez `pikieta-data` (moduł danych). */
-const DATA_EXT = ['obj', 'pikw', 'geojson', 'json', 'kml', 'kmz', 'gpx', 'csv', 'shp', 'fgb', 'gpkg', 'parquet', 'geoparquet', 'dxf', 'mif', 'tab']
+const DATA_EXT = ['obj', 'pikw', 'geojson', 'json', 'kml', 'kmz', 'gpx', 'csv', 'shp', 'fgb', 'gpkg', 'parquet', 'geoparquet', 'dxf', 'dwg', 'mif', 'tab']
 /** Pliki towarzyszące Shapefile i MapInfo: w przeglądarce wybiera się je razem z głównym. */
 const SIDE_EXT = ['dbf', 'prj', 'cpg', 'shx', 'mid', 'dat', 'map', 'id']
 const LAYER_EXT = ['gml', 'xml', ...DATA_EXT, 'zip']
@@ -677,13 +677,13 @@ async function pickSources(): Promise<Picked[]> {
     const paths = await open({
       multiple: true,
       filters: [
-        { name: T('Warstwy (GML, GeoPackage, Shapefile, DXF, GeoJSON, KML, GPX, FlatGeobuf, GeoParquet, MapInfo, CSV z WKT, ZIP)'), extensions: LAYER_EXT },
+        { name: T('Warstwy (GML, GeoPackage, Shapefile, DXF, DWG, GeoJSON, KML, GPX, FlatGeobuf, GeoParquet, MapInfo, CSV z WKT, ZIP)'), extensions: LAYER_EXT },
         { name: GML.name, extensions: GML.extensions },
         { name: 'GeoPackage', extensions: ['gpkg'] },
         { name: 'Shapefile', extensions: ['shp', 'zip'] },
-        { name: T('Rysunek DXF'), extensions: ['dxf'] },
+        { name: T('Rysunki DXF i DWG'), extensions: ['dxf', 'dwg'] },
         { name: T('Bryły i powierzchnie 3D (CityGML, CityJSON, OBJ, LandXML)'), extensions: ['gml', 'xml', 'json', 'obj'] },
-        ...(gdal ? [{ name: T('Inne, przez GDAL (DGN, DWG, OSM, S-57)'), extensions: gdal.vector.filter((e) => e !== 'gdb') }] : []),
+        ...(gdal ? [{ name: T('Inne, przez GDAL (DGN, OSM, S-57)'), extensions: gdal.vector.filter((e) => e !== 'gdb') }] : []),
       ],
     })
     const list = Array.isArray(paths) ? paths : paths ? [paths] : []

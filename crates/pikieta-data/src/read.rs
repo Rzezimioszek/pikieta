@@ -38,6 +38,7 @@ pub const EXTENSIONS: &[&str] = &[
     "parquet",
     "geoparquet",
     "dxf",
+    "dwg",
     "mif",
     "tab",
     "gml",
@@ -270,6 +271,20 @@ fn from_terrio(ds: terrio::VectorDataset, ext: &str, name: &str) -> Result<Loade
 
 fn from_dxf(bytes: &[u8]) -> Result<Loaded, String> {
     let (list, rep) = dxf::read(bytes)?;
+    from_drawing(list, rep, true)
+}
+
+fn from_dwg(bytes: Vec<u8>) -> Result<Loaded, String> {
+    let (list, rep) = pikieta_io::dwg_read::read(bytes)?;
+    from_drawing(list, rep, false)
+}
+
+/// Obiekty rysunku DXF albo DWG: warstwa rysunku to klasa, pola typ, tekst, z, kąt.
+fn from_drawing(
+    list: Vec<dxf::Entity>,
+    rep: dxf::DxfReport,
+    encoding: bool,
+) -> Result<Loaded, String> {
     let field = |n: &str, kind| Field {
         name: n.into(),
         kind,
@@ -285,13 +300,22 @@ fn from_dxf(bytes: &[u8]) -> Result<Loaded, String> {
                 v
             }
         };
-        let part = match e.geom {
-            dxf::Geom::Point(p) => Part::Point(pts(vec![p])[0]),
-            dxf::Geom::Line(v) => Part::Line(pts(v)),
-            dxf::Geom::Polygon(v) => Part::Polygon(vec![close(pts(v))]),
-            dxf::Geom::Rings(r) => Part::Polygon(r.into_iter().map(|v| close(pts(v))).collect()),
+        let geom = match e.geom {
+            dxf::Geom::Point(p) => Geom::single(Part::Point(pts(vec![p])[0])),
+            dxf::Geom::Line(v) => Geom::single(Part::Line(pts(v))),
+            dxf::Geom::Polygon(v) => Geom::single(Part::Polygon(vec![close(pts(v))])),
+            dxf::Geom::Rings(r) => Geom::single(Part::Polygon(
+                r.into_iter().map(|v| close(pts(v))).collect(),
+            )),
+            // Bryła: wielobok wieloczęściowy ze ścian.
+            dxf::Geom::Faces(f) => Geom {
+                parts: f
+                    .into_iter()
+                    .map(|v| Part::Polygon(vec![close(pts(v))]))
+                    .collect(),
+                multi: true,
+            },
         };
-        let geom = Geom::single(part);
         let text = |s: String| {
             if s.is_empty() {
                 Value::Null
@@ -318,7 +342,10 @@ fn from_dxf(bytes: &[u8]) -> Result<Loaded, String> {
             ],
         });
     }
-    let mut notes = vec![format!("Tekst {}", rep.encoding)];
+    let mut notes = Vec::new();
+    if encoding {
+        notes.push(format!("Tekst {}", rep.encoding));
+    }
     if !rep.skipped.is_empty() {
         let list: Vec<String> = rep
             .skipped
@@ -530,8 +557,8 @@ pub fn read(input: Input, only: &[String]) -> Result<Loaded, String> {
             let name = path.rsplit(['/', '\\']).next().unwrap_or(&path).to_string();
             let ext = extension(&name);
             match ext.as_str() {
-                "dxf" | "parquet" | "geoparquet" | "csv" | "json" | "geojson" | "gml" | "xml"
-                | "obj" | "pikw" => {
+                "dxf" | "dwg" | "parquet" | "geoparquet" | "csv" | "json" | "geojson" | "gml"
+                | "xml" | "obj" | "pikw" => {
                     let bytes = std::fs::read(&path)
                         .map_err(|e| format!("Nie można odczytać pliku {name}: {e}"))?;
                     return read(Input::Files(vec![(name, bytes)]), only);
@@ -585,6 +612,7 @@ pub fn read(input: Input, only: &[String]) -> Result<Loaded, String> {
                 let (name, bytes) = files.swap_remove(main);
                 match ext.as_str() {
                     "dxf" => from_dxf(&bytes)?,
+                    "dwg" => from_dwg(bytes)?,
                     "obj" => crate::solid::from_obj(&bytes, stem(&name))?,
                     // Zwykły GML ma własny silnik, tu trafia tylko CityGML i LandXML.
                     "gml" | "xml" => crate::solid::from_xml(&bytes)?,

@@ -1,15 +1,16 @@
 //! Odczyt plików wskazanych przez użytkownika (rastry wysokościowe także po ponownym uruchomieniu,
-//! gdy ścieżki z okna wyboru nie ma już w zakresie wtyczki plików, rysunki DXF, Shapefile z plikami
+//! gdy ścieżki z okna wyboru nie ma już w zakresie wtyczki plików, rysunki DXF i DWG, Shapefile z plikami
 //! towarzyszącymi i archiwa ZIP). Tylko te
 //! rozszerzenia; rdzeń (WASM) dekoduje bajty.
 
 use tauri::ipc::Response;
 
-const EXTENSIONS: [&str; 18] = [
+const EXTENSIONS: [&str; 19] = [
     "tif",
     "tiff",
     "asc",
     "dxf",
+    "dwg",
     "shp",
     "dbf",
     "prj",

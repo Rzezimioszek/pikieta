@@ -700,3 +700,16 @@ bez odczytu plików programów producentów; różnica między ITRF a ETRF nie j
 
 **Ograniczenia:** EVR tylko do oglądania (bez operacji, przeliczeń i zapisu do GeoTIFF); format odczytany z budowy plików, bez opisu producenta, sprawdzony na jednym pliku; paczki ZIP trzeba
 rozpakować i wczytać samemu; lokalizator nie przyciąga punktu do granicy działki (SnapToPoint z GK2).
+
+### Etap 25. Rysunki DWG, także 3D (zrobiony 24.12.2026)
+
+| Zadanie | Stan |
+|---|---|
+| Odczyt | `pikieta-io/src/dwg_read.rs` (cecha `dwg`) przez `acadrust` 0.6.9 (czysty Rust, MPL-2.0, kod DWG z ACadSharp); ten sam model obiektów co DXF, więc warstwy, pola i zapis bez zmian |
+| Obiekty | punkty, odcinki, okręgi, łuki, elipsy, polilinie (lekkie, 2D z łukami, 3D), ściany 3D, SOLID, siatki (polyface, prostokątne, MESH), kreskowania, krzywe sklejane, teksty, atrybuty; bloki rozkładane z punktem bazowym, obrotem i skalą (do 8 poziomów) |
+| Bryły ACIS | cecha `dwg-solids` (moduł rysujący acadrust), tylko na komputerze: trójkąty z dokładnością 1 cm w jednostkach rysunku, jedna bryła = wielobok wieloczęściowy; w przeglądarce pominięte z uwagą |
+| Pliki z `test_formaty` | BUDYNKI3D: 369 brył, 9 510 trójkątów, 0,1 s; MDCP: 174 635 ścian 3D, 0,5 s; LOD300: 153 618 obiektów, bryły 109 254 trójkątów, 1 s (domyślna dokładność biblioteki dawała 6,2 mln); NMT_AMST_TIN: powierzchnia Civil 3D, komunikat z prośbą o LandXML |
+
+**Ograniczenia:** powierzchnie Civil 3D (AECC_TIN_SURFACE) nieczytane (biblioteka nie odczytuje ich z AC1032); układ OCS obiektów
+2D z normalną inną niż pionowa nie jest uwzględniany; krzywe sklejane przybliżone punktami dopasowania albo wielobokiem kontrolnym;
+wymiary, multilinie, odnośniki i obrazy pominięte (liczone w uwagach); bez zapisu do DWG.

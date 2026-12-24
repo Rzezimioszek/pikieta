@@ -32,7 +32,13 @@ non-commercial use. Results are in PL-ETRF2000; for old work in PL-ETRF89 change
 
 ## Layers
 
-**Project → Load layer** opens GML, GeoPackage, Shapefile, GeoJSON, DXF, KML, GPX, FlatGeobuf, GeoParquet, MapInfo and CSV with WKT, also inside a ZIP archive. In the browser select a Shapefile together with its `.dbf` and `.prj` files.
+**Project → Load layer** opens GML, GeoPackage, Shapefile, GeoJSON, DXF, DWG, KML, GPX, FlatGeobuf, GeoParquet, MapInfo and CSV with WKT, also inside a ZIP archive. In the browser select a Shapefile together with its `.dbf` and `.prj` files.
+
+DWG drawings (AutoCAD 2000–2018 and newer) open like DXF: each drawing layer becomes a class with the fields type, text,
+height and angle. Blocks are exploded into their contents, and 3D faces, meshes and hatches become polygons with heights.
+ACIS solids (3DSOLID, REGION, BODY, SURFACE) are read only by the desktop version: it turns them into triangles with 1 cm
+accuracy and shows them in the 3D view. In the browser such solids are skipped with a note. Civil 3D surfaces
+(AECC_TIN_SURFACE) are not read: export the surface to LandXML in Civil 3D and load the XML file.
 
 Rasters (GeoTIFF, ASCII grid, EWMAPA `.evr` orthophotos) and point clouds (LAS, LAZ, E57, PLY) are loaded with the raster button in the **Layers** panel. GeoTIFF and COPC can also be opened from a URL.
 
@@ -195,7 +201,7 @@ between them. A device with a top and a bottom height, e.g. a manhole, is a vert
 
 The image on the terrain does not change the data. To give a 2D layer real heights, use the **Vertex heights** tool: it drapes the layer onto a raster or a 3D layer (TIN, solids).
 
-Solids are read from CityGML, CityJSON, OBJ, DXF and LandXML, and saved to OBJ, DXF, GeoPackage and other formats with heights. The other tools are in the “Heights and 3D” group: TIN model with breaklines, solids from footprints, 3D measurements and earthwork volume.
+Solids are read from CityGML, CityJSON, OBJ, DXF, DWG and LandXML, and saved to OBJ, DXF, GeoPackage and other formats with heights. The other tools are in the “Heights and 3D” group: TIN model with breaklines, solids from footprints, 3D measurements and earthwork volume.
 
 ## Layouts
 

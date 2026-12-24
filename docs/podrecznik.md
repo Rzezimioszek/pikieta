@@ -32,7 +32,13 @@ Wyniki są w PL-ETRF2000; dla starych opracowań w PL-ETRF89 zmień układ odnie
 
 ## Warstwy
 
-**Projekt → Wczytaj warstwę** otwiera GML (EGiB, GESUT, BDOT500), GeoPackage, Shapefile, GeoJSON, DXF, KML, GPX, FlatGeobuf, GeoParquet, MapInfo i CSV z WKT, także w archiwum ZIP. Shapefile w przeglądarce wybierz razem z plikami `.dbf` i `.prj`.
+**Projekt → Wczytaj warstwę** otwiera GML (EGiB, GESUT, BDOT500), GeoPackage, Shapefile, GeoJSON, DXF, DWG, KML, GPX, FlatGeobuf, GeoParquet, MapInfo i CSV z WKT, także w archiwum ZIP. Shapefile w przeglądarce wybierz razem z plikami `.dbf` i `.prj`.
+
+Rysunki DWG (AutoCAD 2000–2018 i nowsze) otwierają się tak jak DXF: każda warstwa rysunku to klasa z polami typ, tekst,
+wysokość i kąt. Bloki są rozkładane na ich zawartość, a ściany 3D, siatki i kreskowania stają się wielobokami z wysokościami.
+Bryły ACIS (3DSOLID, REGION, BODY, SURFACE) czyta tylko wersja na komputer: zamienia je na trójkąty z dokładnością 1 cm i
+pokazuje w widoku 3D. W przeglądarce takie bryły są pominięte z uwagą. Powierzchni Civil 3D (AECC_TIN_SURFACE) Pikieta nie
+czyta: wyeksportuj ją w Civil 3D do LandXML i wczytaj plik XML.
 
 Rastry (GeoTIFF, siatka ASCII, ortofotomapa EWMAPY `.evr`) i chmury punktów (LAS, LAZ, E57, PLY) wczytuje przycisk **Raster, LAS** w panelu **Warstwy**. GeoTIFF i COPC można też otworzyć spod adresu.
 
@@ -199,7 +205,7 @@ liniowo. Urządzenie z rzędną góry i dołu, np. studnia, jest pionowym odcink
 
 Obraz na terenie nie zmienia danych. Żeby warstwa 2D naprawdę dostała wysokości, użyj narzędzia **Wysokości wierzchołków**: rzutuje ją na raster albo na warstwę 3D (TIN, bryły).
 
-Wczytasz bryły i powierzchnie z CityGML, CityJSON, OBJ, DXF i LandXML, a zapiszesz do OBJ, DXF, LandXML (powierzchnie TIN), GeoPackage i innych formatów z wysokościami. Pozostałe narzędzia są w grupie „Wysokości i 3D”: model TIN z liniami nieciągłości, bryły z obrysów, pomiary przestrzenne i objętość mas ziemnych.
+Wczytasz bryły i powierzchnie z CityGML, CityJSON, OBJ, DXF, DWG i LandXML, a zapiszesz do OBJ, DXF, LandXML (powierzchnie TIN), GeoPackage i innych formatów z wysokościami. Pozostałe narzędzia są w grupie „Wysokości i 3D”: model TIN z liniami nieciągłości, bryły z obrysów, pomiary przestrzenne i objętość mas ziemnych.
 
 ## Wydruki
 

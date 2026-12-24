@@ -11,7 +11,7 @@ export interface GdalInfo {
   raster: string[]
 }
 /** Lista na wypadek braku GDAL i dla przeglądarki: tylko do komunikatu. */
-const KNOWN = ['gdb', 'dgn', 'dwg', 'osm', 'pbf', '000', 'vfk', 'sqlite', 'img', 'ecw', 'sid', 'jp2', 'j2k', 'nc', 'grb', 'grb2', 'grib2', 'hgt', 'bil', 'dt2']
+const KNOWN = ['gdb', 'dgn', 'osm', 'pbf', '000', 'vfk', 'sqlite', 'img', 'ecw', 'sid', 'jp2', 'j2k', 'nc', 'grb', 'grb2', 'grib2', 'hgt', 'bil', 'dt2']
 
 let found: Promise<GdalInfo | null> | null = null
 /** GDAL w systemie; sprawdzany raz na uruchomienie, chyba że go nie było. */

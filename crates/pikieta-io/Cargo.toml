@@ -8,3 +8,10 @@ license.workspace = true
 [dependencies]
 pikieta-core.workspace = true
 pikieta-crs.workspace = true
+acadrust = { version = "=0.6.9", default-features = false, optional = true }
+
+[features]
+# Odczyt DWG (biblioteka acadrust).
+dwg = ["dep:acadrust"]
+# Bryły ACIS z DWG zamieniane na trójkąty (moduł rysujący acadrust; duży, tylko wersja na komputer).
+dwg-solids = ["dwg", "acadrust/render"]
