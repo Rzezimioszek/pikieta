@@ -186,3 +186,41 @@ test('ortofotomapa EWMAPY (EVR): kafle, przezroczystość, układ z współrzęd
   expect(empty[1]).toBeGreaterThan(200)
   await expect.poll(async () => (await color(7500850, 5788440))[1]).toBeGreaterThan(120)
 })
+
+test('raster: kolor przezroczysty wskazany na mapie i maski z prostokąta', async ({ app, page }) => {
+  const C: [number, number] = [637300, 486850]
+  await app.open({ crs: 'EPSG:2180' }, App.view(...C, 0.5, 2180))
+  await add(app, 'zdjecie.tif')
+  const raster = page.locator('.raster')
+  await expect.poll(() => middle(page)).toEqual([200, 100, 50])
+  const mid = await app.at(C, C, 0.5)
+
+  // Kolor spod kliknięcia znika z mapy, a po usunięciu wraca.
+  await raster.getByRole('button', { name: 'Wskaż kolor na mapie' }).click()
+  await page.mouse.click(...mid)
+  await expect(raster.locator('code')).toHaveText('#c86432')
+  await expect.poll(async () => (await middle(page)).join()).not.toBe('200,100,50')
+  await raster.getByRole('button', { name: 'Usuń kolor #c86432' }).click()
+  await expect.poll(() => middle(page)).toEqual([200, 100, 50])
+
+  // Prostokąt wokół środka: „poza” zostawia środek, „wnętrze” go ukrywa, wyłączona maska nic nie robi.
+  await raster.getByRole('button', { name: 'Narysuj prostokąt' }).click()
+  await page.mouse.click(...(await app.at(C, [C[0] - 5, C[1] - 5], 0.5)))
+  await page.mouse.click(...(await app.at(C, [C[0] + 5, C[1] + 5], 0.5)))
+  await expect(raster.getByRole('checkbox', { name: 'Narysowany obszar 1' })).toBeChecked()
+  await expect.poll(() => middle(page)).toEqual([200, 100, 50])
+  const far = async () => {
+    const [x, y] = await app.at(C, [C[0] + 20, C[1]], 0.5)
+    const shot = await page.screenshot({ clip: { x: Math.round(x), y: Math.round(y), width: 1, height: 1 } })
+    return shot.toString('base64')
+  }
+  const outsideHidden = await far()
+  await raster.getByLabel('Działanie maski Narysowany obszar 1').selectOption('inside')
+  await expect.poll(async () => (await middle(page)).join()).not.toBe('200,100,50')
+  await expect.poll(far, 'poza prostokątem raster wraca').not.toBe(outsideHidden)
+  await raster.getByRole('checkbox', { name: 'Narysowany obszar 1' }).uncheck()
+  await expect.poll(() => middle(page)).toEqual([200, 100, 50])
+  await raster.getByRole('checkbox', { name: 'Narysowany obszar 1' }).check()
+  await expect.poll(async () => (await middle(page)).join()).not.toBe('200,100,50')
+
+})

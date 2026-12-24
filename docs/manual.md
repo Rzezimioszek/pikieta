@@ -42,6 +42,16 @@ accuracy and shows them in the 3D view. In the browser such solids are skipped w
 
 Rasters (GeoTIFF, ASCII grid, EWMAPA `.evr` orthophotos) and point clouds (LAS, LAZ, E57, PLY) are loaded with the raster button in the **Layers** panel. GeoTIFF and COPC can also be opened from a URL.
 
+In the raster properties, **Transparent colours** lists colours that are not drawn, for example the white or black background
+of a scan. **Pick a colour on the map** takes the colour under the click. The tolerance (0–255) is how much each component may
+differ. For JPEG photos keep a few units, because compression changes the colours.
+
+**Masks** hide part of a raster. A mask is a set of polygons: drawn (**Draw a polygon**, **Draw a rectangle**) or taken from
+objects selected on the map (**From selected polygons**). Each mask hides either the inside of its polygons or everything
+outside them; with several "outside" masks you see what lies in any of them. A checkbox turns a mask off. Colours and masks
+apply on the map and in print and are saved with the project. They do not change the file, and operations (slope, clip) use
+the whole raster.
+
 Drag layers in the panel to change their order. Click a name to see its properties: style, filter, labels and export. Styles can be read from QML and SLD files.
 
 A change in the table reaches the source file only after you save changes to the file (desktop) or export the layer.

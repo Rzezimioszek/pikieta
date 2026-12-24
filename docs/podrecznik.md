@@ -42,6 +42,15 @@ czyta: wyeksportuj ją w Civil 3D do LandXML i wczytaj plik XML.
 
 Rastry (GeoTIFF, siatka ASCII, ortofotomapa EWMAPY `.evr`) i chmury punktów (LAS, LAZ, E57, PLY) wczytuje przycisk **Raster, LAS** w panelu **Warstwy**. GeoTIFF i COPC można też otworzyć spod adresu.
 
+We właściwościach rastra, w części **Kolory przezroczyste**, wybierzesz kolory, których nie widać, np. białe albo czarne
+tło skanu. **Wskaż kolor na mapie** bierze kolor spod kliknięcia. Tolerancja (0–255) mówi, o ile każda składowa może się
+różnić. Dla zdjęć JPEG zostaw kilka jednostek, bo kompresja zmienia barwy.
+
+**Maski** ukrywają część rastra. Maska to wieloboki: narysowane (**Narysuj wielobok**, **Narysuj prostokąt**) albo wzięte z
+obiektów zaznaczonych na mapie (**Z zaznaczonych wieloboków**). Każda maska ukrywa wnętrze wieloboków albo wszystko poza
+nimi; przy kilku maskach „poza” widać to, co leży w którejkolwiek z nich. Maskę wyłączysz polem wyboru. Kolory i maski działają na
+mapie i na wydruku i zapisują się z projektem. Nie zmieniają pliku, a operacje (spadki, przycięcie) liczą się z całego rastra.
+
 Kolejność warstw zmienisz, przeciągając je w panelu. Kliknięcie nazwy pokazuje właściwości: styl, filtr, etykiety i eksport. Styl wczytasz też z pliku QML albo SLD.
 
 Zmiana w tabeli trafia do pliku źródłowego dopiero po **Zapisz zmiany w pliku** (komputer) albo po eksporcie.

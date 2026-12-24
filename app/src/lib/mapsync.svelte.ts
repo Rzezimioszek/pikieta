@@ -5,6 +5,7 @@ import { eziudp } from './pl/eziudp.svelte'
 import { drawn, editTools, editing, geometryChanged } from './geomedit.svelte'
 import { gml, gmlHooks, gmlSelection, render as renderGml, viewChanged } from './gml.svelte'
 import { bboxExtent, gugik, viewBbox } from './pl/gugik.svelte'
+import { maskDrawn, onColorPick, rasterTools } from './rastertools.svelte'
 import { arrangeLayers, mapStack, overlaySelection, serviceOf, shapeTool } from './layers.svelte'
 import { layerData, overlaySpecs, rasterSpecs } from './mapdata.svelte'
 import { measure, measureLabel } from './measure.svelte'
@@ -39,6 +40,8 @@ export function syncMap() {
   $effect(() => {
     const kind = shapeTool.kind
     workspace.map?.setShapeTool(kind, (hits, additive) => {
+      // Obszar maski nie zostaje na mapie (mapa dodaje go z opóźnieniem, więc i usunięcie czeka).
+      if (maskDrawn(hits.shape, hits.crs)) return void setTimeout(() => workspace.map?.showArea(null, hits.crs))
       for (const [id, ids] of Object.entries(hits.overlays)) {
         const sel = overlaySelection(id)
         if (!additive) sel.clear()
@@ -92,7 +95,11 @@ export function syncMap() {
   $effect(() => workspace.map?.setSelection(new Set(selection)))
   $effect(() => workspace.map?.setSketch(ui.active?.kind === 'calc' ? workspace.sketch : { paths: [] }))
   $effect(() => workspace.map?.setCrs(project.crs))
-  $effect(() => workspace.map?.setPinTool(pin.active ? onPinPick : eziudp.picking ? onUnitPick : locate.picking ? onLocatePick : placing.pair ? onPlacePick : null))
+  $effect(() =>
+    workspace.map?.setPinTool(
+      pin.active ? onPinPick : eziudp.picking ? onUnitPick : locate.picking ? onLocatePick : placing.pair ? onPlacePick : rasterTools.pickColor ? onColorPick : null,
+    ),
+  )
   // Obszar pobierania GUGiK: rysowanie prostokąta i jego ramka, gdy panel pobierania jest otwarty.
   $effect(() =>
     workspace.map?.setRectTool(

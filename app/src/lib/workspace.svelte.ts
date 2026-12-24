@@ -17,6 +17,7 @@ import { locate, whatIsHere } from './pl/locate.svelte'
 import { currentPortal, openExternal, pin, portalUrl, type PinPick } from './portals.svelte'
 import { addPoints, env, nextId, notify, openLayerDoc, openSheet, phone, picker, project, selection, showEziudp, showLocate, showProps, ui } from './project.svelte'
 import { isAbove } from './tree.svelte'
+import { colorPicked, rasterTools } from './rastertools.svelte'
 
 class Workspace {
   map = $state.raw<MapHandle>()
@@ -115,7 +116,7 @@ export function onLocatePick(pick: PinPick) {
 }
 
 export function onMapClick(p: XY, pointId: string | null, additive: boolean, gmlKey: string | null, touch: boolean) {
-  if (pin.active || eziudp.picking || locate.picking || placing.pair || Date.now() - placing.at < 800 || Date.now() - pinPickedAt < 800) return
+  if (pin.active || eziudp.picking || locate.picking || placing.pair || rasterTools.pickColor || Date.now() - colorPicked.at < 800 || Date.now() - placing.at < 800 || Date.now() - pinPickedAt < 800) return
   workspace.tapped = null
   if (picker.fill && pointId !== null) return picker.fill(pointId)
   // Telefon, wskazywanie punktu: chybione dotknięcie niczego nie zaznacza ani nie otwiera.

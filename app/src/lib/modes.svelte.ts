@@ -5,6 +5,7 @@ import { editing, stopEditing } from './geomedit.svelte'
 import { gugik } from './pl/gugik.svelte'
 import { eziudp } from './pl/eziudp.svelte'
 import { shapeTool } from './layers.svelte'
+import { rasterTools } from './rastertools.svelte'
 import { measure } from './measure.svelte'
 import { placing, stopPlacing } from './placing.svelte'
 import { locate } from './pl/locate.svelte'
@@ -46,6 +47,11 @@ export function currentMode(): Mode | null {
     const what = measure.kind === 'area' ? T('wieloboku') : T('łamanej')
     return { text: tap ? T('Pomiar: dotykaj wierzchołków {0}', what) : T('Klikaj wierzchołki {0}, dwuklik kończy, Shift dokłada pomiar', what), vertices: true, done: tap ? T('Zamknij') : T('Gotowe') }
   }
+  if (rasterTools.drawMask)
+    return shapeTool.kind === 'box'
+      ? { text: T('Maska rastra {0}: {1} dwa przeciwległe rogi', rasterTools.drawMask.name, tap ? T('dotknij') : T('kliknij')), done: T('Anuluj') }
+      : { text: tap ? T('Maska rastra {0}: dotykaj wierzchołków', rasterTools.drawMask.name) : T('Maska rastra {0}: klikaj wierzchołki, dwuklik kończy', rasterTools.drawMask.name), vertices: true, done: T('Anuluj') }
+  if (rasterTools.pickColor) return { text: T('{0} na rastrze {1} kolor, który ma być przezroczysty', tap ? T('Dotknij') : T('Kliknij'), rasterTools.pickColor.name), done: T('Anuluj') }
   if (shapeTool.kind)
     return shapeTool.kind === 'polygon'
       ? { text: tap ? T('Zaznaczanie: dotykaj wierzchołków obszaru') : T('Zaznaczanie obszarem: klikaj wierzchołki, dwuklik kończy'), vertices: true, done: T('Anuluj') }
@@ -72,5 +78,7 @@ export function stopModes() {
   gugik.drawing = false
   measure.kind = null
   shapeTool.kind = null
+  rasterTools.drawMask = null
+  rasterTools.pickColor = null
   if (editing.layer) stopEditing()
 }

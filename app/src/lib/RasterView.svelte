@@ -17,13 +17,18 @@
     rasters,
     removeRaster,
     setRasterCrs,
+    setRasterClear,
+    setRasterMasks,
     setRasterStyle,
     showTerrain,
+    type ClearColor,
     type CloudStyle,
     type RasterLayer,
+    type RasterMask,
     type RasterMode,
     type RasterStyle,
   } from './raster.svelte'
+  import { DEFAULT_TOL, maskFromSelection, rasterTools, startMaskDrawing } from './rastertools.svelte'
   import { crsName, KNOWN_CRS } from './services'
   import { RAMPS } from './style'
 
@@ -91,6 +96,26 @@
     setRasterStyle(layer, { ...layer.style, range } as RasterStyle | CloudStyle)
   }
   const fail = (e: unknown) => notify(e instanceof Error ? e.message : String(e), 'error')
+
+  // --- Przezroczystość i maski ---
+
+  const HIDE: [RasterMask['hide'], string][] = [
+    ['outside', T('ukrywa wszystko poza wielobokami')],
+    ['inside', T('ukrywa wnętrze wieloboków')],
+  ]
+  function setClear(i: number, change: Partial<ClearColor>) {
+    setRasterClear(layer, layer.clear.map((c, k) => (k === i ? { ...c, ...change } : c)))
+  }
+  function addClear(color: string) {
+    if (!layer.clear.some((c) => c.color === color)) setRasterClear(layer, [...layer.clear, { color, tol: DEFAULT_TOL }])
+  }
+  function setMask(id: string, change: Partial<RasterMask>) {
+    setRasterMasks(layer, layer.masks.map((m) => (m.id === id ? { ...m, ...change } : m)))
+  }
+  function pickColor() {
+    rasterTools.drawMask = null
+    rasterTools.pickColor = rasterTools.pickColor === layer ? null : layer
+  }
 
   // --- Chmura punktów ---
 
@@ -355,6 +380,42 @@
     {/if}
   </section>
 
+  {#if info.kind === 'raster'}
+    <section class="fx">
+      <h3>{T('Kolory przezroczyste')}</h3>
+      {#each layer.clear as c, i (i)}
+        <div class="opts">
+          <input type="color" class="swatch" aria-label={T('Kolor przezroczysty {0}', i + 1)} value={c.color} onchange={(e) => setClear(i, { color: e.currentTarget.value })} />
+          <code>{c.color}</code>
+          <label>{T('Tolerancja')}<input type="number" min="0" max="255" value={c.tol} onchange={(e) => setClear(i, { tol: Math.max(0, Math.min(255, Math.round(+e.currentTarget.value || 0))) })} /></label>
+          <button class="mini" title={T('Usuń kolor {0}', c.color)} onclick={() => setRasterClear(layer, layer.clear.filter((_, k) => k !== i))}><Icon name="trash" /></button>
+        </div>
+      {/each}
+      <div class="actions start">
+        <button aria-pressed={rasterTools.pickColor === layer} onclick={pickColor}>{rasterTools.pickColor === layer ? T('Kliknij na rastrze…') : T('Wskaż kolor na mapie')}</button>
+        <button onclick={() => addClear('#ffffff')}>{T('Biały')}</button>
+        <button onclick={() => addClear('#000000')}>{T('Czarny')}</button>
+      </div>
+      <h3>{T('Maski')}</h3>
+      {#each layer.masks as m (m.id)}
+        <div class="opts">
+          <label class="chk"><input type="checkbox" checked={m.on} onchange={(e) => setMask(m.id, { on: e.currentTarget.checked })} /> {m.name}</label>
+          <select aria-label={T('Działanie maski {0}', m.name)} value={m.hide} onchange={(e) => setMask(m.id, { hide: e.currentTarget.value as RasterMask['hide'] })}>{#each HIDE as [k, n] (k)}<option value={k}>{n}</option>{/each}</select>
+          <button class="mini" title={T('Usuń maskę {0}', m.name)} onclick={() => setRasterMasks(layer, layer.masks.filter((x) => x.id !== m.id))}><Icon name="trash" /></button>
+        </div>
+      {/each}
+      <div class="opts">
+        <label>{T('Nowa maska')}<select bind:value={rasterTools.hide}>{#each HIDE as [k, n] (k)}<option value={k}>{n}</option>{/each}</select></label>
+      </div>
+      <div class="actions start">
+        <button disabled={!gmlSelection.size} title={T('Wieloboki zaznaczone na mapie w dowolnych warstwach')} onclick={() => maskFromSelection(layer)}>{T('Z zaznaczonych wieloboków')}</button>
+        <button aria-pressed={rasterTools.drawMask === layer} onclick={() => startMaskDrawing(layer, 'polygon')}>{T('Narysuj wielobok')}</button>
+        <button onclick={() => startMaskDrawing(layer, 'box')}>{T('Narysuj prostokąt')}</button>
+      </div>
+      <p class="hint">{T('Kolory i maski działają na mapie i na wydruku; operacje liczą się z całego rastra.')}</p>
+    </section>
+  {/if}
+
   {#if info.kind === 'cloud'}
     <details bind:open={showPlace}>
       <summary>{T('Położenie')}</summary>
@@ -461,6 +522,14 @@
     flex: 1;
     font-family: ui-monospace, Consolas, monospace;
     font-size: 0.8rem;
+  }
+  .swatch {
+    width: 34px !important;
+    height: 24px;
+    padding: 1px !important;
+  }
+  code {
+    font-size: 0.78rem;
   }
   .ramp {
     width: 90px;

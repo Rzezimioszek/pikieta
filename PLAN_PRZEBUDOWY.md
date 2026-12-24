@@ -713,3 +713,15 @@ rozpakować i wczytać samemu; lokalizator nie przyciąga punktu do granicy dzia
 **Ograniczenia:** powierzchnie Civil 3D (AECC_TIN_SURFACE) nieczytane (biblioteka nie odczytuje ich z AC1032); układ OCS obiektów
 2D z normalną inną niż pionowa nie jest uwzględniany; krzywe sklejane przybliżone punktami dopasowania albo wielobokiem kontrolnym;
 wymiary, multilinie, odnośniki i obrazy pominięte (liczone w uwagach); bez zapisu do DWG.
+
+### Etap 26. Kolory przezroczyste i maski rastrów (zrobiony 24.12.2026)
+
+| Zadanie | Stan |
+|---|---|
+| Kolory przezroczyste | lista kolorów z tolerancją na składową; kolor wskazany na mapie (kafel 1 × 1 px w stylu warstwy), szybkie „biały” i „czarny” |
+| Maski | wieloboki narysowane (wielobok, prostokąt) albo z obiektów zaznaczonych w dowolnych warstwach; ukrywają wnętrze albo wszystko poza; włączane osobno |
+| Rysowanie | `rasterfx.ts`: na gotowym kaflu (mapa i wydruk), płótno z `destination-in` / `destination-out`, wieloboki z otworami (evenodd), przeliczane raz na układ mapy; moduł ładowany dopiero przy pierwszej masce |
+| Zapis | kolory i maski w ustawieniach i pliku projektu (pole `clear`, `masks` warstwy rastra) |
+
+**Ograniczenia:** tylko widok (nie zmienia pliku ani wyników operacji, nie działa w widoku 3D na teren); wartości w punkcie z identyfikacji
+pomijają maskę; maski z obiektów nakładek WFS jeszcze nie.

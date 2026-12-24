@@ -619,6 +619,17 @@ programu; cztery pliki z `test_formaty` czytane w teście ręcznym (`--ignored`,
 - [ ] **[D]** Twoje rysunki 2D z blokami (mapy zasadnicze, projekty): czy bloki, opisy i kreskowania są na miejscu.
 - [ ] **[P]** DWG w przeglądarce: bryły pominięte z uwagą, reszta rysunku się wczytuje.
 
+## Etap 26: kolory przezroczyste i maski rastrów
+
+Sprawdzone automatycznie: kolor wskazany na zdjęciu znika z mapy i wraca po usunięciu; prostokątna maska „poza” zostawia środek,
+„wnętrze” go ukrywa, a wyłączona nic nie zmienia.
+
+- [ ] **[D]** Skan mapy z białym tłem: biały przezroczysty przy tolerancji ok. 10, czy krawędzie linii nie mają obwódek.
+- [ ] **[D]** Maska z zaznaczonych działek EGiB na ortofotomapie (także EVR): „poza” zostawia tylko działki.
+- [ ] **[D]** Wydruk z maską: na arkuszu raster przycięty tak samo jak na mapie.
+- [ ] **[D]** Maski po zmianie układu projektu i po ponownym otwarciu projektu (raster z dysku).
+- [ ] **[P]** Rysowanie maski palcem na telefonie.
+
 ## Błędy znalezione przez testy
 
 - 24.12.2026: po usunięciu ostatniego obiektu warstwy tabela dalej pokazywała jego wiersz. Naprawione.

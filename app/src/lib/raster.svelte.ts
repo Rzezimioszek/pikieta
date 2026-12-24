@@ -34,6 +34,23 @@ export interface CloudStyle {
   colors?: string[]
 }
 
+/** Kolor rysowany jako przezroczysty: każda składowa różni się od niego najwyżej o `tol` (0–255). */
+export interface ClearColor {
+  color: string
+  tol: number
+}
+/** Maska rastra: wieloboki, wewnątrz których (`inside`) albo poza którymi (`outside`) rastra nie widać. */
+export interface RasterMask {
+  id: string
+  name: string
+  hide: 'inside' | 'outside'
+  on: boolean
+  /** Układ współrzędnych wieloboków. */
+  crs: string
+  /** Wieloboki → pierścienie (pierwszy zewnętrzny) → punkty [wschód, północ]. */
+  polygons: number[][][][]
+}
+
 /** Para do wpasowania: numer punktu projektu i jego współrzędne „x y z” w pliku. */
 export interface FitPair {
   id: string
@@ -60,6 +77,10 @@ export class RasterLayer {
   readonly source: GridSource
   /** Zmienia się, gdy kafle trzeba narysować od nowa. */
   rev = $state(0)
+  /** Kolory przezroczyste. */
+  clear = $state.raw<ClearColor[]>([])
+  /** Maski (kolejność bez znaczenia). */
+  masks = $state.raw<RasterMask[]>([])
 
   constructor(name: string, doc: string, info: GridInfo, crs: string, source: GridSource, id?: string) {
     this.id = id ?? `r-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
@@ -107,6 +128,8 @@ export interface SavedRaster {
   /** Projekty sprzed pola `place` trzymały tu położenie modelu 3D. */
   style?: RasterStyle | CloudStyle | Place
   place?: Place
+  clear?: ClearColor[]
+  masks?: RasterMask[]
 }
 
 /** Rastry, które da się otworzyć ponownie: z dysku i z adresu. */
@@ -122,6 +145,8 @@ export const savedRasters = (): SavedRaster[] =>
       opacity: l.opacity,
       ...(l.info.kind === 'model' ? {} : { style: l.style }),
       ...(l.info.kind === 'raster' ? {} : { place: l.place }),
+      ...(l.clear.length ? { clear: l.clear } : {}),
+      ...(l.masks.length ? { masks: l.masks } : {}),
     }))
 
 function remember() {
@@ -155,6 +180,8 @@ export async function addRaster(name: string, source: GridSource, o: { crs?: str
     if (o.saved) {
       layer.visible = o.saved.visible
       layer.opacity = o.saved.opacity
+      layer.clear = o.saved.clear ?? []
+      layer.masks = o.saved.masks ?? []
     }
     rasters.layers.push(layer)
     remember()
@@ -246,6 +273,19 @@ export async function setRasterCrs(layer: RasterLayer, crs: string) {
   } catch (e) {
     notify(message(e), 'error')
   }
+}
+
+/** Kolory przezroczyste rastra. */
+export function setRasterClear(layer: RasterLayer, clear: ClearColor[]) {
+  layer.clear = clear
+  layer.rev++
+  remember()
+}
+/** Maski rastra. */
+export function setRasterMasks(layer: RasterLayer, masks: RasterMask[]) {
+  layer.masks = masks
+  layer.rev++
+  remember()
 }
 
 export function setRasterStyle(layer: RasterLayer, style: RasterStyle | CloudStyle) {

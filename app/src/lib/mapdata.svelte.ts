@@ -7,7 +7,7 @@ import { grids } from './grid-engine'
 import { overlayOn, serviceOf } from './layers.svelte'
 import type { OverlaySpec, RasterSpec } from './mapapi'
 import { ui } from './project.svelte'
-import { rasters } from './raster.svelte'
+import { rasters, type RasterLayer } from './raster.svelte'
 import { styler } from './style'
 
 /** Styl użytkownika: przydział z silnika (cała warstwa albo ostatni wycinek) i zamiana na styl renderera. */
@@ -58,5 +58,16 @@ export const rasterSpecs = (): RasterSpec[] =>
     rev: l.rev,
     visible: l.on,
     opacity: l.opacity,
-    tile: (crs: string, bbox: number[], size: number) => grids.tile(l.doc, epsgOf(crs), bbox, size, size, l.style),
+    tile: rasterTile(l),
   }))
+
+/** Kafel rastra z kolorami przezroczystymi i maskami warstwy (stan z chwili utworzenia opisu). */
+function rasterTile(l: RasterLayer) {
+  const [style, clear, masks] = [l.style, l.clear, l.masks]
+  return async (crs: string, bbox: number[], size: number) => {
+    const img = await grids.tile(l.doc, epsgOf(crs), bbox, size, size, style)
+    if (!clear.length && !masks.length) return img
+    const { finishTile } = await import('./rasterfx')
+    return finishTile(img, bbox, crs, clear, masks)
+  }
+}

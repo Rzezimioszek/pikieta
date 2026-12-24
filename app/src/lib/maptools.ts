@@ -372,7 +372,7 @@ export function createTools(map: Map, pointSource: VectorSource, gmlLayers: GmlM
         })
         const test = (x: Geometry) => touches(shape, x)
         const gml = gmlLayers.keysIn(shape.getExtent(), test)
-        onDone({ overlays: hits(test), gml }, additive)
+        onDone({ overlays: hits(test), gml, shape: shape.getCoordinates()[0], crs: crsNow() }, additive)
       })
       map.addInteraction(draw)
       shapeTool = draw

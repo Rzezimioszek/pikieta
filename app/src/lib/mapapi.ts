@@ -122,7 +122,8 @@ export interface MapHandle {
    */
   setShapeTool(
     kind: ShapeKind | null,
-    onDone: (hits: { overlays: Record<string, string[]>; gml: string[] }, additive: boolean) => void,
+    /** `shape`: pierścień obszaru w układzie mapy (domknięty), `crs`: ten układ. */
+    onDone: (hits: { overlays: Record<string, string[]>; gml: string[]; shape: number[][]; crs: string }, additive: boolean) => void,
   ): void
   /**
    * Edycja geometrii (GeoJSON w układzie mapy): przeciąganie wierzchołków, przeciągnięcie krawędzi
