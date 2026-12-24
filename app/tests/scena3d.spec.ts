@@ -12,6 +12,7 @@ async function open3d(app: App) {
   await app.tab('Mapa')
   await app.page.locator('#ribbon-panel').getByRole('button', { name: 'Widok 3D', exact: true }).click()
   await built(app)
+  await app.settled()
 }
 /** Czeka, aż scena przestanie się budować. */
 async function built(app: App) {
@@ -127,6 +128,7 @@ test('widok 3D: teren, bryła, zaznaczanie i rysowanie na dachu', async ({ app, 
   await open3d(app)
   await expect(scene(app)).toHaveAttribute('data-objects', '1')
   await page.getByRole('button', { name: 'Z góry' }).click()
+  await app.settled()
   const [x, y] = await middle(app)
   await page.mouse.click(x, y)
   await expect(page.locator('.props')).toContainText('mieszkalny')
@@ -137,6 +139,7 @@ test('widok 3D: teren, bryła, zaznaczanie i rysowanie na dachu', async ({ app, 
   await newLayer(app, { name: 'Reper', geometry: 'punkty', z: true, format: 'csv' })
   await open3d(app)
   await page.getByRole('button', { name: 'Z góry' }).click()
+  await app.settled()
   await page.waitForTimeout(300)
   await page.mouse.move(...(await middle(app)))
   await expect(page.locator('.scene .pill')).toContainText('H ')

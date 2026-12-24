@@ -105,6 +105,7 @@
   class="picker surface"
   aria-labelledby="picker-title"
   onclose={() => (taskPicker.open = false)}
+  oncancel={() => (taskPicker.open = false)}
   onclick={(e) => e.target === dialog && (taskPicker.open = false)}
   onkeydown={(e) => (e.target as HTMLElement).matches('button.item') && move(e)}
 >

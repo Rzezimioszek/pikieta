@@ -203,24 +203,24 @@ test('raster: kolor przezroczysty wskazany na mapie i maski z prostokąta', asyn
   await raster.getByRole('button', { name: 'Usuń kolor #c86432' }).click()
   await expect.poll(() => middle(page)).toEqual([200, 100, 50])
 
-  // Prostokąt wokół środka: „poza” zostawia środek, „wnętrze” go ukrywa, wyłączona maska nic nie robi.
-  await raster.getByRole('button', { name: 'Narysuj prostokąt' }).click()
-  await page.mouse.click(...(await app.at(C, [C[0] - 5, C[1] - 5], 0.5)))
-  await page.mouse.click(...(await app.at(C, [C[0] + 5, C[1] + 5], 0.5)))
-  await expect(raster.getByRole('checkbox', { name: 'Narysowany obszar 1' })).toBeChecked()
-  await expect.poll(() => middle(page)).toEqual([200, 100, 50])
+  // Prostokąt wokół środka: „poza” zostawia środek i ukrywa resztę, „wnętrze” odwrotnie, wyłączona maska nic nie robi.
   const far = async () => {
     const [x, y] = await app.at(C, [C[0] + 20, C[1]], 0.5)
     const shot = await page.screenshot({ clip: { x: Math.round(x), y: Math.round(y), width: 1, height: 1 } })
     return shot.toString('base64')
   }
-  const outsideHidden = await far()
+  const rasterFar = await far()
+  await raster.getByRole('button', { name: 'Narysuj prostokąt' }).click()
+  await page.mouse.click(...(await app.at(C, [C[0] - 5, C[1] - 5], 0.5)))
+  await page.mouse.click(...(await app.at(C, [C[0] + 5, C[1] + 5], 0.5)))
+  await expect(raster.getByRole('checkbox', { name: 'Narysowany obszar 1' })).toBeChecked()
+  await expect.poll(far, 'poza prostokątem rastra nie widać').not.toBe(rasterFar)
+  await expect.poll(() => middle(page)).toEqual([200, 100, 50])
   await raster.getByLabel('Działanie maski Narysowany obszar 1').selectOption('inside')
   await expect.poll(async () => (await middle(page)).join()).not.toBe('200,100,50')
-  await expect.poll(far, 'poza prostokątem raster wraca').not.toBe(outsideHidden)
+  await expect.poll(far, 'poza prostokątem raster wraca').toBe(rasterFar)
   await raster.getByRole('checkbox', { name: 'Narysowany obszar 1' }).uncheck()
   await expect.poll(() => middle(page)).toEqual([200, 100, 50])
   await raster.getByRole('checkbox', { name: 'Narysowany obszar 1' }).check()
   await expect.poll(async () => (await middle(page)).join()).not.toBe('200,100,50')
-
 })

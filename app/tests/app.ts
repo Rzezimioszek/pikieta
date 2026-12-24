@@ -123,6 +123,7 @@ export class App {
   /** Koniec trwających animacji (okna, panele): przed pomiarem położenia elementów. */
   async settled() {
     await this.page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null))))
+    await expect(this.page.locator('[data-flying]')).toHaveCount(0)
   }
   /** Położenie punktu na ekranie, gdy środek mapy to `center`. */
   async at(center: [number, number], p: [number, number], res = 1): Promise<[number, number]> {

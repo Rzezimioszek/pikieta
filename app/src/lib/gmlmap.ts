@@ -3,6 +3,7 @@
 import Feature from 'ol/Feature'
 import type Map from 'ol/Map'
 import { type Extent } from 'ol/extent'
+import { dur, MOTION } from './motion'
 import {
   GeometryCollection,
   LineString,
@@ -449,11 +450,38 @@ export class GmlMapLayers {
     if (!e) return
     const same = e.visible === visible && hidden.length === e.hidden.size && hidden.every((h) => e.hidden.has(h))
     if (same) return
+    const toggled = e.visible !== visible
     e.visible = visible
     e.hidden = new Set(hidden)
+    if (toggled && dur(MOTION.base)) return this.fade(id, visible, hidden)
     this.gpu.setVisibility(id, visible, hidden)
     this.refreshLabels()
     this.changed()
+  }
+
+  private fading = new globalThis.Map<string, number>()
+  /** Włączenie albo wyłączenie warstwy przez zmianę krycia (wyłączana jest rysowana do końca przejścia). */
+  private fade(id: string, visible: boolean, hidden: string[]) {
+    cancelAnimationFrame(this.fading.get(id) ?? 0)
+    const t0 = performance.now()
+    const ms = MOTION.base
+    if (visible) {
+      this.gpu.setAlpha(id, 0)
+      this.gpu.setVisibility(id, true, hidden)
+    } else this.refreshLabels()
+    const step = () => {
+      const k = Math.min(1, (performance.now() - t0) / ms)
+      const e = 1 - (1 - k) ** 3
+      this.gpu.setAlpha(id, visible ? e : 1 - e)
+      this.changed()
+      if (k < 1) return void this.fading.set(id, requestAnimationFrame(step))
+      this.fading.delete(id)
+      this.gpu.setAlpha(id, 1)
+      this.gpu.setVisibility(id, visible, hidden)
+      if (visible) this.refreshLabels()
+      this.changed()
+    }
+    this.fading.set(id, requestAnimationFrame(step))
   }
 
   setLabel(id: string, i: number, label: string) {

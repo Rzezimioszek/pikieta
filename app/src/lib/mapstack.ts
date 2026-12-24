@@ -23,6 +23,7 @@ import type { IdentifyItem } from './identify'
 import { toOl, type Callbacks, type MapHandle, type OverlaySpec, type RasterSpec, type StackItem } from './mapapi'
 import { buildLayer, VECTOR_MAX_RES, type LayerStatus } from './maplayers'
 import type { WmsService } from './services'
+import { dur, MOTION } from './motion'
 
 type Methods =
   | 'setBasemap'
@@ -64,6 +65,41 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
     slot.detach?.()
     if (slot.layer) map.removeLayer(slot.layer)
   }
+  /** Płynne włączanie i wyłączanie warstwy: krycie od 0 do `opacity` albo do 0 (wtedy na koniec ukryta). */
+  const fades = new WeakMap<BaseLayer, { raf: number; visible: boolean; opacity: number }>()
+  function show(layer: BaseLayer, visible: boolean, opacity: number, done?: () => void) {
+    const now = fades.get(layer)
+    if (now && now.visible === visible) {
+      now.opacity = opacity
+      return
+    }
+    if (now) cancelAnimationFrame(now.raf)
+    fades.delete(layer)
+    const ms = dur(MOTION.base)
+    if (!ms || (!now && layer.getVisible() === visible)) {
+      layer.setVisible(visible)
+      layer.setOpacity(opacity)
+      return done?.()
+    }
+    const from = now ? layer.getOpacity() : visible ? 0 : layer.getOpacity()
+    const state = { raf: 0, visible, opacity }
+    const t0 = performance.now()
+    layer.setOpacity(from)
+    layer.setVisible(true)
+    const step = () => {
+      const k = Math.min(1, (performance.now() - t0) / ms)
+      const e = 1 - (1 - k) ** 3
+      layer.setOpacity(from + ((visible ? state.opacity : 0) - from) * e)
+      if (k < 1) return void (state.raf = requestAnimationFrame(step))
+      fades.delete(layer)
+      layer.setVisible(visible)
+      layer.setOpacity(state.opacity)
+      done?.()
+    }
+    state.raf = requestAnimationFrame(step)
+    fades.set(layer, state)
+  }
+
   const overlays = new globalThis.Map<string, Slot>()
   /** Warstwy w budowie: opis usługi pobiera się przed pierwszym obrazem. */
   const building = new Set<Promise<unknown>>()
@@ -89,9 +125,12 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
     const layer = await track(buildLayer(s, crsNow(), true, status(s.id)))
     if (wantedBase !== s) return
     layer.setZIndex(0)
-    if (basemap) map.removeLayer(basemap.layer)
+    // Nowy podkład przenika stary, który znika dopiero potem; pierwszy pojawia się od razu.
+    const old = basemap?.layer
+    if (old) layer.setVisible(false)
     map.addLayer(layer)
     basemap = { layer, service: s }
+    if (old) show(layer, true, 1, () => map.removeLayer(old))
   }
 
   function applyOverlays() {
@@ -129,8 +168,7 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
         )
       }
       slot.layer?.setZIndex(zOf(`s:${id}`))
-      slot.layer?.setVisible(o.visible)
-      slot.layer?.setOpacity(o.opacity)
+      if (slot.layer) show(slot.layer, o.visible, o.opacity)
     })
   }
   const rasterLayers = new globalThis.Map<string, { layer: TileLayer<ImageTile>; key: string }>()
@@ -149,7 +187,8 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
       projection: crs,
       tileGrid: new TileGrid({ extent: ext, origin: [ext[0], ext[3]], resolutions, tileSize: 256 }),
       tileSize: 256 * dpr,
-      transition: 0,
+      // Nowe kafle (przesunięcie, przybliżenie) pojawiają się płynnie; mapa czeka z „gotowe” do końca przejścia.
+      transition: dur(MOTION.base),
       loader: async (z, x, y) => {
         const s = 256 * resolutions[z]
         const [w, n] = [ext[0] + x * s, ext[3] - y * s]
@@ -161,17 +200,29 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
 
   // Obiekty wskazane przy identyfikacji: wyraźny obrys nad nakładkami i GML.
   const highlightSource = new VectorSource()
-  map.addLayer(
-    new VectorLayer({
-      source: highlightSource,
-      zIndex: 22,
-      style: new Style({
-        stroke: new Stroke({ color: '#22d3ee', width: 3.5 }),
-        fill: new Fill({ color: 'rgba(34, 211, 238, 0.18)' }),
-        image: new Circle({ radius: 8, stroke: new Stroke({ color: '#22d3ee', width: 3 }) }),
-      }),
-    }),
-  )
+  const highlightStyle = (k: number) =>
+    new Style({
+      stroke: new Stroke({ color: '#22d3ee', width: 3.5 + 5 * k }),
+      fill: new Fill({ color: `rgba(34, 211, 238, ${0.18 + 0.22 * k})` }),
+      image: new Circle({ radius: 8 + 6 * k, stroke: new Stroke({ color: '#22d3ee', width: 3 }) }),
+    })
+  const restingHighlight = highlightStyle(0)
+  const highlightLayer = new VectorLayer({ source: highlightSource, zIndex: 22, style: restingHighlight })
+  map.addLayer(highlightLayer)
+  /** Wskazany obiekt krótko „pulsuje”: grubszy obrys wraca do zwykłego. */
+  let pulseFrame = 0
+  function pulse() {
+    cancelAnimationFrame(pulseFrame)
+    const ms = dur(MOTION.slow * 2)
+    if (!ms) return
+    const t0 = performance.now()
+    const step = () => {
+      const k = Math.min(1, (performance.now() - t0) / ms)
+      highlightLayer.setStyle(k < 1 ? highlightStyle((1 - k) ** 2) : restingHighlight)
+      if (k < 1) pulseFrame = requestAnimationFrame(step)
+    }
+    pulseFrame = requestAnimationFrame(step)
+  }
   // Obiekty nakładek zaznaczone w tabeli albo obszarem (pomarańczowe).
   const overlaySelSource = new VectorSource()
   map.addLayer(
@@ -221,6 +272,7 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
         return g ? [new Feature(g.clone())] : []
       }),
     )
+    if (features.length) pulse()
   }
 
   const methods: MapStack['methods'] = {
@@ -266,8 +318,17 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
         const key = `${crsNow()}|${r.rev}|${r.crs}`
         let have = rasterLayers.get(r.id)
         if (have && have.key !== key) {
-          have.layer.setSource(rasterSource(r))
+          // Nowy styl, maska albo układ: nowa warstwa nad starą, a stara znika, gdy nowa ma już kafle
+          // (bez mignięcia pustą mapą).
+          const old = have.layer
           have.key = key
+          if (!old.getVisible() || !dur(1)) old.setSource(rasterSource(r))
+          else {
+            have.layer = new TileLayer({ source: rasterSource(r) })
+            have.layer.setZIndex(old.getZIndex() ?? 0)
+            map.addLayer(have.layer)
+            map.once('rendercomplete', () => show(old, false, old.getOpacity(), () => map.removeLayer(old)))
+          }
         }
         if (!have) {
           have = { layer: new TileLayer({ source: rasterSource(r) }), key }
@@ -275,8 +336,7 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
           map.addLayer(have.layer)
         }
         have.layer.setZIndex(zOf(`r:${r.id}`))
-        have.layer.setVisible(r.visible)
-        have.layer.setOpacity(r.opacity)
+        show(have.layer, r.visible, r.opacity)
       })
     },
     overlayRows(id) {

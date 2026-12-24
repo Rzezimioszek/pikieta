@@ -104,7 +104,11 @@ export class Builder {
         if (this.closed) return
         this.keys.set('teren', want.teren)
         for (const k of Object.keys(want)) if (k !== 'teren' && k !== 'obraz') this.keys.delete(k)
-        if (first) this.stage.view('side')
+        // Pierwszy widok: z góry, jak mapa 2D, a potem kamera przechyla się na widok z boku.
+        if (first) {
+          this.stage.view('top', false)
+          this.stage.view('side')
+        }
       }
       for (const k of Object.keys(want)) {
         if (k === 'teren' || k === 'obraz' || !changed(k)) continue

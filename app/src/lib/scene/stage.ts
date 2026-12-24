@@ -32,6 +32,7 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
 import type { ModelScene } from '../grid-engine'
 import { heightAt, hitTerrain, range, type HeightGrid, type P3 } from './terrain'
+import { dur, MOTION } from '../motion'
 
 export type Rgb = [number, number, number]
 
@@ -91,6 +92,8 @@ export class Stage {
     this.controls.maxPolarAngle = Math.PI * 0.495
     this.controls.zoomToCursor = true
     this.controls.addEventListener('change', () => this.render())
+    // Własny ruch użytkownika przerywa przelot kamery.
+    this.controls.addEventListener('start', () => this.land())
     const sun = new DirectionalLight(0xffffff, 2)
     // Oświetlenie z północnego zachodu, jak w cieniowaniu rzeźby.
     sun.position.set(-1, 1, 1.6)
@@ -409,8 +412,9 @@ export class Stage {
     this.render()
   }
 
-  /** `top`: z góry, północ na górze; `side`: z południa pod kątem. */
-  view(kind: 'top' | 'side') {
+  private flight = 0
+  /** `top`: z góry, północ na górze; `side`: z południa pod kątem. `smooth`: kamera dolatuje płynnie. */
+  view(kind: 'top' | 'side', smooth = true) {
     const g = this.grid
     const mid = g ? heightAt(g, this.origin[0], this.origin[1]) : NaN
     const z = (Number.isFinite(mid) ? mid - this.origin[2] : 0) * this.world.scale.z
@@ -419,11 +423,36 @@ export class Stage {
     const h = g ? g.bbox[3] - g.bbox[1] : this.size
     // Cały obszar w kadrze.
     const d = Math.max(h, w / this.camera.aspect) / 2 / Math.tan((this.camera.fov * Math.PI) / 360)
-    this.controls.target.copy(target)
-    if (kind === 'top') this.camera.position.set(0, -d * 1e-4, z + d * 1.02)
-    else this.camera.position.set(0, -d * 0.85, z + d * 0.6)
-    this.controls.update()
-    this.render()
+    const to = kind === 'top' ? new Vector3(0, -d * 1e-4, z + d * 1.02) : new Vector3(0, -d * 0.85, z + d * 0.6)
+    this.land()
+    const ms = smooth ? dur(MOTION.slow * 2) : 0
+    if (!ms) {
+      this.controls.target.copy(target)
+      this.camera.position.copy(to)
+      this.controls.update()
+      return this.render()
+    }
+    const [p0, t0] = [this.camera.position.clone(), this.controls.target.clone()]
+    const start = performance.now()
+    // Znacznik przelotu dla testów (czekają z kliknięciem na koniec ruchu kamery).
+    this.renderer.domElement.dataset.flying = ''
+    const step = () => {
+      const k = Math.min(1, (performance.now() - start) / ms)
+      // Łagodny start i koniec ruchu kamery.
+      const e = k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2
+      this.camera.position.lerpVectors(p0, to, e)
+      this.controls.target.lerpVectors(t0, target, e)
+      this.controls.update()
+      this.render()
+      if (k < 1) this.flight = requestAnimationFrame(step)
+      else this.land()
+    }
+    this.flight = requestAnimationFrame(step)
+  }
+  /** Koniec przelotu kamery (także przerwanego). */
+  private land() {
+    cancelAnimationFrame(this.flight)
+    delete this.renderer.domElement.dataset.flying
   }
 
   private ray(x: number, y: number): Raycaster {
@@ -491,6 +520,7 @@ export class Stage {
   }
 
   destroy() {
+    this.land()
     this.watch.disconnect()
     this.controls.dispose()
     Stage.drop(this.world)

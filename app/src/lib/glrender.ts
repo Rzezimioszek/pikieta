@@ -150,7 +150,12 @@ interface GpuLayer {
   pointVao: WebGLVertexArrayObject
   visible: boolean
   hidden: Set<string>
+  /** Krycie całej warstwy (płynne włączanie i wyłączanie). */
+  alpha: number
 }
+
+/** Kolor z kryciem warstwy `a` (kolory są bez mnożenia przez alfa, robi to cieniowanie). */
+const faded = (c: ArrayLike<number>, a: number): ArrayLike<number> => (a === 1 ? c : [c[0], c[1], c[2], c[3] * a])
 
 /** Obiekty jednej klasy o wspólnym stylu. */
 export interface GpuGroup {
@@ -330,7 +335,14 @@ export class GmlGpu {
       fillVao,
       visible,
       hidden: new Set(hidden),
+      alpha: this.layers.get(id)?.alpha ?? 1,
     })
+  }
+
+  /** Krycie warstwy 0–1 w czasie płynnego włączania i wyłączania. */
+  setAlpha(id: string, alpha: number) {
+    const l = this.layers.get(id)
+    if (l) l.alpha = alpha
   }
 
   setVisibility(id: string, visible: boolean, hidden: string[]) {
@@ -372,7 +384,7 @@ export class GmlGpu {
     const t = frame.coordinateToPixelTransform
     for (const id of ids) {
       const l = this.layers.get(id)
-      if (!l?.visible) continue
+      if (!l?.visible || l.alpha <= 0) continue
       const [ox, oy] = l.origin
       const m = new Float32Array([
         t[0] * pr,
@@ -416,7 +428,7 @@ export class GmlGpu {
     gl.bindVertexArray(l.fillVao)
     for (const g of groups) {
       if (!g.style.fill || g.fill[1] === 0) continue
-      gl.uniform4fv(p.u('u_color'), g.style.fill)
+      gl.uniform4fv(p.u('u_color'), faded(g.style.fill, l.alpha) as Float32List)
       gl.drawElements(gl.TRIANGLES, g.fill[1], gl.UNSIGNED_INT, g.fill[0] * 4)
     }
   }
@@ -456,7 +468,7 @@ export class GmlGpu {
       gl.vertexAttribPointer(a1, 2, gl.FLOAT, false, LINE_STRIDE * 4, bytes + 8)
       gl.vertexAttribPointer(ad, 1, gl.FLOAT, false, LINE_STRIDE * 4, bytes + 16)
       gl.uniform1f(p.u('u_width'), (halo ? width + 2 * haloW : width) * pr)
-      gl.uniform4fv(p.u('u_color'), halo ? WHITE : s.color)
+      gl.uniform4fv(p.u('u_color'), faded(halo ? WHITE : s.color, l.alpha) as Float32List)
       const dash = !halo && s.dash ? s.dash : [0, 0]
       gl.uniform4f(p.u('u_dash'), dash[0] * pr, dash[1] * pr, (dash[2] ?? 0) * pr, (dash[3] ?? 0) * pr)
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, g.line[1])
@@ -483,9 +495,9 @@ export class GmlGpu {
       gl.uniform1f(p.u('u_dot'), (s.dot ?? 0) * pr)
       gl.uniform1f(p.u('u_extent'), (s.radius * (s.shape ? 1.3 : 1) + s.strokeWidth + 1.5) * pr)
       gl.uniform1i(p.u('u_shape'), s.shape ?? 0)
-      gl.uniform4fv(p.u('u_strokeColor'), s.stroke)
-      gl.uniform4fv(p.u('u_fill'), s.fill ?? [0, 0, 0, 0])
-      gl.uniform4fv(p.u('u_dotColor'), s.dotColor ?? [0, 0, 0, 1])
+      gl.uniform4fv(p.u('u_strokeColor'), faded(s.stroke, l.alpha) as Float32List)
+      gl.uniform4fv(p.u('u_fill'), faded(s.fill ?? [0, 0, 0, 0], l.alpha) as Float32List)
+      gl.uniform4fv(p.u('u_dotColor'), faded(s.dotColor ?? [0, 0, 0, 1], l.alpha) as Float32List)
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, g.point[1])
     }
   }

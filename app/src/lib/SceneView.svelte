@@ -1,6 +1,7 @@
 <script lang="ts">
   // Widok 3D na miejscu mapy: teren z obrazem mapy, bryły, chmury, zaznaczanie, rysowanie i pomiar.
   import { onMount, untrack } from 'svelte'
+  import { fadeIn, MOTION } from './motion'
   import { LOCALE, T } from './i18n'
   import { engine } from './gml-engine'
   import { featureKey, findLayer, gml, gmlSelection, type GmlLayer } from './gml.svelte'
@@ -195,7 +196,7 @@
   const total = $derived(Object.values(view3d.counts).reduce((a, b) => a + b, 0))
 </script>
 
-<div class="scene" data-built={view3d.busy ? '' : view3d.built} data-objects={total}>
+<div class="scene" in:fadeIn|global={{ duration: MOTION.slow }} data-built={view3d.busy ? '' : view3d.built} data-objects={total}>
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
   <div
     class="stage"
