@@ -139,6 +139,8 @@ interface Ui {
   rasters: SavedRaster[]
   /** Skala opisów w eksporcie DXF (mianownik): wysokość tekstu 2 mm na papierze. */
   dxfScale: number
+  /** Animacje: płynne, płynne bez rozmycia tła (słabsza grafika) albo wyłączone. */
+  motion: 'full' | 'lite' | 'off'
   /** Okna narzędzi poszerzone na mapę i tabelę (`docKey`): true albo false; brak to ustawienie domyślne narzędzia. */
   wide: Record<string, boolean>
   /** Które obiekty zmieniają się razem z edytowanym, gdy mają wspólne wierzchołki. */
@@ -351,6 +353,7 @@ const UI_DEFAULTS: Ui = {
   tableTab: 'points',
   rasters: [],
   dxfScale: 500,
+  motion: 'full',
   wide: {},
   shared: 'layer',
 }
@@ -382,6 +385,9 @@ if (!Array.isArray(ui.rasters)) ui.rasters = []
 // Ustawienia zapisane przez starszą wersję mogą wskazywać kartę albo widok, których już nie ma.
 if (!['project', 'calc', 'map', 'tools', 'net'].includes(ui.ribbonTab)) ui.ribbonTab = UI_DEFAULTS.ribbonTab
 if (!['top', 'visible', 'all', 'current'].includes(ui.identify)) ui.identify = 'top'
+if (!['full', 'lite', 'off'].includes(ui.motion)) ui.motion = 'full'
+// Przed pierwszym rysowaniem, żeby wyłączone animacje nie mignęły przy starcie.
+if (typeof document !== 'undefined') document.documentElement.dataset.motion = ui.motion
 if (!ui.wide || typeof ui.wide !== 'object') ui.wide = {}
 if (!['off', 'layer', 'all'].includes(ui.shared)) ui.shared = UI_DEFAULTS.shared
 if (!['hidden', 'half', 'full'].includes(ui.tableMode)) ui.tableMode = UI_DEFAULTS.tableMode

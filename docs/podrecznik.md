@@ -89,6 +89,9 @@ Bez polskich usług działa po odznaczeniu **Polska** na dole wstążki.
 - Pasek z lewej strony mapy wybiera, co robi kliknięcie: **Przesuń**, **Zaznacz** albo **Atrybuty**. Przy **Atrybutach** wybierasz zakres: wierzchni obiekt,
   wszystkie widoczne warstwy, wszystkie wczytane albo bieżąca warstwa. Przy szerszym zakresie okno **Informacje** pokazuje listę obiektów w klikniętym miejscu,
   pogrupowaną według warstw, z wartościami rastrów. Każdy obiekt rozwiniesz, a **Pokaż** zaznacza go i przybliża mapę. Przycisk **3D** otwiera widok 3D.
+- Panele, okna, karty i warstwy pojawiają się i znikają płynnie, a widok 3D zaczyna się z góry, jak mapa, i przechyla.
+  **Projekt → Wygląd → Animacje** ma trzy ustawienia: **płynne**, **płynne, bez rozmycia tła** (gdy przesuwanie mapy się
+  zacina, np. na słabszej grafice) i **wyłączone**. Systemowe „ogranicz ruch” też wyłącza animacje.
 
 ## Analiza
 

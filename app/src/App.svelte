@@ -120,6 +120,7 @@
   }
   // Inny rozmiar okna programu: przesunięcie mogłoby wypchnąć narzędzie poza widok.
   const recenter = () => (shift = { x: 0, y: 0 })
+  $effect(() => void (document.documentElement.dataset.motion = ui.motion))
   // Inny dokument w otwartym oknie: treść pojawia się tak jak nowe okno (samo okno zostaje na miejscu).
   let shownKey = ''
   $effect(() => {

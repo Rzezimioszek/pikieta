@@ -356,6 +356,19 @@
           <span class="cap">{T('Miejsca po przecinku (zaokrąglanie do parzystej)')}</span>
         </div>
         <div class="group">
+          <div class="btns precision">
+            <label class="stack">
+              <span>{T('Animacje')}</span>
+              <select bind:value={ui.motion} aria-label={T('Animacje i efekty')}>
+                <option value="full">{T('płynne')}</option>
+                <option value="lite">{T('płynne, bez rozmycia tła')}</option>
+                <option value="off">{T('wyłączone')}</option>
+              </select>
+            </label>
+          </div>
+          <span class="cap">{T('Wygląd')}</span>
+        </div>
+        <div class="group">
           <div class="btns">
             {@render big('info', T('Podręcznik'), () => openExternal(MANUAL).catch((e: Error) => notify(e.message, 'error')), { title: T('Podręcznik użytkownika w przeglądarce') })}
           </div>

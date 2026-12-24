@@ -86,6 +86,9 @@ there. A remembered password is kept in the system credential store, not in the 
 - The bar on the left of the map chooses what a click does: **Pan**, **Select** or **Attributes**. With **Attributes** you choose the scope: top object,
   all visible layers, all loaded layers or the current layer. With a wider scope the **Information** window lists the objects at the clicked place,
   grouped by layer, with raster values. Expand any object; **Show** selects it and zooms the map. The **3D** button opens the 3D view.
+- Panels, windows, tabs and layers appear and disappear smoothly, and the 3D view starts from above, like the map, and tilts.
+  **Project → Appearance → Animations** has three settings: **smooth**, **smooth, without background blur** (when panning
+  the map stutters, for example on weaker graphics) and **off**. The system "reduce motion" setting also turns animations off.
 
 ## Analysis
 

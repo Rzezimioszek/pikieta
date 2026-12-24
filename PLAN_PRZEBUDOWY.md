@@ -725,3 +725,18 @@ wymiary, multilinie, odnośniki i obrazy pominięte (liczone w uwagach); bez zap
 
 **Ograniczenia:** tylko widok (nie zmienia pliku ani wyników operacji, nie działa w widoku 3D na teren); wartości w punkcie z identyfikacji
 pomijają maskę; maski z obiektów nakładek WFS jeszcze nie.
+
+### Etap 27. Płynne animacje (zrobiony 24.12.2026)
+
+| Krok | Stan |
+|---|---|
+| Zasady | `app.css` (`--motion-fast/base/slow` 120/180/240 ms, `--ease-out`, `--ease-in-out`) i `lib/motion.ts` (przejścia Svelte); systemowe „ogranicz ruch” i ustawienie w programie dają 0 ms |
+| Panele i okna | panel boczny wysuwany z lewej, okno narzędzia z lekkim powiększeniem (także przy zmianie dokumentu), szerokie/wąskie przez `left`, tabela od dołu |
+| Drobne elementy | tło wybranej karty przesuwa się (`use:segmented`: wstążka, panel boczny, pasek telefonu), dialogi, menu, komunikaty (`animate:flip`), `<details>` (`::details-content`), grupy drzewa warstw |
+| Mapa i 3D | krycie przy włączaniu warstw (rastry, usługi, GML w WebGL), przenikanie podkładów i stylów rastra bez mignięcia, płynne kafle, puls wskazanego obiektu; 3D: start z góry i przechył, płynne „Z góry”/„Z boku” |
+| Telefon | panel wjeżdża i wyjeżdża, krzywa jak arkusze systemowe, łagodna zmiana treści |
+| Płynność | pomiar odstępów klatek (Chromium bez karty graficznej): wszystkie przejścia ok. 60 kl./s, najwyżej jedna wolniejsza klatka przy poszerzaniu okna; ustawienie **Projekt → Wygląd → Animacje**: płynne, bez rozmycia tła, wyłączone |
+
+**Ograniczenia:** zmiana szerokości okna, wysokości arkusza i sekcji to animacje układu (nie samej transformacji), przy bardzo ciężkiej
+treści mogą gubić klatki; zamykanie dialogów bez animacji; View Transitions API nie użyte (WebKitGTK na Linuksie). Naprawione przy okazji:
+Esc, a zaraz Ctrl+K zamykało świeżo otwarte okno wyboru zadania.

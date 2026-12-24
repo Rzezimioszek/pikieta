@@ -90,6 +90,26 @@
     scroll-behavior: auto !important;
   }
 }
+/* To samo, gdy animacje wyłączono w programie (Projekt → Wygląd). */
+html[data-motion='off'] *,
+html[data-motion='off'] *::before,
+html[data-motion='off'] *::after {
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+}
+/* Bez rozmycia tła pod przyciskami na mapie: przy przesuwaniu mapy to najdroższy efekt (słabsza grafika,
+   okno programu na Linuksie). Tło jest wtedy pełne, żeby tekst dalej był czytelny. */
+html[data-motion='lite'],
+html[data-motion='off'] {
+  --glass-bg: var(--menu-bg);
+}
+html[data-motion='lite'] *,
+html[data-motion='off'] * {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
 
 *,
 *::before,

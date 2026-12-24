@@ -630,6 +630,19 @@ Sprawdzone automatycznie: kolor wskazany na zdjęciu znika z mapy i wraca po usu
 - [ ] **[D]** Maski po zmianie układu projektu i po ponownym otwarciu projektu (raster z dysku).
 - [ ] **[P]** Rysowanie maski palcem na telefonie.
 
+## Etap 27: płynne animacje
+
+Sprawdzone automatycznie: okno narzędzia ma animację, a przy „ogranicz ruch” i przy ustawieniu **wyłączone** nie; **bez rozmycia tła**
+usuwa rozmycie; tło karty wstążki przesuwa się; panel telefonu wjeżdża; pomiar klatek w Chromium bez karty graficznej: ok. 60 kl./s.
+
+- [ ] **[D]** Okno programu na Linuksie (WebKitGTK): czy przejścia są płynne; czy przesuwanie mapy się nie zacina. Jeśli tak, sprawdź
+  **Projekt → Wygląd → Animacje → płynne, bez rozmycia tła**.
+- [ ] **[D]** Czy czasy (0,12–0,24 s, kamera 3D 0,5 s) i styl są takie, jak chciałeś: nie za wolno, nie za szybko, nic nie „skacze”.
+- [ ] **[D]** Poszerzanie okna EZiUDP z długą listą i rozwijanie dużych sekcji: czy nie gubi klatek.
+- [ ] **[D]** Włączanie i wyłączanie dużych warstw GML (EGiB, GESUT) i zmiana stylu ortofotomapy: przenikanie bez mignięcia.
+- [ ] **[D]** Widok 3D: start z góry i przechył; przerwanie przelotu własnym ruchem myszy.
+- [ ] **[P]** Telefon: wysuwanie i przeciąganie panelu, zmiana kart na dolnym pasku.
+
 ## Błędy znalezione przez testy
 
 - 24.12.2026: po usunięciu ostatniego obiektu warstwy tabela dalej pokazywała jego wiersz. Naprawione.

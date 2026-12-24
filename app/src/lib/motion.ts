@@ -7,8 +7,8 @@ import { cubicOut } from 'svelte/easing'
 export const MOTION = { fast: 120, base: 180, slow: 240 } as const
 
 const query = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null
-/** Użytkownik prosi system o ograniczenie ruchu. */
-export const reducedMotion = () => !!query?.matches
+/** Użytkownik prosi system o ograniczenie ruchu albo wyłączył animacje w programie (`html[data-motion=off]`). */
+export const reducedMotion = () => !!query?.matches || (typeof document !== 'undefined' && document.documentElement.dataset.motion === 'off')
 
 /** Czas przejścia z uwzględnieniem ograniczenia ruchu. */
 export const dur = (ms: number) => (reducedMotion() ? 0 : ms)

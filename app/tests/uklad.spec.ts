@@ -176,3 +176,24 @@ test('animacje: okno narzędzia pojawia się płynnie, a przy „ogranicz ruch�
   const running = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && Number(a.effect?.getTiming().duration) > 1).length)
   expect(running).toBe(0)
 })
+
+test('animacje: ustawienie w programie wyłącza ruch albo samo rozmycie tła', async ({ app, page }) => {
+  await app.open({ crs: 'EPSG:2180', ui: own }, VIEW)
+  const blur = () => page.locator('.search .box').first().evaluate((el) => getComputedStyle(el).backdropFilter)
+  expect(await blur()).toContain('blur')
+  await app.tab('Projekt')
+  const motion = page.locator('#ribbon-panel').getByLabel('Animacje i efekty')
+  await motion.selectOption('lite')
+  await expect.poll(blur).toBe('none')
+  await motion.selectOption('off')
+  // Przejście karty wstążki rozpoczęte przed wyłączeniem animacji kończy się normalnie.
+  await app.settled()
+  await page.keyboard.press('Control+k')
+  await page.getByRole('dialog').getByRole('button', { name: /Azymut/ }).first().click()
+  await expect(page.locator('.window')).toHaveCount(1)
+  const running = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && Number(a.effect?.getTiming().duration) > 1).map((a) => `${a.constructor.name} ${(a as CSSAnimation).animationName ?? ''} ${(a as CSSTransition).transitionProperty ?? ''} ${a.effect?.getTiming().duration} ${((a.effect as KeyframeEffect)?.target as Element)?.className}`))
+  expect(running).toEqual([])
+  // Ustawienie zostaje po ponownym uruchomieniu.
+  await app.reload()
+  expect(await page.evaluate(() => document.documentElement.dataset.motion)).toBe('off')
+})
