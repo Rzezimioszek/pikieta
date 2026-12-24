@@ -1,6 +1,7 @@
 <script lang="ts">
   import { lang, LANGUAGES, setLanguage, T, type Lang } from './i18n'
   import { rovingKeys } from './a11y'
+  import { fadeIn, MOTION, segmented } from './motion'
   import Icon from './Icon.svelte'
   import { CALC_GROUPS, CALCS } from './calcs'
   import {
@@ -220,7 +221,7 @@
     <button class="burger" title={history.redo ? T('Ponów: {0} (Ctrl+Y)', history.redo) : T('Nie ma czego ponowić (Ctrl+Y)')} aria-label={T('Ponów')} disabled={!history.redo || history.busy} onclick={() => stepHistory('redo')}>
       <Icon name="redo" />
     </button>
-    <div class="tabs" role="tablist" aria-label={T('Wstążka')} use:rovingKeys>
+    <div class="tabs" class:segmented={!env.phone} role="tablist" aria-label={T('Wstążka')} use:rovingKeys use:segmented>
       {#each tabs as [id, label] (id)}
         <button
           role="tab"
@@ -259,7 +260,8 @@
   </div>
 
   {#if !collapsed}
-    <div class="body" id="ribbon-panel" role="tabpanel" aria-labelledby="ribbon-tab-{tab}">
+    {#key tab}
+    <div class="body" id="ribbon-panel" role="tabpanel" aria-labelledby="ribbon-tab-{tab}" in:fadeIn={{ duration: MOTION.fast }}>
       {#if tab === 'project'}
         <div class="group">
           <div class="btns">
@@ -545,6 +547,7 @@
         </div>
       {/if}
     </div>
+    {/key}
   {/if}
 </header>
 
@@ -727,6 +730,7 @@
     margin: 0;
   }
   :global(html:not(.phone)) .tabs {
+    --thumb-r: 10px;
     grid-row: 2;
     grid-column: 1 / -1;
     display: grid;

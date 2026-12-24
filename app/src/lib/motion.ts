@@ -77,3 +77,40 @@ export function toastIn(_node: Element, { duration = MOTION.base, delay = 0 }: O
 
 /** Parametry `animate:flip` (przesuwanie elementów listy po zmianie kolejności). */
 export const flipOpts = () => ({ duration: dur(MOTION.base), easing: easeOut })
+
+/**
+ * Przełącznik kart z tłem, które przesuwa się pod wybraną kartę (element `.on`). Akcja tylko ustawia
+ * zmienne `--thumb-*` kontenera; tło rysuje `.segmented::before` w `app.css`. Pierwsze ustawienie bez ruchu.
+ */
+export function segmented(node: HTMLElement) {
+  let first = true
+  const place = () => {
+    const on = node.querySelector<HTMLElement>(':scope > .on')
+    node.style.setProperty('--thumb-o', on ? '1' : '0')
+    if (!on) return
+    node.style.setProperty('--thumb-x', `${on.offsetLeft}px`)
+    node.style.setProperty('--thumb-y', `${on.offsetTop}px`)
+    node.style.setProperty('--thumb-w', `${on.offsetWidth}px`)
+    node.style.setProperty('--thumb-h', `${on.offsetHeight}px`)
+    if (first) {
+      first = false
+      requestAnimationFrame(() => node.setAttribute('data-moving', ''))
+    }
+  }
+  const watch = new MutationObserver(place)
+  watch.observe(node, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true })
+  const size = new ResizeObserver(() => {
+    // Zmiana rozmiaru (okno, zwinięcie) bez animacji tła.
+    node.removeAttribute('data-moving')
+    place()
+    requestAnimationFrame(() => node.setAttribute('data-moving', ''))
+  })
+  size.observe(node)
+  place()
+  return {
+    destroy() {
+      watch.disconnect()
+      size.disconnect()
+    },
+  }
+}

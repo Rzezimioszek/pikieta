@@ -130,6 +130,75 @@ button {
     color var(--motion-fast) var(--ease-out),
     scale var(--motion-fast) var(--ease-out);
 }
+/* Okna dialogowe: łagodne pojawienie się i przyciemnienie tła (zamknięcie od razu). Właściwości `scale`
+   i `translate` zamiast `transform`, żeby nie psuć położenia dialogów. */
+dialog[open] {
+  animation: dialog-in var(--motion-base) var(--ease-out);
+}
+dialog[open]::backdrop {
+  animation: backdrop-in var(--motion-base) var(--ease-out);
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    scale: 0.97;
+    translate: 0 6px;
+  }
+}
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Rozwijane sekcje: wysokość zmienia się płynnie (przeglądarki z `::details-content`; pozostałe od razu). */
+@supports selector(::details-content) {
+  :root {
+    interpolate-size: allow-keywords;
+  }
+  details::details-content {
+    block-size: 0;
+    overflow-y: clip;
+    transition:
+      block-size var(--motion-base) var(--ease-out),
+      content-visibility var(--motion-base) allow-discrete;
+  }
+  details[open]::details-content {
+    block-size: auto;
+  }
+}
+/* Przełącznik kart (`use:segmented`): tło wybranej karty przesuwa się pod nią. */
+.segmented {
+  position: relative;
+  isolation: isolate;
+}
+.segmented::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  width: var(--thumb-w, 0);
+  height: var(--thumb-h, 0);
+  translate: var(--thumb-x, 0) var(--thumb-y, 0);
+  border-radius: var(--thumb-r, 9px);
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.15);
+  opacity: var(--thumb-o, 0);
+  pointer-events: none;
+}
+.segmented[data-moving]::before {
+  transition:
+    translate var(--motion-base) var(--ease-out),
+    width var(--motion-base) var(--ease-out),
+    height var(--motion-base) var(--ease-out),
+    opacity var(--motion-fast) var(--ease-out);
+}
+.segmented > .on {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
 /* Wciśnięcie przycisku: ledwie widoczne zmniejszenie, czuć je pod palcem i kursorem. Osobna właściwość
    `scale` nie psuje przycisków ustawianych przez `transform` (np. wyśrodkowanych). */
 button:not(:disabled):active {

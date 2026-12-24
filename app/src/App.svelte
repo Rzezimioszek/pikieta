@@ -56,7 +56,8 @@
   import TaskPicker from './lib/TaskPicker.svelte'
   import ToolPanel from './lib/ToolPanel.svelte'
   import { view3d } from './lib/view3d.svelte'
-  import { dur, fadeIn, MOTION, pop, slideFrom } from './lib/motion'
+  import { flip } from 'svelte/animate'
+  import { dur, fadeIn, flipOpts, MOTION, pop, slideFrom, toastIn } from './lib/motion'
   import { changeCrs, closeIdentify, focusGml, workspace, zoomTo, zoomToGml } from './lib/workspace.svelte'
 
   let coreVersion = $state('')
@@ -307,7 +308,7 @@
 
   <div class="toasts" role="status" aria-live="polite">
     {#each toasts as t (t.id)}
-      <div class="toast surface" class:error={t.kind === 'error'}>
+      <div class="toast surface" class:error={t.kind === 'error'} in:toastIn out:fadeIn={{ duration: MOTION.fast }} animate:flip={flipOpts()}>
         {#if t.kind === 'error'}<span class="sr-only">{T('Błąd:')} </span>{/if}{t.text}
       </div>
     {/each}

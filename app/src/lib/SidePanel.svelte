@@ -10,7 +10,7 @@
   import LayersPanel from './LayersPanel.svelte'
   import { layerDoc, ui } from './project.svelte'
   import StartSteps from './StartSteps.svelte'
-  import { fadeIn, slideFrom } from './motion'
+  import { fadeIn, segmented, slideFrom } from './motion'
   import { closeIdentify, focusGml, zoomTo, zoomToGml } from './workspace.svelte'
 
   let { coreVersion }: { coreVersion: string } = $props()
@@ -51,7 +51,7 @@
   style:--side-width={`${ui.sideWidth}px`}
 >
   <div class="upper surface">
-    <div class="sidetabs" role="tablist" aria-label={T('Panel boczny')} use:rovingKeys>
+    <div class="sidetabs segmented" role="tablist" aria-label={T('Panel boczny')} use:rovingKeys use:segmented>
       <button role="tab" aria-selected={ui.side === 'layers'} tabindex={ui.side === 'layers' ? 0 : -1} class:on={ui.side === 'layers'} onclick={() => (ui.side = 'layers')}>
         <Icon name="layers" size={15} /> {T('Warstwy')}
       </button>

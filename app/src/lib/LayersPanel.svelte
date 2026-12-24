@@ -2,6 +2,7 @@
   // Panel warstw: jedno drzewo z grupami dla punktów, warstw z plików, usług i rastrów. Kolejność w drzewie
   // to kolejność rysowania (góra na wierzchu). Zmienia ją przeciąganie za uchwyt albo strzałki w ustawieniach.
   import { POLAND } from './poland'
+  import { grow } from './motion'
   import { LOCALE, T, decimal } from './i18n'
   import Icon from './Icon.svelte'
   import type { IconName } from './icons'
@@ -415,7 +416,7 @@
           {:else}{@render pointsRow(n.ref)}{/if}
         </div>
         {#if n.items && n.open !== false}
-          <ul>
+          <ul transition:grow>
             {@render branch(n.items, off || n.visible === false)}
             {#if !n.items.length}<li class="empty">{T('Pusta. Przeciągnij tu warstwę za uchwyt.')}</li>{/if}
           </ul>
@@ -604,6 +605,9 @@
     flex: none;
     width: 20px;
     height: 20px;
+  }
+  .fold :global(svg) {
+    transition: transform var(--motion-fast) var(--ease-out);
   }
   .fold.closed :global(svg) {
     transform: rotate(-90deg);

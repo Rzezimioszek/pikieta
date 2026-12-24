@@ -2,6 +2,7 @@
   // Co robi kliknięcie na mapie: nic (samo przesuwanie), zaznaczanie albo informacje. Przeciąganie
   // zawsze przesuwa mapę. Na czas rysowania i wskazywania przyciski znikają: kliknięcie ma wtedy inne znaczenie.
   import { T } from './i18n'
+  import { drop, fadeIn, MOTION } from './motion'
   import Icon from './Icon.svelte'
   import type { IconName } from './icons'
   import { mapBusy } from './modes.svelte'
@@ -37,7 +38,7 @@
           <Icon name="list" size={16} /><span>{SCOPES.find((s) => s[0] === ui.identify)![1]}</span>
         </button>
         {#if scopes}
-          <div class="menu" role="menu" aria-label={T('Zakres informacji o obiektach')}>
+          <div class="menu" role="menu" aria-label={T('Zakres informacji o obiektach')} in:drop out:fadeIn={{ duration: MOTION.fast }}>
             {#each SCOPES as [k, , l] (k)}
               <button role="menuitemradio" aria-checked={ui.identify === k} onclick={() => ((ui.identify = k), (scopes = false))}>{l}</button>
             {/each}
