@@ -7,6 +7,8 @@
 //!   koniec danych to położenie nagłówka następnego poziomu, 0 w ostatnim;
 //! - tabela: przesunięcia kafli od początku danych (u32), o jedno więcej niż kafli.
 //!
+//! Pełny opis formatu: `docs/format-evr.md`.
+//!
 //! Plik nie zapisuje układu współrzędnych: program rozpoznaje go po współrzędnych. Puste kafle to biały JPEG;
 //! piksele prawie czarne (brak zdjęcia wokół mozaiki) też są przezroczyste.
 
