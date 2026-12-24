@@ -7,6 +7,8 @@
   import type { IconName } from './icons'
   import { currentMode, mapBusy } from './modes.svelte'
   import { env, openSheet, phone, picker, ui, type Sheet } from './project.svelte'
+  import { dur, easeOut, fadeIn, MOTION, segmented } from './motion'
+  import type { TransitionConfig } from 'svelte/transition'
 
   interface Props {
     /** Zawartość panelu dla danej karty. */
@@ -122,6 +124,13 @@
     openSheet(phone.sheet === t ? null : t)
   }
 
+  /** Panel wjeżdża od dołu (poziomo: z lewej) i tak samo, szybciej, wyjeżdża. */
+  function slideSheet(_node: Element, { out = false }: { out?: boolean } = {}): TransitionConfig {
+    const axis = env.landscape ? 'X' : 'Y'
+    const sign = env.landscape ? -1 : 1
+    return { duration: dur(out ? MOTION.base : MOTION.slow), easing: easeOut, css: (_t, u) => `transform: translate${axis}(${sign * u * 100}%)` }
+  }
+
   function startDrag(e: PointerEvent) {
     if (env.landscape) return
     const [y0, h0, t0] = [e.clientY, height, e.timeStamp]
@@ -159,6 +168,8 @@
 
 {#if phone.sheet}
   <section
+    in:slideSheet
+    out:slideSheet={{ out: true }}
     class="sheet"
     class:tucked={busy}
     class:dragging={dragH !== null}
@@ -176,11 +187,11 @@
         <button data-pick onclick={() => (phone.picking = true)}><Icon name="pin" size={16} /> {T('Wskaż na mapie')}</button>
       </div>
     {/if}
-    <div class="content">{@render content(phone.sheet)}</div>
+    {#key phone.sheet}<div class="content" in:fadeIn={{ duration: MOTION.fast }}>{@render content(phone.sheet)}</div>{/key}
   </section>
 {/if}
 
-<nav class="tabbar" bind:this={nav} style:--gap={`${gap}px`} aria-label={T('Główna nawigacja')} bind:offsetHeight={barH} bind:offsetWidth={barW}>
+<nav class="tabbar segmented" use:segmented bind:this={nav} style:--gap={`${gap}px`} aria-label={T('Główna nawigacja')} bind:offsetHeight={barH} bind:offsetWidth={barW}>
   {#each TABS as [id, icon, label] (id)}
     <button aria-current={tab === id ? 'page' : undefined} class:on={tab === id} onclick={() => go(id)}>
       <Icon name={icon} size={22} />
@@ -217,9 +228,10 @@
     border-top: 1px solid var(--field-edge);
     background: var(--surface);
     box-shadow: 0 -6px 24px rgb(15 23 42 / 0.22);
+    /* Krzywa jak przy arkuszach w systemach telefonów: szybko rusza, miękko dojeżdża. */
     transition:
-      height 0.22s ease,
-      transform 0.22s ease;
+      height var(--motion-slow) cubic-bezier(0.32, 0.72, 0, 1),
+      transform var(--motion-slow) cubic-bezier(0.32, 0.72, 0, 1);
   }
   .sheet.dragging {
     transition: none;
@@ -296,6 +308,12 @@
   }
   .tabbar button.on {
     color: var(--accent);
+  }
+  /* Tło wybranej karty paska przesuwa się pod nią (`use:segmented`). */
+  .tabbar {
+    --thumb-r: 12px;
+    --thumb-bg: color-mix(in srgb, var(--accent) 12%, transparent);
+    --thumb-shadow: none;
   }
 
   /* Klawiatura ekranowa skraca okno: pasek znika, panel zajmuje to, co zostało. */

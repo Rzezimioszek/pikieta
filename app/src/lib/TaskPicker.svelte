@@ -100,11 +100,13 @@
   </button>
 {/snippet}
 
+<!-- Esc: stan zmienia się od razu (cancel). Zdarzenie close przychodzi z opóźnieniem i bywa już po ponownym
+     otwarciu (Esc, a zaraz Ctrl+K), więc liczy się tylko, gdy okno naprawdę jest zamknięte. -->
 <dialog
   bind:this={dialog}
   class="picker surface"
   aria-labelledby="picker-title"
-  onclose={() => (taskPicker.open = false)}
+  onclose={() => !dialog?.open && (taskPicker.open = false)}
   oncancel={() => (taskPicker.open = false)}
   onclick={(e) => e.target === dialog && (taskPicker.open = false)}
   onkeydown={(e) => (e.target as HTMLElement).matches('button.item') && move(e)}

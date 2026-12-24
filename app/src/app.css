@@ -182,8 +182,8 @@ dialog[open]::backdrop {
   height: var(--thumb-h, 0);
   translate: var(--thumb-x, 0) var(--thumb-y, 0);
   border-radius: var(--thumb-r, 9px);
-  background: var(--surface);
-  box-shadow: 0 1px 3px rgb(15 23 42 / 0.15);
+  background: var(--thumb-bg, var(--surface));
+  box-shadow: var(--thumb-shadow, 0 1px 3px rgb(15 23 42 / 0.15));
   opacity: var(--thumb-o, 0);
   pointer-events: none;
 }
