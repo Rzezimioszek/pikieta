@@ -27,6 +27,14 @@
   --table-stripe: #f6f8fa;
   --grid-line: #dfe4ea;
   --select-bg: #dbe6fd;
+
+  /* Ruch (`lib/motion.ts` ma te same wartości): drobne elementy, panele i okna, duże zmiany widoku. */
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --motion-slow: 240ms;
+  /* Szybki start, łagodny koniec (wejścia) i łagodne oba końce (zmiany w miejscu, np. szerokość okna). */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -116,9 +124,16 @@ button {
   border: 1px solid var(--field-edge);
   background: var(--field-bg);
   transition:
-    border-color 0.15s,
-    box-shadow 0.15s,
-    background-color 0.15s;
+    border-color var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out),
+    scale var(--motion-fast) var(--ease-out);
+}
+/* Wciśnięcie przycisku: ledwie widoczne zmniejszenie, czuć je pod palcem i kursorem. Osobna właściwość
+   `scale` nie psuje przycisków ustawianych przez `transform` (np. wyśrodkowanych). */
+button:not(:disabled):active {
+  scale: 0.97;
 }
 input,
 select,
