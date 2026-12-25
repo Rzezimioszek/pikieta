@@ -119,7 +119,7 @@ test('zapytanie SQL i punkty projektu z rastrem', async ({ app, page }) => {
   await expect(t.getByRole('alert')).toContainText('Warstwy: grunty')
 
   const panel = await app.layers()
-  await app.pick(() => panel.getByRole('button', { name: 'Wczytaj raster albo chmurę punktów z pliku' }).click(), 'teren.tif')
+  await app.pick(() => panel.getByRole('button', { name: 'Dodaj plik' }).click(), 'teren.tif')
   await expect(page.locator('strong.title')).toHaveText('teren.tif')
   await open(app, 'Wartości rastra w punktach')
   await t.getByRole('combobox', { name: 'Warstwa punktów', exact: true }).selectOption({ label: 'Punkty projektu' })

@@ -15,7 +15,7 @@ for (const file of ['nmt.asc', 'nmt.tif']) {
   test(`${file}: wysokości punktów z rastra`, async ({ app, page }) => {
     await app.open({ points })
     const panel = await app.layers()
-    await app.pick(() => panel.getByRole('button', { name: 'Wczytaj raster albo chmurę punktów z pliku' }).click(), file)
+    await app.pick(() => panel.getByRole('button', { name: 'Dodaj plik' }).click(), file)
     await expect(panel.getByRole('checkbox', { name: `Widoczny: ${file}` })).toBeChecked()
     await page.getByTitle(/Wysokość H z rastra/).click()
     await app.toast(/Wysokość z/)
@@ -27,7 +27,7 @@ for (const file of ['nmt.asc', 'nmt.tif']) {
 test('profil terenu', async ({ app, page }) => {
   await app.open({ points, calcs: [{ type: 'profile', data: { rows: [{ id: '1' }, { id: '2' }], step: '10' } }] })
   const panel = await app.layers()
-  await app.pick(() => panel.getByRole('button', { name: 'Wczytaj raster albo chmurę punktów z pliku' }).click(), 'nmt.asc')
+  await app.pick(() => panel.getByRole('button', { name: 'Dodaj plik' }).click(), 'nmt.asc')
   await page.getByRole('button', { name: 'Zapisz w raporcie' }).click()
   const text = JSON.stringify((await app.project()).report[0], null, 1)
   for (const p of P) expect(text).toContain(H(p.e, p.n).toFixed(2))
@@ -36,7 +36,7 @@ test('profil terenu', async ({ app, page }) => {
 
 // --- Rastry i chmury punktów z silnika (pliki z crates/pikieta-grid/tests/data) ---
 
-const LOAD = 'Wczytaj raster albo chmurę punktów z pliku'
+const LOAD = 'Dodaj plik'
 async function add(app: App, ...names: string[]) {
   const panel = await app.layers()
   for (const n of names) {
@@ -158,7 +158,7 @@ test('GeoTIFF spod adresu: pobierane są kawałki, warstwa wraca po przeładowan
 test('ortofotomapa EWMAPY (EVR): kafle, przezroczystość, układ z współrzędnych', async ({ app, page }) => {
   await app.open({ crs: 'EPSG:2178' }, App.view(7500864, 5788464, 0.5))
   const panel = await app.layers()
-  await app.pick(() => panel.getByRole('button', { name: 'Wczytaj raster albo chmurę punktów z pliku' }).click(), 'orto.evr')
+  await app.pick(() => panel.getByRole('button', { name: 'Dodaj plik' }).click(), 'orto.evr')
   await expect(page.locator('strong.title')).toHaveText('orto.evr')
   await expect(page.locator('.raster')).toContainText('EVR')
   await expect(page.locator('.raster')).toContainText('PL-2000 strefa 7')
@@ -233,4 +233,12 @@ test('raster: kolor przezroczysty wskazany na mapie i maski z prostokąta', asyn
   await expect.poll(() => middle(page)).toEqual([200, 100, 50])
   await raster.getByRole('checkbox', { name: 'Narysowany obszar 1' }).check()
   await expect.poll(async () => (await middle(page)).join()).not.toBe('200,100,50')
+})
+
+test('Dodaj plik: warstwa i raster naraz, każdy właściwą drogą', async ({ app, page }) => {
+  await app.open({ crs: 'EPSG:2180' }, App.view(637300, 486850, 1, 2180))
+  const panel = await app.layers()
+  await app.pick(() => panel.getByRole('button', { name: 'Dodaj plik' }).click(), 'zdjecie.tif', 'dzialki.dwg')
+  await expect(panel.getByRole('checkbox', { name: 'Widoczny: zdjecie.tif' })).toBeChecked()
+  await expect(page.locator('.tree .name')).toContainText(['dzialki.dwg'], { timeout: 15_000 })
 })

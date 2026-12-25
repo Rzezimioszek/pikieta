@@ -655,6 +655,8 @@ krycie działa.
 - [ ] **[D]** Widok 3D z GESUT i `MDCP_numeryczny_model_terenu_(3D).dwg`: buduje się w kilka sekund; DWG jako teren (Ustawienia → Teren).
 - [ ] **[D]** Właściwości: czy podział na karty jest czytelny; kliknięcie w miejsce z kilkoma obiektami (np. działka i budynek) pokazuje listę,
   a w miejsce z jednym od razu właściwości.
+- [ ] **[D]** **Dodaj plik** z kilkoma różnymi plikami naraz (np. GML, TIF, LAS, DWG). OBJ otwiera się teraz jako model 3D; jako warstwę z bryłami
+  tylko w ZIP. Czy tak ma zostać?
 - [ ] **[D]** EVR zapisany z GeoTIFF otwiera się w EWMAPIE (nieznane pola nagłówka są skopiowane z Twoich plików).
 
 ## Błędy znalezione przez testy

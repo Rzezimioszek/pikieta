@@ -334,10 +334,10 @@ export const hasHeights = () => rasters.layers.some((l) => l.on && l.heights)
 
 // --- Wczytywanie ---
 
-const RASTER_EXT = ['tif', 'tiff', 'asc', 'evr', 'las', 'laz', 'e57', 'ply']
-const MODEL_EXT = ['obj', 'gltf', 'glb', 'ply', 'zip']
+export const RASTER_EXT = ['tif', 'tiff', 'asc', 'evr', 'las', 'laz', 'e57', 'ply']
+export const MODEL_EXT = ['obj', 'gltf', 'glb', 'ply', 'zip']
 /** Materiały, tekstury i przesunięcia obok modelu: w przeglądarce wybiera się je razem z nim. */
-const MODEL_SIDE = ['mtl', 'jpg', 'jpeg', 'png', 'webp', 'bin', 'xyz', 'xml']
+export const MODEL_SIDE = ['mtl', 'jpg', 'jpeg', 'png', 'webp', 'bin', 'xyz', 'xml']
 const isModelFile = (name: string) => new RegExp(`\\.(${MODEL_EXT.join('|')})$`, 'i').test(name)
 export const baseOf = (path: string) => decodeURIComponent(path.split(/[?#]/)[0].split(/[\\/]/).pop() ?? path)
 
@@ -398,7 +398,7 @@ export async function addRasterUrl(url: string): Promise<boolean> {
   return !!l
 }
 
-function show(l: RasterLayer) {
+export function show(l: RasterLayer) {
   // Profil czeka właśnie na ten raster, więc jego formularz zostaje na ekranie.
   const a = ui.active
   if (env.phone && a?.kind === 'calc' && project.calcs.find((c) => c.id === a.id)?.type === 'profile') return

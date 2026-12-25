@@ -17,7 +17,7 @@
   import { newLayer } from './newlayer.svelte'
   import { postgis } from './postgis.svelte'
   import { engine } from './gml-engine'
-  import { exportLayerDxf, exportPointsGml, gml, importGeodatabase, importGml, replaceLayers } from './gml.svelte'
+  import { exportLayerDxf, exportPointsGml, gml, importGeodatabase, replaceLayers } from './gml.svelte'
   import type { IconName } from './icons'
   import { catalog } from './layers.svelte'
   import { measure } from './measure.svelte'
@@ -186,7 +186,7 @@
   }
 
   function doImportGml() {
-    importGml()
+    void import('./addfile').then((m) => m.addFiles())
   }
 
   async function doImport() {
@@ -290,7 +290,7 @@
         </div>
         <div class="group">
           <div class="btns">
-            {@render big('layers', T('Wczytaj warstwę'), doImportGml, { title: T('Wczytaj warstwę: GML (np. EGiB), DXF, Shapefile, GeoJSON, KML/KMZ, GPX, CSV z WKT (także w ZIP)') })}
+            {@render big('layers', T('Wczytaj warstwę'), doImportGml, { title: T('Wczytaj plik dowolnego obsługiwanego formatu: warstwy (GML, DXF, DWG, Shapefile, GeoJSON, KML, GPX, CSV z WKT, ZIP), rastry, chmury punktów i modele 3D') })}
             {#if engine.native}
               {@render big('folder', T('Geobaza'), importGeodatabase, { title: T('Otwórz geobazę Esri (katalog .gdb) przez GDAL zainstalowany w systemie') })}
             {/if}

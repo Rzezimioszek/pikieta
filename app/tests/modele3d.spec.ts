@@ -8,7 +8,7 @@ test.slow()
 
 async function model(app: App, ...names: string[]) {
   const panel = await app.layers()
-  await app.pick(() => panel.getByRole('button', { name: 'Model 3D' }).click(), ...names)
+  await app.pick(() => panel.getByRole('button', { name: 'Dodaj plik' }).click(), ...names)
   await expect(app.page.locator('strong.title')).toHaveText(names[0])
 }
 /** Kolor w punkcie okna. */
@@ -76,14 +76,14 @@ test('GLB w układzie lokalnym staje na środku mapy i daje się przesunąć', a
   await x.press('Enter')
   await expect.poll(async () => red(await map.north())).toBe(true)
   // Bez materiałów nie ma modelu.
-  await app.pick(() => page.locator('section.layers').getByRole('button', { name: 'Model 3D' }).click(), 'model.mtl')
+  await app.pick(() => page.locator('section.layers').getByRole('button', { name: 'Dodaj plik' }).click(), 'model.mtl')
   await app.toast(/nie ma modelu/)
 })
 
 test('chmura PLY bez barw i klas jest kolorowana wysokością', async ({ app, page }) => {
   await app.open({ crs: 'EPSG:2180' }, VIEW)
   const panel = await app.layers()
-  await app.pick(() => panel.getByRole('button', { name: 'Wczytaj raster albo chmurę punktów z pliku' }).click(), 'skan.ply')
+  await app.pick(() => panel.getByRole('button', { name: 'Dodaj plik' }).click(), 'skan.ply')
   await expect(page.locator('strong.title')).toHaveText('skan.ply')
   await expect(page.locator('.raster')).toContainText('400 punktów')
   await expect(page.getByLabel('Kolor')).toHaveValue('height')
@@ -115,7 +115,7 @@ test('skan w układzie lokalnym: wpasowanie na punkty z listy, wskazanie na mapi
   points[3].x += 0.2
   await app.open({ crs: 'EPSG:2178', points }, App.view(637240, 486760, 0.1, 2178))
   const panel = await app.layers()
-  await app.pick(() => panel.getByRole('button', { name: 'Wczytaj raster albo chmurę punktów z pliku' }).click(), 'skaner.ply')
+  await app.pick(() => panel.getByRole('button', { name: 'Dodaj plik' }).click(), 'skaner.ply')
   await app.toast(/układ lokalny/)
   await expect(page.locator('strong.title')).toHaveText('skaner.ply')
   // Układ projektu, środek mapy.

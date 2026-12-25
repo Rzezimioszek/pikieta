@@ -40,7 +40,7 @@ ACIS solids (3DSOLID, REGION, BODY, SURFACE) are read only by the desktop versio
 accuracy and shows them in the 3D view. In the browser such solids are skipped with a note. Civil 3D surfaces
 (AECC_TIN_SURFACE) are not read: export the surface to LandXML in Civil 3D and load the XML file.
 
-Rasters (GeoTIFF, ASCII grid, EWMAPA `.evr` orthophotos) and point clouds (LAS, LAZ, E57, PLY) are loaded with the raster button in the **Layers** panel. GeoTIFF and COPC can also be opened from a URL. An EVR orthophoto can be saved as GeoTIFF (the same tiles, no quality loss, with the coordinate system and transparency mask), and a GeoTIFF photo as EVR: in the raster properties, section **Save in another format**. Operations (clip, reproject) work on GeoTIFF.
+Rasters (GeoTIFF, ASCII grid, EWMAPA `.evr` orthophotos) and point clouds (LAS, LAZ, E57, PLY) are loaded with the **Add file** button in the **Layers** panel: the same one for layers, rasters, clouds and 3D models, since the program recognises the format (several files of different kinds at once are fine). GeoTIFF and COPC can also be opened from a URL. An EVR orthophoto can be saved as GeoTIFF (the same tiles, no quality loss, with the coordinate system and transparency mask), and a GeoTIFF photo as EVR: in the raster properties, section **Save in another format**. Operations (clip, reproject) work on GeoTIFF.
 
 In the raster properties, **Transparent colours** lists colours that are not drawn, for example the white or black background
 of a scan. **Pick a colour on the map** takes the colour under the click. The tolerance (0–255) is how much each component may
@@ -143,7 +143,7 @@ The adjustment is horizontal: no heights come from GNSS.
 
 ## New layer
 
-**Map → New**, or **New layer** in the layer panel. Choose the name, geometry type, fields and file format, then draw.
+**Map → New**, or **Create file** in the layer panel. Choose the name, geometry type, fields and file format, then draw.
 
 - Drawing continues after each feature; Esc ends it. You can also add features to a layer loaded from a file: **Draw features**.
 - A layer **with heights** has H at every vertex: from a raster (DEM) or constant.
@@ -172,8 +172,8 @@ boundary there; the program tells you. A neighbour's vertex in the middle of an 
 
 ## Textured 3D models
 
-The **3D model** button in the **Layers** panel loads OBJ, glTF, GLB, PLY with faces and a ZIP with such a set. A model is a single layer: it has textures but no
-feature table. Load solids with attributes (CityGML, CityJSON, OBJ without textures, LandXML) with the **From file** button.
+The **Add file** button in the **Layers** panel loads as a model OBJ, glTF, GLB, PLY with faces and a ZIP with such a set. A model is a single layer: it has textures but no
+feature table. Load solids with attributes (CityGML, CityJSON, OBJ without textures, LandXML) with the same button; to load an OBJ without textures as a layer of solids, pick it inside a ZIP archive.
 
 - **OBJ:** in the browser select the OBJ, the MTL and the images together. On the desktop the OBJ is enough, the program finds the rest in the same folder.
 - **Position:** the offset is read from `offset.xyz` (Pix4D) or `metadata.xml` beside the model. A model with local coordinates is placed at the map centre;

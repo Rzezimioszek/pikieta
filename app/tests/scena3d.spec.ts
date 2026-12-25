@@ -26,12 +26,12 @@ async function middle(app: App): Promise<[number, number]> {
 }
 async function loadRaster(app: App, name: string) {
   const panel = await app.layers()
-  await app.pick(() => panel.getByRole('button', { name: 'Wczytaj raster albo chmurę punktów z pliku' }).click(), name)
+  await app.pick(() => panel.getByRole('button', { name: 'Dodaj plik' }).click(), name)
   await expect(app.page.locator('strong.title')).toHaveText(name)
 }
 async function newLayer(app: App, o: { name: string; geometry: string; z?: boolean; format?: string }) {
   const panel = await app.layers()
-  await panel.getByRole('button', { name: 'Nowa warstwa' }).click()
+  await panel.getByRole('button', { name: 'Utwórz plik' }).click()
   const d = app.page.getByRole('dialog')
   await d.getByRole('textbox', { name: 'Nazwa', exact: true }).fill(o.name)
   await d.getByLabel('Geometria').selectOption({ label: o.geometry })

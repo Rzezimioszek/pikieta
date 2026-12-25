@@ -1,7 +1,6 @@
 <script lang="ts">
   // Panel warstw: jedno drzewo z grupami dla punktów, warstw z plików, usług i rastrów. Kolejność w drzewie
   // to kolejność rysowania (góra na wierzchu). Zmienia ją przeciąganie za uchwyt albo strzałki w ustawieniach.
-  import { POLAND } from './poland'
   import { grow } from './motion'
   import { LOCALE, T, decimal } from './i18n'
   import Icon from './Icon.svelte'
@@ -10,7 +9,6 @@
     cannotRelease,
     gml,
     geomKind,
-    importGml,
     layerTab,
     persistLayer,
     relinkLayer,
@@ -35,7 +33,8 @@
   import { env, layerDoc, notify, openLayerDoc, openSheet, project, showNetLog, ui, type OverlayEntry } from './project.svelte'
   import { grouped, KIND_LABEL, type WmsService } from './services'
   import { newLayer } from './newlayer.svelte'
-  import { describe, importModel, importRaster, persistRaster, rasters, removeRaster, type RasterLayer } from './raster.svelte'
+  import { addFiles } from './addfile'
+  import { describe, persistRaster, rasters, removeRaster, type RasterLayer } from './raster.svelte'
   import { legend } from './style'
   import Swatch from './Swatch.svelte'
   import { netLog } from './net.svelte'
@@ -428,12 +427,9 @@
 
 <section class="layers" aria-label={T('Warstwy mapy')}>
   <div class="row">
-    <button class="add" title={T('Nowa, pusta warstwa do rysowania')} aria-haspopup="dialog" onclick={() => (newLayer.open = true)}><Icon name="pencil" size={15} /> {T('Nowa warstwa')}</button>
-    <button class="add" aria-label={T('Wczytaj warstwę z pliku')} title={T('Wczytaj warstwę z pliku')} onclick={() => importGml()}><Icon name="upload" size={15} /> {T('Z pliku')}</button>
-    <button class="add" aria-label={T('Dodaj z katalogu')} title={T('Dodaj z katalogu')} onclick={() => (catalog.tab = 'catalog')} aria-haspopup="dialog"><Icon name="plus" size={15} /> {T('Z katalogu')}</button>
-    <button class="add" aria-label={T('Dodaj usługę z adresu')} title={T('Dodaj usługę z adresu')} onclick={() => (catalog.tab = 'url')} aria-haspopup="dialog"><Icon name="globe" size={15} /> {T('Z adresu')}</button>
-    <button class="add" aria-label={T('Wczytaj raster albo chmurę punktów z pliku')} onclick={() => importRaster()} title={POLAND ? T('GeoTIFF, siatka ASCII, LAS, LAZ, E57 i PLY; NMT pobierzesz też w „Pobierz dane GUGiK”') : T('GeoTIFF, siatka ASCII, LAS, LAZ, E57 i PLY')}><Icon name="mountain" size={15} /> {T('Raster, LAS')}</button>
-    <button class="add" onclick={importModel} title={T('Model z teksturami jako całość: OBJ, glTF, GLB, PLY albo ZIP. W przeglądarce zaznacz razem z OBJ pliki MTL i zdjęcia.')}><Icon name="cube" size={15} /> {T('Model 3D')}</button>
+    <button class="add" aria-label={T('Dodaj plik')} title={T('Warstwy (GML, Shapefile, DXF, DWG, GeoPackage…), rastry (GeoTIFF, EVR, ASCII), chmury punktów (LAS, LAZ, E57, PLY) i modele 3D (OBJ, glTF): program sam rozpozna format. W przeglądarce zaznacz razem pliki towarzyszące (DBF, PRJ, MTL, tekstury).')} onclick={() => addFiles()}><Icon name="upload" size={15} /> {T('Dodaj plik')}</button>
+    <button class="add" aria-label={T('Utwórz plik')} title={T('Nowa, pusta warstwa do rysowania: nazwa, rodzaj geometrii, pola i format zapisu')} aria-haspopup="dialog" onclick={() => (newLayer.open = true)}><Icon name="pencil" size={15} /> {T('Utwórz plik')}</button>
+    <button class="add" aria-label={T('Dodaj usługę')} title={T('Usługi WMS, WMTS, WFS i inne: z katalogu albo z adresu')} onclick={() => (catalog.tab = 'catalog')} aria-haspopup="dialog"><Icon name="globe" size={15} /> {T('Usługa')}</button>
     <button class="add" onclick={() => newGroup()}><Icon name="folder" size={15} /> {T('Nowa grupa')}</button>
   </div>
 

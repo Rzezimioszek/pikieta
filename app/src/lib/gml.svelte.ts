@@ -662,13 +662,13 @@ export function viewChanged() {
 const newId = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
 
 /** Wybrany plik: ścieżka w Tauri, plik w przeglądarce. */
-type Picked = { name: string; src: GmlSource }
+export type Picked = { name: string; src: GmlSource }
 
 /** Formaty czytane przez `pikieta-data` (moduł danych). */
-const DATA_EXT = ['obj', 'pikw', 'geojson', 'json', 'kml', 'kmz', 'gpx', 'csv', 'shp', 'fgb', 'gpkg', 'parquet', 'geoparquet', 'dxf', 'dwg', 'mif', 'tab']
+export const DATA_EXT = ['obj', 'pikw', 'geojson', 'json', 'kml', 'kmz', 'gpx', 'csv', 'shp', 'fgb', 'gpkg', 'parquet', 'geoparquet', 'dxf', 'dwg', 'mif', 'tab']
 /** Pliki towarzyszące Shapefile i MapInfo: w przeglądarce wybiera się je razem z głównym. */
-const SIDE_EXT = ['dbf', 'prj', 'cpg', 'shx', 'mid', 'dat', 'map', 'id']
-const LAYER_EXT = ['gml', 'xml', ...DATA_EXT, 'zip']
+export const SIDE_EXT = ['dbf', 'prj', 'cpg', 'shx', 'mid', 'dat', 'map', 'id']
+export const LAYER_EXT = ['gml', 'xml', ...DATA_EXT, 'zip']
 
 /** Okno wyboru plików warstw; w przeglądarce także pliki towarzyszące. */
 async function pickSources(): Promise<Picked[]> {
@@ -726,7 +726,7 @@ export async function importGml(): Promise<GmlLayer | null> {
   return importFiles(picked)
 }
 
-async function importFiles(picked: Picked[]): Promise<GmlLayer | null> {
+export async function importFiles(picked: Picked[]): Promise<GmlLayer | null> {
   let last: GmlLayer | null = null
   for (const p of picked) {
     const e = ext(p.name)

@@ -40,7 +40,7 @@ Bryły ACIS (3DSOLID, REGION, BODY, SURFACE) czyta tylko wersja na komputer: zam
 pokazuje w widoku 3D. W przeglądarce takie bryły są pominięte z uwagą. Powierzchni Civil 3D (AECC_TIN_SURFACE) Pikieta nie
 czyta: wyeksportuj ją w Civil 3D do LandXML i wczytaj plik XML.
 
-Rastry (GeoTIFF, siatka ASCII, ortofotomapa EWMAPY `.evr`) i chmury punktów (LAS, LAZ, E57, PLY) wczytuje przycisk **Raster, LAS** w panelu **Warstwy**. GeoTIFF i COPC można też otworzyć spod adresu. Ortofotomapę EVR zapiszesz jako GeoTIFF (te same kafle, bez utraty jakości, z układem i maską przezroczystości), a zdjęcie GeoTIFF jako EVR: we właściwościach rastra, część **Zapis w innym formacie**. Operacje (przycięcie, przeliczenie układu) działają na GeoTIFF.
+Rastry (GeoTIFF, siatka ASCII, ortofotomapa EWMAPY `.evr`) i chmury punktów (LAS, LAZ, E57, PLY) wczytuje przycisk **Dodaj plik** w panelu **Warstwy**: ten sam dla warstw, rastrów, chmur i modeli 3D, bo program sam rozpoznaje format (można wskazać kilka plików różnych rodzajów naraz). GeoTIFF i COPC można też otworzyć spod adresu. Ortofotomapę EVR zapiszesz jako GeoTIFF (te same kafle, bez utraty jakości, z układem i maską przezroczystości), a zdjęcie GeoTIFF jako EVR: we właściwościach rastra, część **Zapis w innym formacie**. Operacje (przycięcie, przeliczenie układu) działają na GeoTIFF.
 
 We właściwościach rastra, w części **Kolory przezroczyste**, wybierzesz kolory, których nie widać, np. białe albo czarne
 tło skanu. **Wskaż kolor na mapie** bierze kolor spod kliknięcia. Tolerancja (0–255) mówi, o ile każda składowa może się
@@ -146,7 +146,7 @@ Wyrównanie jest poziome: z GNSS nie powstają wysokości.
 
 ## Nowa warstwa
 
-**Mapa → Nowa** albo **Nowa warstwa** w panelu warstw. Wybierz nazwę, rodzaj geometrii, pola i format zapisu, a potem rysuj.
+**Mapa → Nowa** albo **Utwórz plik** w panelu warstw. Wybierz nazwę, rodzaj geometrii, pola i format zapisu, a potem rysuj.
 
 - Rysowanie trwa po każdym obiekcie, Esc je kończy. Do warstwy z pliku też można dorysować obiekty: **Rysuj obiekty**.
 - Warstwa **z wysokościami** ma H w każdym wierzchołku: z rastra (NMT) albo stałe.
@@ -175,8 +175,8 @@ granicę; program o tym mówi. Wierzchołek sąsiada leżący na środku boku, b
 
 ## Modele 3D z teksturami
 
-Przycisk **Model 3D** w panelu **Warstwy** wczytuje OBJ, glTF, GLB, PLY ze ścianami oraz ZIP z takim zestawem. Model jest jedną warstwą: ma tekstury, ale nie
-ma tabeli obiektów. Bryły z atrybutami (CityGML, CityJSON, OBJ bez tekstur, LandXML) wczytaj przyciskiem **Z pliku**.
+Przycisk **Dodaj plik** w panelu **Warstwy** wczytuje jako model OBJ, glTF, GLB, PLY ze ścianami oraz ZIP z takim zestawem. Model jest jedną warstwą: ma tekstury, ale nie
+ma tabeli obiektów. Bryły z atrybutami (CityGML, CityJSON, OBJ bez tekstur, LandXML) wczytasz tym samym przyciskiem; OBJ bez tekstur jako warstwę z bryłami wskaż w archiwum ZIP.
 
 - **OBJ:** w przeglądarce zaznacz razem plik OBJ, MTL i zdjęcia. Na komputerze wystarczy OBJ, resztę program znajdzie w tym samym katalogu.
 - **Położenie:** przesunięcie jest czytane z `offset.xyz` (Pix4D) albo `metadata.xml` obok modelu. Model w układzie lokalnym staje na środku mapy;
