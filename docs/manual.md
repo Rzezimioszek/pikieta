@@ -58,6 +58,12 @@ the whole raster.
 
 Drag layers in the panel to change their order. Click a name to see its properties: style, filter, labels and export. Styles can be read from QML and SLD files.
 
+A symbol has **ready patterns**: road with a casing, railway, fence, slope with ticks on one side, boundary, hatch, grid and dots. Each can be changed: a custom dash pattern
+(dash and gap in pixels, e.g. `8 3 2 3`), a casing, cross ticks, and a hatch with angle, spacing and width. Slope ticks point to the right of the line direction; you can change the
+side. Line labels can run along the lines. **Analysis → Heat map** turns points into a raster of their density.
+
+A raster with an analysis result (slopes, density, catchments) is not treated as terrain. The **terrain heights** field in the raster properties switches this.
+
 A change in the table reaches the source file only after you save changes to the file (desktop) or export the layer.
 
 ### PostGIS database (desktop)

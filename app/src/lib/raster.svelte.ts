@@ -81,6 +81,8 @@ export class RasterLayer {
   clear = $state.raw<ClearColor[]>([])
   /** Maski (kolejność bez znaczenia). */
   masks = $state.raw<RasterMask[]>([])
+  /** Wartości to nie wysokości (spadki, zlewnie, gęstość), więc raster nie jest terenem. */
+  plain = $state(false)
 
   constructor(name: string, doc: string, info: GridInfo, crs: string, source: GridSource, id?: string) {
     this.id = id ?? `r-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
@@ -99,6 +101,12 @@ export class RasterLayer {
     return 'path' in this.source ? this.source.path : undefined
   }
 
+  /** Jeden kanał z liczbami: może być terenem. */
+  get numeric() {
+    const i = this.info
+    return i.kind === 'raster' && !i.palette && i.bands.length - (i.alpha ? 1 : 0) < 3 && i.bands[0]?.type !== 'uint8'
+  }
+
   /** Widoczny na mapie: włączony razem ze wszystkimi grupami nad nim. */
   get on() {
     return this.visible && groupOn(`r:${this.id}`)
@@ -108,7 +116,7 @@ export class RasterLayer {
   get heights() {
     const i = this.info
     if (i.kind === 'model') return true
-    return i.kind === 'raster' && !i.palette && i.bands.length - (i.alpha ? 1 : 0) < 3 && i.bands[0]?.type !== 'uint8'
+    return !this.plain && i.kind === 'raster' && !i.palette && i.bands.length - (i.alpha ? 1 : 0) < 3 && i.bands[0]?.type !== 'uint8'
   }
 }
 
@@ -130,6 +138,7 @@ export interface SavedRaster {
   place?: Place
   clear?: ClearColor[]
   masks?: RasterMask[]
+  plain?: boolean
 }
 
 /** Rastry, które da się otworzyć ponownie: z dysku i z adresu. */
@@ -147,6 +156,7 @@ export const savedRasters = (): SavedRaster[] =>
       ...(l.info.kind === 'raster' ? {} : { place: l.place }),
       ...(l.clear.length ? { clear: l.clear } : {}),
       ...(l.masks.length ? { masks: l.masks } : {}),
+      ...(l.plain ? { plain: true } : {}),
     }))
 
 function remember() {
@@ -154,6 +164,11 @@ function remember() {
 }
 /** Zapis zmian widoczności, krycia, stylu i układu. */
 export const persistRaster = () => remember()
+/** Czy wartości rastra to wysokości. */
+export function setHeights(layer: RasterLayer, on: boolean) {
+  layer.plain = !on
+  remember()
+}
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -186,6 +201,7 @@ export async function addRaster(name: string, source: GridSource, o: { crs?: str
       layer.opacity = o.saved.opacity
       layer.clear = o.saved.clear ?? []
       layer.masks = o.saved.masks ?? []
+      layer.plain = !!o.saved.plain
     }
     rasters.layers.push(layer)
     remember()
@@ -308,6 +324,14 @@ export function setRasterStyle(layer: RasterLayer, style: RasterStyle | CloudSty
 /** Kolory wyniku analizy terenu; inne operacje zostają przy stylu domyślnym. */
 export async function showTerrain(l: RasterLayer, op: string) {
   const paint = (colors: string[], range: [number, number]) => setRasterStyle(l, { mode: 'ramp', bands: [1], range: [range], colors })
+  if (['aspect', 'slope', 'tri', 'roughness', 'tpi', 'gestosc', 'widocznosc', 'zlewnia', 'zaglebienia', 'kierunek'].includes(op)) l.plain = true
+  if (op === 'kierunek') return paint(['#d7191c', '#ffffbf', '#2b83ba', '#abdda4', '#d7191c'], [0, 360])
+  if (['gestosc', 'widocznosc', 'zlewnia', 'zaglebienia'].includes(op)) {
+    const s = await grids.stats(l.doc, 1)
+    // Powierzchnia zlewni rośnie skokowo w ciekach: górna granica blisko środka rozkładu pokazuje też mniejsze.
+    const top = op === 'zlewnia' ? s.high : s.max
+    return paint(op === 'gestosc' ? RAMPS.heat : op === 'widocznosc' ? RAMPS.greens : RAMPS.blues, [op === 'widocznosc' ? 0 : s.min, top])
+  }
   if (op === 'aspect') paint(['#d7191c', '#ffffbf', '#2b83ba', '#abdda4', '#d7191c'], [0, 360])
   if (['slope', 'tri', 'roughness', 'tpi'].includes(op)) {
     const s = await grids.stats(l.doc, 1)

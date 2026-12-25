@@ -9,14 +9,34 @@ import { VARIANT_OVERHEAD, VARIANT_PLANNED, VARIANT_STABILIZED, VARIANT_UNDERGRO
 
 export type Rgba = [number, number, number, number]
 
+/** Kreski w poprzek linii: co ile i jak długie [px]; `side`: 0 z obu stron, 1 w prawo, −1 w lewo; `alternate`: co druga o połowę krótsza. */
+export interface Ticks {
+  every: number
+  length: number
+  width: number
+  side: -1 | 0 | 1
+  alternate: boolean
+}
+/** Szraf: kreski pod kątem (0° poziomo, 45° jak „/”), krata albo kropki; odstęp i grubość w px. */
+export interface Hatch {
+  kind: 'lines' | 'cross' | 'dots'
+  angle: number
+  gap: number
+  width: number
+  color: Rgba
+}
+
 export interface LineStyle {
   color: Rgba
   /** Grubość w px (CSS). */
   width: number
   /** Wzór przerywania w px: kreska, odstęp[, kreska, odstęp]. */
   dash?: number[]
-  /** Biała obwódka (halo) w px z każdej strony. */
+  /** Obwódka (halo) w px z każdej strony, domyślnie biała. */
   halo?: number
+  haloColor?: Rgba
+  /** Kreski poprzeczne (skarpy, ogrodzenia, tory). */
+  ticks?: Ticks
   /** Grubość i halo przy oddaleniu (rozdzielczość powyżej `res`). */
   far?: { res: number; width: number; halo?: number }
 }
@@ -41,6 +61,8 @@ export interface LabelStyle {
   font: string
   /** Otoczka; `null` bez otoczki, brak oznacza białą obwódkę. */
   halo?: { color: string; width: number } | null
+  /** Opis linii biegnie wzdłuż niej. */
+  along?: boolean
 }
 
 export interface ClassStyle {
@@ -52,6 +74,7 @@ export interface ClassStyle {
   minRes?: number
   line?: LineStyle
   fill?: Rgba
+  hatch?: Hatch
   point?: PointStyle
   label?: LabelStyle
 }

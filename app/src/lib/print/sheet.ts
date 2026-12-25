@@ -1,6 +1,8 @@
 // Arkusz wydruku jako SVG o rozmiarze w milimetrach: ten sam obraz w podglądzie i w PDF. Wszystkie teksty
 // pochodzą od użytkownika albo z plików, więc przechodzą przez `esc`.
 import { decimal, LOCALE, T } from '../i18n'
+import { hatchPath, tickPath } from '../patterns'
+import type { MapSymbol } from '../style'
 import type { Box, Item, Layout, LegendItem, MapItem, PointsItem, ReportItem, TableItem, TextItem } from './layout'
 
 export const SANS = 'Pikieta Sans'
@@ -28,6 +30,9 @@ export interface LegendEntry {
   dash?: number[]
   size?: number
   shape?: string
+  hatch?: MapSymbol['hatch']
+  casing?: MapSymbol['casing']
+  ticks?: MapSymbol['ticks']
 }
 
 export interface PointRow {
@@ -185,7 +190,16 @@ function swatch(e: LegendEntry, x: number, y: number): string {
   const w = Math.min(1.2, (e.width ?? 1) * px)
   const paint = `fill="${e.kind === 2 ? 'none' : esc(e.fill ?? 'none')}" fill-opacity="${e.fillOpacity ?? 1}" stroke="${esc(e.stroke ?? 'none')}" stroke-opacity="${e.strokeOpacity ?? 1}" stroke-width="${f(w)}"`
   const dash = e.dash?.length && e.kind !== 1 ? ` stroke-dasharray="${e.dash.map((v) => f(v * px)).join(' ')}"` : ''
-  if (e.kind === 2) return `<path d="M${f(x)} ${f(y + 2)}h7" ${paint}${dash}/>`
+  if (e.kind === 2) {
+    const under = e.casing ? `<path d="M${f(x)} ${f(y + 2)}h7" fill="none" stroke="${esc(e.casing.color)}" stroke-width="${f(w + 2 * e.casing.width * px)}"/>` : ''
+    const ticks = e.ticks ? `<path d="${tickPath({ ...e.ticks, length: Math.min(7, e.ticks.length) }, x, y + 2, 7, px)}" fill="none" stroke="${esc(e.stroke ?? 'none')}" stroke-width="${f(e.ticks.width * px)}"/>` : ''
+    return `${under}<path d="M${f(x)} ${f(y + 2)}h7" ${paint}${dash}/>${ticks}`
+  }
+  if (e.hatch && e.kind !== 1) {
+    const box = `x="${f(x)}" y="${f(y + 0.2)}" width="7" height="3.6"`
+    const hatch = `<path d="${hatchPath(e.hatch, x, y + 0.2, 7, 3.6, px)}" fill="none" stroke="${esc(e.hatch.color)}" stroke-width="${f(e.hatch.width * px)}"${e.hatch.kind === 'dots' ? ' stroke-linecap="round"' : ''}/>`
+    return `<rect ${box} fill="${esc(e.fill ?? 'none')}" fill-opacity="${e.fillOpacity ?? 1}"/>${hatch}<rect ${box} fill="none" stroke="${esc(e.stroke ?? 'none')}" stroke-width="${f(w)}"${dash}/>`
+  }
   if (e.kind !== 1) return `<rect x="${f(x)}" y="${f(y + 0.2)}" width="7" height="3.6" ${paint}${dash}/>`
   const [cx, cy, r] = [x + 3.5, y + 2, Math.min(1.9, Math.max(0.4, ((e.size ?? 6) / 2) * px))]
   const poly = (p: number[][], open = false) => `<path d="M${p.map(([a, b]) => `${f(cx + a * r)} ${f(cy + b * r)}`).join('L')}${open ? '' : 'z'}" ${paint}/>`

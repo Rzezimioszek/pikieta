@@ -143,10 +143,11 @@ test('QML: kategorie, etykiety i zakres skal', async ({ app, page }) => {
 
 test('QML: przedziały i reguły, uwagi o uproszczeniach', async ({ app, page }) => {
   await load(page, 'przedzialy.qml')
-  await expect(page.locator('.notes')).toContainText('wzór wypełnienia „b_diagonal”')
+  await expect(page.getByLabel(/^Nazwa klasy/).first()).toBeVisible()
   let s = await savedStyle(app)
   expect(s).toMatchObject({ kind: 'ranges', expr: 'poleEwidencyjne * 2', breaks: [0, 2, 10] })
-  await expectColor(app, A, [255, 255, 0])
+  // Wzór pędzla z QGIS to szraf „/”.
+  expect(s.classes.map((c) => c.symbol.hatch)).toContainEqual(expect.objectContaining({ kind: 'lines', angle: 45 }))
   await load(page, 'reguly.qml')
   await expect(page.locator('.notes')).toContainText('kształt „star”')
   s = await savedStyle(app)
@@ -160,6 +161,7 @@ test('QML: przedziały i reguły, uwagi o uproszczeniach', async ({ app, page })
 test('SLD: te same style co w QML', async ({ app, page }) => {
   await load(page, 'kategorie.sld')
   await expectColor(app, A, [255, 0, 0])
+  await expect(page.getByLabel(/^Nazwa klasy/).first()).toBeVisible()
   let s = await savedStyle(app)
   expect(s.classes.map((c) => c.label)).toContain('pierwsza')
   // Skale 1:100 i 1:50 000 liczone w SLD dla piksela 0,28 mm.
@@ -186,3 +188,80 @@ test('zestaw kształtów punktów rysuje się bez błędów', async ({ page }) =
   expect(errors).toEqual([])
 })
 
+
+/** Udział pikseli ciemniejszych niż połowa w kwadracie `side` pikseli wokół miejsca. */
+async function dark(app: App, p: [number, number], side: number, res = 0.5): Promise<number> {
+  const [x, y] = await app.at(C, p, res)
+  const shot = await app.page.screenshot({ clip: { x: Math.round(x - side / 2), y: Math.round(y - side / 2), width: side, height: side } })
+  return app.page.evaluate(async (src) => {
+    const img = new Image()
+    img.src = src
+    await img.decode()
+    const c = document.createElement('canvas')
+    ;[c.width, c.height] = [img.width, img.height]
+    const g = c.getContext('2d')!
+    g.drawImage(img, 0, 0)
+    const d = g.getImageData(0, 0, img.width, img.height).data
+    let sum = 0
+    for (let i = 0; i < d.length; i += 4) sum += 1 - d[i] / 255
+    return sum / (d.length / 4)
+  }, `data:image/png;base64,${shot.toString('base64')}`)
+}
+
+test('szraf wieloboku: gęstość, krata i kropki, zapis w projekcie', async ({ app, page }) => {
+  await page.getByRole('radio', { name: 'Jeden symbol' }).click()
+  await page.getByRole('button', { name: 'Wzór: Szraf' }).click()
+  await page.getByLabel('Kolor szrafu').fill('#000000')
+  // Kreska 2 px co 10 px pokrywa jedną piątą powierzchni niezależnie od kąta.
+  await page.getByLabel('Odstęp szrafu').fill('10')
+  await page.getByLabel('Grubość szrafu').fill('2')
+  await page.getByLabel('Grubość szrafu').press('Enter')
+  const near = async (want: number, tol: number) => expect.poll(async () => Math.abs((await dark(app, A, 60)) - want) < tol || (await dark(app, A, 60))).toBe(true)
+  await near(0.2, 0.025)
+  await page.getByLabel('Kąt szrafu [°]').fill('30')
+  await page.getByLabel('Kąt szrafu [°]').press('Enter')
+  await near(0.2, 0.025)
+  await page.getByLabel('Rodzaj szrafu').selectOption('cross')
+  await near(0.36, 0.035)
+  await page.getByLabel('Rodzaj szrafu').selectOption('dots')
+  await near(0.031, 0.02)
+  const s = await savedStyle(app)
+  expect(s.base.hatch).toEqual({ kind: 'dots', angle: 30, gap: 10, width: 2, color: '#000000' })
+  if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/szraf.png` })
+})
+
+test('linie: skarpa z kreskami po jednej stronie, droga z obwódką, własne kreski', async ({ app, page }) => {
+  // Linia z zachodu na wschód: prawa strona to południe.
+  const crs = { type: 'name', properties: { name: 'urn:ogc:def:crs:EPSG::2178' } }
+  const line = { type: 'Feature', properties: { n: 'x' }, geometry: { type: 'LineString', coordinates: [[C[0] - 200, C[1] + 100], [C[0] + 200, C[1] + 100]] } }
+  await app.tab('Projekt')
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Wczytaj warstwę', exact: true }).click()
+  await (await chooser).setFiles({ name: 'linia.geojson', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ type: 'FeatureCollection', crs, features: [line] })) })
+  await expect(page.locator('strong.title')).toHaveText('linia.geojson')
+  await app.classes()
+  await page.getByPlaceholder(/Działka, adres/).fill(App.view(...C, 0.5))
+  await page.getByPlaceholder(/Działka, adres/).press('Enter')
+  await page.waitForTimeout(300)
+  await page.getByRole('tab', { name: 'Styl', exact: true }).click()
+  await page.getByRole('radio', { name: 'Jeden symbol' }).click()
+  const [north, south]: [number, number][] = [[C[0], C[1] + 103.5], [C[0], C[1] + 96.5]]
+  await page.getByRole('button', { name: 'Wzór: Skarpa' }).click()
+  await expect.poll(() => dark(app, south, 8)).toBeGreaterThan(0.04)
+  expect(await dark(app, north, 8)).toBeLessThan(0.01)
+  await page.getByLabel('Strona kresek').selectOption({ label: 'w lewo' })
+  await expect.poll(() => dark(app, north, 8)).toBeGreaterThan(0.04)
+  expect(await dark(app, south, 8)).toBeLessThan(0.01)
+  if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/skarpa.png` })
+  // Droga: biały środek i ciemna obwódka 3–4 px od osi.
+  await page.getByRole('button', { name: 'Wzór: Droga' }).click()
+  await page.getByLabel('Kolor linii').fill('#ff0000')
+  await expectColor(app, [C[0], C[1] + 100], [255, 0, 0])
+  await page.getByLabel('Grubość obwódki').fill('4')
+  await page.getByLabel('Grubość obwódki').press('Enter')
+  await expectColor(app, [C[0], C[1] + 98], [71, 85, 105], 10)
+  await page.getByLabel('Własny wzór kresek [px]').fill('20 20')
+  await page.getByLabel('Własny wzór kresek [px]').press('Enter')
+  const s = await savedStyle(app).catch(() => null)
+  expect(s).not.toBeNull()
+})

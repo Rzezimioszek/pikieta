@@ -676,6 +676,7 @@ krycie działa.
 - [ ] **[D]** Cieki i zlewnie z prawdziwego NMT (1 m, Geoportal) w znanym terenie: przebieg i powierzchnia zlewni do przepustu.
 - [ ] **[D]** Usunięcie nakładek i luk na prawdziwej warstwie działek: które działki się zmieniły i o ile.
 - [ ] **[D]** Przekrój przez GESUT z rzędnymi, NMT, budynki 3D i chmurę: czytelność opisów, układ tabelki jak w Twoich profilach podłużnych.
+- [ ] **[D]** Wzory linii i szrafy w Twoich warstwach, na ekranie i na wydruku PDF; Twoje style QML z QGIS: szrafy, własne kreski, drogi z obwódką.
 - [ ] **[P]** Pozycja GPS w terenie, w przeglądarce telefonu i w APK: pytanie o zgodę, okrąg dokładności, strzałka kierunku, zdjęcie z aparatu, ślad
   przy zgaszonym ekranie. Sprawdzone tylko z położeniem podstawionym w przeglądarce testowej.
 - [ ] **[P]** Zapis ZIP ze zdjęciami na Androidzie.

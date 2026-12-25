@@ -1,6 +1,7 @@
 //! Narzędzia analizy. Warstwy wchodzą jako FlatGeobuf w jednym układzie płaskim (w metrach), rastry jako
 //! otwarte pliki; wynikiem jest FlatGeobuf albo GeoTIFF. Opis narzędzi jest w [`registry`].
 
+mod density;
 mod fields;
 mod graph;
 mod heights;
@@ -904,6 +905,7 @@ fn raster_tool(r: &mut Run, name: &str) -> Result<process::Made, String> {
         "splyw" => hydro::flow(r),
         "widocznosc" => hydro::visible(r),
         "interpoluj" => interpolate(r),
+        "gestosc" => density::density(r),
         "przytnij_raster" => {
             let l = r.valid("maska")?;
             let a = json!({ "epsg": r.epsg, "polygon": make::area(&l)? });

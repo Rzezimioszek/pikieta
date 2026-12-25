@@ -2465,6 +2465,59 @@
     ]
   },
   {
+    "name": "gestosc",
+    "group": "Rastry",
+    "title": "Mapa cieplna",
+    "about": "Raster z gęstością punktów: gdzie jest ich najwięcej, np. zdarzeń, drzew albo transakcji. Wartości to liczba (albo suma pola) na hektar.",
+    "output": "raster",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa punktów",
+        "kind": {
+          "type": "layer",
+          "shape": "point"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "pole",
+        "label": "Waga z pola",
+        "kind": {
+          "type": "field",
+          "of": "warstwa",
+          "numeric": true
+        },
+        "default": null,
+        "optional": true
+      },
+      {
+        "name": "promien",
+        "label": "Promień [m]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 50,
+        "optional": false,
+        "help": "Większy promień daje gładszą mapę."
+      },
+      {
+        "name": "komorka",
+        "label": "Komórka [m]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 5,
+        "optional": false
+      }
+    ]
+  },
+  {
     "name": "przytnij_raster",
     "group": "Rastry",
     "title": "Przycięcie rastra",

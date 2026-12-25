@@ -11,7 +11,7 @@ import { LOCALE, T } from '../i18n'
 import { overlayOn, serviceOf } from '../layers.svelte'
 import { notify, project, reportData, selection, ui } from '../project.svelte'
 import { rasters } from '../raster.svelte'
-import { hex, legend, SHAPES, type MapSymbol } from '../style'
+import { DASH_PX, hex, legend, SHAPES, type MapSymbol } from '../style'
 import { groupOn, POINTS, treeOrder } from '../tree.svelte'
 import { workspace } from '../workspace.svelte'
 import bold from '../fonts/sans-bold.ttf?url'
@@ -50,8 +50,8 @@ export function measure(text: string, heavy: boolean): number {
 const color = (c: Rgba | undefined) => (c ? hex(c[0] * 255, c[1] * 255, c[2] * 255) : null)
 
 function fromSymbol(m: MapSymbol): Partial<LegendEntry> {
-  const dash = { solid: undefined, dash: [7, 4], dot: [1.5, 3], dashdot: [7, 3, 1.5, 3] }[m.dash]
-  return { fill: m.fill, fillOpacity: m.fillOpacity, stroke: m.stroke, strokeOpacity: m.strokeOpacity, width: m.width, dash, size: m.size, shape: m.shape }
+  const dash = m.pattern?.length ? m.pattern : DASH_PX[m.dash]
+  return { fill: m.fill, fillOpacity: m.fillOpacity, stroke: m.stroke, strokeOpacity: m.strokeOpacity, width: m.width, dash, size: m.size, shape: m.shape, hatch: m.hatch, casing: m.casing, ticks: m.ticks }
 }
 function fromStyle(s: ClassStyle, kind: number): Partial<LegendEntry> {
   const p = s.point

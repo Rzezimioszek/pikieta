@@ -73,6 +73,9 @@ function qSize(v: string | undefined, unit: string | undefined, alt: number, not
   }
 }
 
+/** Wzory pędzla Qt: rodzaj i kąt kresek. */
+const Q_BRUSH: Record<string, ['lines' | 'cross' | 'dots', number]> = { horizontal: ['lines', 0], vertical: ['lines', 90], cross: ['cross', 0], b_diagonal: ['lines', 45], f_diagonal: ['lines', -45], diagonal_x: ['cross', 45] }
+
 const Q_DASH: Record<string, Dash | null> = { solid: 'solid', dash: 'dash', dot: 'dot', 'dash dot': 'dashdot', 'dash dot dot': 'dashdot', no: null }
 const Q_SHAPE: Record<string, Shape> = { circle: 'circle', square: 'square', rectangle: 'square', diamond: 'diamond', triangle: 'triangle', equilateral_triangle: 'triangle', cross: 'cross', cross_fill: 'cross', cross2: 'x', x: 'x' }
 
@@ -90,16 +93,56 @@ function qSymbol(symbol: Element | undefined, notes: Notes): MapSymbol {
     if (cls === 'SimpleFill') {
       const fill = qColor(p.get('color'))
       const style = p.get('style') ?? 'solid'
-      if (style !== 'solid' && style !== 'no') notes.add(T('wzór wypełnienia „{0}” zamieniono na jednolity', style))
-      if (fill && style !== 'no') [out.fill, out.fillOpacity] = [fill[0], fill[1] * alpha]
+      const brush = Q_BRUSH[style]
+      if (fill && brush) out.hatch = { kind: brush[0], angle: brush[1], gap: 8, width: 1, color: fill[0] }
+      else {
+        if (style !== 'solid' && style !== 'no') notes.add(T('wzór wypełnienia „{0}” zamieniono na jednolity', style))
+        if (fill && style !== 'no') [out.fill, out.fillOpacity] = [fill[0], fill[1] * alpha]
+      }
       line(p, 'outline_color', 'outline_width', 'outline_width_unit', 'outline_style')
     } else if (cls === 'SimpleLine') {
+      // Druga linia na szerszej to droga z obwódką.
+      const under = out.stroke ? { color: out.stroke, width: out.width } : null
       line(p, p.has('line_color') ? 'line_color' : 'color', p.has('line_width') ? 'line_width' : 'width', 'line_width_unit', p.has('line_style') ? 'line_style' : 'penstyle')
       if (p.get('use_custom_dash') === '1') {
-        out.dash = 'dash'
-        notes.add(T('własny wzór kresek zamieniono na zwykłe kreski'))
+        const v = (p.get('customdash') ?? '').split(';').map((x) => qSize(x, p.get('customdash_unit'), 0, notes)).filter((x) => x > 0)
+        const even = v.length >= 4 ? v.slice(0, 4) : v.slice(0, 2)
+        if (even.length >= 2) out.pattern = even.map((x) => Math.round(x * 10) / 10)
+        else out.dash = 'dash'
+        if (v.length !== even.length) notes.add(T('własny wzór kresek skrócono do dwóch par'))
       }
       if (num(p.get('offset'), 0)) notes.add(T('odsunięcie linii'))
+      if (under && under.width > out.width) {
+        out.casing = { color: under.color, width: Math.round(((under.width - out.width) / 2) * 10) / 10 }
+        continue
+      }
+    } else if (cls === 'LinePatternFill' || cls === 'PointPatternFill') {
+      const inner = qSymbol(kids(l, 'symbol')[0], new Notes())
+      const dots = cls === 'PointPatternFill'
+      const gap = qSize(p.get(dots ? 'distance_x' : 'distance'), p.get(dots ? 'distance_x_unit' : 'distance_unit'), 2, notes)
+      const angle = num(p.get('angle') ?? p.get('lineangle'), dots ? 0 : 45)
+      const color = (dots ? inner.fill : inner.stroke) ?? inner.stroke ?? inner.fill ?? '#000000'
+      const round = (v: number) => Math.round(v * 10) / 10
+      // Dwa szrafy prostopadłe to krata.
+      const before = out.hatch
+      if (before && !dots && before.kind === 'lines' && Math.abs(Math.abs(before.angle - angle) - 90) < 1) out.hatch = { ...before, kind: 'cross' }
+      else out.hatch = { kind: dots ? 'dots' : 'lines', angle, gap: round(Math.max(2, gap)), width: round(Math.max(0.5, dots ? inner.size : inner.width)), color }
+      continue
+    } else if (cls === 'MarkerLine' || cls === 'HashLine') {
+      const hash = cls === 'HashLine'
+      const inner = kids(l, 'symbol')[0]
+      const mark = inner && kids(inner, 'layer')[0]
+      const q = mark ? props(mark) : new Map<string, string>()
+      if (hash || ['line', 'half_line', 'cross', 'x'].includes(q.get('name') ?? '')) {
+        const long = hash ? qSize(p.get('hash_length'), p.get('hash_length_unit'), 3, notes) : qSize(q.get('size'), q.get('size_unit'), 3, notes)
+        const c = qColor(q.get(hash ? 'line_color' : 'outline_color'))
+        const side = Math.sign(num(p.get('offset'), 0)) as -1 | 0 | 1
+        out.ticks = { every: Math.max(2, Math.round(qSize(p.get('interval'), p.get('interval_unit'), 3, notes))), length: Math.max(1, Math.round(side ? long : long / 2)), width: 1, side, alternate: false }
+        if (c && !out.stroke) [out.stroke, out.strokeOpacity, out.width] = [c[0], c[1] * alpha, 0.5]
+        continue
+      }
+      notes.add(T('warstwa symbolu {0}', cls))
+      continue
     } else if (cls === 'SimpleMarker') {
       const name = p.get('name') ?? 'circle'
       if (!Q_SHAPE[name]) notes.add(T('kształt „{0}” zamieniono na koło', name))
@@ -286,6 +329,14 @@ function sSymbol(rule: Element, notes: Notes): MapSymbol | null {
   const fill = (e: Element | null, alt: string) => {
     if (!e) return
     const p = sParams(e)
+    const graphic = kid(e, 'GraphicFill', 'Graphic')
+    const well = kid(graphic, 'Mark', 'WellKnownName')?.textContent?.trim().toLowerCase() ?? ''
+    const brush = ({ 'shape://slash': ['lines', 45], 'shape://backslash': ['lines', -45], 'shape://vertline': ['lines', 90], 'shape://horline': ['lines', 0], 'shape://plus': ['cross', 0], 'shape://times': ['cross', 45], 'shape://dot': ['dots', 0] } as Record<string, ['lines' | 'cross' | 'dots', number]>)[well]
+    if (brush) {
+      const s = sParams(kid(graphic, 'Mark', 'Stroke'))
+      out.hatch = { kind: brush[0], angle: brush[1], gap: Math.max(2, num(kid(graphic, 'Size')?.textContent, 8)), width: num(s.get('stroke-width'), brush[0] === 'dots' ? 2 : 1), color: sColor(s.get('stroke'), '#000000') }
+      return
+    }
     if (kid(e, 'GraphicFill')) notes.add(T('wypełnienie grafiką zamieniono na jednolite'))
     ;[out.fill, out.fillOpacity] = [sColor(p.get('fill'), alt), num(p.get('fill-opacity'), 1)]
   }
@@ -294,6 +345,7 @@ function sSymbol(rule: Element, notes: Notes): MapSymbol | null {
     const p = sParams(e)
     ;[out.stroke, out.strokeOpacity, out.width] = [sColor(p.get('stroke'), '#000000'), num(p.get('stroke-opacity'), 1), num(p.get('stroke-width'), 1)]
     const d = p.get('stroke-dasharray')?.trim().split(/[\s,]+/).map(Number)
+    if (d && (d.length === 2 || d.length === 4) && d.every((v) => v > 0)) out.pattern = d
     if (d?.length) out.dash = d.length >= 4 ? 'dashdot' : d[0] <= 2 * out.width ? 'dot' : 'dash'
   }
   for (const e of [...rule.children]) {

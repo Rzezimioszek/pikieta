@@ -878,6 +878,19 @@ pub const TOOLS: &[Tool] = &[
         params: &[POINTS, field("pole", "Wartość z pola", true).help("Bez wyboru: wysokość zapisana w geometrii."), Param::new("metoda", "Sposób", Kind::Choice(&[("tin", "trójkąty (TIN)"), ("idw", "ważenie odległością (IDW)"), ("nearest", "najbliższy punkt")])).or("\"tin\""), Param::new("komorka", "Komórka [m]", positive()).or("1"), Param::new("potega", "Wykładnik odległości", between(0.1, 10.0)).or("2").when("metoda", &["idw"]), Param::new("sasiadow", "Najbliższych punktów", between(1.0, 200.0)).or("12").when("metoda", &["idw"])],
     },
     Tool {
+        name: "gestosc",
+        group: RASTERS,
+        title: "Mapa cieplna",
+        about: "Raster z gęstością punktów: gdzie jest ich najwięcej, np. zdarzeń, drzew albo transakcji. Wartości to liczba (albo suma pola) na hektar.",
+        output: Output::Raster,
+        params: &[
+            POINTS,
+            field("pole", "Waga z pola", true),
+            Param::new("promien", "Promień [m]", positive()).or("50").help("Większy promień daje gładszą mapę."),
+            Param::new("komorka", "Komórka [m]", positive()).or("5"),
+        ],
+    },
+    Tool {
         name: "przytnij_raster",
         group: RASTERS,
         title: "Przycięcie rastra",

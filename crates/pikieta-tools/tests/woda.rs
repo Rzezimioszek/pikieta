@@ -320,3 +320,53 @@ fn coverage_loses_overlaps_and_narrow_gaps_only() {
     let (open, _) = clean(json!({ "luka": 0 }));
     near(area_of(&open), 599.0, 1e-6);
 }
+
+#[test]
+fn heat_map_keeps_the_number_of_points() {
+    let mut l = Layer::new("d").with_epsg(2180);
+    l.add_field(FieldDef::new("waga", FieldType::Float));
+    for (x, y, w) in [(0.0, 0.0, 2.0), (3.0, 4.0, 1.0), (200.0, 0.0, 5.0)] {
+        l.add_feature(
+            Some(Geometry::point(E + x, N + y)),
+            &[("waga", FieldValue::Float(w))],
+        )
+        .unwrap();
+    }
+    let go = |a: Value| {
+        let d = run(
+            "gestosc",
+            &a,
+            2180,
+            vec![source("warstwa", l.clone())],
+            vec![],
+            None,
+            &|| false,
+        )
+        .unwrap();
+        let mut r = Raster::open_bytes(d.bytes, "w.tif", None).unwrap();
+        let e = r.extent();
+        let ds = r.whole().unwrap();
+        let sum: f64 = ds
+            .raster
+            .band_to_vec_f64(0)
+            .iter()
+            .filter(|v| **v > 0.0)
+            .sum();
+        let peak = r
+            .values_with(1, &[[E + 200.5, N + 0.5]], 2180, false)
+            .unwrap()[0];
+        (sum, peak, e)
+    };
+    let (sum, _, e) = go(json!({ "promien": 20, "komorka": 1 }));
+    // Suma gęstości razy powierzchnia komórki (0,0001 ha) to liczba punktów.
+    near(sum / 10_000.0, 3.0, 0.01);
+    assert_eq!(e, [E - 20.0, N - 20.0, E + 220.0, N + 24.0]);
+    let (sum, peak, _) = go(json!({ "promien": 20, "komorka": 1, "pole": "waga" }));
+    near(sum / 10_000.0, 8.0, 0.02);
+    // Szczyt pojedynczego punktu: 3·w/(π·r²) na metr.
+    near(
+        peak,
+        3.0 * 5.0 / (std::f64::consts::PI * 400.0) * 10_000.0,
+        0.5,
+    );
+}

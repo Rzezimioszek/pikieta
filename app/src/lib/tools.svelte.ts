@@ -271,6 +271,8 @@ export async function runTool(tool: Tool, values: Values, folder?: string): Prom
       const path = r.path ?? call.out
       const l = await addRaster(path ? baseOf(path) : `${r.name}.tif`, path ? { path } : { blob: new Blob([r.bytes as BlobPart]) }, { quiet: true })
       if (!l) throw new Error(T('Wyniku nie udało się wczytać.'))
+      if (['gestosc', 'widocznosc'].includes(tool.name)) await showTerrain(l, tool.name)
+      if (tool.name === 'splyw') await showTerrain(l, String(call.params.wynik ?? 'zlewnia'))
       if (tool.name === 'teren') await showTerrain(l, String(call.params.rodzaj ?? 'slope'))
       Object.assign(entry, { result: l.name, layer: `r:${l.id}` })
     } else {

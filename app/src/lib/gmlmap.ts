@@ -217,6 +217,12 @@ function labelAnchor(d: Decoded, i: number): number[] | null {
   return m > 0 ? [x / m, y / m] : null
 }
 
+/** Linia obiektu do opisu wzdłuż niej; `null`, gdy to nie linia. */
+function lineOf(d: Decoded, i: number): LineString | null {
+  const p = parts(d, i)[0]
+  return p?.t === 'line' ? new LineString(Array.from({ length: p.n }, (_, k) => [d.coords[2 * (p.c + k)], d.coords[2 * (p.c + k) + 1]])) : null
+}
+
 export interface Entry {
   data: GmlLayerData
   index: GridIndex
@@ -312,8 +318,9 @@ export class GmlMapLayers {
       return st
     }
     const pt = !!f.get('pt')
+    const along = f.getGeometry()!.getType() === 'LineString'
     const h = s.label.halo
-    const key = `${css(s.label.color)}|${s.label.font}|${pt}|${h ? `${h.color}${h.width}` : h}`
+    const key = `${css(s.label.color)}|${s.label.font}|${pt}|${along}|${h ? `${h.color}${h.width}` : h}`
     let st = this.labelStyles.get(key)
     if (!st) {
       st = new Style({
@@ -322,7 +329,8 @@ export class GmlMapLayers {
           offsetY: pt ? -10 : 0,
           fill: new Fill({ color: css(s.label.color) }),
           stroke: h === null ? undefined : h ? new Stroke({ color: h.color, width: h.width }) : HALO,
-          overflow: !pt,
+          overflow: !pt && !along,
+          ...(along ? { placement: 'line' as const, repeat: 400, maxAngle: Math.PI / 5, offsetY: -8 } : {}),
         }),
       })
       this.labelStyles.set(key, st)
@@ -411,7 +419,8 @@ export class GmlMapLayers {
         if (!s.label || !text || (described.has(i) && !own)) continue
         const at = labelAnchor(d, i)
         if (!at) continue
-        const f = new Feature(new Point(at))
+        const path = s.label.along ? lineOf(d, i) : null
+        const f = new Feature(path ?? new Point(at))
         f.setProperties(
           {
             label: text,

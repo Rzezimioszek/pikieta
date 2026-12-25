@@ -1,7 +1,7 @@
 // Styl warstwy z pliku: jeden symbol, kategorie, przedziały albo reguły, etykiety z wyrażenia, filtr i zakres
 // skal. Tu jest sam opis (zapisywany w projekcie) i jego zamiana na polecenie dla silnika, który przydziela
 // obiekty do klas, oraz na styl renderera. Brak stylu oznacza wygląd automatyczny (`gmlstyle.ts`).
-import type { ClassStyle, LineStyle, PointStyle, Rgba } from './gmlstyle'
+import type { ClassStyle, Hatch, LineStyle, PointStyle, Rgba, Ticks } from './gmlstyle'
 
 export const SHAPES = ['circle', 'square', 'diamond', 'triangle', 'cross', 'x'] as const
 export type Shape = (typeof SHAPES)[number]
@@ -21,6 +21,39 @@ export interface MapSymbol {
   /** Średnica symbolu punktu [px]. */
   size: number
   shape: Shape
+  /** Własny wzór kresek [px]: kreska, odstęp, kreska, odstęp; zastępuje `dash`. */
+  pattern?: number[]
+  /** Obwódka linii (droga: szeroka ciemna pod jaśniejszą). */
+  casing?: { color: string; width: number }
+  /** Kreski w poprzek linii. */
+  ticks?: Ticks
+  /** Szraf wieloboku. */
+  hatch?: Omit<Hatch, 'color'> & { color: string }
+}
+
+/** Gotowe wzory; kolory i rozmiary można potem zmienić. */
+export const PRESETS = ['road', 'rail', 'fence', 'scarp', 'boundary', 'diagonal', 'grid', 'dots'] as const
+export type Preset = (typeof PRESETS)[number]
+export function preset(p: Preset): MapSymbol {
+  const line = { ...SYMBOL, fill: null }
+  switch (p) {
+    case 'road':
+      return { ...line, stroke: '#ffffff', width: 5, casing: { color: '#475569', width: 1 } }
+    case 'rail':
+      return { ...line, stroke: '#111827', width: 1.5, ticks: { every: 9, length: 4, width: 1.5, side: 0, alternate: false } }
+    case 'fence':
+      return { ...line, stroke: '#111827', width: 1, ticks: { every: 14, length: 3.5, width: 1, side: 0, alternate: false } }
+    case 'scarp':
+      return { ...line, stroke: '#7c4a1e', width: 1, ticks: { every: 5, length: 9, width: 0.8, side: 1, alternate: true } }
+    case 'boundary':
+      return { ...line, stroke: '#7e22ce', width: 2, pattern: [12, 4, 2, 4], casing: { color: '#e9d5ff', width: 2 } }
+    case 'diagonal':
+      return { ...SYMBOL, fill: null, stroke: '#111827', hatch: { kind: 'lines', angle: 45, gap: 8, width: 1, color: '#111827' } }
+    case 'grid':
+      return { ...SYMBOL, fill: null, stroke: '#111827', hatch: { kind: 'cross', angle: 45, gap: 9, width: 0.8, color: '#64748b' } }
+    case 'dots':
+      return { ...SYMBOL, fill: '#dcfce7', fillOpacity: 0.6, stroke: '#15803d', hatch: { kind: 'dots', angle: 30, gap: 9, width: 2, color: '#15803d' } }
+  }
 }
 
 export interface StyleClass {
@@ -41,6 +74,8 @@ export interface LabelConf {
   bold: boolean
   halo: number
   haloColor: string
+  /** Wzdłuż linii. */
+  along?: boolean
   /** Etykieta widoczna przy skali 1:n i większej; 0 bez ograniczenia. */
   maxScale: number
 }
@@ -150,12 +185,12 @@ export function engineLook(s: LayerStyle) {
 const HIDDEN = 65535
 const OTHER = 65534
 
-const DASH_PX: Record<Dash, number[] | undefined> = { solid: undefined, dash: [7, 4], dot: [1.5, 3], dashdot: [7, 3, 1.5, 3] }
+export const DASH_PX: Record<Dash, number[] | undefined> = { solid: undefined, dash: [7, 4], dot: [1.5, 3], dashdot: [7, 3, 1.5, 3] }
 const INVISIBLE: ClassStyle = { order: 0, maxRes: -1 }
 
 function draw(m: MapSymbol, order: number): ClassStyle {
   const stroke: Rgba | null = m.stroke && m.width > 0 ? rgba(m.stroke, m.strokeOpacity) : null
-  const line: LineStyle | undefined = stroke ? { color: stroke, width: m.width, dash: DASH_PX[m.dash] } : undefined
+  const line: LineStyle | undefined = stroke ? { color: stroke, width: m.width, dash: m.pattern?.length ? m.pattern : DASH_PX[m.dash], ...(m.casing ? { halo: m.casing.width, haloColor: rgba(m.casing.color, m.strokeOpacity) } : {}), ticks: m.ticks } : undefined
   const fill = m.fill ? rgba(m.fill, m.fillOpacity) : undefined
   const point: PointStyle = {
     radius: Math.max(0.5, m.size / 2),
@@ -164,7 +199,8 @@ function draw(m: MapSymbol, order: number): ClassStyle {
     fill,
     shape: SHAPES.indexOf(m.shape),
   }
-  return { order, maxRes: Infinity, line, fill, point }
+  const hatch = m.hatch ? { ...m.hatch, color: rgba(m.hatch.color) } : undefined
+  return { order, maxRes: Infinity, line, fill, hatch, point }
 }
 
 /** Styl renderera dla numeru klasy z silnika. Ten sam obiekt dla tego samego numeru. */
@@ -177,6 +213,7 @@ export function styler(s: LayerStyle): Styler {
         maxRes: s.label.maxScale ? resOf(s.label.maxScale) : Infinity,
         font: `${s.label.bold ? 'bold ' : ''}${s.label.size}px sans-serif`,
         halo: s.label.halo > 0 ? { color: s.label.haloColor, width: 2 * s.label.halo } : null,
+        along: !!s.label.along,
       }
     : undefined
   const limits = { ...(s.maxScale ? { maxRes: resOf(s.maxScale) } : {}), ...(s.minScale ? { minRes: resOf(s.minScale) } : {}) }
@@ -206,6 +243,21 @@ export function styler(s: LayerStyle): Styler {
 /** Klasy do legendy; `null` dla jednego symbolu. */
 export const legend = (s: LayerStyle): StyleClass[] | null => (s.kind === 'auto' || s.kind === 'one' || !s.classes.length ? null : s.classes)
 
+/** Wzory symbolu z projektu; niepełne albo spoza zakresu odpadają. */
+function extras(m: Partial<MapSymbol> | undefined): Partial<MapSymbol> {
+  const color = (c: unknown): c is string => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)
+  const size = (v: unknown, top: number): v is number => Number.isFinite(v) && (v as number) > 0 && (v as number) <= top
+  const out: Partial<MapSymbol> = {}
+  const p = m?.pattern
+  if (Array.isArray(p) && (p.length === 2 || p.length === 4) && p.every((v) => size(v, 500))) out.pattern = [...p]
+  if (color(m?.casing?.color) && size(m.casing.width, 30)) out.casing = { color: m.casing.color, width: m.casing.width }
+  const t = m?.ticks
+  if (t && size(t.every, 500) && size(t.length, 100) && size(t.width, 30)) out.ticks = { every: t.every, length: t.length, width: t.width, side: t.side === 1 || t.side === -1 ? t.side : 0, alternate: !!t.alternate }
+  const h = m?.hatch
+  if (h && ['lines', 'cross', 'dots'].includes(h.kind) && Number.isFinite(h.angle) && size(h.gap, 200) && size(h.width, 60) && color(h.color)) out.hatch = { kind: h.kind, angle: h.angle, gap: h.gap, width: h.width, color: h.color }
+  return out
+}
+
 /** Styl z projektu albo schowka: uzupełnia brakujące pola, odrzuca nieznane rodzaje. */
 export function readStyle(v: unknown): LayerStyle | null {
   if (!v || typeof v !== 'object') return null
@@ -223,6 +275,7 @@ export function readStyle(v: unknown): LayerStyle | null {
     dash: DASHES.includes(m?.dash as Dash) ? m!.dash! : alt.dash,
     size: num(m?.size, alt.size),
     shape: SHAPES.includes(m?.shape as Shape) ? m!.shape! : alt.shape,
+    ...extras(m),
   })
   const base = sym(x.base, d.base)
   return {
@@ -247,6 +300,7 @@ export function readStyle(v: unknown): LayerStyle | null {
       halo: num(x.label?.halo, 1.5),
       haloColor: color(x.label?.haloColor, '#ffffff')!,
       maxScale: num(x.label?.maxScale, 0),
+      ...(x.label?.along ? { along: true } : {}),
     },
     filter: String(x.filter ?? ''),
     minScale: num(x.minScale, 0),

@@ -57,6 +57,12 @@ mapie i na wydruku i zapisują się z projektem. Nie zmieniają pliku, a operacj
 
 Kolejność warstw zmienisz, przeciągając je w panelu. Kliknięcie nazwy pokazuje właściwości: styl, filtr, etykiety i eksport. Styl wczytasz też z pliku QML albo SLD.
 
+Symbol ma **gotowe wzory**: droga z obwódką, tory, ogrodzenie, skarpa z kreskami po jednej stronie, granica, szraf, krata i kropki. Każdy da się potem zmienić: własny wzór kresek
+(kreska i odstęp w pikselach, np. `8 3 2 3`), obwódka, kreski w poprzek i szraf z kątem, odstępem i grubością. Kreski skarpy idą w prawo, patrząc zgodnie z kierunkiem linii;
+stronę zmienisz w ustawieniach. Etykiety linii mogą biec wzdłuż nich. **Analiza → Mapa cieplna** robi z punktów raster ich gęstości.
+
+Raster z wynikiem analizy (spadki, gęstość, zlewnie) nie jest traktowany jak teren. Przełącza to pole **to wysokości terenu** we właściwościach rastra.
+
 Zmiana w tabeli trafia do pliku źródłowego dopiero po **Zapisz zmiany w pliku** (komputer) albo po eksporcie.
 
 ### Baza PostGIS (wersja na komputer)

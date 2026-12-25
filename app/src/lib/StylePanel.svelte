@@ -194,7 +194,7 @@
     {#if !style || style.kind === 'auto'}
       <p class="hint">{layer.isGml ? T('Wygląd automatyczny: znaki mapy zasadniczej albo styl domyślny.') : T('Wygląd automatyczny. Wybierz rodzaj stylu, żeby go zmienić.')}</p>
     {:else if style.kind === 'one'}
-      <SymbolEdit symbol={style.base} onchange={(base) => patch({ base }, 120)} />
+      <SymbolEdit kind={geom} symbol={style.base} onchange={(base) => patch({ base }, 120)} />
     {:else}
       {#if style.kind !== 'rules'}
         <ExprInput {layer} {cls} label={T('Wyrażenie stylu')} placeholder={T('pole albo wyrażenie')} value={style.expr} onchange={(expr) => classify({ ...style!, expr, classes: [] })} />
@@ -232,7 +232,7 @@
             {#if style.kind === 'rules'}
               <ExprInput {layer} {cls} optional label={T('Warunek reguły {0}', i + 1)} placeholder={T('wszystkie obiekty')} value={c.filter ?? ''} onchange={(filter) => setClass(i, { filter })} />
             {/if}
-            {#if opened === i}<div class="box"><SymbolEdit symbol={c.symbol} onchange={(symbol) => setClass(i, { symbol }, 120)} /></div>{/if}
+            {#if opened === i}<div class="box"><SymbolEdit kind={geom} symbol={c.symbol} onchange={(symbol) => setClass(i, { symbol }, 120)} /></div>{/if}
           </li>
         {/each}
         {#if style.kind === 'rules' || style.classes.length}
@@ -242,7 +242,7 @@
               <button class="ib" aria-label={T('Symbol pozostałych')} aria-expanded={opened === -2} onclick={() => (opened = opened === -2 ? -1 : -2)}><Swatch symbol={style.other.symbol} kind={geom} /></button>
               <span class="name">{T('pozostałe')}</span>
             </div>
-            {#if opened === -2}<div class="box"><SymbolEdit symbol={style.other.symbol} onchange={(symbol) => patch({ other: { ...style!.other, symbol } }, 120)} /></div>{/if}
+            {#if opened === -2}<div class="box"><SymbolEdit kind={geom} symbol={style.other.symbol} onchange={(symbol) => patch({ other: { ...style!.other, symbol } }, 120)} /></div>{/if}
           </li>
         {/if}
       </ul>
@@ -268,6 +268,7 @@
         <label class="chk"><input type="checkbox" checked={l.bold} onchange={(e) => patch({ label: { ...l, bold: e.currentTarget.checked } })} /> {T('pogrubione')}</label>
         <label>{T('Otoczka')}<input type="number" min="0" max="10" step="0.5" value={l.halo} onchange={(e) => patch({ label: { ...l, halo: Math.min(10, Math.max(0, +e.currentTarget.value || 0)) } })} /></label>
         <label>{T('Kolor otoczki')}<input type="color" value={l.haloColor} oninput={(e) => patch({ label: { ...l, haloColor: e.currentTarget.value } }, 120)} /></label>
+        {#if geom === 2}<label class="chk"><input type="checkbox" checked={!!l.along} onchange={(e) => patch({ label: { ...l, along: e.currentTarget.checked } })} /> {T('wzdłuż linii')}</label>{/if}
         <label>{T('Widoczne od skali 1:')}<input class="den" inputmode="numeric" placeholder={T('zawsze')} value={l.maxScale || ''} onchange={(e) => patch({ label: { ...l, maxScale: scale(e) } })} /></label>
       </div>
       <p class="hint">{T('Etykiety, które by na siebie zachodziły, są pomijane do czasu przybliżenia mapy.')}</p>

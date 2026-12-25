@@ -14,6 +14,7 @@ in float a_dist;
 uniform mat3 u_m;
 uniform vec2 u_size;
 uniform float u_width;
+uniform float u_reach;
 uniform float u_ppm;
 out float v_dist;
 out float v_across;
@@ -27,11 +28,13 @@ void main() {
   float t = float(gl_VertexID & 1);
   float side = gl_VertexID < 2 ? -1.0 : 1.0;
   float hw = u_width * 0.5 + 1.0;
+  // Kreski poprzeczne wystają poza grubość linii.
+  float hs = max(hw, u_reach + 1.0);
   // Przedłużenie o pół grubości daje kwadratowe zakończenia i domknięte załamania.
   float ext = min(hw, len * 0.5 + hw);
-  vec2 pos = mix(p0, p1, t) + dir * (t * 2.0 - 1.0) * ext + nrm * side * hw;
+  vec2 pos = mix(p0, p1, t) + dir * (t * 2.0 - 1.0) * ext + nrm * side * hs;
   v_dist = a_dist * u_ppm + t * len + (t * 2.0 - 1.0) * ext;
-  v_across = side * hw;
+  v_across = side * hs;
   gl_Position = vec4(pos.x / u_size.x * 2.0 - 1.0, 1.0 - pos.y / u_size.y * 2.0, 0.0, 1.0);
 }`
 
@@ -40,16 +43,28 @@ precision highp float;
 uniform vec4 u_color;
 uniform vec4 u_dash;
 uniform float u_width;
+// Kreski poprzeczne: odstęp (0: brak), długość, grubość, strona; u_alt: co druga krótsza.
+uniform vec4 u_ticks;
+uniform float u_alt;
 in float v_dist;
 in float v_across;
 out vec4 o;
 void main() {
+  float line = clamp(u_width * 0.5 + 0.5 - abs(v_across), 0.0, 1.0);
   if (u_dash.x > 0.0) {
     float t = mod(v_dist, u_dash.x + u_dash.y + u_dash.z + u_dash.w);
     bool on = t < u_dash.x || (t >= u_dash.x + u_dash.y && t < u_dash.x + u_dash.y + u_dash.z);
-    if (!on) discard;
+    if (!on) line = 0.0;
   }
-  float a = clamp(u_width * 0.5 + 0.5 - abs(v_across), 0.0, 1.0) * u_color.a;
+  if (u_ticks.x > 0.0) {
+    float k = floor(v_dist / u_ticks.x);
+    float off = abs(v_dist - (k + 0.5) * u_ticks.x);
+    float len = u_ticks.y * (u_alt > 0.5 && mod(k, 2.0) > 0.5 ? 0.5 : 1.0);
+    float side = u_ticks.w == 0.0 ? abs(v_across) : v_across * u_ticks.w;
+    float tick = clamp(u_ticks.z * 0.5 + 0.5 - off, 0.0, 1.0) * clamp(len + 0.5 - side, 0.0, 1.0) * step(-0.5, side);
+    line = max(line, tick);
+  }
+  float a = line * u_color.a;
   if (a <= 0.0) discard;
   o = vec4(u_color.rgb * a, a);
 }`
@@ -126,8 +141,29 @@ void main() {
 const FILL_FS = `#version 300 es
 precision highp float;
 uniform vec4 u_color;
+uniform vec4 u_hatchColor;
+// Szraf: rodzaj (0 brak, 1 kreski, 2 krata, 3 kropki), odstęp i grubość; u_n: kierunek w poprzek kresek.
+uniform int u_kind;
+uniform vec2 u_hatch;
+uniform vec2 u_n;
+// Przesunięcie wzoru, żeby szraf szedł za mapą.
+uniform vec2 u_phase;
+uniform float u_height;
 out vec4 o;
-void main() { o = vec4(u_color.rgb * u_color.a, u_color.a); }`
+float bars(float at) { return abs(mod(at, u_hatch.x) - u_hatch.x * 0.5); }
+void main() {
+  vec4 c = vec4(u_color.rgb * u_color.a, u_color.a);
+  if (u_kind > 0) {
+    vec2 p = vec2(gl_FragCoord.x, u_height - gl_FragCoord.y);
+    float a = bars(dot(p, u_n) - u_phase.x);
+    float b = u_kind > 1 ? bars(dot(p, vec2(-u_n.y, u_n.x)) - u_phase.y) : 1e6;
+    float d = u_kind == 3 ? length(vec2(a, b)) : min(a, b);
+    float on = clamp(u_hatch.y * 0.5 + 0.5 - d, 0.0, 1.0) * u_hatchColor.a;
+    c = vec4(u_hatchColor.rgb * on, on) + c * (1.0 - on);
+  }
+  if (c.a <= 0.0) discard;
+  o = c;
+}`
 
 /** Obiekty jednej klasy i wariantu: zakresy w buforach i styl. */
 interface Group {
@@ -165,6 +201,7 @@ export interface GpuGroup {
 }
 
 const WHITE: Rgba = [1, 1, 1, 1]
+const NONE: Rgba = [0, 0, 0, 0]
 const LINE_STRIDE = 5
 
 function compile(gl: WebGL2RenderingContext, vs: string, fs: string) {
@@ -243,7 +280,7 @@ export class GmlGpu {
           else
             for (const [, n] of p.rings) {
               nSeg += Math.max(0, n - 1)
-              if (g.style.fill) nFillV += n
+              if (g.style.fill || g.style.hatch) nFillV += n
             }
         }
       }
@@ -277,7 +314,7 @@ export class GmlGpu {
             pushLine(p.c, p.n)
           } else {
             for (const [s, n] of p.rings) pushLine(s, n)
-            if (g.style.fill) {
+            if (g.style.fill || g.style.hatch) {
               // Triangulacja wieloboku z otworami; ostatni wierzchołek pierścienia powtarza pierwszy.
               const flat: number[] = []
               const holes: number[] = []
@@ -398,7 +435,7 @@ export class GmlGpu {
         1,
       ])
       const shown = l.groups.filter((g) => !l.hidden.has(g.cls) && res <= g.style.maxRes && res >= (g.style.minRes ?? 0))
-      this.drawFills(l, shown, m, w, h)
+      this.drawFills(l, shown, m, [(t[0] * ox + t[2] * oy + t[4]) * pr, (t[1] * ox + t[3] * oy + t[5]) * pr], w, h, pr)
       this.drawLines(l, shown, m, w, h, pr, res, true)
       this.drawLines(l, shown, m, w, h, pr, res, false)
       this.drawPoints(l, shown, m, w, h, pr)
@@ -419,16 +456,31 @@ export class GmlGpu {
     return copy
   }
 
-  private drawFills(l: GpuLayer, groups: Group[], m: Float32Array, w: number, h: number) {
+  /** `at`: początek układu warstwy w pikselach płótna. */
+  private drawFills(l: GpuLayer, groups: Group[], m: Float32Array, at: [number, number], w: number, h: number, pr: number) {
     const gl = this.gl
     const p = this.fill
     gl.useProgram(p.prog)
     gl.uniformMatrix3fv(p.u('u_m'), false, m)
     gl.uniform2f(p.u('u_size'), w, h)
+    gl.uniform1f(p.u('u_height'), h)
     gl.bindVertexArray(l.fillVao)
     for (const g of groups) {
-      if (!g.style.fill || g.fill[1] === 0) continue
-      gl.uniform4fv(p.u('u_color'), faded(g.style.fill, l.alpha) as Float32List)
+      const s = g.style.hatch
+      if ((!g.style.fill && !s) || g.fill[1] === 0) continue
+      gl.uniform4fv(p.u('u_color'), faded(g.style.fill ?? NONE, l.alpha) as Float32List)
+      gl.uniform1i(p.u('u_kind'), s ? { lines: 1, cross: 2, dots: 3 }[s.kind] : 0)
+      if (s) {
+        const a = (s.angle * Math.PI) / 180
+        const gap = Math.max(2, s.gap) * pr
+        const [nx, ny] = [Math.sin(a), Math.cos(a)]
+        // Reszta z dzielenia liczona tu, bo w cieniowaniu duże współrzędne tracą dokładność.
+        const phase = (v: number) => ((v % gap) + gap) % gap
+        gl.uniform2f(p.u('u_hatch'), gap, s.width * pr)
+        gl.uniform2f(p.u('u_n'), nx, ny)
+        gl.uniform2f(p.u('u_phase'), phase(at[0] * nx + at[1] * ny), phase(-at[0] * ny + at[1] * nx))
+        gl.uniform4fv(p.u('u_hatchColor'), faded(s.color, l.alpha) as Float32List)
+      }
       gl.drawElements(gl.TRIANGLES, g.fill[1], gl.UNSIGNED_INT, g.fill[0] * 4)
     }
   }
@@ -468,7 +520,11 @@ export class GmlGpu {
       gl.vertexAttribPointer(a1, 2, gl.FLOAT, false, LINE_STRIDE * 4, bytes + 8)
       gl.vertexAttribPointer(ad, 1, gl.FLOAT, false, LINE_STRIDE * 4, bytes + 16)
       gl.uniform1f(p.u('u_width'), (halo ? width + 2 * haloW : width) * pr)
-      gl.uniform4fv(p.u('u_color'), faded(halo ? WHITE : s.color, l.alpha) as Float32List)
+      gl.uniform4fv(p.u('u_color'), faded(halo ? (s.haloColor ?? WHITE) : s.color, l.alpha) as Float32List)
+      const k = halo ? undefined : s.ticks
+      gl.uniform4f(p.u('u_ticks'), k ? Math.max(2, k.every) * pr : 0, (k?.length ?? 0) * pr, (k?.width ?? 0) * pr, k?.side ?? 0)
+      gl.uniform1f(p.u('u_alt'), k?.alternate ? 1 : 0)
+      gl.uniform1f(p.u('u_reach'), (k?.length ?? 0) * pr)
       const dash = !halo && s.dash ? s.dash : [0, 0]
       gl.uniform4f(p.u('u_dash'), dash[0] * pr, dash[1] * pr, (dash[2] ?? 0) * pr, (dash[3] ?? 0) * pr)
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, g.line[1])

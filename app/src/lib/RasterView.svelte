@@ -16,6 +16,7 @@
     describe,
     rasters,
     removeRaster,
+    setHeights,
     setRasterCrs,
     setRasterClear,
     setRasterMasks,
@@ -369,6 +370,10 @@
       {#if info.sampled}<dt></dt><dd class="muted">{T('na mapie próbka punktów; operacje liczą się z całego pliku')}</dd>{/if}
     {/if}
     <dt>{T('Format')}</dt><dd>{info.format}</dd>
+    {#if layer.numeric}
+      <dt>{T('Wartości')}</dt>
+      <dd><label class="chk" title={T('Odznacz dla spadków, gęstości i innych wyników: wtedy raster nie podaje wysokości punktów, profilu ani terenu w 3D')}><input type="checkbox" checked={!layer.plain} onchange={(e) => setHeights(layer, e.currentTarget.checked)} /> {T('to wysokości terenu')}</label></dd>
+    {/if}
   </dl>
 
   <section>
