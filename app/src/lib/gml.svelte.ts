@@ -1,5 +1,6 @@
 // Warstwy wektorowe z plików: GML i pozostałe formaty. Dokument żyje w silniku (Web Worker z WASM albo
 // natywny Rust w Tauri), tu jest lekki indeks, uwagi, dziennik zmian i bufor geometrii dla mapy.
+import { broken, readForms, type FormRules } from './forms'
 import { convert, gdalInfo, gdalMissing, needsGdal, pickGeodatabase } from './gdal.svelte'
 import { coreText, LOCALE, T, decimal } from './i18n'
 import { groupOn } from './tree.svelte'
@@ -179,6 +180,8 @@ export class GmlLayer {
 
   /** Style użytkownika według klasy obiektów; klasa bez wpisu ma wygląd automatyczny. */
   styles = $state.raw<Record<string, LayerStyle>>({})
+  /** Zasady pól według klasy obiektów. */
+  forms = $state.raw<Record<string, FormRules>>({})
   /** Przydział do klas stylu i etykiety z silnika (dużą warstwę opisują wycinki). */
   look: LookReply | null = null
   /** Liczba obiektów ukrytych filtrem i błąd ustawienia stylu. */
@@ -319,6 +322,7 @@ interface Meta {
   visible: boolean
   opacity?: number
   styles?: Record<string, LayerStyle>
+  forms?: Record<string, FormRules>
   hidden: string[]
   dirty: boolean
   order: number
@@ -363,6 +367,7 @@ export function persistLayer(l: GmlLayer) {
     visible: l.visible,
     opacity: l.opacity,
     styles: l.styles,
+    forms: l.forms,
     hidden: [...l.hidden],
     dirty: l.dirty,
     order: gml.layers.indexOf(l),
@@ -869,6 +874,7 @@ export async function restoreLayers() {
     layer.visible = m.visible
     layer.opacity = m.opacity ?? 1
     layer.styles = readStyles(m.styles)
+    layer.forms = readForms(m.forms)
     layer.hidden = m.hidden
     layer.dirty = m.dirty
     layer.edits = m.edits ?? []
@@ -1096,6 +1102,12 @@ export function removeLayer(layer: GmlLayer, ask = true) {
 
 /** Zmienia atrybut obiektu; zwraca `false`, gdy rdzeń odmówi. Zmiana trafia do historii cofania. */
 export async function setGmlProperty(layer: GmlLayer, feature: number, key: string, value: string, recordStep = true): Promise<boolean> {
+  // Cofanie przywraca każdą dawną wartość, także niezgodną z zasadami.
+  const why = recordStep ? broken(layer.forms[layer.classOf(feature)]?.[key], value) : ''
+  if (why) {
+    notify(T('Pole {0}: {1}.', key, why), 'error')
+    return false
+  }
   let old: string | undefined
   if (recordStep) {
     try {
@@ -1144,6 +1156,7 @@ export interface ProjectLayer {
   visible?: boolean
   opacity?: number
   styles?: Record<string, LayerStyle>
+  forms?: Record<string, FormRules>
   hidden?: string[]
   dirty?: boolean
   edits?: Edit[]
@@ -1175,7 +1188,7 @@ export async function layersForProject(): Promise<ProjectLayer[]> {
   const tooBig = (l: GmlLayer) =>
     notify(T('{0} jest za duży, żeby zapisać go w pliku projektu; wczytaj go osobno.', l.name), 'error')
   for (const l of gml.layers) {
-    const base = { id: l.id, name: l.name, visible: l.visible, opacity: l.opacity, styles: Object.keys(l.styles).length ? l.styles : undefined, hidden: [...l.hidden], dirty: l.dirty, table: l.origin.table, epsg: l.isGml ? undefined : l.origin.epsg, city: l.origin.city, made: l.origin.made && { ...l.origin.made, path: undefined } }
+    const base = { id: l.id, name: l.name, visible: l.visible, opacity: l.opacity, styles: Object.keys(l.styles).length ? l.styles : undefined, forms: Object.keys(l.forms).length ? l.forms : undefined, hidden: [...l.hidden], dirty: l.dirty, table: l.origin.table, epsg: l.isGml ? undefined : l.origin.epsg, city: l.origin.city, made: l.origin.made && { ...l.origin.made, path: undefined } }
     if ('path' in l.origin)
       out.push({ ...base, path: l.origin.path, edits: l.edits, released: l.released || undefined, source: l.source })
     else if (!l.isGml) {
@@ -1228,6 +1241,7 @@ export function replaceLayers(list: ProjectLayer[]): Map<string, string> {
     layer.visible = rec.visible ?? true
     layer.opacity = rec.opacity ?? 1
     layer.styles = readStyles(rec.styles)
+    layer.forms = readForms(rec.forms)
     layer.hidden = rec.hidden ?? []
     layer.dirty = rec.dirty ?? false
     layer.edits = rec.edits ?? []

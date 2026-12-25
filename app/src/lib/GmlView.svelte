@@ -1,5 +1,6 @@
 <script lang="ts">
   import { LOCALE, T } from './i18n'
+  import FieldForm from './FieldForm.svelte'
   import Icon from './Icon.svelte'
   import { crsLabel, epsgOf } from './crs'
   import { engine } from './gml-engine'
@@ -62,6 +63,7 @@
   )
 
   let drawn = $state('')
+  let design = $state(false)
   const drawClass = $derived(layer.classes.some(([c]) => c === drawn) ? drawn : (layer.classes[0]?.[0] ?? ''))
 
   let attrs = $state.raw<[string, string, boolean][]>([])
@@ -204,8 +206,8 @@
         <dl class="card props">
           <dt>{T('Klasa')}</dt><dd>{className(layer.classOf(selected[0]))}</dd>
           {#if layer.isGml || layer.index?.saves}<dt>{layer.isGml ? 'gml:id' : T('Klucz')}</dt><dd>{layer.index?.id[selected[0]]}</dd>{/if}
-          {#each attrs as [k, v] (k)}<dt>{k}</dt><dd>{v}</dd>{/each}
         </dl>
+        {#key selected[0]}<FieldForm {layer} feature={selected[0]} cls={layer.classOf(selected[0])} {attrs} />{/key}
       </section>
       {:else}
         <p class="hint">{T('Kliknij obiekt na mapie narzędziem „Atrybuty” albo wiersz w tabeli, a tu pojawią się jego atrybuty i edycja.')}</p>
@@ -329,6 +331,13 @@
         {/each}
       </ul>
     </section>
+
+    {#if !layer.isGml}
+      <details class="forms" bind:open={design}>
+        <summary>{T('Formularz i zasady pól')}{#if Object.keys(layer.forms).length}<span class="count">{Object.values(layer.forms).reduce((n, r) => n + Object.keys(r).length, 0)}</span>{/if}</summary>
+        {#if design}{#await import('./FormDesign.svelte') then { default: FormDesign }}<FormDesign {layer} />{/await}{/if}
+      </details>
+    {/if}
 
     {#if pointClasses.length}
       <section>
@@ -587,5 +596,13 @@
   }
   .issues li.warning > * {
     border-left-color: var(--accent);
+  }
+  .forms summary {
+    cursor: pointer;
+    font-size: 0.86rem;
+    font-weight: 600;
+  }
+  .forms :global(.design) {
+    padding-top: 8px;
   }
 </style>

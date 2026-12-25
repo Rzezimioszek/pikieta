@@ -191,6 +191,17 @@ The adjustment is horizontal: no heights come from GNSS.
 - A layer **with heights** has H at every vertex: from a raster (DEM) or constant.
 - **Save** uses the chosen format. Until then the layer is kept in the program and in the project file.
 
+## Form and field rules
+
+Edit the attributes of the selected feature on the **Feature** tab. In the layer properties, under **Form and field rules**, set for each field:
+
+- a **list of values** (per line `value; description`), also taken from the values already in the layer. The form then offers a choice and the table gives hints;
+- **required**, a **from–to** range and a **caption** shown instead of the field name;
+- the **value for a new feature**, e.g. `R` or `$dzis` (today's date). A drawn feature gets it at once.
+
+The program does not accept a value that breaks the rules. **Check features** checks the existing ones and selects those that do not match. **From a QML file** reads lists,
+aliases, ranges and required fields from a QGIS style. The field calculator does not check the rules. The rules are kept in the project, not in the layer file, and do not work for GML.
+
 ## Editing shared boundaries
 
 Select an object and choose **Edit geometry**. An editing bar appears at the top of the map:

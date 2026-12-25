@@ -194,6 +194,17 @@ Wyrównanie jest poziome: z GNSS nie powstają wysokości.
 - Warstwa **z wysokościami** ma H w każdym wierzchołku: z rastra (NMT) albo stałe.
 - **Zapisz** używa wybranego formatu. Do tego czasu warstwa jest w programie i w pliku projektu.
 
+## Formularz i zasady pól
+
+Atrybuty zaznaczonego obiektu zmienisz na karcie **Obiekt**. We właściwościach warstwy, w części **Formularz i zasady pól**, ustawisz dla każdego pola:
+
+- **Listę wartości** (w wierszu `wartość; opis`), także z wartości, które już są w warstwie. W formularzu jest wtedy wybór, a w tabeli podpowiedzi.
+- **Wymagane**, zakres **od–do** i **podpis** zamiast nazwy pola.
+- **Wartość nowego obiektu**, np. `R` albo `$dzis`. Narysowany obiekt dostaje ją od razu.
+
+Wartości niezgodnej z zasadami program nie przyjmie. Istniejące obiekty sprawdzi **Sprawdź obiekty** i zaznaczy niezgodne. **Z pliku QML** wczytuje listy, aliasy, zakresy
+i pola wymagane ze stylu QGIS. Kalkulator pól zasad nie sprawdza. Zasady są w projekcie, a nie w pliku warstwy, i nie działają dla GML.
+
 ## Edycja wspólnych granic
 
 Zaznacz obiekt i wybierz **Edytuj geometrię**. Na górze mapy pojawia się pasek edycji:

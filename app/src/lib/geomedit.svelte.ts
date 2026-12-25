@@ -3,7 +3,8 @@
 import { T } from './i18n'
 import { heightsAt } from './raster.svelte'
 import type { CadShape } from './maptools'
-import { addFeature, copyFeature, deleteFeatures, editGeometry, featureGeometry, featureKey, featureOp, findLayer, geomKind, gmlHooks, gmlSelection, setFeatureGeometry, type DrawKind, type GmlLayer } from './gml.svelte'
+import { addFeature, copyFeature, deleteFeatures, editGeometry, featureGeometry, featureKey, featureOp, findLayer, geomKind, gmlHooks, gmlSelection, setFeatureGeometry, setGmlProperty, type DrawKind, type GmlLayer } from './gml.svelte'
+import { initialOf } from './forms'
 import { grouped, record } from './history.svelte'
 import { notify, project } from './project.svelte'
 import { epsgOf } from './crs'
@@ -151,8 +152,16 @@ export async function addDrawn(layer: GmlLayer, cls: string, geojson: string): P
     text = r.text
     if (r.missing) notify(T('Wierzchołki poza rastrem wysokościowym ({0}): obiekt nie ma wysokości.', r.missing), 'error')
   }
-  const n = await addFeature(layer, cls, text)
+  const first = Object.entries(layer.forms[cls] ?? {}).filter(([, r]) => r.initial)
+  const add = async () => {
+    const n = await addFeature(layer, cls, text)
+    if (n !== null) for (const [k, r] of first) await setGmlProperty(layer, n, k, initialOf(r))
+    return n
+  }
+  // Nowy obiekt z wartościami początkowymi to jeden krok cofania.
+  const n = first.length ? await grouped(T('nowy obiekt ({0})', layer.name), add) : await add()
   if (n === null) return null
+  if (first.length) layer.attrRev++
   gmlSelection.clear()
   drawnKey.key = featureKey(layer.id, n)
   gmlSelection.add(drawnKey.key)

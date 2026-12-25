@@ -3,6 +3,7 @@
   import DataTable from './DataTable.svelte'
   import TableFrame from './TableFrame.svelte'
   import FieldCalc from './FieldCalc.svelte'
+  import { broken } from './forms'
   import Icon from './Icon.svelte'
   import { engine, type Cells, type Fields } from './gml-engine'
   import { note } from './perf'
@@ -125,6 +126,7 @@
 
   const columns = $derived.by((): Column<Row>[] => {
     const f = fields
+    const rules = layer.forms[cls] ?? {}
     return [
       { key: '#label', label: T('Etykieta'), width: 110, value: (i) => cell(i)?.[1] ?? '' },
       {
@@ -141,6 +143,8 @@
           width: Math.min(260, Math.max(96, k.length * 8 + 24)),
           align: f!.kinds[c] === 'int' || f!.kinds[c] === 'real' ? 'right' : undefined,
           edit: f!.editable[c] ? 'text' : undefined,
+          choices: rules[k]?.list?.map(([v]) => v),
+          tone: (i) => (rules[k] && cell(i) && broken(rules[k], cell(i)![4][c] ?? '') ? 'error' : undefined),
           value: (i) => cell(i)?.[4][c] ?? '',
           set: (i, v) => {
             const row = cells.get(i)

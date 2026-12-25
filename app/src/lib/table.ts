@@ -13,5 +13,7 @@ export interface Column<R> {
   value: (row: R) => string
   set?: (row: R, value: string) => void
   placeholder?: (row: R) => string
+  /** Podpowiedzi wartości w czasie edycji. */
+  choices?: string[]
   tone?: (row: R) => 'error' | 'muted' | 'ok' | undefined
 }

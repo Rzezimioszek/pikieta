@@ -62,6 +62,7 @@
   const ROW_H = $derived(env.phone || env.touch ? 42 : 30)
   const OVERSCAN = 8
 
+  const uid = $props.id()
   let wrap = $state<HTMLDivElement>()
   let scrollTop = $state(0)
   let viewport = $state(400)
@@ -270,6 +271,9 @@
   }
 </script>
 
+{#each columns as c, ci (c.key)}
+  {#if editing && c.choices}<datalist id={`${uid}-${ci}`}>{#each c.choices as v (v)}<option value={v}></option>{/each}</datalist>{/if}
+{/each}
 <div
   class="wrap"
   style:--row-h={`${ROW_H}px`}
@@ -350,7 +354,7 @@
                   data-r={it.pos}
                   data-c={ci}
                   data-pick={c.edit === 'point' ? '' : undefined}
-                  list={c.edit === 'point' ? 'point-ids' : undefined}
+                  list={c.edit === 'point' ? 'point-ids' : c.choices ? `${uid}-${ci}` : undefined}
                   inputmode={phone.picking ? 'none' : c.edit === 'number' ? 'decimal' : undefined}
                   aria-label={T('{0}, wiersz {1}', c.label, it.pos + 1)}
                   value={c.value(it.row)}

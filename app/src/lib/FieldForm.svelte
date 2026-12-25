@@ -1,0 +1,117 @@
+<script lang="ts">
+  // Atrybuty zaznaczonego obiektu jako formularz: lista wartości, pole wyboru, liczba, data albo tekst.
+  import { T } from './i18n'
+  import { broken } from './forms'
+  import { engine, type FieldKind } from './gml-engine'
+  import { setGmlProperty, type GmlLayer } from './gml.svelte'
+
+  interface Props {
+    layer: GmlLayer
+    feature: number
+    cls: string
+    attrs: [string, string, boolean][]
+  }
+  let { layer, feature, cls, attrs }: Props = $props()
+  const rules = $derived(layer.forms[cls] ?? {})
+  let kinds = $state.raw<Map<string, FieldKind>>(new Map())
+  $effect(() => {
+    const c = cls
+    engine.fields(layer.doc, c).then(
+      (f) => c === cls && (kinds = new Map(f.keys.map((k, i) => [k, f.kinds[i]]))),
+      () => {},
+    )
+  })
+  let wrong = $state<Record<string, string>>({})
+  $effect(() => {
+    void feature
+    wrong = {}
+  })
+  async function put(e: Event, key: string, old: string) {
+    const el = e.currentTarget as HTMLInputElement | HTMLSelectElement
+    const value = el instanceof HTMLInputElement && el.type === 'checkbox' ? String(el.checked) : el.value
+    const why = broken(rules[key], value)
+    wrong = { ...wrong, [key]: why }
+    if (why || value === old) return
+    if (await setGmlProperty(layer, feature, key, value)) layer.attrRev++
+    else el.value = old
+  }
+</script>
+
+<div class="form">
+  {#each attrs as [key, value, editable] (key)}
+    {@const r = rules[key]}
+    {@const why = wrong[key] || broken(r, value)}
+    <label class:need={r?.required}>
+      <span title={key}>{r?.label ?? key}</span>
+      {#if !editable}
+        <output>{r?.list?.find(([v]) => v === value)?.[1] ?? value}</output>
+      {:else if r?.list?.length}
+        <select {value} onchange={(e) => put(e, key, value)} aria-invalid={!!why}>
+          {#if !r.required || value === ''}<option value=""></option>{/if}
+          {#if value !== '' && !r.list.some(([v]) => v === value)}<option {value}>{value}</option>{/if}
+          {#each r.list as [v, t] (v)}<option value={v}>{t}</option>{/each}
+        </select>
+      {:else if kinds.get(key) === 'bool'}
+        <input type="checkbox" checked={/^(true|1|t)$/i.test(value)} onchange={(e) => put(e, key, value)} />
+      {:else}
+        <input
+          type={kinds.get(key) === 'date' && /^(\d{4}-\d\d-\d\d)?$/.test(value) ? 'date' : 'text'}
+          inputmode={kinds.get(key) === 'int' || kinds.get(key) === 'real' ? 'decimal' : undefined}
+          {value}
+          onchange={(e) => put(e, key, value)}
+          aria-invalid={!!why}
+          autocomplete="off"
+        />
+      {/if}
+      {#if why}<small role="alert">{why}</small>{/if}
+    </label>
+  {/each}
+</div>
+
+<style>
+  .form {
+    display: grid;
+    gap: 6px;
+  }
+  label {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: center;
+    gap: 2px 8px;
+    font-size: 0.82rem;
+  }
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--ink-soft);
+  }
+  .need span::after {
+    content: ' *';
+    color: var(--danger);
+  }
+  input,
+  select {
+    min-width: 0;
+    padding: 5px 8px;
+    font-size: 0.84rem;
+  }
+  input[type='checkbox'] {
+    justify-self: start;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+  output {
+    overflow-wrap: anywhere;
+  }
+  [aria-invalid='true'] {
+    border-color: var(--danger);
+  }
+  small {
+    grid-column: 2;
+    font-size: 0.72rem;
+    color: var(--danger);
+  }
+</style>
