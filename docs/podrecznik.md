@@ -40,7 +40,7 @@ Bryły ACIS (3DSOLID, REGION, BODY, SURFACE) czyta tylko wersja na komputer: zam
 pokazuje w widoku 3D. W przeglądarce takie bryły są pominięte z uwagą. Powierzchni Civil 3D (AECC_TIN_SURFACE) Pikieta nie
 czyta: wyeksportuj ją w Civil 3D do LandXML i wczytaj plik XML.
 
-Rastry (GeoTIFF, siatka ASCII, ortofotomapa EWMAPY `.evr`) i chmury punktów (LAS, LAZ, E57, PLY) wczytuje przycisk **Raster, LAS** w panelu **Warstwy**. GeoTIFF i COPC można też otworzyć spod adresu.
+Rastry (GeoTIFF, siatka ASCII, ortofotomapa EWMAPY `.evr`) i chmury punktów (LAS, LAZ, E57, PLY) wczytuje przycisk **Raster, LAS** w panelu **Warstwy**. GeoTIFF i COPC można też otworzyć spod adresu. Ortofotomapę EVR zapiszesz jako GeoTIFF (te same kafle, bez utraty jakości, z układem i maską przezroczystości), a zdjęcie GeoTIFF jako EVR: we właściwościach rastra, część **Zapis w innym formacie**. Operacje (przycięcie, przeliczenie układu) działają na GeoTIFF.
 
 We właściwościach rastra, w części **Kolory przezroczyste**, wybierzesz kolory, których nie widać, np. białe albo czarne
 tło skanu. **Wskaż kolor na mapie** bierze kolor spod kliknięcia. Tolerancja (0–255) mówi, o ile każda składowa może się

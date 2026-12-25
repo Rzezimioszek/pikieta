@@ -171,7 +171,8 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
       if (slot.layer) show(slot.layer, o.visible, o.opacity)
     })
   }
-  const rasterLayers = new globalThis.Map<string, { layer: TileLayer<ImageTile>; key: string }>()
+  /** Warstwa rastra; `old`: poprzednie, które jeszcze znikają po zmianie stylu. */
+  const rasterLayers = new globalThis.Map<string, { layer: TileLayer<ImageTile>; key: string; old: Set<TileLayer<ImageTile>> }>()
 
   let rasterSpecs: RasterSpec[] = []
   /** Kafle rastra w układzie mapy: silnik liczy każdy z odpowiedniego poziomu piramidy. */
@@ -311,6 +312,7 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
       for (const [id, r] of rasterLayers) {
         if (!ids.has(id)) {
           map.removeLayer(r.layer)
+          for (const o of r.old) map.removeLayer(o)
           rasterLayers.delete(id)
         }
       }
@@ -324,19 +326,36 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
           have.key = key
           if (!old.getVisible() || !dur(1)) old.setSource(rasterSource(r))
           else {
-            have.layer = new TileLayer({ source: rasterSource(r) })
-            have.layer.setZIndex(old.getZIndex() ?? 0)
-            map.addLayer(have.layer)
-            map.once('rendercomplete', () => show(old, false, old.getOpacity(), () => map.removeLayer(old)))
+            const slot = have
+            slot.layer = new TileLayer({ source: rasterSource(r) })
+            slot.layer.setZIndex(old.getZIndex() ?? 0)
+            map.addLayer(slot.layer)
+            slot.old.add(old)
+            // Gdy mapa nie skończy rysować (np. wciąż przesuwana), stara warstwa i tak znika po chwili.
+            let gone = false
+            const drop = () => {
+              if (gone) return
+              gone = true
+              clearTimeout(late)
+              show(old, false, old.getOpacity(), () => (map.removeLayer(old), slot.old.delete(old)))
+            }
+            const late = setTimeout(drop, 1500)
+            map.once('rendercomplete', drop)
           }
         }
         if (!have) {
-          have = { layer: new TileLayer({ source: rasterSource(r) }), key }
+          have = { layer: new TileLayer({ source: rasterSource(r) }), key, old: new Set() }
           rasterLayers.set(r.id, have)
           map.addLayer(have.layer)
         }
         have.layer.setZIndex(zOf(`r:${r.id}`))
         show(have.layer, r.visible, r.opacity)
+        // Znikająca stara warstwa nie może zasłaniać zmiany krycia ani wyłączenia.
+        for (const o of have.old) {
+          o.setZIndex(zOf(`r:${r.id}`))
+          if (!r.visible) o.setVisible(false)
+          else o.setOpacity(Math.min(o.getOpacity(), r.opacity))
+        }
       })
     },
     overlayRows(id) {

@@ -1,7 +1,7 @@
 # Format EVR (ortofotomapa EWMAPY)
 
 Opis rastrowego formatu `.evr` programu EWMAPA (GEO-SYSTEM), w którym zapisywane są ortofotomapy. Producent nie publikuje
-specyfikacji. Wszystko niżej wynika z analizy jednego pliku (`a20.evr`, 474 MB, ortofotomapa 2,5 cm, PL-2000 strefa 7) i jest
+specyfikacji. Wszystko niżej wynika z analizy kilku plików (`a20.evr`, 474 MB, ortofotomapa 2,5 cm, PL-2000 strefa 7; `orto_1_*.evr` z wielobokiem; arkusze `geoportal_*.evr`) i jest
 sprawdzone w Pikiecie: `crates/pikieta-grid/src/evr.rs`, testy w `crates/pikieta-grid/tests/evr.rs`.
 
 Pola oznaczone jako **pewne** zostały zweryfikowane przez poprawne odczytanie całego obrazu. Pola **prawdopodobne** pasują do
@@ -21,7 +21,7 @@ danych, ale nie da się ich potwierdzić na jednym pliku. Pola **nieznane** nie 
 | Przesunięcie | Typ | Znaczenie | Pewność | Wartość w `a20.evr` |
 |---|---|---|---|---|
 | `0x00` | 4 B | znacznik `EWC2` | pewne | `EWC2` |
-| `0x04` | 3 B | nieznane | nieznane | `f5 00 03` |
+| `0x04` | 3 B | nieznane; w bajcie `0x06` bit 8 jest ustawiony w plikach bez miejsc przezroczystych | prawdopodobne | `f5 00 03` (arkusze Geoportalu: `f5 00 0b`) |
 | `0x07` | tekst zakończony zerem | nazwa obrazu | prawdopodobne | `a20lony` |
 | `0x80` | u32 | szerokość pełnej rozdzielczości [px] | pewne | 62 644 |
 | `0x84` | u32 | wysokość pełnej rozdzielczości [px] | pewne | 35 723 |
@@ -34,6 +34,7 @@ danych, ale nie da się ich potwierdzić na jednym pliku. Pola **nieznane** nie 
 | `0xd4` | f64 | nieznane, może wartość „brak danych” | nieznane | −1,0 |
 | `0xe4` | u32 | przesunięcie nagłówka pierwszego poziomu | pewne | `0x3f8` (1016) |
 | `0xe8` | u32 | nieznane (taka sama liczba jak bajt `0x04`) | nieznane | 245 |
+| `0xf0` | u32 | przesunięcie wieloboku wycinającego, 0: brak | pewne | 0 (w `orto_1_1.evr`: `0x3f8`) |
 | `0xf4` | 4 B | nieznane, może liczba kanałów albo rodzaj kompresji | nieznane | `01 03 03 00` |
 
 Reszta nagłówka to zera.
@@ -42,6 +43,19 @@ Uwaga na kolejność osi: zasięg jest zapisany jako **wschód, północ** (x, y
 czwarta liczba.
 
 Piksel wynika z zasięgu i rozmiaru: `(wschód_max − wschód_min) / szerokość`. W `a20.evr` daje to 0,0250099 m w obu osiach.
+
+## Wielobok wycinający
+
+Część plików (mozaiki o nieregularnym kształcie, np. `orto_1_1.evr`) ma pod adresem z `0xf0` wielobok, poza którym obrazu nie widać.
+Leży między nagłówkiem a pierwszym poziomem (adres z `0xe4` jest wtedy odpowiednio dalej):
+
+| Przesunięcie | Typ | Znaczenie |
+|---|---|---|
+| +0 | u32 | liczba punktów `n` |
+| +4 | `n` × 2 × f64 | punkty: wschód, północ (pierścień bez powtórzonego pierwszego punktu) |
+
+Wnętrze kafli poza wielobokiem jest czarne albo białe i bez wieloboku wyglądałoby jak obraz. Pikieta rysuje tylko wnętrze; w pliku z
+wielobokiem nie usuwa ciemnych pikseli (tylko w plikach bez wieloboku i bez bitu „bez przezroczystości” traktuje je jako tło).
 
 ## Poziomy piramidy
 
@@ -157,6 +171,15 @@ if __name__ == '__main__':
 
 Zapis do GeoTIFF dowolnego poziomu (np. przez GDAL albo rasterio) wymaga tylko transformacji z zasięgu:
 `(wschód_min, piksel, 0, północ_max, 0, −piksel)` i układu wybranego jak wyżej.
+
+## Zapis
+
+Pikieta zapisuje EVR z rastra (np. GeoTIFF) tak samo zbudowany: kafle JPEG 128 × 128 (jakość 80, barwy próbkowane 2 × 2 jak w
+plikach EWMAPY), poziomy aż do boku krótszego niż 32 px, puste kafle jako biały JPEG, bez wieloboku wycinającego. Bez sprawdzenia w
+EWMAPIE nie wiadomo, czy program przyjmie taki plik (pola nieznane mają wartości jak w `a20.evr`).
+
+Zapis EVR → GeoTIFF przenosi kafle JPEG bez dekodowania (TIFF z kompresją 7, poziomy jako obrazy pomniejszone) i dodaje maskę
+przezroczystości w stylu GDAL (pusty kafel, wielobok, tło).
 
 ## Czego nie wiadomo
 

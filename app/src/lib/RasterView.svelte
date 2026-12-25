@@ -287,6 +287,36 @@
     const saved = await saveBytes(name, (await grids.process(layer.doc, 'save', {})).bytes, { name: 'LAZ', extensions: ['laz'], mime: 'application/octet-stream' })
     if (saved) notify(T('Zapisano {0}.', saved))
   }
+  /** Zamiana formatu: EVR na GeoTIFF (te same kafle) albo raster na EVR (w barwach obecnego stylu). */
+  let converting = $state(false)
+  async function convertTo(ext: 'tif' | 'evr') {
+    const name = `${layer.name.replace(/\.\w+$/, '')}.${ext}`
+    const filter = ext === 'tif' ? { name: 'GeoTIFF', extensions: ['tif'] } : { name: T('Ortofotomapa EWMAPY (EVR)'), extensions: ['evr'] }
+    const args = ext === 'evr' ? { style: $state.snapshot(layer.style), name: layer.name.replace(/\.\w+$/, ''), time: Math.floor(Date.now() / 1000) } : {}
+    converting = true
+    try {
+      if (grids.native) {
+        const { save } = await import('@tauri-apps/plugin-dialog')
+        const path = await save({ defaultPath: name, filters: [filter] })
+        if (!path) return
+        if (path === layer.path) throw new Error(T('Wybierz inną nazwę: wynik nadpisałby plik źródłowy.'))
+        await grids.process(layer.doc, ext, args, path)
+        notify(T('Zapisano {0}.', baseOf(path)))
+        return void (await addRaster(baseOf(path), { path }, { quiet: true }))
+      }
+      const r = await grids.process(layer.doc, ext, args)
+      const { saveBytes } = await import('./files.svelte')
+      const saved = await saveBytes(name, r.bytes, { ...filter, mime: ext === 'tif' ? 'image/tiff' : 'application/octet-stream' })
+      if (saved) notify(T('Zapisano {0}.', saved))
+    } catch (e) {
+      fail(e)
+    } finally {
+      converting = false
+    }
+  }
+  /** Zdjęcie w kolorach albo obraz w stylu, który da się zapisać jako ortofotomapę. */
+  const toEvr = $derived(info.kind === 'raster' && info.format !== 'EVR')
+
   /** Zapis wyniku z przeglądarki do pliku. */
   async function download() {
     if (!('blob' in layer.source)) return
@@ -423,8 +453,26 @@
     </details>
   {/if}
 
+  {#if info.kind === 'raster'}
+    <section>
+      <h3>{T('Zapis w innym formacie')}</h3>
+      <div class="actions start">
+        {#if info.format === 'EVR'}
+          <button disabled={converting} onclick={() => convertTo('tif')}><Icon name="download" /> {converting ? T('zapisuję…') : T('Zapisz jako GeoTIFF')}</button>
+        {:else if toEvr}
+          <button disabled={converting} onclick={() => convertTo('evr')}><Icon name="download" /> {converting ? T('zapisuję…') : T('Zapisz jako EVR')}</button>
+        {/if}
+      </div>
+      <p class="hint">
+        {info.format === 'EVR'
+          ? T('GeoTIFF dostaje te same kafle JPEG i poziomy piramidy (bez utraty jakości), układ współrzędnych i maskę przezroczystości. Wtedy działają też operacje.')
+          : T('EVR (ortofotomapa EWMAPY) zapisuje obraz w barwach obecnego stylu, z piramidą poziomów. Format nie przechowuje układu współrzędnych ani wartości kanałów.')}
+      </p>
+    </section>
+  {/if}
+
   {#if info.kind === 'raster' && info.format === 'EVR'}
-    <p class="hint">{T('Ortofotomapa EWMAPY (EVR): do oglądania i wysokości kolorów w punktach. Układu plik nie zapisuje; program rozpoznał go po współrzędnych, a zmienisz go wyżej.')}</p>
+    <p class="hint">{T('Ortofotomapa EWMAPY (EVR): do oglądania i wysokości kolorów w punktach. Układu plik nie zapisuje; program rozpoznał go po współrzędnych, a zmienisz go wyżej. Do operacji zapisz ją jako GeoTIFF.')}</p>
   {:else}
   <section>
     <h3>{T('Operacje')}</h3>

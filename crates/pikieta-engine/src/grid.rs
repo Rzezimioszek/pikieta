@@ -1,5 +1,6 @@
 //! Sterownik rastrów, chmur punktów i modeli 3D: opis, kafle mapy, wartości w punktach i operacje.
 
+use pikieta_grid::evr_write::save_evr;
 use pikieta_grid::paint::Paint;
 use pikieta_grid::{model::is_model, process, Cloud, Evr, Model, Raster, SparseFile, Tile};
 use serde_json::json;
@@ -140,8 +141,12 @@ impl Grid {
                 Reply::json(v)
             }
             ("info", Grid::Evr(e)) => Reply::json(e.info()),
-            ("paint", Grid::Evr(_)) => Reply::json(json!({ "mode": "rgb", "bands": [1, 2, 3], "range": [[0, 255], [0, 255], [0, 255]] })),
-            ("stats", Grid::Evr(_)) => Reply::json(json!({ "min": 0, "max": 255, "low": 0, "high": 255, "exact": false })),
+            ("paint", Grid::Evr(_)) => Reply::json(
+                json!({ "mode": "rgb", "bands": [1, 2, 3], "range": [[0, 255], [0, 255], [0, 255]] }),
+            ),
+            ("stats", Grid::Evr(_)) => {
+                Reply::json(json!({ "min": 0, "max": 255, "low": 0, "high": 255, "exact": false }))
+            }
             ("tile", Grid::Evr(e)) => Ok(Reply::Bytes(e.tile(tile()?)?.unwrap_or_default())),
             ("setEpsg", Grid::Evr(e)) => {
                 e.set_epsg(a.epsg())?;
@@ -150,9 +155,17 @@ impl Grid {
             ("values", Grid::Evr(e)) => {
                 let xy = a.reals("points");
                 let v = e.values(a.num("band")?, xy.as_chunks::<2>().0, a.epsg())?;
-                Ok(Reply::Bytes(v.iter().flat_map(|x| x.to_le_bytes()).collect()))
+                Ok(Reply::Bytes(
+                    v.iter().flat_map(|x| x.to_le_bytes()).collect(),
+                ))
             }
-            ("process", Grid::Evr(_)) => Err("Ortofotomapa EVR służy do oglądania; żeby ją przetwarzać, zapisz ją najpierw jako GeoTIFF w EWMAPIE albo GDAL.".into()),
+            ("process", Grid::Evr(e)) if a.0["op"] == "tif" => {
+                e.save_tif(a.0["out"].as_str()).map(made)
+            }
+            ("process", Grid::Evr(_)) => Err(
+                "Tej operacji nie da się wykonać na pliku EVR. Zapisz go najpierw jako GeoTIFF."
+                    .into(),
+            ),
             ("place", Grid::Model(m)) => {
                 m.set_place(&a.0["place"])?;
                 Reply::json(json!(null))
@@ -233,6 +246,19 @@ impl Grid {
                 out.extend(xyz.iter().flat_map(|v| v.to_le_bytes()));
                 out.extend(rgb);
                 Ok(Reply::Bytes(out))
+            }
+            ("process", Grid::Raster(r)) if a.0["op"] == "evr" => {
+                let x = &a.0["args"];
+                let time = x["time"].as_u64().unwrap_or(0) as u32;
+                let name = x["name"].as_str().unwrap_or("");
+                save_evr(
+                    r,
+                    &Paint::read(&x["style"]),
+                    name,
+                    time,
+                    a.0["out"].as_str(),
+                )
+                .map(made)
             }
             ("process", Grid::Raster(r)) => {
                 process::one(r, a.text("op")?, &a.0["args"], a.0["out"].as_str()).map(made)

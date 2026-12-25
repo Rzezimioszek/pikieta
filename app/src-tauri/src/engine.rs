@@ -261,7 +261,7 @@ pub async fn grid_call(
     state: State<'_, Layers>,
 ) -> Result<Response, String> {
     if let Some(out) = args["out"].as_str() {
-        check_ext(out, &["tif", "tiff"])?;
+        check_ext(out, &["tif", "tiff", "evr", "laz"])?;
     }
     blocking(&state, move |e| {
         if many {

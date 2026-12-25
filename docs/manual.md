@@ -40,7 +40,7 @@ ACIS solids (3DSOLID, REGION, BODY, SURFACE) are read only by the desktop versio
 accuracy and shows them in the 3D view. In the browser such solids are skipped with a note. Civil 3D surfaces
 (AECC_TIN_SURFACE) are not read: export the surface to LandXML in Civil 3D and load the XML file.
 
-Rasters (GeoTIFF, ASCII grid, EWMAPA `.evr` orthophotos) and point clouds (LAS, LAZ, E57, PLY) are loaded with the raster button in the **Layers** panel. GeoTIFF and COPC can also be opened from a URL.
+Rasters (GeoTIFF, ASCII grid, EWMAPA `.evr` orthophotos) and point clouds (LAS, LAZ, E57, PLY) are loaded with the raster button in the **Layers** panel. GeoTIFF and COPC can also be opened from a URL. An EVR orthophoto can be saved as GeoTIFF (the same tiles, no quality loss, with the coordinate system and transparency mask), and a GeoTIFF photo as EVR: in the raster properties, section **Save in another format**. Operations (clip, reproject) work on GeoTIFF.
 
 In the raster properties, **Transparent colours** lists colours that are not drawn, for example the white or black background
 of a scan. **Pick a colour on the map** takes the colour under the click. The tolerance (0–255) is how much each component may

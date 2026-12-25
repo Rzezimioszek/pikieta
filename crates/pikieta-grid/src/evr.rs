@@ -7,10 +7,13 @@
 //!   koniec danych to położenie nagłówka następnego poziomu, 0 w ostatnim;
 //! - tabela: przesunięcia kafli od początku danych (u32), o jedno więcej niż kafli.
 //!
+//! - `0xf0`: położenie wieloboku wycinającego (0: brak), liczba punktów (u32) i pary wschód, północ (f64);
+//!   poza nim obrazu nie widać.
+//!
 //! Pełny opis formatu: `docs/format-evr.md`.
 //!
 //! Plik nie zapisuje układu współrzędnych: program rozpoznaje go po współrzędnych. Puste kafle to biały JPEG;
-//! piksele prawie czarne (brak zdjęcia wokół mozaiki) też są przezroczyste.
+//! w pliku bez wieloboku piksele prawie czarne (brak zdjęcia wokół mozaiki) też są przezroczyste.
 
 use std::collections::{HashMap, VecDeque};
 
@@ -20,13 +23,63 @@ use terrio::sparse::SparseFile;
 
 use crate::{epsg_of, err, exact, overlap, rebox, srs, Tile};
 
-const SIDE: usize = 128;
-/** Najwięcej rozpakowanych kafli w pamięci (ok. 50 kB każdy). */
+pub(crate) const SIDE: usize = 128;
+/// Najwięcej rozpakowanych kafli w pamięci (ok. 50 kB każdy), o ile jedno polecenie nie potrzebuje więcej.
 const CACHE: usize = 600;
 /// Suma składowych, poniżej której piksel jest tłem mozaiki.
-const BLACK: u16 = 6;
+pub(crate) const BLACK: u16 = 6;
 
-enum Source {
+/// Wielobok wycinający obraz (współrzędne pliku).
+#[derive(Default)]
+pub(crate) struct Clip(Vec<Vec<[f64; 2]>>);
+
+/// Położenie prostokąta względem wieloboku.
+#[derive(Debug, PartialEq, Clone, Copy)]
+pub(crate) enum Side {
+    In,
+    Out,
+    Cross,
+}
+
+impl Clip {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    fn edges(&self) -> impl Iterator<Item = ([f64; 2], [f64; 2])> + '_ {
+        self.0
+            .iter()
+            .flat_map(|r| (0..r.len()).map(|i| (r[i], r[(i + 1) % r.len()])))
+    }
+
+    pub(crate) fn contains(&self, x: f64, y: f64) -> bool {
+        self.edges().fold(false, |inside, (a, b)| {
+            inside
+                ^ ((a[1] > y) != (b[1] > y)
+                    && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0])
+        })
+    }
+
+    /// Prostokąt, którego nie dotyka prostokąt opisany na żadnym boku, leży cały po jednej stronie.
+    pub(crate) fn side(&self, r: [f64; 4]) -> Side {
+        if self.is_empty() {
+            return Side::In;
+        }
+        let near = self.edges().any(|(a, b)| {
+            a[0].min(b[0]) <= r[2]
+                && a[0].max(b[0]) >= r[0]
+                && a[1].min(b[1]) <= r[3]
+                && a[1].max(b[1]) >= r[1]
+        });
+        match near {
+            true => Side::Cross,
+            false if self.contains(r[0], r[1]) => Side::In,
+            false => Side::Out,
+        }
+    }
+}
+
+pub(crate) enum Source {
     #[cfg(not(target_family = "wasm"))]
     File(std::fs::File),
     Bytes(Vec<u8>),
@@ -34,7 +87,7 @@ enum Source {
 }
 
 impl Source {
-    fn len(&self) -> u64 {
+    pub(crate) fn len(&self) -> u64 {
         match self {
             #[cfg(not(target_family = "wasm"))]
             Source::File(f) => f.metadata().map(|m| m.len()).unwrap_or(0),
@@ -43,7 +96,15 @@ impl Source {
         }
     }
 
-    fn read(&mut self, at: u64, n: usize) -> Result<Vec<u8>, String> {
+    /// Zgłasza od razu wszystkie brakujące kawałki pliku z przeglądarki, żeby dociągnąć je za jednym razem.
+    pub(crate) fn whole(&mut self) -> Result<(), String> {
+        match self {
+            Source::Sparse(f) => crate::fetch_all(f),
+            _ => Ok(()),
+        }
+    }
+
+    pub(crate) fn read(&mut self, at: u64, n: usize) -> Result<Vec<u8>, String> {
         let short = || "Plik EVR jest uszkodzony albo niepełny.".to_string();
         match self {
             #[cfg(not(target_family = "wasm"))]
@@ -66,26 +127,30 @@ impl Source {
     }
 }
 
-struct Level {
-    width: usize,
-    height: usize,
-    cols: usize,
-    start: u64,
+pub(crate) struct Level {
+    pub(crate) width: usize,
+    pub(crate) height: usize,
+    pub(crate) cols: usize,
+    pub(crate) start: u64,
     /// Przesunięcia kafli od `start`; o jedno dłuższa niż liczba kafli.
-    table: Vec<u32>,
+    pub(crate) table: Vec<u32>,
 }
 
 /// Kafel po rozpakowaniu: RGB albo pusty.
 type Pixels = Option<std::sync::Arc<Vec<u8>>>;
 
 pub struct Evr {
-    src: Source,
-    levels: Vec<Level>,
+    pub(crate) src: Source,
+    pub(crate) levels: Vec<Level>,
     /// Wschód, północ: min i max.
-    extent: [f64; 4],
-    crs: SpatialRef,
+    pub(crate) extent: [f64; 4],
+    pub(crate) crs: SpatialRef,
     assumed: bool,
+    pub(crate) clip: Clip,
+    /// Prawie czarne piksele to tło mozaiki.
+    pub(crate) dark: bool,
     blank: Option<Vec<u8>>,
+    limit: usize,
     cache: HashMap<(usize, usize), Pixels>,
     order: VecDeque<(usize, usize)>,
 }
@@ -137,6 +202,7 @@ impl Evr {
         {
             return Err("Plik EVR nie ma poprawnego zasięgu.".into());
         }
+        let clip = read_clip(&mut src, &head, extent)?;
         let mut levels = Vec::new();
         let mut at = u64::from(u32_at(&head, 0xe4));
         while at != 0 && at + 22 <= size && levels.len() < 32 {
@@ -180,7 +246,10 @@ impl Evr {
             extent,
             crs,
             assumed: true,
+            dark: clip.is_empty() && head[6] & OPAQUE == 0,
+            clip,
             blank: None,
+            limit: CACHE,
             cache: HashMap::new(),
             order: VecDeque::new(),
         };
@@ -204,14 +273,53 @@ impl Evr {
         rgb.iter().all(|v| *v >= 250).then_some(bytes)
     }
 
-    fn raw(&mut self, level: usize, i: usize) -> Result<Vec<u8>, String> {
+    pub(crate) fn has_blank(&self) -> bool {
+        self.blank.is_some()
+    }
+
+    /// Kafel jest pusty (poza zdjęciem).
+    pub(crate) fn is_blank(&mut self, level: usize, i: usize) -> Result<bool, String> {
+        let t = &self.levels[level].table;
+        let Some(n) = self.blank.as_ref().map(Vec::len) else {
+            return Ok(false);
+        };
+        if (t[i + 1] - t[i]) as usize != n {
+            return Ok(false);
+        }
+        let b = self.raw(level, i)?;
+        Ok(self.blank.as_ref() == Some(&b))
+    }
+
+    pub(crate) fn raw(&mut self, level: usize, i: usize) -> Result<Vec<u8>, String> {
         let l = &self.levels[level];
         let (a, b) = (l.table[i], l.table[i + 1]);
         let at = l.start + u64::from(a);
         self.src.read(at, (b - a) as usize)
     }
 
-    fn pixels(&mut self, level: usize, i: usize) -> Result<Pixels, String> {
+    /// Wczytuje kafle prostokąta pikseli (kolumny i wiersze od–do). Brakujące kawałki pliku z przeglądarki
+    /// zgłasza wszystkie naraz: inaczej każdy kafel wymagałby powtórzenia polecenia.
+    fn load(&mut self, level: usize, c: [usize; 2], r: [usize; 2]) -> Result<(), String> {
+        let l = &self.levels[level];
+        let (cols, rows) = (l.cols, l.height.div_ceil(SIDE));
+        let (c1, r1) = ((c[1] / SIDE).min(cols - 1), (r[1] / SIDE).min(rows - 1));
+        let (c0, r0) = (c[0] / SIDE, r[0] / SIDE);
+        if c0 > c1 || r0 > r1 {
+            return Ok(());
+        }
+        self.limit = CACHE.max((c1 - c0 + 1) * (r1 - r0 + 1) + 1);
+        let mut result = Ok(());
+        for row in r0..=r1 {
+            for col in c0..=c1 {
+                if let Err(e) = self.pixels(level, row * cols + col) {
+                    result = Err(e);
+                }
+            }
+        }
+        result
+    }
+
+    pub(crate) fn pixels(&mut self, level: usize, i: usize) -> Result<Pixels, String> {
         if let Some(p) = self.cache.get(&(level, i)) {
             return Ok(p.clone());
         }
@@ -221,10 +329,11 @@ impl Evr {
         } else {
             decode(&bytes).map(std::sync::Arc::new)
         };
-        if self.order.len() >= CACHE {
-            if let Some(k) = self.order.pop_front() {
-                self.cache.remove(&k);
-            }
+        while self.order.len() >= self.limit {
+            let Some(k) = self.order.pop_front() else {
+                break;
+            };
+            self.cache.remove(&k);
         }
         self.order.push_back((level, i));
         self.cache.insert((level, i), p.clone());
@@ -243,7 +352,37 @@ impl Evr {
         };
         let k = ((row % SIDE) * SIDE + col % SIDE) * 3;
         let c = [p[k], p[k + 1], p[k + 2]];
-        Ok((c.iter().map(|v| u16::from(*v)).sum::<u16>() > BLACK).then_some(c))
+        let dark = self.dark && c.iter().map(|v| u16::from(*v)).sum::<u16>() <= BLACK;
+        Ok((!dark).then_some(c))
+    }
+
+    /// Barwa w miejscu poziomu (w pikselach od lewego górnego rogu): średnia ważona czterech sąsiednich
+    /// pikseli, bez przezroczystych. O tym, czy miejsce jest puste, decyduje piksel, w którym leży.
+    fn smooth(&mut self, level: usize, c: f64, r: f64) -> Result<Option<[u8; 3]>, String> {
+        if self.color(level, c as usize, r as usize)?.is_none() {
+            return Ok(None);
+        }
+        let (x, y) = ((c - 0.5).max(0.0), (r - 0.5).max(0.0));
+        let (tx, ty) = (x.fract(), y.fract());
+        let (x, y) = (x as usize, y as usize);
+        let (mut sum, mut all) = ([0.0; 3], 0.0);
+        for (dx, dy, w) in [
+            (0, 0, (1.0 - tx) * (1.0 - ty)),
+            (1, 0, tx * (1.0 - ty)),
+            (0, 1, (1.0 - tx) * ty),
+            (1, 1, tx * ty),
+        ] {
+            if w < 1e-6 {
+                continue;
+            }
+            if let Some(p) = self.color(level, x + dx, y + dy)? {
+                all += w;
+                for (s, v) in sum.iter_mut().zip(p) {
+                    *s += w * f64::from(v);
+                }
+            }
+        }
+        Ok(Some(sum.map(|s| (s / all).round() as u8)))
     }
 
     pub fn set_epsg(&mut self, epsg: u32) -> Result<(), String> {
@@ -286,11 +425,11 @@ impl Evr {
     }
 
     /// Miejsce na poziomie: kolumna i wiersz piksela pod punktem pliku.
-    fn cell(&self, level: usize, x: f64, y: f64) -> Option<(usize, usize)> {
+    fn cell(&self, level: usize, x: f64, y: f64) -> Option<(f64, f64)> {
         let (l, e) = (&self.levels[level], self.extent);
         let c = (x - e[0]) / (e[2] - e[0]) * l.width as f64;
         let r = (e[3] - y) / (e[3] - e[1]) * l.height as f64;
-        (c >= 0.0 && r >= 0.0 && c.is_finite() && r.is_finite()).then_some((c as usize, r as usize))
+        (c >= 0.0 && r >= 0.0 && c < l.width as f64 && r < l.height as f64).then_some((c, r))
     }
 
     /// Kafel RGBA mapy; `None`, gdy obraz na niego nie zachodzi.
@@ -319,11 +458,35 @@ impl Evr {
                 .and_then(|tr| tr.transform_slice(&mut xy))
                 .map_err(err)?;
         }
+        let side = self.clip.side(area);
+        if side == Side::Out {
+            return Ok(None);
+        }
+        let at: Vec<Option<(f64, f64)>> = xy
+            .into_iter()
+            .map(|(x, y)| {
+                self.cell(level, x, y)
+                    .filter(|_| side == Side::In || self.clip.contains(x, y))
+            })
+            .collect();
+        let mut b = [usize::MAX, 0, usize::MAX, 0];
+        for (c, r) in at.iter().flatten() {
+            let (c, r) = (*c as usize, *r as usize);
+            b = [b[0].min(c), b[1].max(c), b[2].min(r), b[3].max(r)];
+        }
+        if b[0] > b[1] {
+            return Ok(None);
+        }
+        self.load(
+            level,
+            [b[0].saturating_sub(1), b[1] + 1],
+            [b[2].saturating_sub(1), b[3] + 1],
+        )?;
         let mut out = vec![0u8; t.width * t.height * 4];
         let mut any = false;
-        for (k, (x, y)) in xy.into_iter().enumerate() {
-            if let Some((c, r)) = self.cell(level, x, y) {
-                if let Some(rgb) = self.color(level, c, r)? {
+        for (k, at) in at.into_iter().enumerate() {
+            if let Some((c, r)) = at {
+                if let Some(rgb) = self.smooth(level, c, r)? {
                     out[4 * k..4 * k + 3].copy_from_slice(&rgb);
                     out[4 * k + 3] = 255;
                     any = true;
@@ -346,9 +509,12 @@ impl Evr {
         let mut out = Vec::with_capacity(points.len());
         for p in points {
             let [x, y] = crate::convert(*p, epsg, &self.crs)?;
-            let v = match self.cell(0, x, y) {
+            let at = self
+                .cell(0, x, y)
+                .filter(|_| self.clip.is_empty() || self.clip.contains(x, y));
+            let v = match at {
                 Some((c, r)) => self
-                    .color(0, c, r)?
+                    .color(0, c as usize, r as usize)?
                     .map_or(f64::NAN, |rgb| f64::from(rgb[band - 1])),
                 None => f64::NAN,
             };
@@ -358,7 +524,41 @@ impl Evr {
     }
 }
 
-fn decode(bytes: &[u8]) -> Option<Vec<u8>> {
+/// Bit bajtu `0x06`: obraz bez miejsc przezroczystych (pełne arkusze z Geoportalu).
+pub(crate) const OPAQUE: u8 = 8;
+
+/// Wielobok wycinający spod adresu z `0xf0`. Nieczytelny jest pomijany: obraz widać wtedy cały.
+fn read_clip(src: &mut Source, head: &[u8], extent: [f64; 4]) -> Result<Clip, String> {
+    let (at, end) = (u64::from(u32_at(head, 0xf0)), u64::from(u32_at(head, 0xe4)));
+    if at < 0x100 || at + 4 > end || end > src.len() || end - at > 16_000_000 {
+        return Ok(Clip::default());
+    }
+    let b = src.read(at, (end - at) as usize)?;
+    let n = u32_at(&b, 0) as usize;
+    let points: Vec<[f64; 2]> = b[4..]
+        .as_chunks::<16>()
+        .0
+        .iter()
+        .take(n)
+        .map(|c| {
+            let v = |k: usize| f64::from_le_bytes(c[k..k + 8].try_into().unwrap_or_default());
+            [v(0), v(8)]
+        })
+        .collect();
+    let (w, h) = (extent[2] - extent[0], extent[3] - extent[1]);
+    let near = |p: &[f64; 2]| {
+        p[0] >= extent[0] - w
+            && p[0] <= extent[2] + w
+            && p[1] >= extent[1] - h
+            && p[1] <= extent[3] + h
+    };
+    if n < 3 || points.len() != n || !points.iter().all(near) {
+        return Ok(Clip::default());
+    }
+    Ok(Clip(vec![points]))
+}
+
+pub(crate) fn decode(bytes: &[u8]) -> Option<Vec<u8>> {
     let mut d = jpeg_decoder::Decoder::new(bytes);
     let px = d.decode().ok()?;
     let info = d.info()?;

@@ -5,6 +5,7 @@
 
 pub mod cloud;
 pub mod evr;
+pub mod evr_write;
 pub mod model;
 mod model_read;
 pub mod paint;
@@ -99,6 +100,21 @@ pub(crate) fn rebox(b: [f64; 4], from: &SpatialRef, to: &SpatialRef) -> Option<[
 
 pub(crate) fn overlap(a: &[f64; 4], b: &[f64; 4]) -> bool {
     a[0] <= b[2] && a[2] >= b[0] && a[1] <= b[3] && a[3] >= b[1]
+}
+
+/// Cały plik z przeglądarki w pamięci: brakujące kawałki zgłasza naraz, a wołający dociąga je i powtarza polecenie.
+pub(crate) fn fetch_all(f: &SparseFile) -> Result<(), String> {
+    const PIECE: u64 = 4 << 20;
+    let mut result = Ok(());
+    let mut at = 0;
+    while at < f.len() {
+        let n = PIECE.min(f.len() - at);
+        if let Err(e) = f.read_exact_at(at, n as usize) {
+            result = Err(e.to_string());
+        }
+        at += n;
+    }
+    result
 }
 
 /// Punkt układu `epsg` w układzie `to`.

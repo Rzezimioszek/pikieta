@@ -185,6 +185,16 @@ test('ortofotomapa EWMAPY (EVR): kafle, przezroczystość, układ z współrzęd
   expect(empty[0]).toBeGreaterThan(200)
   expect(empty[1]).toBeGreaterThan(200)
   await expect.poll(async () => (await color(7500850, 5788440))[1]).toBeGreaterThan(120)
+
+  // Krycie: czerwień przebija się przez białe tło mapy.
+  await panel.getByRole('button', { name: 'Ustawienia: orto.evr' }).click()
+  await panel.getByLabel('Krycie: orto.evr').fill('0.5')
+  await expect.poll(async () => (await color(7500816, 5788512))[1]).toBeGreaterThan(90)
+
+  // Zapis jako GeoTIFF: te same kafle JPEG, plik da się wczytać z powrotem.
+  const tif = await app.save(() => page.locator('.raster').getByRole('button', { name: 'Zapisz jako GeoTIFF' }).click())
+  expect(tif.name).toBe('orto.tif')
+  expect(tif.bytes.subarray(0, 4).toString('latin1')).toBe('II*\0')
 })
 
 test('raster: kolor przezroczysty wskazany na mapie i maski z prostokąta', async ({ app, page }) => {

@@ -740,3 +740,9 @@ pomijają maskę; maski z obiektów nakładek WFS jeszcze nie.
 **Ograniczenia:** zmiana szerokości okna, wysokości arkusza i sekcji to animacje układu (nie samej transformacji), przy bardzo ciężkiej
 treści mogą gubić klatki; zamykanie dialogów bez animacji; View Transitions API nie użyte (WebKitGTK na Linuksie). Naprawione przy okazji:
 Esc, a zaraz Ctrl+K zamykało świeżo otwarte okno wyboru zadania.
+
+### Etap 28. Uwagi z testów: EVR, DWG w 3D, właściwości obiektów (w toku, 25.12.2026)
+
+| Krok | Stan |
+|---|---|
+| EVR | wielobok wycinający z `0xf0` (mozaiki o nieregularnym kształcie), bit „bez przezroczystości” (arkusze Geoportalu nie tracą cieni), kafle widoku czytane naraz (w przeglądarce jedno dociągnięcie zamiast setek), próbkowanie dwuliniowe; układ odgadnięty z pliku nie jest już zastępowany domyślnym PL-1992 (to on chował raster); zmiana stylu nie zostawia starej warstwy, która psuła krycie; zapis EVR → GeoTIFF (kafle JPEG bez zmian, piramida, maska) i raster → EVR |

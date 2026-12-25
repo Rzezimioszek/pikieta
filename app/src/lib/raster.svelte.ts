@@ -167,8 +167,12 @@ export async function addRaster(name: string, source: GridSource, o: { crs?: str
   let doc = ''
   try {
     doc = await grids.open(name, source, epsgOf(crs))
-    const info = await grids.info(doc)
-    if (info.assumed && info.epsg !== epsgOf(crs)) await grids.setEpsg(doc, epsgOf(crs))
+    let info = await grids.info(doc)
+    // Układ odgadnięty po współrzędnych (EVR) zostaje; zmienia go tylko zapisany wybór użytkownika.
+    if (info.assumed && info.epsg !== epsgOf(crs) && (!info.epsg || o.saved)) {
+      await grids.setEpsg(doc, epsgOf(crs))
+      info = await grids.info(doc)
+    }
     const layer = new RasterLayer(name, doc, info, info.epsg ? `EPSG:${info.epsg}` : crs, source, o.saved?.id)
     // Chmura ze skanera nie ma układu, więc przyjmuje układ projektu, w którym będzie ustawiana.
     if (info.kind === 'cloud' && info.local && !o.saved && layer.crs !== project.crs) {

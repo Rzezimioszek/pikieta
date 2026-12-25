@@ -643,6 +643,17 @@ usuwa rozmycie; tło karty wstążki przesuwa się; panel telefonu wjeżdża; po
 - [ ] **[D]** Widok 3D: start z góry i przechył; przerwanie przelotu własnym ruchem myszy.
 - [ ] **[P]** Telefon: wysuwanie i przeciąganie panelu, zmiana kart na dolnym pasku.
 
+## Etap 28: uwagi z testów (EVR, DWG w 3D, właściwości)
+
+Sprawdzone automatycznie: `orto_1_1`, `orto_1_2`, `geoportal_1` i `a20` widać z każdej odległości; zapis do GeoTIFF i z powrotem do EVR
+daje czytelne pliki (GeoTIFF 455 MB z `a20` w 32 s); w przeglądarce `orto_1_1.evr` rysuje się od razu i nie znika przy oddalaniu;
+krycie działa.
+
+- [ ] **[D]** Twoje pliki `orto_*.evr` i `geoportal_*.evr` na komputerze: widoczne przy oddalaniu, krycie, brak czarnych/białych obwódek
+  poza wielobokiem.
+- [ ] **[D]** GeoTIFF zapisany z EVR otwiera się w QGIS w dobrym miejscu (układ, przezroczystość poza zdjęciem).
+- [ ] **[D]** EVR zapisany z GeoTIFF otwiera się w EWMAPIE (nieznane pola nagłówka są skopiowane z Twoich plików).
+
 ## Błędy znalezione przez testy
 
 - 24.12.2026: po usunięciu ostatniego obiektu warstwy tabela dalej pokazywała jego wiersz. Naprawione.
