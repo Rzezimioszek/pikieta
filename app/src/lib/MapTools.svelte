@@ -17,7 +17,7 @@
     { id: 'info', label: T('Atrybuty'), icon: 'info', title: T('Atrybuty klikniętego obiektu') },
   ]
   const SCOPES: [typeof ui.identify, string, string][] = [
-    ['top', T('wierzchni'), T('wierzchni obiekt')],
+    ['top', T('pod kursorem'), T('obiekty pod kursorem (lista, gdy jest ich kilka)')],
     ['visible', T('widoczne'), T('wszystkie widoczne warstwy')],
     ['all', T('wszystkie'), T('wszystkie wczytane warstwy')],
     ['current', T('bieżąca'), T('bieżąca warstwa')],

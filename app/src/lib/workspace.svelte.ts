@@ -4,7 +4,7 @@ import { T } from './i18n'
 import { crsLabel } from './crs'
 import { epsgOf, transformXY, type XY } from './core'
 import { eziudp, unitsAt } from './pl/eziudp.svelte'
-import { describeFeature, featureKey, findLayer, gmlSelection, gmlTableClass, type GmlLayer } from './gml.svelte'
+import { describeFeature, featureKey, findLayer, gmlSelection, gmlTableClass, layerTab, type GmlLayer } from './gml.svelte'
 import { grids } from './grid-engine'
 import type { IdentifyItem, InfoFeature } from './identify'
 import { rasters } from './raster.svelte'
@@ -18,6 +18,7 @@ import { currentPortal, openExternal, pin, portalUrl, type PinPick } from './por
 import { addPoints, env, nextId, notify, openLayerDoc, openSheet, phone, picker, project, selection, showEziudp, showLocate, showProps, ui } from './project.svelte'
 import { isAbove } from './tree.svelte'
 import { colorPicked, rasterTools } from './rastertools.svelte'
+import { drawnKey } from './geomedit.svelte'
 
 class Workspace {
   map = $state.raw<MapHandle>()
@@ -116,7 +117,7 @@ export function onLocatePick(pick: PinPick) {
 }
 
 export function onMapClick(p: XY, pointId: string | null, additive: boolean, gmlKey: string | null, touch: boolean) {
-  if (pin.active || eziudp.picking || locate.picking || placing.pair || rasterTools.pickColor || Date.now() - colorPicked.at < 800 || Date.now() - placing.at < 800 || Date.now() - pinPickedAt < 800) return
+  if (pin.active || eziudp.picking || locate.picking || placing.pair || rasterTools.pickColor || Date.now() - colorPicked.at < 800 || Date.now() - drawnKey.at < 1500 || Date.now() - placing.at < 800 || Date.now() - pinPickedAt < 800) return
   workspace.tapped = null
   if (picker.fill && pointId !== null) return picker.fill(pointId)
   // Telefon, wskazywanie punktu: chybione dotknięcie niczego nie zaznacza ani nie otwiera.
@@ -148,6 +149,9 @@ export function onMapClick(p: XY, pointId: string | null, additive: boolean, gml
     gmlSelection.clear()
   }
   if (ui.identify !== 'top' && !additive) return void runIdentify(p, touch)
+  // Kilka obiektów pod kliknięciem: najpierw lista do wyboru, jeden od razu otwiera właściwości.
+  const many = gmlKey && !additive ? (workspace.map?.pickGml(p, touch, null, false) ?? []) : []
+  if (many.length > 1) return chooseAt(p, many)
   if (gmlKey) {
     if (!gmlSelection.delete(gmlKey) || !additive) gmlSelection.add(gmlKey)
     showGmlFeature(gmlKey, false)
@@ -249,6 +253,40 @@ function runIdentify(p: XY, touch = false) {
   else if (!env.phone) showProps()
 }
 
+/** Lista obiektów z plików pod kliknięciem, według warstw (od wierzchniej); wybór otwiera właściwości obiektu. */
+function chooseAt(p: XY, keys: string[]) {
+  closeIdentify()
+  identify.at = p
+  ++asked
+  const byLayer = new Map<string, number[]>()
+  for (const k of keys) {
+    const [id, i] = k.split(':')
+    byLayer.set(id, [...(byLayer.get(id) ?? []), Number(i)])
+  }
+  const items: IdentifyItem[] = []
+  for (const [id, list] of byLayer) {
+    const layer = findLayer(id)
+    if (!layer) continue
+    const features = list.slice(0, MAX_IDENTIFY).map((i): InfoFeature => {
+      const label = layer.index?.label[i]
+      const cls = layer.classOf(i)
+      return { key: featureKey(id, i), title: label ? `${label} · ${cls}` : cls, props: [] }
+    })
+    items.push({ id: `g:${id}`, label: layer.name, state: 'done', choose: true, features, ...(list.length > MAX_IDENTIFY ? { text: T('Pokazano {0} z {1} obiektów.', MAX_IDENTIFY, list.length) } : {}) })
+  }
+  identify.items = items
+  gmlSelection.clear()
+  if (!env.phone) showProps()
+}
+
+/** Wybór z listy obiektów pod kliknięciem: zaznaczenie i właściwości obiektu. */
+export function chooseFeature(key: string) {
+  closeIdentify()
+  gmlSelection.clear()
+  gmlSelection.add(key)
+  showGmlFeature(key, false)
+}
+
 /** Wartości kanałów rastrów w punkcie; zwraca liczbę pytanych rastrów. */
 function rasterValues(p: XY, all: boolean, put: (item: IdentifyItem) => void): number {
   const list = rasters.layers.filter((l) => (all || l.on) && l.info.kind === 'raster')
@@ -299,6 +337,7 @@ export function showGmlFeature(key: string, zoom: boolean) {
   const layer = findLayer(key.split(':')[0])
   if (!layer?.index) return
   revealGml(key)
+  layerTab.id = 'object'
   // Telefon: obiekt otwiera widok warstwy z jego atrybutami, chyba że widać właśnie obliczenie.
   if (!env.phone || ui.active?.kind !== 'calc' || phone.sheet !== 'doc') {
     openLayerDoc('gml', layer.id)

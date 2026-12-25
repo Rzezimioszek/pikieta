@@ -55,6 +55,7 @@ test('zwolnienie z pamięci i ponowne wczytanie', async ({ app, page }) => {
 test('punkty graniczne do projektu i kontrola działek', async ({ app, page }) => {
   await page.getByRole('button', { name: /Punkty graniczne → projekt/ }).click()
   expect((await app.project()).points).toHaveLength(6)
+  await page.getByRole('tab', { name: /Kontrola/ }).click()
   await page.getByRole('button', { name: 'Sprawdź', exact: true }).click()
   await expect(page.locator('.calc')).toContainText(/Nakładanie|nakładan/)
 })

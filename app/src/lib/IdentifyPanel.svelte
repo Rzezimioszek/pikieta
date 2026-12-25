@@ -4,12 +4,13 @@
   import Icon from './Icon.svelte'
   import { identify } from './layers.svelte'
   import { ui } from './project.svelte'
-  import { pointGml } from './workspace.svelte'
+  import { gmlSelection } from './gml.svelte'
+  import { chooseFeature, pointGml } from './workspace.svelte'
 
   let { onclose }: { onclose: () => void } = $props()
 
   const SCOPES: [typeof ui.identify, string][] = [
-    ['top', T('wierzchni obiekt')],
+    ['top', T('obiekty pod kursorem (lista, gdy jest ich kilka)')],
     ['visible', T('wszystkie widoczne warstwy')],
     ['all', T('wszystkie wczytane warstwy')],
     ['current', T('bieżąca warstwa')],
@@ -20,13 +21,20 @@
   const found = $derived(identify.items.filter((i) => i.state !== 'empty'))
   const loading = $derived(identify.items.some((i) => i.state === 'loading'))
   const count = $derived(found.reduce((s, i) => s + i.features.length, 0))
+  const choosing = $derived(found.some((i) => i.choose))
+  /** Obiekt z listy wyboru wyróżniony na mapie (bez przybliżania). */
+  function hover(key: string) {
+    gmlSelection.clear()
+    gmlSelection.add(key)
+  }
 </script>
 
 <section class="identify" aria-labelledby="identify-title" aria-busy={loading}>
   <header>
-    <h2 id="identify-title"><Icon name="search" size={16} /> {T('Informacje o obiektach')}</h2>
+    <h2 id="identify-title"><Icon name="search" size={16} /> {choosing ? T('Który obiekt?') : T('Informacje o obiektach')}</h2>
     <button class="ib" title={T('Zamknij')} aria-label={T('Zamknij informacje o obiektach')} onclick={onclose}><Icon name="x" size={16} /></button>
   </header>
+  {#if choosing}<p class="at">{T('W tym miejscu leży kilka obiektów. Wybierz, którego właściwości pokazać.')}</p>{/if}
   <label class="scope" title={T('Co pokazuje kliknięcie narzędziem „Atrybuty”')}>
     {T('Zakres')}
     <select bind:value={ui.identify}>{#each SCOPES as [k, l] (k)}<option value={k}>{l}</option>{/each}</select>
@@ -43,6 +51,13 @@
           <p class="muted">{T('wczytywanie…')}</p>
         {:else if item.state === 'error'}
           <p class="err">{item.error}</p>
+        {:else if item.choose}
+          <ul class="choose">
+            {#each item.features as f (f.key)}
+              <li><button onclick={() => chooseFeature(f.key!)} onpointerenter={() => hover(f.key!)} onfocus={() => hover(f.key!)}><span>{f.title}</span><Icon name="chevronRight" size={14} /></button></li>
+            {/each}
+          </ul>
+          {#if item.text}<p class="muted">{item.text}</p>{/if}
         {:else}
           {#each item.features as f, i (i)}
             <details open={count <= 3}>
@@ -210,6 +225,29 @@
     border: 1px solid var(--field-edge);
     border-radius: 8px;
     background: #fff;
+  }
+  .choose {
+    display: grid;
+    gap: 3px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .choose button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    width: 100%;
+    padding: 6px 9px;
+    border-radius: 9px;
+    text-align: left;
+    font-size: 0.8rem;
+    font-weight: 500;
+  }
+  .choose span {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .muted {
     margin: 0;

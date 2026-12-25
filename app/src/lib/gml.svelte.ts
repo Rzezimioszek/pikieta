@@ -282,7 +282,8 @@ const CLASS_NAMES: Record<string, string> = {
 export const className = (c: string) => CLASS_NAMES[c] ?? c
 
 /** Karta widoku warstwy: dane albo styl. */
-export const layerTab = $state<{ id: 'data' | 'style' }>({ id: 'data' })
+/** Karta właściwości warstwy: zaznaczony obiekt, warstwa, styl, kontrola danych. */
+export const layerTab = $state<{ id: 'object' | 'data' | 'style' | 'check' }>({ id: 'data' })
 
 export const gml = $state<{ layers: GmlLayer[] }>({ layers: [] })
 /** Zaznaczone obiekty GML: klucze `warstwa:numer`. */

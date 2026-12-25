@@ -6,6 +6,12 @@ import { addFeature, copyFeature, editGeometry, featureGeometry, featureKey, fea
 import { record } from './history.svelte'
 import { notify } from './project.svelte'
 
+/**
+ * Obiekt zaznaczony, bo właśnie go narysowano: właściwości nie przełączają się na niego. `at`: chwila
+ * zakończenia rysowania; kliknięcie, które je kończy, nie jest potem zwykłym kliknięciem mapy.
+ */
+export const drawnKey = { key: '', at: 0 }
+
 export const editing = $state<{
   layer: string | null
   feature: number
@@ -91,6 +97,7 @@ const flatten = (geojson: string) => {
 
 /** Nowy obiekt z narysowanej geometrii; zostaje zaznaczony. */
 export async function addDrawn(layer: GmlLayer, cls: string, geojson: string): Promise<number | null> {
+  drawnKey.at = Date.now()
   let text = geojson
   if (!wantsZ(layer)) text = flatten(geojson)
   else {
@@ -101,7 +108,8 @@ export async function addDrawn(layer: GmlLayer, cls: string, geojson: string): P
   const n = await addFeature(layer, cls, text)
   if (n === null) return null
   gmlSelection.clear()
-  gmlSelection.add(featureKey(layer.id, n))
+  drawnKey.key = featureKey(layer.id, n)
+  gmlSelection.add(drawnKey.key)
   return n
 }
 
@@ -137,7 +145,8 @@ export async function drawn(geojson: string) {
   }
   record({ layer: id, label: T('nowy obiekt ({0})', layer.name), size: geojson.length + 128, undo: () => op('delete'), redo: () => op('restore') })
   gmlSelection.clear()
-  gmlSelection.add(featureKey(layer.id, n))
+  drawnKey.key = featureKey(layer.id, n)
+  gmlSelection.add(drawnKey.key)
   notify(T('Dodano obiekt {0} na wzór zaznaczonego (atrybuty skopiowane, popraw je w tabeli).', layer.classOf(n)))
 }
 

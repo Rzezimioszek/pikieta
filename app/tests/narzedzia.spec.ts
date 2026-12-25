@@ -90,6 +90,7 @@ test('pasek edycji: przesunięcie całego obiektu, przyciąganie i usunięcie', 
   await page.mouse.down()
   await page.mouse.move(...(await at(app, 4, 3)), { steps: 6 })
   await page.mouse.up()
+  await app.layerTab('Warstwa')
   await expect(page.getByText('zmiany niezapisane').first()).toBeVisible()
   await bar.getByRole('button', { name: 'Usuń obiekt' }).click()
   await expect(bar).toHaveCount(0)

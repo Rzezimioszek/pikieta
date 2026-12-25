@@ -100,6 +100,7 @@ test('edycja geometrii działki: przeciągnięcie wierzchołka i cofnięcie', as
   await page.mouse.move(v[0] - 20, v[1] + 10, { steps: 6 })
   await page.mouse.up()
   // Zmiana trafia do silnika w tle; stan warstwy mówi, że już tam jest.
+  await app.layerTab('Warstwa')
   await expect(page.locator('.result')).toContainText('zmiany niezapisane w pliku')
   expect(await out()).not.toBe(before)
   await page.keyboard.press('Control+z')
@@ -112,4 +113,35 @@ test('odnośnik do widoku ustawia położenie i nakładki', async ({ app }) => {
   const ui = await app.ui()
   expect(ui.basemap).toBe('orto')
   expect(ui.layers.map((l: { id: string }) => l.id)).toContain('kieg')
+})
+
+test('kilka obiektów pod kliknięciem: lista do wyboru, jeden od razu', async ({ app, page }) => {
+  const sq = (e: number, n: number, s: number) => [[[e, n], [e + s, n], [e + s, n + s], [e, n + s], [e, n]]]
+  const feature = (nazwa: string, ring: number[][][]) => ({ type: 'Feature', properties: { nazwa }, geometry: { type: 'Polygon', coordinates: ring } })
+  const fc = { type: 'FeatureCollection', crs: { type: 'name', properties: { name: 'EPSG:2178' } }, features: [feature('duzy', sq(7500000, 5788000, 100)), feature('maly', sq(7500040, 5788040, 20))] }
+  await app.open({ crs: 'EPSG:2178' }, App.view(7500050, 5788050, 0.5))
+  await app.tab('Projekt')
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Wczytaj warstwę', exact: true }).click()
+  await (await chooser).setFiles({ name: 'nakladki.geojson', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(fc)) })
+  expect(await app.classes()).toEqual({ nakladki: 2 })
+  const box = page.getByPlaceholder(/Działka, adres/)
+  await box.fill(App.view(7500050, 5788050, 0.5))
+  await box.press('Enter')
+  await page.waitForTimeout(600)
+
+  // W środku małego kwadratu leżą oba: najpierw lista, wybór pokazuje atrybuty w karcie „Obiekt”.
+  await page.mouse.click(...(await app.at([7500050, 5788050], [7500050, 5788050], 0.5)))
+  const list = page.locator('.choose button')
+  await expect(page.getByRole('heading', { name: 'Który obiekt?' })).toBeVisible()
+  await expect(list).toHaveCount(2)
+  await list.filter({ hasText: /./ }).nth(1).click()
+  await expect(page.getByRole('tab', { name: /^Obiekt/ })).toHaveAttribute('aria-selected', 'true')
+  const picked = await page.locator('.props').textContent()
+  expect(picked).toMatch(/duzy|maly/)
+
+  // Poza małym kwadratem tylko duży: od razu jego atrybuty, bez listy.
+  await page.mouse.click(...(await app.at([7500050, 5788050], [7500010, 5788010], 0.5)))
+  await expect(page.locator('.props')).toContainText('duzy')
+  await expect(list).toHaveCount(0)
 })

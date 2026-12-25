@@ -47,6 +47,7 @@ test('usunięcie, przeładowanie, projekt z warstwą i zmianami', async ({ app, 
   expect(layer).toMatchObject({ name: 'dzialki.fgb', files: [{ name: 'dzialki.fgb' }], edits: [{ op: 'delete' }] })
   // Identyfikator to skrót treści, więc trafi w ten sam obiekt także w innej kolejności.
   expect(layer.edits[0].id).toMatch(/^t[0-9a-f]{16}$/)
+  await app.layerTab('Warstwa')
   await page.getByRole('button', { name: 'Usuń', exact: true }).first().click()
   page.on('dialog', (d) => d.accept())
   const chooser = page.waitForEvent('filechooser')
@@ -93,6 +94,7 @@ test('duża warstwa: wycinek mapy, tabela, zaznaczanie i edycja', async ({ app, 
   await page.locator('tbody tr').filter({ hasText: '124/125' }).locator('td').nth(1).dblclick()
 
   // Po przybliżeniu widać tylko obiekty z widoku, a kliknięcie trafia w ten sam obiekt co w tabeli.
+  await app.layerTab('Warstwa')
   await expect(info).not.toContainText('62 500 w widoku')
   await page.getByPlaceholder(/Działka, adres/).fill(App.view(7501244, 5789254, 0.1))
   await page.getByPlaceholder(/Działka, adres/).press('Enter')
@@ -107,6 +109,7 @@ test('duża warstwa: wycinek mapy, tabela, zaznaczanie i edycja', async ({ app, 
   await page.mouse.down()
   await page.mouse.move(v[0] - 10, v[1] + 10, { steps: 5 })
   await page.mouse.up()
+  await app.layerTab('Warstwa')
   await expect(info).toContainText('zmiany niezapisane')
   await page.keyboard.press('Escape')
   await app.reload()
@@ -152,6 +155,7 @@ test('wspólny wierzchołek: zmiana przechodzi na sąsiadów i drugą warstwę, 
   /** Wierzchołki obiektu z eksportu, względem środka. */
   const read = async (layer: string) => {
     await app.openLayer(layer)
+    await app.layerTab('Warstwa')
     const { bytes } = await app.save(() => page.getByLabel('Zapisz jako').selectOption('geojson'))
     const f = JSON.parse(bytes.toString()).features as { geometry: { coordinates: number[][][] } }[]
     return f.map((x) => JSON.stringify(x.geometry.coordinates))

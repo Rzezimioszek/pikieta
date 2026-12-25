@@ -83,9 +83,11 @@ there. A remembered password is kept in the system credential store, not in the 
 - Drag a tool window by its header when it covers the place you need; a double click sends it back. The arrows button in the header widens the window
   over the whole map and table (EZiUDP and data download are wide from the start).
 - You can also change the project **coordinate system** by clicking its name at the bottom of the ribbon.
-- The bar on the left of the map chooses what a click does: **Pan**, **Select** or **Attributes**. With **Attributes** you choose the scope: top object,
+- The bar on the left of the map chooses what a click does: **Pan**, **Select** or **Attributes**. With **Attributes** you choose the scope: objects under the cursor (when there are several, a list to choose from first; with one, its properties right away),
   all visible layers, all loaded layers or the current layer. With a wider scope the **Information** window lists the objects at the clicked place,
   grouped by layer, with raster values. Expand any object; **Show** selects it and zooms the map. The **3D** button opens the 3D view.
+- File layer properties have tabs: **Object** (attributes and editing of the selected object; selecting switches to it),
+  **Layer** (saving, coordinate system, classes, drawing), **Style** and **Checks** (validation and quality control).
 - Panels, windows, tabs and layers appear and disappear smoothly, and the 3D view starts from above, like the map, and tilts.
   **Project → Appearance → Animations** has three settings: **smooth**, **smooth, without background blur** (when panning
   the map stutters, for example on weaker graphics) and **off**. The system "reduce motion" setting also turns animations off.

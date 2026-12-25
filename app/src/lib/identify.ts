@@ -26,6 +26,8 @@ export interface IdentifyItem {
   html?: string
   text?: string
   error?: string
+  /** Lista obiektów do wyboru (kilka pod kliknięciem): bez atrybutów, wybór otwiera właściwości. */
+  choose?: boolean
   /** Skąd pochodzą dane, np. „GetFeatureInfo”, „z mapy”, „GetFeature”. */
   source?: string
 }

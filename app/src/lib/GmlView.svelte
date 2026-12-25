@@ -36,7 +36,7 @@
   import QualityCheck from './QualityCheck.svelte'
   import StylePanel from './StylePanel.svelte'
   import { rovingKeys } from './a11y'
-  import { drawHeight, editing, startDrawing, startGeometryEdit, startNew, stopEditing, wantsZ } from './geomedit.svelte'
+  import { drawHeight, drawnKey, editing, startDrawing, startGeometryEdit, startNew, stopEditing, wantsZ } from './geomedit.svelte'
 
   interface Props {
     layer: GmlLayer
@@ -82,6 +82,21 @@
     layer.hidden = layer.hidden.includes(c) ? layer.hidden.filter((h) => h !== c) : [...layer.hidden, c]
     persistLayer(layer)
   }
+  // Nowe zaznaczenie (mapa, tabela) pokazuje obiekt, o ile nie oglądasz stylu ani kontroli i nie rysujesz w tej warstwie.
+  // Obiekt właśnie narysowany też jest zaznaczany, ale wtedy karta zostaje.
+  let hadSelection = false
+  $effect(() => {
+    const any = selected.length > 0
+    const drawn = selected.length === 1 && drawnKey.key === `${layer.id}:${selected[0]}`
+    if (any && !hadSelection && layerTab.id === 'data' && editing.layer !== layer.id && !drawn) layerTab.id = 'object'
+    hadSelection = any
+  })
+  const TABS: [typeof layerTab.id, string][] = [
+    ['object', T('Obiekt')],
+    ['data', T('Warstwa')],
+    ['style', T('Styl')],
+    ['check', T('Kontrola')],
+  ]
 </script>
 
 <div class="calc">
@@ -123,11 +138,92 @@
       </div>
     {/if}
     <div class="tabs" role="tablist" aria-label={T('Widok warstwy')} use:rovingKeys>
-      <button role="tab" aria-selected={layerTab.id === 'data'} tabindex={layerTab.id === 'data' ? 0 : -1} class:on={layerTab.id === 'data'} onclick={() => (layerTab.id = 'data')}>{T('Dane')}</button>
-      <button role="tab" aria-selected={layerTab.id === 'style'} tabindex={layerTab.id === 'style' ? 0 : -1} class:on={layerTab.id === 'style'} onclick={() => (layerTab.id = 'style')}>{T('Styl')}</button>
+      {#each TABS as [id, label] (id)}
+        <button role="tab" aria-selected={layerTab.id === id} tabindex={layerTab.id === id ? 0 : -1} class:on={layerTab.id === id} onclick={() => (layerTab.id = id)}>
+          {label}{#if id === 'object' && selected.length}<span class="count">{selected.length}</span>{/if}{#if id === 'check' && counts.error}<span class="count bad">{counts.error}</span>{/if}
+        </button>
+      {/each}
     </div>
     {#if layerTab.id === 'style'}
       {#key layer.id}<StylePanel {layer} />{/key}
+    {:else if layerTab.id === 'object'}
+      {#if selected.length}
+      <section class="picked">
+        <h3>{T('Zaznaczony obiekt{0}', selected.length > 1 ? ` (1 z ${selected.length})` : '')}</h3>
+        <div class="actions start edit">
+          {#if editing.layer === layer.id && editing.start && editing.feature === selected[0]}
+            <button class="primary" onclick={stopEditing}><Icon name="pencil" /> {T('Zakończ edycję')}</button>
+          {:else}
+            <button
+              disabled={selected.length !== 1 || !layer.index?.geom[selected[0]]}
+              title={T('Przesuwaj, dodawaj i usuwaj wierzchołki na mapie (z przyciąganiem); każda zmiana to krok cofania')}
+              onclick={() => startGeometryEdit(layer, selected[0])}
+            >
+              <Icon name="pencil" /> {T('Edytuj geometrię')}
+            </button>
+          {/if}
+          <button
+            class:on={editing.draw !== null && editing.layer === layer.id}
+            title={T('Narysuj nowy obiekt tej samej klasy; atrybuty zostaną skopiowane z zaznaczonego')}
+            onclick={() => startDrawing(layer, selected[0])}
+          >
+            <Icon name="plus" /> {T('Nowy jak ten')}
+          </button>
+          <button title={T('Usuń zaznaczone obiekty z warstwy (Ctrl+Z przywraca)')} onclick={() => deleteFeatures(layer, selected)}>
+            <Icon name="trash" /> {T('Usuń {0}', selected.length > 1 ? `(${selected.length})` : '')}
+          </button>
+        </div>
+        <label class="shared" title={T('Przesunięcie, dodanie albo usunięcie wierzchołka zmienia też obiekty, które mają go wspólnego')}>
+          {T('Wspólne wierzchołki')}
+          <select bind:value={ui.shared}>
+            <option value="layer">{T('w tej warstwie')}</option>
+            <option value="all">{T('we wszystkich widocznych warstwach')}</option>
+            <option value="off">{T('bez zmian u sąsiadów')}</option>
+          </select>
+        </label>
+        <dl class="card props">
+          <dt>{T('Klasa')}</dt><dd>{className(layer.classOf(selected[0]))}</dd>
+          {#if layer.isGml || layer.index?.saves}<dt>{layer.isGml ? 'gml:id' : T('Klucz')}</dt><dd>{layer.index?.id[selected[0]]}</dd>{/if}
+          {#each attrs as [k, v] (k)}<dt>{k}</dt><dd>{v}</dd>{/each}
+        </dl>
+      </section>
+      {:else}
+        <p class="hint">{T('Kliknij obiekt na mapie narzędziem „Atrybuty” albo wiersz w tabeli, a tu pojawią się jego atrybuty i edycja.')}</p>
+      {/if}
+    {:else if layerTab.id === 'check'}
+    <section>
+      <h3>
+        {layer.isGml ? T('Walidacja') : T('Uwagi z wczytania')}
+        <span class="badges">
+          {#if counts.error}<span class="b error">{T('{0} błędów', counts.error)}</span>{/if}
+          {#if counts.warning}<span class="b warning">{T('{0} ostrzeżeń', counts.warning)}</span>{/if}
+          {#if !layer.issues.length || (layer.isGml && !counts.error && !counts.warning)}<span class="b ok">{T('bez uwag')}</span>{/if}
+        </span>
+      </h3>
+      {#if layer.issues.length}
+        <ul class="issues">
+          {#each layer.issues.slice(0, MAX_ISSUES) as issue, k (k)}
+            <li class={issue.severity}>
+              {#if issue.feature !== null}
+                <button onclick={() => onfocus(layer, issue.feature!)}>
+                  <strong>{SEVERITY[issue.severity]}:</strong> {issue.message}
+                </button>
+              {:else}
+                <span><strong>{SEVERITY[issue.severity]}:</strong> {issue.message}</span>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+        {#if layer.issues.length > MAX_ISSUES}
+          <p class="hint">{T('Pokazano {0} z {1} uwag.', MAX_ISSUES, layer.issues.length)}</p>
+        {/if}
+      {/if}
+      {#if layer.isGml}<p class="hint">
+        {T('Sprawdzane: powtórzone gml:id, odwołania xlink:href, układ współrzędnych, zamknięcie i samoprzecięcia pierścieni, wymagana geometria i idDzialki, położenie punktów granicznych w wierzchołkach działek.')}
+      </p>{/if}
+    </section>
+
+    <QualityCheck {layer} />
     {:else}
     <div class="actions start">
       <div class="group">
@@ -243,81 +339,6 @@
       </section>
     {/if}
 
-    {#if selected.length}
-      <section class="picked">
-        <h3>{T('Zaznaczony obiekt{0}', selected.length > 1 ? ` (1 z ${selected.length})` : '')}</h3>
-        <div class="actions start edit">
-          {#if editing.layer === layer.id && editing.start && editing.feature === selected[0]}
-            <button class="primary" onclick={stopEditing}><Icon name="pencil" /> {T('Zakończ edycję')}</button>
-          {:else}
-            <button
-              disabled={selected.length !== 1 || !layer.index?.geom[selected[0]]}
-              title={T('Przesuwaj, dodawaj i usuwaj wierzchołki na mapie (z przyciąganiem); każda zmiana to krok cofania')}
-              onclick={() => startGeometryEdit(layer, selected[0])}
-            >
-              <Icon name="pencil" /> {T('Edytuj geometrię')}
-            </button>
-          {/if}
-          <button
-            class:on={editing.draw !== null && editing.layer === layer.id}
-            title={T('Narysuj nowy obiekt tej samej klasy; atrybuty zostaną skopiowane z zaznaczonego')}
-            onclick={() => startDrawing(layer, selected[0])}
-          >
-            <Icon name="plus" /> {T('Nowy jak ten')}
-          </button>
-          <button title={T('Usuń zaznaczone obiekty z warstwy (Ctrl+Z przywraca)')} onclick={() => deleteFeatures(layer, selected)}>
-            <Icon name="trash" /> {T('Usuń {0}', selected.length > 1 ? `(${selected.length})` : '')}
-          </button>
-        </div>
-        <label class="shared" title={T('Przesunięcie, dodanie albo usunięcie wierzchołka zmienia też obiekty, które mają go wspólnego')}>
-          {T('Wspólne wierzchołki')}
-          <select bind:value={ui.shared}>
-            <option value="layer">{T('w tej warstwie')}</option>
-            <option value="all">{T('we wszystkich widocznych warstwach')}</option>
-            <option value="off">{T('bez zmian u sąsiadów')}</option>
-          </select>
-        </label>
-        <dl class="card props">
-          <dt>{T('Klasa')}</dt><dd>{className(layer.classOf(selected[0]))}</dd>
-          {#if layer.isGml || layer.index?.saves}<dt>{layer.isGml ? 'gml:id' : T('Klucz')}</dt><dd>{layer.index?.id[selected[0]]}</dd>{/if}
-          {#each attrs as [k, v] (k)}<dt>{k}</dt><dd>{v}</dd>{/each}
-        </dl>
-      </section>
-    {/if}
-
-    <section>
-      <h3>
-        {layer.isGml ? T('Walidacja') : T('Uwagi z wczytania')}
-        <span class="badges">
-          {#if counts.error}<span class="b error">{T('{0} błędów', counts.error)}</span>{/if}
-          {#if counts.warning}<span class="b warning">{T('{0} ostrzeżeń', counts.warning)}</span>{/if}
-          {#if !layer.issues.length || (layer.isGml && !counts.error && !counts.warning)}<span class="b ok">{T('bez uwag')}</span>{/if}
-        </span>
-      </h3>
-      {#if layer.issues.length}
-        <ul class="issues">
-          {#each layer.issues.slice(0, MAX_ISSUES) as issue, k (k)}
-            <li class={issue.severity}>
-              {#if issue.feature !== null}
-                <button onclick={() => onfocus(layer, issue.feature!)}>
-                  <strong>{SEVERITY[issue.severity]}:</strong> {issue.message}
-                </button>
-              {:else}
-                <span><strong>{SEVERITY[issue.severity]}:</strong> {issue.message}</span>
-              {/if}
-            </li>
-          {/each}
-        </ul>
-        {#if layer.issues.length > MAX_ISSUES}
-          <p class="hint">{T('Pokazano {0} z {1} uwag.', MAX_ISSUES, layer.issues.length)}</p>
-        {/if}
-      {/if}
-      {#if layer.isGml}<p class="hint">
-        {T('Sprawdzane: powtórzone gml:id, odwołania xlink:href, układ współrzędnych, zamknięcie i samoprzecięcia pierścieni, wymagana geometria i idDzialki, położenie punktów granicznych w wierzchołkach działek.')}
-      </p>{/if}
-    </section>
-
-    <QualityCheck {layer} />
     {/if}
   {/if}
 </div>
@@ -362,6 +383,18 @@
     background: none;
     font-size: 0.85rem;
     font-weight: 500;
+  }
+  .count {
+    margin-left: 5px;
+    padding: 0 6px;
+    border-radius: 9px;
+    background: var(--select-bg);
+    font-size: 0.7rem;
+    font-weight: 600;
+  }
+  .count.bad {
+    background: var(--danger);
+    color: #fff;
   }
   .tabs button.on {
     background: var(--surface);

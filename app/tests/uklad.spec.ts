@@ -43,6 +43,7 @@ test('tabela pod mapą: pół na pół, ukryta, zamiast mapy; atrybuty pod warst
   await page.waitForTimeout(600)
   const b = (await page.locator('.map').boundingBox())!
   await page.mouse.click(b.x + b.width / 2 + 7, b.y + b.height / 2 + 9)
+  await app.chooseFirst()
   await expect(lower.locator('.props')).toContainText('obreb')
   await expect(dock).toBeVisible()
 
@@ -50,6 +51,7 @@ test('tabela pod mapą: pół na pół, ukryta, zamiast mapy; atrybuty pod warst
   await expect(map).toBeHidden()
   await expect.poll(() => height(dock)).toBeGreaterThan(800)
   // Przybliżenie do obiektu potrzebuje mapy, więc ona wraca.
+  await app.layerTab('Warstwa')
   await lower.getByRole('button', { name: 'Pokaż', exact: true }).click()
   await expect(map).toBeVisible()
   await expect(dock).toBeVisible()

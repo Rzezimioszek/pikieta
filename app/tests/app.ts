@@ -96,7 +96,18 @@ export class App {
     await this.pick(() => this.page.getByRole('button', { name: 'Wczytaj warstwę', exact: true }).click(), ...names)
   }
   /** Liczby obiektów według klas z panelu warstwy. */
+  /** Karta właściwości warstwy: Obiekt, Warstwa, Styl, Kontrola. */
+  async layerTab(name: string) {
+    const t = this.page.getByRole('tab', { name: new RegExp(`^${name}`) })
+    if ((await t.getAttribute('aria-selected')) !== 'true') await t.click()
+  }
+  /** Wybór z listy obiektów pod kliknięciem, gdy jest ich kilka. */
+  async chooseFirst() {
+    const first = this.page.locator('.choose button').first()
+    if (await first.waitFor({ timeout: 1500 }).then(() => true, () => false)) await first.click()
+  }
   async classes(): Promise<Record<string, number>> {
+    await this.layerTab('Warstwa')
     const rows = this.page.locator('.classes li')
     await expect(rows.first()).toBeVisible({ timeout: 15_000 })
     return Object.fromEntries(
