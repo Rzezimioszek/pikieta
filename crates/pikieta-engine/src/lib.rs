@@ -197,6 +197,18 @@ impl Open {
     fn call(&mut self, op: &str, a: &Args, job: &Job) -> Result<Reply, String> {
         let epsg = a.epsg();
         match op {
+            // Inny wygląd niż na ekranie (kompozycja na wydruku): liczony na bok, bez zmiany ustawionego.
+            "look" if a.0["aside"] == true => {
+                let looks = look::Look::new(self.doc.rows(), &a.0["looks"], epsg)?;
+                let mine = self.look.replace(looks);
+                let r = self.look(&Args(&serde_json::json!({ "epsg": epsg })));
+                self.look = mine;
+                r
+            }
+            "window" if a.0["looks"].is_object() => {
+                let looks = look::Look::new(self.doc.rows(), &a.0["looks"], epsg)?;
+                self.doc.run(op, a, job, Some(&looks))
+            }
             "look" => self.look(a),
             "check" => Reply::json(look::check(
                 self.doc.rows(),

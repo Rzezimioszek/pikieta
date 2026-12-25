@@ -15,13 +15,16 @@ import { notify, project, reportData, selection, ui } from '../project.svelte'
 import { rasters } from '../raster.svelte'
 import { DASH_PX, hex, legend, SHAPES, type MapSymbol } from '../style'
 import { groupOn, POINTS, treeOrder } from '../tree.svelte'
+import { shown } from '../mapdata.svelte'
+import type { LayerState } from '../views'
+import { stateOf } from '../views.svelte'
 import { workspace } from '../workspace.svelte'
 import bold from '../fonts/sans-bold.ttf?url'
 import mono from '../fonts/mono.ttf?url'
 import sans from '../fonts/sans.ttf?url'
-import type { ChartItem, Layout, MapItem, SectionItem, Series } from './layout'
+import type { ChartItem, Layout, LegendItem, MapItem, SectionItem, Series } from './layout'
 import type { ChartRow } from './chart'
-import { drawPage, MAX_PAGES, MONO, pagesOf, placed, SANS, turnOf, type Data, type LegendEntry, type Page, type ReportBlock, type Sheet, type Shot } from './sheet'
+import { drawPage, mainMap, MAX_PAGES, MONO, pagesOf, placed, SANS, turnOf, type Data, type LegendEntry, type Page, type ReportBlock, type Sheet, type Shot } from './sheet'
 import { shootMap, type ShotResult } from './shot.svelte'
 
 const FONTS: [string, string, string][] = [
@@ -81,13 +84,14 @@ function fromStyle(s: ClassStyle, kind: number): Partial<LegendEntry> {
   return { fill: kind === 2 ? null : color(s.fill), fillOpacity: s.fill?.[3] ?? 1, stroke: color(s.line?.color), strokeOpacity: s.line?.color[3] ?? 1, width: s.line?.width ?? 1, dash: s.line?.dash }
 }
 
-function layerLegend(l: GmlLayer): LegendEntry[] {
+function layerLegend(l: GmlLayer, view?: LayerState): LegendEntry[] {
+  const [styles, hidden] = view ? [view.styles[l.id] ?? {}, view.hidden[l.id] ?? []] : [l.styles, l.hidden]
   const title = l.name.replace(/\.\w+$/, '')
   const out: LegendEntry[] = []
-  const classes = l.classes.filter(([c, n]) => n && !l.hidden.includes(c))
+  const classes = l.classes.filter(([c, n]) => n && !hidden.includes(c))
   for (const [cls] of classes) {
     const kind = geomKind(l, cls)
-    const style = l.styles[cls]
+    const style = styles[cls]
     const name = classes.length > 1 ? className(cls) : title
     const list = style ? legend(style) : null
     const key = `g:${l.id}:${cls}`
@@ -104,22 +108,23 @@ function layerLegend(l: GmlLayer): LegendEntry[] {
 }
 
 /** Pozycje legendy widocznych warstw, od wierzchniej. */
-export function legendEntries(): LegendEntry[] {
+export function legendEntries(view?: LayerState): LegendEntry[] {
+  const on = (ref: string, screen: boolean) => (view ? shown(view, ref) : screen)
   return treeOrder().flatMap((ref): LegendEntry[] => {
     const id = ref.slice(2)
-    if (ref === POINTS) return project.points.length && ui.pointsVisible && groupOn(POINTS) ? [{ key: ref, label: T('Punkty'), kind: 1, fill: '#38bdf8', stroke: '#111111', width: 2, size: 9 }] : []
+    if (ref === POINTS) return project.points.length && on(ref, ui.pointsVisible && groupOn(POINTS)) ? [{ key: ref, label: T('Punkty'), kind: 1, fill: '#38bdf8', stroke: '#111111', width: 2, size: 9 }] : []
     if (ref.startsWith('g:')) {
       const l = findLayer(id)
-      return l && l.on && !l.released ? layerLegend(l) : []
+      return l && on(ref, l.on) && !l.released ? layerLegend(l, view) : []
     }
     // Usługi i rastry nie mają opisu symboli: w legendzie jest ich nazwa.
     if (ref.startsWith('s:')) {
       const l = ui.layers.find((x) => x.id === id)
       const s = serviceOf(id)
-      return l && s && overlayOn(l) ? [{ key: ref, label: s.label, ...(s.color ? { kind: 3, fill: null, stroke: s.color, width: 2 } : {}) }] : []
+      return l && s && on(ref, overlayOn(l)) ? [{ key: ref, label: s.label, ...(s.color ? { kind: 3, fill: null, stroke: s.color, width: 2 } : {}) }] : []
     }
     const r = rasters.layers.find((x) => x.id === id)
-    return r?.on ? [{ key: ref, label: r.name.replace(/\.\w+$/, '') }] : []
+    return r && on(ref, r.on) ? [{ key: ref, label: r.name.replace(/\.\w+$/, '') }] : []
   })
 }
 
@@ -142,6 +147,10 @@ function reportBlocks(): ReportBlock[] {
 
 const uses = (l: Layout, type: string) => l.items.some((i) => i.type === type)
 
+/** Kompozycja elementu: mapy własna, a legendy bez wyboru ta sama co głównej mapy. */
+export const viewOf = (l: Layout, i: MapItem | LegendItem): LayerState | undefined => stateOf(i.view || (i.type === 'legend' ? mainMap(l)?.view : ''))
+const legendsOf = (l: Layout) => Object.fromEntries(l.items.flatMap((i) => (i.type === 'legend' ? [[i.id, legendEntries(viewOf(l, i))]] : [])))
+
 /** Dane wspólne dla wszystkich arkuszy; raport i wykaz tylko, gdy kompozycja ich używa. */
 export function layoutData(l: Layout): Data {
   const sources = new Set<string>()
@@ -158,7 +167,8 @@ export function layoutData(l: Layout): Data {
       zrodla: sources.size ? T('Źródła danych: {0}', [...sources].join(', ')) : '',
       nazwa: '',
     },
-    legend: uses(l, 'legend') ? legendEntries() : [],
+    legend: [],
+    legends: legendsOf(l),
     points: list
       ? project.points.filter((p) => list.type !== 'points' || !list.selected || selection.has(p.id)).map((p) => ({ id: p.id, x: fc(p.x), y: fc(p.y), h: p.h === null ? '' : fc(p.h), code: p.code }))
       : [],
@@ -330,11 +340,12 @@ export async function shotsFor(l: Layout, p: Page, dpi: number, cache: Map<strin
   for (const m of l.items) {
     if (m.type !== 'map') continue
     const { center, scale } = placed(l, m, p.sheet)
-    const key = [center, scale, m.w, m.h, m.turn, dpi, project.crs].join('|')
+    const view = $state.snapshot(viewOf(l, m)) as LayerState | undefined
+    const key = [center, scale, m.w, m.h, m.turn, dpi, project.crs, view ? JSON.stringify(view) : ''].join('|')
     let s = cache.get(key)
     if (!s) {
       // Jedna mapa naraz; w pamięci zostaje kilka ostatnich obrazów.
-      s = shootMap({ center, scale, w: m.w, h: m.h, dpi, turn: turnOf(m), signal })
+      s = shootMap({ center, scale, w: m.w, h: m.h, dpi, turn: turnOf(m), signal, view })
       s.catch(() => cache.delete(key))
       cache.set(key, s)
       while (cache.size > 6) cache.delete(cache.keys().next().value!)
@@ -350,7 +361,7 @@ export async function shotsFor(l: Layout, p: Page, dpi: number, cache: Map<strin
 async function eachPage(l: Layout, job: Job, use: (svg: string) => void | Promise<void>): Promise<string[]> {
   await loadFonts()
   settleMaps(l)
-  legendEntries()
+  legendsOf(l)
   await Promise.all(drawing.values())
   const [data, sheets] = [{ ...layoutData(l), ...(await layoutExtras(l)) }, await sheetsOf(l)]
   const pages = pagesOf(l, sheets, data)

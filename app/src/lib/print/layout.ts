@@ -24,6 +24,8 @@ export interface MapItem extends Base {
   coords: boolean
   /** Obrót mapy w prawo [g]. */
   turn: number
+  /** Kompozycja warstw (`SavedView`); pusta: to, co na ekranie. */
+  view?: string
 }
 export interface TextItem extends Base {
   type: 'text'
@@ -36,6 +38,8 @@ export interface TextItem extends Base {
 }
 export interface LegendItem extends Base {
   type: 'legend'
+  /** Kompozycja warstw; pusta: ta sama co na głównej mapie. */
+  view?: string
   title: string
   size: number
   columns: number
@@ -295,12 +299,12 @@ function cleanItem(v: unknown): Item | null {
     case 'map': {
       const c = o.center
       const center = Array.isArray(c) && c.length === 2 && c.every((x) => typeof x === 'number' && Number.isFinite(x)) ? (c as [number, number]) : null
-      return { ...base, ...box, center, crs: str(o.crs), scale: num(o.scale, 500, 1, 1e8), grid: one(o.grid, ['none', 'cross', 'lines'], 'cross'), step: num(o.step, 0, 0, 1e7), coords: o.coords !== false, turn: num(o.turn, 0, -400, 400) }
+      return { ...base, ...box, center, crs: str(o.crs), scale: num(o.scale, 500, 1, 1e8), grid: one(o.grid, ['none', 'cross', 'lines'], 'cross'), step: num(o.step, 0, 0, 1e7), coords: o.coords !== false, turn: num(o.turn, 0, -400, 400), ...(o.view ? { view: str(o.view) } : {}) }
     }
     case 'text':
       return { ...base, ...box, text: str(o.text), size: num(o.size, 11, 3, 200), bold: o.bold === true, align: one(o.align, ['left', 'center', 'right'], 'left'), color: COLOR.test(str(o.color)) ? str(o.color) : '#111111' }
     case 'legend':
-      return { ...base, ...box, title: str(o.title), size: num(o.size, 8, 3, 60), columns: num(o.columns, 1, 1, 6), hidden: Array.isArray(o.hidden) ? o.hidden.filter((x) => typeof x === 'string') : [] }
+      return { ...base, ...box, title: str(o.title), size: num(o.size, 8, 3, 60), columns: num(o.columns, 1, 1, 6), hidden: Array.isArray(o.hidden) ? o.hidden.filter((x) => typeof x === 'string') : [], ...(o.view ? { view: str(o.view) } : {}) }
     case 'table': {
       const cells = Array.isArray(o.cells) ? o.cells.slice(0, 200).map((c) => ({ label: str(c?.label), value: str(c?.value) })) : []
       return { ...base, ...box, columns: num(o.columns, 1, 1, 12), cells }
@@ -348,4 +352,19 @@ export function cleanLayouts(list: unknown): Layout[] {
       },
     ]
   })
+}
+
+/** Odnośniki do warstw po otwarciu projektu: warstwy z plików dostały nowe numery. */
+export function relinkLayouts(list: Layout[], files: Map<string, string>) {
+  const ref = (s: string) => {
+    const [id, ...rest] = s.split('\n')
+    return [files.get(id) ?? id, ...rest].join('\n')
+  }
+  for (const l of list) {
+    l.series.layer = ref(l.series.layer)
+    for (const i of l.items) {
+      if (i.type === 'chart') i.layer = ref(i.layer)
+      else if (i.type === 'legend') i.hidden = i.hidden.map((k) => k.replace(/^g:([^:]+)/, (_, id: string) => `g:${files.get(id) ?? id}`))
+    }
+  }
 }

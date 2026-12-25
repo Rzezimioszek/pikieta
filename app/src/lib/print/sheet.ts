@@ -63,6 +63,8 @@ export interface Shot {
 export interface Data {
   vars: Record<string, string>
   legend: LegendEntry[]
+  /** Legendy z własną kompozycją warstw, według identyfikatora elementu. */
+  legends?: Record<string, LegendEntry[]>
   points: PointRow[]
   report: ReportBlock[]
   /** Wykresy i przekroje według identyfikatora elementu; tekst zamiast danych to powód, dla którego ich nie ma. */
@@ -276,7 +278,7 @@ export function drawLegend(i: LegendItem, d: Data): [string, number] {
     top += mm * 2.1
   }
   let [col, y, lost] = [0, top, 0]
-  for (const e of d.legend.filter((x) => !i.hidden.includes(x.key))) {
+  for (const e of (d.legends?.[i.id] ?? d.legend).filter((x) => !i.hidden.includes(x.key))) {
     const indent = e.kind ? 9 : 0
     const lines = wrap(e.label, colW - indent - 2, mm, !!e.head, d)
     const h = Math.max(row, lines.length * mm * 1.2 + 0.8)

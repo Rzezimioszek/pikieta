@@ -8,7 +8,8 @@ import type { IdentifyItem } from './identify'
 import type { LayerStatus } from './maplayers'
 import { project, ui, type OverlayEntry } from './project.svelte'
 import { persistRaster, rasters } from './raster.svelte'
-import { byTree, groupOn, POINTS, syncTree, treeOrder } from './tree.svelte'
+import { groupsOf, byTree, groupOn, POINTS, syncTree, treeOrder } from './tree.svelte'
+import { onIn, type LayerState } from './views'
 import { countText } from './vectorshared'
 import { probe, unionBbox, type AutoKind } from './ogc'
 import { BASEMAPS, DEFAULT_BASEMAP, OVERLAYS, isRaster, unavailable, type WmsService, type ServiceKind } from './services'
@@ -141,11 +142,12 @@ export function arrangeLayers() {
 }
 
 /** Stos warstw dla mapy, od spodu. */
-export function mapStack(): StackItem[] {
+export function mapStack(view?: LayerState): StackItem[] {
   const files = new Map(gml.layers.map((l) => [`g:${l.id}`, l]))
   return [...treeOrder()].reverse().map((ref) => {
     const l = files.get(ref)
-    return { ref, on: l ? l.on && !l.released : true, opacity: l?.opacity ?? 1 }
+    const on = view ? onIn(view, ref, groupsOf(ref) ?? []) : l?.on
+    return { ref, on: l ? !!on && !l.released : true, opacity: view?.opacity[ref] ?? l?.opacity ?? 1 }
   })
 }
 

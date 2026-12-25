@@ -75,6 +75,7 @@
   }
 
 
+  let viewsOpen = $state(false)
   /** Usługa, dla której właśnie ustalamy zasięg (opis usługi). */
   let zooming = $state('')
   async function zoomService(s: WmsService) {
@@ -434,6 +435,10 @@
   </div>
 
   <div class="bands" bind:this={bands} class:dragging={!!drag}>
+    <details class="views" bind:open={viewsOpen}>
+      <summary>{T('Widoki')}{#if project.views.length}<span class="count">{project.views.length}</span>{/if}</summary>
+      {#if viewsOpen}{#await import('./ViewsPanel.svelte') then { default: ViewsPanel }}<ViewsPanel />{/await}{/if}
+    </details>
     {#if rasters.loading}<p class="sub" role="status">{T('Wczytywanie: {0}…', rasters.loading)}</p>{/if}
     <ul class="tree">{@render branch(ui.tree, false)}</ul>
 
@@ -482,6 +487,21 @@
     gap: 6px;
     padding-top: 10px;
     border-top: 1px solid var(--field-edge);
+  }
+  .views summary {
+    cursor: pointer;
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+  .views[open] summary {
+    margin-bottom: 8px;
+  }
+  .count {
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 8px;
+    background: var(--field-edge);
+    font-size: 0.7rem;
   }
   h3 {
     margin: 0;

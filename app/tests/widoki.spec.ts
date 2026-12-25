@@ -1,0 +1,61 @@
+// Zapisane widoki: miejsce i warstwy, przywracanie, cofanie, plik projektu; kompozycja warstw mapy na wydruku.
+import { App, expect, test } from './app'
+
+const VIEW = App.view(637240, 486760, 0.5, 2180)
+
+test('widok zapamiętuje warstwy i miejsce, wraca po zmianach, przechodzi przez plik projektu', async ({ app, page }) => {
+  await app.open({ crs: 'EPSG:2180' }, VIEW)
+  await app.loadLayer('dzialki.geojson')
+  await app.loadLayer('gaz.fgb')
+  await app.classes()
+  const panel = await app.layers()
+  await panel.getByText('Widoki', { exact: true }).click()
+  await panel.getByLabel('Nazwa nowego widoku').fill('Same działki')
+  const gas = panel.getByLabel('Widoczna: gaz.fgb')
+  await gas.uncheck()
+  await panel.getByRole('button', { name: 'Zapisz widok' }).click()
+  await expect(panel.getByRole('button', { name: /^Same działki/ })).toBeVisible()
+  // Zmiana warstw i miejsca, potem powrót.
+  await gas.check()
+  await panel.getByLabel('Widoczna: dzialki.geojson').uncheck()
+  const box = page.getByPlaceholder(/Działka, adres/)
+  await box.fill(App.view(600000, 400000, 5, 2180))
+  await box.press('Enter')
+  await panel.getByRole('button', { name: /^Same działki/ }).click()
+  await expect(gas).not.toBeChecked()
+  await expect(panel.getByLabel('Widoczna: dzialki.geojson')).toBeChecked()
+  // Cofnięcie przywraca warstwy sprzed wybrania widoku.
+  await page.keyboard.press('Control+z')
+  await expect(gas).toBeChecked()
+  await expect(panel.getByLabel('Widoczna: dzialki.geojson')).not.toBeChecked()
+  // Plik projektu: widok z nowymi numerami warstw.
+  const f = await app.save(() => page.keyboard.press('Control+s'))
+  const doc = JSON.parse(f.bytes.toString())
+  expect(doc.views).toHaveLength(1)
+  expect(Object.keys(doc.views[0].layers.on).filter((k) => k.startsWith('g:'))).toHaveLength(2)
+})
+
+test('mapa na wydruku z własną kompozycją warstw', async ({ app, page }) => {
+  await app.open({ crs: 'EPSG:2180' }, VIEW)
+  await app.loadLayer('dzialki.geojson')
+  await app.classes()
+  const panel = await app.layers()
+  await panel.getByText('Widoki', { exact: true }).click()
+  await panel.getByLabel('Nazwa nowego widoku').fill('Pusto')
+  await panel.getByLabel('miejsce i skala').uncheck()
+  await panel.getByLabel('Widoczna: dzialki.geojson').uncheck()
+  await panel.getByRole('button', { name: 'Zapisz widok' }).click()
+  await panel.getByLabel('Widoczna: dzialki.geojson').check()
+  await app.tab('Mapa')
+  await page.locator('#ribbon-panel').getByRole('button', { name: 'Wydruki', exact: true }).click()
+  const d = page.getByRole('dialog', { name: 'Wydruki' })
+  await d.getByRole('button', { name: /^Mapa z legendą/ }).click()
+  const legend = d.locator('.sheet svg text', { hasText: 'dzialki' })
+  await expect(legend.first()).toBeAttached({ timeout: 20_000 })
+  await d.locator('[aria-label^="Mapa"][aria-pressed]').first().click()
+  await d.getByLabel('Warstwy').selectOption({ label: 'Pusto' })
+  // Legenda bez własnego wyboru idzie za główną mapą.
+  await expect(legend).toHaveCount(0, { timeout: 20_000 })
+  const f = await app.save(() => page.keyboard.press('Control+s'))
+  expect(JSON.parse(f.bytes.toString()).layouts[0].items.find((i: { type: string }) => i.type === 'map').view).toBeTruthy()
+})

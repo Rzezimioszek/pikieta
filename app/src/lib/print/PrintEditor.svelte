@@ -14,7 +14,8 @@
   import { workspace } from '../workspace.svelte'
   import { DPIS, fromTemplate, IMAGE, ITEM_NAMES, MAX_IMAGE, newId, newItem, PAPERS, SCALES, TEMPLATES, type Item, type ItemType, type Layout, type Template } from './layout'
   import { prints } from './open.svelte'
-  import { fitScale, layoutData, layoutExtras, legendEntries, loadFonts, PREVIEW_DPI, printLayout, savePdf, settleMaps, sheetsOf, shotsFor, turned } from './print.svelte'
+  import { compositions } from '../views.svelte'
+  import { fitScale, layoutData, layoutExtras, legendEntries, loadFonts, PREVIEW_DPI, printLayout, savePdf, settleMaps, sheetsOf, shotsFor, turned, viewOf } from './print.svelte'
   import { drawLegend, drawPage, mainMap, pagesOf, placed, turnOf, type Data, type Page, type Sheet, type Shot } from './sheet'
   import type { ShotResult } from './shot.svelte'
 
@@ -338,6 +339,17 @@
   }
 </script>
 
+{#snippet composition(none: string)}
+  {#if compositions().length && (item?.type === 'map' || item?.type === 'legend')}
+    <label class="f"><span>{T('Warstwy')}</span>
+      <select value={item.view ?? ''} onchange={(e) => (item?.type === 'map' || item?.type === 'legend') && (item.view = e.currentTarget.value || undefined)}>
+        <option value="">{none}</option>
+        {#each compositions() as v (v.id)}<option value={v.id}>{v.name}</option>{/each}
+      </select>
+    </label>
+  {/if}
+{/snippet}
+
 {#snippet field(label: string, value: number, set: (v: number) => void, step = 1)}
   <label class="f"><span>{label}</span><input type="number" {step} value={Math.round(value * 100) / 100} onchange={(e) => Number.isFinite(e.currentTarget.valueAsNumber) && set(e.currentTarget.valueAsNumber)} /></label>
 {/snippet}
@@ -444,6 +456,7 @@
               <button onclick={fromScreen}>{T('Widok z ekranu')}</button>
               <button class:on={panning} aria-pressed={panning} onclick={() => (panning = !panning)}><Icon name="pan" size={16} /> {T('Przesuwaj mapę')}</button>
             </div>
+            {@render composition(T('ekran'))}
             {@render field(T('Obrót w prawo [g]'), item.turn, (v) => item?.type === 'map' && (item.turn = Math.min(400, Math.max(-400, v))))}
             <label class="f"><span>{T('Siatka')}</span>
               <select bind:value={item.grid}><option value="cross">{T('krzyże')}</option><option value="lines">{T('linie')}</option><option value="none">{T('bez siatki')}</option></select>
@@ -468,10 +481,11 @@
               {@render field(T('Pismo [pkt]'), item.size, (v) => item?.type === 'legend' && (item.size = Math.min(60, Math.max(3, v))), 0.5)}
               {@render field(T('Kolumny'), item.columns, (v) => item?.type === 'legend' && (item.columns = Math.min(6, Math.max(1, Math.round(v)))))}
             </div>
+            {@render composition(T('jak główna mapa'))}
             {#if lost}<p class="error">{T('Nie mieści się pozycji: {0}. Powiększ legendę, zmniejsz pismo albo dodaj kolumnę.', lost)}</p>{/if}
             <fieldset class="list">
               <legend>{T('Pozycje')}</legend>
-              {#each legendEntries() as x (x.key)}
+              {#each legendEntries(viewOf(layout!, item)) as x (x.key)}
                 <label class="chk"><input type="checkbox" checked={!item.hidden.includes(x.key)} onchange={(e) => { if (item?.type === 'legend') item.hidden = e.currentTarget.checked ? item.hidden.filter((k) => k !== x.key) : [...item.hidden, x.key] }} /> {#if x.head}<b>{x.label}</b>{:else}{x.label}{/if}</label>
               {:else}<span class="hint">{T('Żadna warstwa nie jest widoczna.')}</span>{/each}
             </fieldset>

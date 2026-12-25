@@ -275,6 +275,24 @@ fn look_filters_classifies_and_labels() {
     assert_eq!(r["style"], json!([0, OTHER, 0, 1, HIDDEN]));
     assert_eq!(r["labels"][2], json!([2, "3: 900"]));
     assert_eq!(r["hidden"], 1);
+    // Wygląd liczony na bok nie zmienia ustawionego.
+    let mut looks = serde_json::Map::new();
+    looks.insert(class.as_str().unwrap().into(), json!({ "label": "'x'" }));
+    let aside = json_of(
+        call(
+            "look",
+            json!({ "epsg": 2178, "looks": looks, "aside": true }),
+        )
+        .unwrap(),
+    );
+    assert_eq!(
+        (&aside["labels"][0][1], &aside["hidden"]),
+        (&json!("x"), &json!(0))
+    );
+    assert_eq!(
+        json_of(call("look", json!({ "list": [1] })).unwrap())["labels"][0][1],
+        "2: 400"
+    );
     // Filtr dotyczy tabeli i kalkulatora.
     let rows = nums_of(
         call(

@@ -71,6 +71,10 @@ and an azimuth field turns an arrow. Rotation is in degrees clockwise from north
 **Move labels** lets you drag labels on the map. A moved label is always visible and the others avoid it. You can turn on a line from it to the feature.
 Alt and click, or **Reset positions**, returns to the automatic place. Positions are saved in the project and also used in print.
 
+**Views** (at the bottom of the layer panel) remember, under a name, the place and scale, the visible layers with their style, or both. Click the name to restore a view;
+the save icon stores the current map state in it, and Ctrl+Z undoes the change. Views are saved in the project.
+A view with layers can also be chosen in the layout editor, in the **Layers** field of a map or a legend: one sheet can hold two maps of the same place with different content.
+
 A raster with an analysis result (slopes, density, catchments) is not treated as terrain. The **terrain heights** field in the raster properties switches this.
 
 A change in the table reaches the source file only after you save changes to the file (desktop) or export the layer.

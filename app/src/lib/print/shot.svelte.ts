@@ -2,18 +2,19 @@
 // co na ekranie. Znaki i napisy mają na papierze tę samą wielkość co na ekranie w tej samej skali.
 import { epsgOf } from '../crs'
 import { engine } from '../gml-engine'
-import { gml, type GmlLayer } from '../gml.svelte'
+import { gml, looksOf, type GmlLayer } from '../gml.svelte'
 import { decode } from '../gmlbuf'
 import { T } from '../i18n'
 import { mapStack, serviceOf } from '../layers.svelte'
 import { createMap } from '../map'
-import { layerData, overlaySpecs, rasterSpecs } from '../mapdata.svelte'
+import { layerData, overlaySpecs, rasterSpecs, shown } from '../mapdata.svelte'
 import type { LayerStatus } from '../maplayers'
 import { nativeHttp } from '../net.svelte'
 import type { MapNote } from '../notes'
 import { notesState, project, ui } from '../project.svelte'
 import { isRaster, type WmsService } from '../services'
 import { groupOn, POINTS } from '../tree.svelte'
+import type { LayerState } from '../views'
 import type { Shot } from './sheet'
 
 const MM_PX = 96 / 25.4
@@ -43,16 +44,18 @@ export interface Render {
   turn?: number
   signal?: AbortSignal
   skip?: (l: GmlLayer) => boolean
+  /** Kompozycja warstw zamiast tego, co jest na ekranie. */
+  view?: LayerState
   /** Same podkłady i usługi, bez warstw z plików, punktów i adnotacji. */
   online?: boolean
 }
 
-export async function shootMap(o: { center: [number, number]; scale: number; w: number; h: number; dpi: number; turn?: number; signal?: AbortSignal; skip?: (l: GmlLayer) => boolean }): Promise<ShotResult> {
+export async function shootMap(o: { center: [number, number]; scale: number; w: number; h: number; dpi: number; turn?: number; signal?: AbortSignal; view?: LayerState; skip?: (l: GmlLayer) => boolean }): Promise<ShotResult> {
   // Całkowita liczba pikseli, a rozdzielczość dokładnie taka, jak wynika ze skali: obraz wystaje o ułamek piksela.
   const [w, h] = [Math.ceil(o.w * MM_PX), Math.ceil(o.h * MM_PX)]
   const res = o.scale / 1000 / MM_PX
   const ratio = Math.min(o.dpi / 96, MAX_SIDE / Math.max(w, h))
-  const r = await renderMap({ center: o.center, res, w, h, ratio, turn: o.turn, signal: o.signal, skip: o.skip })
+  const r = await renderMap({ center: o.center, res, w, h, ratio, turn: o.turn, signal: o.signal, skip: o.skip, view: o.view })
   let href: string
   try {
     href = r.photo ? r.canvas.toDataURL('image/jpeg', 0.92) : r.canvas.toDataURL('image/png')
@@ -79,23 +82,28 @@ export async function renderMap({ res, w, h, ratio, ...o }: Render): Promise<{ c
     const [hw, hh] = [((w * c + h * s) * res) / 2, ((w * s + h * c) * res) / 2]
     const bbox = [o.center[0] - hw, o.center[1] - hh, o.center[0] + hw, o.center[1] + hh]
 
-    const base = ui.basemap === 'none' ? undefined : serviceOf(ui.basemap)
+    const view = o.view
+    const under = view?.basemap ?? ui.basemap
+    const base = under === 'none' ? undefined : serviceOf(under)
     if (base) {
       states.set(base.id, { state: 'ok' })
       map.setBasemap(printable($state.snapshot(base) as WmsService)).catch((e: Error) => states.set(base.id, { state: 'error', text: e.message }))
     }
-    const overlays = overlaySpecs().filter((s) => s.visible)
+    const overlays = overlaySpecs(view).filter((s) => s.visible)
     map.setOverlays(overlays.map((s) => ({ ...s, service: printable(s.service) })))
-    if (!o.online) map.setRasters(rasterSpecs().filter((r) => r.visible))
+    if (!o.online) map.setRasters(rasterSpecs(view).filter((r) => r.visible))
     for (const l of o.online ? [] : gml.layers) {
-      if (o.skip?.(l) || !l.on || l.released || l.status !== 'ready' || !l.index || !l.decoded) continue
+      if (o.skip?.(l) || !(view ? shown(view, `g:${l.id}`) : l.on) || l.released || l.status !== 'ready' || !l.index || !l.decoded) continue
       // Duża warstwa: osobny wycinek dla arkusza, a nie ten z ekranu.
-      const part = l.index.windowed ? decode(await engine.window(l.doc, epsgOf(crs), bbox, res)) : undefined
-      map.setGmlLayer(l.id, layerData(l, part), true, [...l.hidden])
+      const styles = view?.styles[l.id] ?? {}
+      const looks = view && looksOf(l, styles)
+      const part = l.index.windowed ? decode(await engine.window(l.doc, epsgOf(crs), bbox, res, undefined, looks)) : undefined
+      const other = view && { styles, look: part || !Object.keys(looks!).length ? null : await engine.lookAside(l.doc, epsgOf(crs), looks!) }
+      map.setGmlLayer(l.id, layerData(l, part, other), true, [...(view ? (view.hidden[l.id] ?? []) : l.hidden)])
     }
     if (!o.online) map.setPoints(project.points)
-    map.setPointsVisible(!o.online && ui.pointsVisible && groupOn(POINTS))
-    map.setStack(mapStack())
+    map.setPointsVisible(!o.online && (view ? shown(view, POINTS) : ui.pointsVisible && groupOn(POINTS)))
+    map.setStack(mapStack(view))
     if (!notesState.hidden && !o.online) await map.setNotes($state.snapshot(project.notes) as MapNote[], null)
 
     const start = Date.now()
@@ -113,7 +121,7 @@ export async function renderMap({ res, w, h, ratio, ...o }: Render): Promise<{ c
       missing.push(`${name}: ${s.state === 'loading' ? T('serwer nie odpowiedział na czas') : (s.text ?? T('serwer nie pozwala na zapis obrazu'))}`)
     }
     const canvas = map.snapshot()
-    const photo = !!base || overlays.some((s) => isRaster(s.service.kind ?? 'wms')) || (!o.online && rasterSpecs().some((r) => r.visible))
+    const photo = !!base || overlays.some((s) => isRaster(s.service.kind ?? 'wms')) || (!o.online && rasterSpecs(view).some((r) => r.visible))
     return { canvas, missing, photo }
   } finally {
     map.destroy()

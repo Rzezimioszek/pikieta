@@ -22,7 +22,8 @@ import {
 } from './project.svelte'
 import { loadRasters, rasters, removeRaster, savedRasters, type SavedRaster } from './raster.svelte'
 import { OVERLAYS, type WmsService } from './services'
-import { cleanLayouts } from './print/layout'
+import { cleanLayouts, relinkLayouts } from './print/layout'
+import { cleanViews } from './views'
 import { cleanTree, type TreeNode } from './tree.svelte'
 import { currentView, showView } from './viewlink.svelte'
 
@@ -44,7 +45,9 @@ interface MapPart {
 type Doc = Partial<Saved> & { format?: string; version?: number; gml?: ProjectLayer[]; map?: Partial<MapPart> }
 
 export async function saveProjectFile() {
-  const used = new Set([ui.basemap, ...ui.layers.map((l) => l.id)])
+  // Usługi z kompozycji też muszą trafić do pliku, choć mogło ich już nie być na mapie.
+  const viewed = project.views.flatMap((v) => (v.layers ? [v.layers.basemap, ...Object.keys(v.layers.on).flatMap((r) => (r.startsWith('s:') ? [r.slice(2)] : []))] : []))
+  const used = new Set([ui.basemap, ...ui.layers.map((l) => l.id), ...viewed])
   const lost = rasters.layers.filter((l) => 'blob' in l.source || 'files' in l.source)
   if (lost.length) {
     notify(T('Rastry wczytane w przeglądarce nie trafią do pliku projektu ({0}); po otwarciu wczytaj je osobno.', lost.map((l) => l.name).join(', ')), 'error')
@@ -97,7 +100,7 @@ function mergeServices(list: unknown): Map<string, string> {
 }
 
 /** Odtwarza mapę z pliku; `files` to nowe identyfikatory warstw z plików. */
-async function applyMap(map: Partial<MapPart>, files: Map<string, string>) {
+async function applyMap(map: Partial<MapPart>, files: Map<string, string>): Promise<Map<string, string>> {
   const user = mergeServices(map.services)
   const known = (id: unknown) =>
     typeof id !== 'string' ? undefined : (user.get(id) ?? (OVERLAYS.some((s) => s.id === id) ? id : undefined))
@@ -127,6 +130,7 @@ async function applyMap(map: Partial<MapPart>, files: Map<string, string>) {
     const to = ref.startsWith('g:') ? files.get(id) : ref.startsWith('s:') ? known(id) : ref === 'p' ? '' : id
     return to === undefined ? undefined : ref === 'p' ? ref : ref.slice(0, 2) + to
   })
+  return user
 }
 
 /**
@@ -196,13 +200,20 @@ async function openProjectText(file: { name: string; text: string }): Promise<Pt
   project.precision = { ...DEFAULT_PRECISION, ...doc.precision }
   project.layouts = cleanLayouts(doc.layouts)
   project.notes = cleanNotes(doc.notes)
+  project.views = []
   const files = replaceLayers(Array.isArray(doc.gml) ? doc.gml : [])
+  relinkLayouts(project.layouts, files)
   selection.clear()
   ui.active = null
   ui.layerDoc = null
   ui.bubbles = []
   projectFile.name = file.name
-  if (doc.map) await applyMap(doc.map, files)
+  const user = doc.map ? await applyMap(doc.map, files) : new Map<string, string>()
+  project.views = cleanViews(doc.views, (ref) => {
+    const [kind, id] = [ref.slice(0, 2), ref.slice(2)]
+    const to = kind === 'g:' ? files.get(id) : kind === 'r:' ? id : (user.get(id) ?? id)
+    return to && kind + to
+  })
   notify(
     T('Otwarto projekt {0}: {1} pkt, {2} obliczeń', file.name, project.points.length, project.calcs.length) +
       (doc.gml?.length ? T(', {0} warstw.', doc.gml.length) : '.'),

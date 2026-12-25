@@ -51,6 +51,16 @@ export const treeOrder = () => state.order
 /** Czy wszystkie grupy nad warstwą są włączone. */
 export const groupOn = (ref: string) => !state.off.has(ref)
 
+/** Grupy, w których leży warstwa. */
+export function groupsOf(ref: string, nodes: TreeNode[] = ui.tree): string[] | null {
+  for (const n of nodes) {
+    if (n.ref === ref) return []
+    const inner = n.items && groupsOf(ref, n.items)
+    if (inner) return [n.ref, ...inner]
+  }
+  return null
+}
+
 /** Czy warstwa `a` leży nad `b`. */
 export const isAbove = (a: string, b: string) => state.order.indexOf(a) < state.order.indexOf(b)
 

@@ -70,6 +70,10 @@ a pole z azymutem obraca strzałkę. Obrót jest w stopniach w prawo od północ
 **Przesuwaj etykiety** pozwala przeciągać opisy na mapie. Przesunięta etykieta jest zawsze widoczna, a pozostałe ją omijają. Możesz włączyć linię od niej do obiektu.
 Alt i kliknięcie albo **Przywróć położenia** wraca do miejsca automatycznego. Położenia zapisują się w projekcie i działają też na wydruku.
 
+**Widoki** (na dole panelu warstw) zapamiętują pod nazwą miejsce i skalę, włączone warstwy z ich stylem albo jedno i drugie. Kliknięcie nazwy przywraca widok,
+ikona dyskietki zapisuje w nim obecny stan mapy, a Ctrl+Z cofa zmianę. Widoki zapisują się w projekcie.
+Widok z warstwami wybierzesz też w edytorze wydruku, w polu **Warstwy** mapy i legendy: na jednym arkuszu mogą być dwie mapy tego samego miejsca z różną treścią.
+
 Raster z wynikiem analizy (spadki, gęstość, zlewnie) nie jest traktowany jak teren. Przełącza to pole **to wysokości terenu** we właściwościach rastra.
 
 Zmiana w tabeli trafia do pliku źródłowego dopiero po **Zapisz zmiany w pliku** (komputer) albo po eksporcie.

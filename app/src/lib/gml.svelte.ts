@@ -503,13 +503,15 @@ export function geomKind(layer: GmlLayer, cls: string): number {
   return Math.max(n[1], n[2], n[3]) ? best : 3
 }
 
+/** Opis wyglądu dla silnika. Klasy, której już nie ma w pliku, silnik by nie przyjął. */
+export const looksOf = (layer: GmlLayer, styles: Record<string, LayerStyle>): Record<string, object> =>
+  Object.fromEntries(Object.entries(styles).flatMap(([c, s]) => (layer.index?.classes.includes(c) ? [[c, engineLook(s)]] : [])))
+
 /** Ustawia w silniku filtr, klasy stylu i etykiety; nic nie robi, gdy się nie zmieniły. */
 async function setLook(layer: GmlLayer) {
   const epsg = epsgOf(project.crs)
-  // Klasy, której już nie ma w pliku, silnik by nie przyjął.
-  const known = Object.entries(layer.styles).filter(([c]) => layer.index?.classes.includes(c))
-  const looks = Object.fromEntries(known.map(([c, s]) => [c, engineLook(s)]))
-  const key = known.length ? `${epsg}${JSON.stringify(looks)}` : ''
+  const looks = looksOf(layer, layer.styles)
+  const key = Object.keys(looks).length ? `${epsg}${JSON.stringify(looks)}` : ''
   if (key === layer.lookKey) return
   const doc = layer.doc
   try {
@@ -529,10 +531,15 @@ async function setLook(layer: GmlLayer) {
 }
 
 /** Zmienia styl klasy obiektów (`null`: wygląd automatyczny), odświeża mapę i zapisuje. */
-export async function setLayerStyle(layer: GmlLayer, cls: string, style: LayerStyle | null) {
+export function setLayerStyle(layer: GmlLayer, cls: string, style: LayerStyle | null) {
   const styles = { ...layer.styles }
   if (style) styles[cls] = style
   else delete styles[cls]
+  return setLayerStyles(layer, styles)
+}
+
+/** Zmienia style wszystkich klas naraz. */
+export async function setLayerStyles(layer: GmlLayer, styles: Record<string, LayerStyle>) {
   layer.styles = styles
   const before = layer.lookRev
   await setLook(layer)

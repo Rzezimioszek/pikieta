@@ -701,6 +701,8 @@ krycie działa.
 - [ ] **[D]** Znaki z biblioteki i Twoje pliki SVG (np. z QGIS): wygląd na mapie i na wydruku PDF.
 - [ ] **[D]** Grubość przewodów i obrót znaków z pól Twojej warstwy GESUT; szybkość przy dużej warstwie.
 - [ ] **[D]** Przesuwanie etykiet na mapie zasadniczej i ich położenie na arkuszu w skali 1:500. Tekstów z pliku GML (PrezentacjaGraficzna) nie da się tak przesunąć.
+- [ ] **[P]** Widoki w Twoim projekcie: zapis kompozycji (np. „EGiB”, „uzbrojenie”), przełączanie, zapis i ponowne otwarcie projektu.
+- [ ] **[D]** Wydruk z dwiema mapami tego samego miejsca, każda z inną kompozycją i własną legendą; PDF przy dużych warstwach.
 
 ## Błędy znalezione przez testy
 

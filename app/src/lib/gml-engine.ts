@@ -263,7 +263,7 @@ export const engine = {
   index: (id: string) => call<GmlIndex>(id, 'index'),
   render: (id: string, epsg: number) => call<ArrayBuffer>(id, 'render', { epsg }),
   /** Obiekty w prostokącie `bbox` (układ mapy) przy pikselu `res`. */
-  window: (id: string, epsg: number, bbox: number[], res: number, job?: Job) => call<ArrayBuffer>(id, 'window', { epsg, bbox, res }, job),
+  window: (id: string, epsg: number, bbox: number[], res: number, job?: Job, looks?: Record<string, object>) => call<ArrayBuffer>(id, 'window', { epsg, bbox, res, looks }, job),
   /** Zasięg warstwy albo podanych obiektów w układzie mapy. */
   extent: (id: string, epsg: number, list?: number[]) => call<number[] | null>(id, 'extent', { epsg, list }),
   texts: (id: string, epsg: number) => call<CartoText[]>(id, 'texts', { epsg }),
@@ -304,6 +304,8 @@ export const engine = {
     call<number[]>(id, 'neighbours', { epsg, selected, tolerance }),
   /** Ustawia wygląd (`looks`) i podaje klasy stylu oraz etykiety; z `list` tylko dla podanych obiektów. */
   look: (id: string, epsg: number, looks: Record<string, object>, job?: Job) => call<LookReply | null>(id, 'look', { epsg, looks }, job),
+  /** Wygląd policzony na bok, bez zmiany tego z ekranu. */
+  lookAside: (id: string, epsg: number, looks: Record<string, object>) => call<LookReply | null>(id, 'look', { epsg, looks, aside: true }),
   lookOf: (id: string, epsg: number, list: number[]) => call<LookReply | null>(id, 'look', { epsg, list }),
   /** Sprawdza wyrażenie: pola, których warstwa nie ma, i wynik dla pierwszego obiektu. */
   check: (id: string, cls: string, expr: string, epsg: number) => call<{ missing: string[]; sample: string | null }>(id, 'check', { class: cls, expr, epsg }),

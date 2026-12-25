@@ -181,6 +181,7 @@
     project.report = []
     project.layouts = []
     project.notes = []
+    project.views = []
     selection.clear()
     ui.active = null
     ui.layerDoc = null
