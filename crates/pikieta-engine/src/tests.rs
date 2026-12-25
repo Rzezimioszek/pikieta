@@ -328,6 +328,13 @@ fn style_helpers() {
         v["values"],
         json!([["las", 2], ["łąka", 1], ["woda", 1], ["", 1]])
     );
+    let v = call(
+        "distinct",
+        json!({ "class": class, "expr": "rodzaj", "sum": "2" }),
+    )
+    .unwrap();
+    assert_eq!(v["values"][0], json!(["las", 2, 4.0]));
+    assert_eq!(v["total"], 4);
     let b = call(
         "breaks",
         json!({ "class": class, "expr": "sqrt($area)", "epsg": 2178, "method": "equal", "n": 2 }),

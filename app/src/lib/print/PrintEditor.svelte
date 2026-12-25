@@ -5,14 +5,17 @@
   import { LOCALE, T } from '../i18n'
   import Icon from '../Icon.svelte'
   import type { IconName } from '../icons'
+  import { engine } from '../gml-engine'
+  import { findLayer } from '../gml.svelte'
   import { notify, project } from '../project.svelte'
+  import { section } from '../section/section.svelte'
   import { POLAND } from '../poland'
   import { layerChoices, keyOf } from '../tools.svelte'
   import { workspace } from '../workspace.svelte'
   import { DPIS, fromTemplate, IMAGE, ITEM_NAMES, MAX_IMAGE, newId, newItem, PAPERS, SCALES, TEMPLATES, type Item, type ItemType, type Layout, type Template } from './layout'
   import { prints } from './open.svelte'
-  import { fitScale, layoutData, legendEntries, loadFonts, PREVIEW_DPI, printLayout, savePdf, settleMaps, sheetsOf, shotsFor } from './print.svelte'
-  import { drawLegend, drawPage, mainMap, pagesOf, placed, type Data, type Page, type Sheet, type Shot } from './sheet'
+  import { fitScale, layoutData, layoutExtras, legendEntries, loadFonts, PREVIEW_DPI, printLayout, savePdf, settleMaps, sheetsOf, shotsFor, turned } from './print.svelte'
+  import { drawLegend, drawPage, mainMap, pagesOf, placed, turnOf, type Data, type Page, type Sheet, type Shot } from './sheet'
   import type { ShotResult } from './shot.svelte'
 
   let templates = $state.raw<Template[]>(TEMPLATES)
@@ -100,14 +103,32 @@
     const l = layout
     if (!l || !ready) return
     untrack(() => settleMaps(l))
-    data = layoutData(l)
+    data = { ...layoutData(l), ...untrack(() => extras) }
+  })
+  // Wykresy i przekroje liczą się osobno, bo pytają silnik; położenie elementu ich nie zmienia.
+  let extras = $state.raw<Pick<Data, 'charts' | 'sections'>>({})
+  const extrasKey = $derived(layout ? JSON.stringify(layout.items.flatMap((i) => (i.type === 'chart' ? [[i.id, i.layer, i.field, i.value]] : i.type === 'section' ? [[i.id, i.w, i.h, i.at, i.crs, i.hor, i.ver, i.near, i.step, i.skip]] : []))) : '')
+  $effect(() => {
+    const [key, l] = [extrasKey, layout]
+    if (!l || !ready || key === '[]') return
+    let stale = false
+    const t = setTimeout(async () => {
+      const r = await untrack(() => layoutExtras(l))
+      if (stale) return
+      extras = r
+      if (data) data = { ...data, ...r }
+    }, 200)
+    return () => {
+      stale = true
+      clearTimeout(t)
+    }
   })
   $effect(() => {
     if (layout && data) pages = pagesOf(layout, sheets, data)
   })
   const at = $derived(Math.min(page, Math.max(0, pages.length - 1)))
 
-  const mapsKey = $derived(layout ? JSON.stringify(layout.items.filter((i) => i.type === 'map').map((i) => [i.id, i.w, i.h, i.type === 'map' && [i.center, i.scale]])) : '')
+  const mapsKey = $derived(layout ? JSON.stringify(layout.items.filter((i) => i.type === 'map').map((i) => [i.id, i.w, i.h, i.type === 'map' && [i.center, i.scale, i.turn]])) : '')
   $effect(() => {
     void mapsKey
     const [l, p] = [layout, pages[at]]
@@ -161,7 +182,8 @@
     const f = drag.from
     if (panning && item.type === 'map' && !drag.edge && drag.center) {
       const k = drag.scale! / 1000
-      item.center = [drag.center[0] - dx * k, drag.center[1] + dy * k]
+      const [c, s] = [Math.cos(turnOf(item)), Math.sin(turnOf(item))]
+      item.center = [drag.center[0] - (dx * c + dy * s) * k, drag.center[1] - (dx * s - dy * c) * k]
       return
     }
     const edge = drag.edge
@@ -198,7 +220,7 @@
 
   // --- Elementy ---
 
-  const ICONS: Record<ItemType, IconName> = { map: 'map', text: 'pencil', legend: 'list', scalebar: 'ruler', north: 'arrowUp', table: 'table', points: 'point', report: 'report', image: 'file', frame: 'panel' }
+  const ICONS: Record<ItemType, IconName> = { map: 'map', text: 'pencil', legend: 'list', scalebar: 'ruler', north: 'arrowUp', table: 'table', points: 'point', report: 'report', chart: 'sigma', section: 'mountain', image: 'file', frame: 'panel' }
   function add(type: ItemType) {
     if (!layout) return
     const i = newItem(type, 20 + (layout.items.length % 5) * 5, 20 + (layout.items.length % 5) * 5)
@@ -206,6 +228,34 @@
     settleMaps(layout)
     picked = i.id
     if (type === 'image') pickImage()
+    if (type === 'section') takeSection()
+    if (type === 'chart' && layers.length === 1) chartLayer(keyOf(layers[0].ref))
+  }
+  /** Oś i ustawienia z okna „Przekrój”. */
+  function takeSection() {
+    const target = item
+    if (target?.type !== 'section') return
+    if (section.at.length < 2) return notify(T('Narysuj linię w oknie „Przekrój” i weź ją do wydruku.'), 'error')
+    const s = $state.snapshot(section)
+    Object.assign(target, { at: s.at, names: s.names, crs: s.crs, hor: Number(s.h) || 0, ver: Number(s.v) || 0, near: Number(s.near) || 0, step: Number(s.step) || 0, skip: s.skip })
+  }
+  const cutOff = $derived.by(() => {
+    const d = item?.type === 'section' ? extras.sections?.[item.id] : undefined
+    return typeof d === 'object' && item && (d.w > item.w + 0.5 || d.h > item.h + 0.5) ? d : null
+  })
+  let fields = $state.raw<{ keys: string[]; kinds: string[] }>({ keys: [], kinds: [] })
+  $effect(() => {
+    const key = item?.type === 'chart' ? item.layer : ''
+    const [id, cls = ''] = key.split('\n')
+    const l = key ? findLayer(id) : undefined
+    if (!l) return void (fields = { keys: [], kinds: [] })
+    engine.fields(l.doc, cls).then((f) => (fields = f), () => {})
+  })
+  function chartLayer(key: string) {
+    if (item?.type === 'chart') Object.assign(item, { layer: key, field: '', value: '', unit: '' })
+  }
+  function chartValue(v: string) {
+    if (item?.type === 'chart') Object.assign(item, { value: v, unit: v === '$area' ? 'm²' : v === '$length' ? 'm' : '' })
   }
   function drop(i: Item) {
     if (!layout) return
@@ -251,7 +301,7 @@
     if (item?.type !== 'map' || !v || !e) return
     item.center = [v.center[0], v.center[1]]
     item.crs = project.crs
-    item.scale = fitScale(e[2] - e[0], e[3] - e[1], item)
+    item.scale = fitScale(...turned(e[2] - e[0], e[3] - e[1], turnOf(item)), item)
   }
 
   const layers = $derived(layout ? layerChoices('any').filter((c) => c.ref.layer !== 'punkty') : [])
@@ -394,6 +444,7 @@
               <button onclick={fromScreen}>{T('Widok z ekranu')}</button>
               <button class:on={panning} aria-pressed={panning} onclick={() => (panning = !panning)}><Icon name="pan" size={16} /> {T('Przesuwaj mapę')}</button>
             </div>
+            {@render field(T('Obrót w prawo [g]'), item.turn, (v) => item?.type === 'map' && (item.turn = Math.min(400, Math.max(-400, v))))}
             <label class="f"><span>{T('Siatka')}</span>
               <select bind:value={item.grid}><option value="cross">{T('krzyże')}</option><option value="lines">{T('linie')}</option><option value="none">{T('bez siatki')}</option></select>
             </label>
@@ -444,6 +495,36 @@
             <label class="chk"><input type="checkbox" bind:checked={item.selected} /> {T('tylko zaznaczone punkty')}</label>
           {:else if item.type === 'report'}
             {@render field(T('Pismo [pkt]'), item.size, (v) => item?.type === 'report' && (item.size = Math.min(40, Math.max(3, v))), 0.5)}
+          {:else if item.type === 'chart'}
+            <label class="f"><span>{T('Tytuł')}</span><input bind:value={item.title} /></label>
+            <label class="f"><span>{T('Warstwa')}</span>
+              <select value={item.layer} onchange={(e) => chartLayer(e.currentTarget.value)}><option value="">{layers.length ? T('wybierz') : T('brak pasującej warstwy')}</option>{#each layers as c (keyOf(c.ref))}<option value={keyOf(c.ref)}>{c.label}</option>{/each}</select>
+            </label>
+            <label class="f"><span>{T('Grupy według pola')}</span>
+              <select bind:value={item.field}><option value="">{T('wybierz')}</option>{#each fields.keys as k (k)}<option value={k}>{k}</option>{/each}</select>
+            </label>
+            <label class="f"><span>{T('Wartość')}</span>
+              <select value={item.value} onchange={(e) => chartValue(e.currentTarget.value)}>
+                <option value="">{T('liczba obiektów')}</option><option value="$area">{T('powierzchnia [m²]')}</option><option value="$length">{T('długość [m]')}</option>
+                {#each fields.keys.filter((_, k) => ['int', 'real'].includes(fields.kinds[k])) as k (k)}<option value={k}>{T('suma pola {0}', k)}</option>{/each}
+              </select>
+            </label>
+            <label class="f"><span>{T('Rodzaj')}</span><select bind:value={item.kind}><option value="bars">{T('słupki')}</option><option value="pie">{T('kołowy (udziały)')}</option></select></label>
+            <div class="row">
+              {@render field(T('Pismo [pkt]'), item.size, (v) => item?.type === 'chart' && (item.size = Math.min(40, Math.max(3, v))), 0.5)}
+              <label class="f"><span>{T('Jednostka')}</span><input bind:value={item.unit} /></label>
+            </div>
+            <label class="chk"><input type="checkbox" bind:checked={item.percent} /> {T('udział w procentach')}</label>
+            <label class="chk"><input type="checkbox" bind:checked={item.mapColors} /> {T('barwy jak na mapie')}</label>
+            <p class="hint">{T('Grupy, które się nie mieszczą, są zebrane w pozycji „pozostałe”.')}</p>
+          {:else if item.type === 'section'}
+            <button onclick={takeSection}>{T('Weź linię z okna „Przekrój”')}</button>
+            <div class="row">
+              {@render field(T('Skala pozioma 1:'), item.hor, (v) => item?.type === 'section' && (item.hor = Math.max(0, v)))}
+              {@render field(T('Skala pionowa 1:'), item.ver, (v) => item?.type === 'section' && (item.ver = Math.max(0, v)))}
+            </div>
+            <p class="hint">{T('0: skala dobrana do ramki.')}</p>
+            {#if cutOff}<p class="error">{T('Przekrój ma {0} × {1} mm i jest przycięty. Powiększ ramkę albo zmniejsz skalę.', Math.ceil(cutOff.w), Math.ceil(cutOff.h))}</p>{/if}
           {:else if item.type === 'image'}
             <button onclick={pickImage}>{item.data ? T('Zmień obraz') : T('Wybierz obraz (PNG, JPEG)')}</button>
           {/if}

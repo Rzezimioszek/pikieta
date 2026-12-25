@@ -106,7 +106,8 @@
 
   /** Dociąga treść wierszy `start..end` strona po stronie. */
   function fill(start: number, end: number) {
-    const [doc, own, sent] = [layer.doc, cells, asked]
+    // Odpowiedź może przyjść po zamknięciu tabeli, gdy `layer` już nie ma.
+    const [target, doc, own, sent] = [layer, layer.doc, cells, asked]
     const list: number[] = []
     for (let k = Math.floor(start / PAGE) * PAGE; k < Math.min(rows.length, Math.ceil(end / PAGE) * PAGE); k++) if (!sent.has(rows[k])) list.push(rows[k])
     if (!list.length) return
@@ -115,7 +116,7 @@
       (got) => {
         if (own !== cells) return
         for (const c of got) own.set(c[0], c)
-        layer.learn(got)
+        target.learn(got)
         filled++
       },
       (e) => own === cells && (error = e instanceof Error ? e.message : String(e)),

@@ -80,4 +80,20 @@ test('przekrój z punktów: teren, wodociąg z rzędną, działki, PDF w skali',
   if (process.env.ZRZUT) (await import('node:fs')).writeFileSync(`${process.env.ZRZUT}/przekroj.pdf`, pdf.bytes)
   expect(pdf.name).toMatch(/_przekroj\.pdf$/)
   expect(pdf.bytes.subarray(0, 5).toString()).toBe('%PDF-')
+
+  // Ten sam przekrój na arkuszu wydruku, w skali z okna.
+  await page.locator('#ribbon-panel').getByRole('button', { name: 'Wydruki' }).click()
+  const d = page.getByRole('dialog', { name: 'Wydruki' })
+  await d.getByRole('button', { name: /^Pusty arkusz/ }).click()
+  await d.getByRole('button', { name: 'Przekrój', exact: true }).click()
+  await expect(d.locator('.sheet')).toContainText('Skala pozioma 1:500, pionowa 1:100', { timeout: 15_000 })
+  await d.getByLabel('Skala pozioma 1:').fill('200')
+  await d.getByLabel('Skala pozioma 1:').press('Enter')
+  await expect(d.getByText(/jest przycięty/)).toBeVisible()
+  for (const name of ['Skala pozioma 1:', 'Skala pionowa 1:']) {
+    await d.getByLabel(name).fill('0')
+    await d.getByLabel(name).press('Enter')
+  }
+  await expect(d.getByText(/jest przycięty/)).toHaveCount(0)
+  if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/przekroj2.png` })
 })

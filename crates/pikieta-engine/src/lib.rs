@@ -201,6 +201,7 @@ impl Open {
                 a.text("class")?,
                 a.text("expr")?,
                 epsg,
+                a.0["sum"].as_str(),
             )?),
             "breaks" => Reply::json(look::breaks(
                 self.doc.rows(),

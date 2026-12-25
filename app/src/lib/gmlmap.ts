@@ -303,6 +303,7 @@ export class GmlMapLayers {
           text: new Text({
             font: s.label.font,
             textAlign: align,
+            rotateWithView: true,
             textBaseline: baseline,
             fill: new Fill({ color: css(s.label.color) }),
             stroke: HALO,

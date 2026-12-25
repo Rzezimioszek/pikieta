@@ -29,8 +29,10 @@ const pixel = (page: Page, e: number, n: number) =>
       const c = g.getContext('2d')!
       c.drawImage(img, 0, 0)
       const at = (name: string) => Number(el.getAttribute(name))
-      const x = (m.x + m.w / 2 + ((e - m.center[0]) * 1000) / m.scale - at('x')) / at('width')
-      const y = (m.y + m.h / 2 - ((n - m.center[1]) * 1000) / m.scale - at('y')) / at('height')
+      const [de, dn] = [((e - m.center[0]) * 1000) / m.scale, ((n - m.center[1]) * 1000) / m.scale]
+      const [cos, sin] = [Math.cos((m.turn * Math.PI) / 200), Math.sin((m.turn * Math.PI) / 200)]
+      const x = (m.x + m.w / 2 + de * cos + dn * sin - at('x')) / at('width')
+      const y = (m.y + m.h / 2 - dn * cos + de * sin - at('y')) / at('height')
       // Najciemniejszy piksel w okolicy: linia ma ułamek milimetra.
       const d = c.getImageData(Math.round(x * img.width) - 1, Math.round(y * img.height) - 1, 3, 3).data
       let best = [255, 255, 255]
@@ -77,6 +79,58 @@ test('mapa na arkuszu: skala, warstwy z plików, siatka i PDF', async ({ app, pa
   expect(f.bytes.subarray(0, 5).toString()).toBe('%PDF-')
   const [[w, h]] = sizes(f.bytes)
   expect([w, h].map(Math.round)).toEqual([842, 595])
+})
+
+test('obrót mapy: treść, siatka i strzałka północy obracają się razem', async ({ app, page }) => {
+  await app.open({ crs: 'EPSG:2180' }, VIEW)
+  await app.loadLayer('grunty.fgb')
+  await app.classes()
+  await app.loadLayer('gaz.fgb')
+  await app.classes()
+  const d = await editor(app, 'Mapa z legendą')
+  await d.getByRole('button', { name: 'Mapa', exact: true }).first().press('Enter')
+  await d.getByLabel('Skala 1:').fill('5000')
+  await d.getByLabel('Skala 1:').press('Enter')
+  await d.getByLabel('Obrót w prawo [g]').fill('40')
+  await d.getByLabel('Obrót w prawo [g]').press('Enter')
+  await expect(d.locator('.sheet svg g[transform^="rotate(36 "]')).toHaveCount(1)
+  await app.saved()
+  await expect.poll(async () => (await pixel(page, 637065, 486677.5))[0], { timeout: 20_000 }).toBeLessThan(120)
+  await expect(d.locator('.sheet')).toContainText('637 000')
+  if (process.env.ZRZUT) {
+    await page.waitForTimeout(1500)
+    await page.screenshot({ path: `${process.env.ZRZUT}/obrot.png` })
+  }
+})
+
+test('wykres z atrybutów: liczba, powierzchnia, udziały i zapis w projekcie', async ({ app, page }) => {
+  // Kwadraty 10 × 10, 20 × 20 i 30 × 30 m w dwóch grupach oraz osiem pojedynczych grup.
+  const box = (kind: string, x: number, s: number) => ({ type: 'Feature', properties: { uzytek: kind }, geometry: { type: 'Polygon', coordinates: [[[x, 486700], [x + s, 486700], [x + s, 486700 + s], [x, 486700 + s], [x, 486700]]] } })
+  const features = [box('las', 637000, 10), box('las', 637020, 20), box('łąka', 637050, 30), ...'ABCDEFGH'.split('').map((k, i) => box(k, 637100 + 10 * i, 5))]
+  await app.open({ crs: 'EPSG:2180' }, VIEW)
+  await app.tab('Projekt')
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Wczytaj warstwę', exact: true }).click()
+  await (await chooser).setFiles({ name: 'uzytki.geojson', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ type: 'FeatureCollection', crs: { type: 'name', properties: { name: 'EPSG:2180' } }, features })) })
+  await app.classes()
+  const d = await editor(app, 'Pusty arkusz')
+  await d.getByRole('button', { name: 'Wykres', exact: true }).click()
+  await d.getByLabel('Grupy według pola').selectOption('uzytek')
+  const s = d.locator('.sheet')
+  await expect(s).toContainText('łąka')
+  await d.getByRole('combobox', { name: 'Wartość', exact: true }).selectOption('$area')
+  await expect(s).toContainText('900 m²')
+  await expect(s).toContainText('500 m²')
+  if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/wykres1.png` })
+  await d.getByLabel('Rodzaj').selectOption('pie')
+  await d.getByLabel('udział w procentach').check()
+  // 900 z 1600 m²; koło ma najwyżej sześć wycinków, reszta razem.
+  await expect(s).toContainText('56,3%')
+  await expect(s).toContainText('pozostałe (5)')
+  if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/wykres2.png` })
+  const f = await app.save(() => d.getByRole('button', { name: 'Zapisz PDF' }).click())
+  expect(sizes(f.bytes)).toHaveLength(1)
+  expect((await app.project()).layouts[0].items[0]).toMatchObject({ type: 'chart', field: 'uzytek', value: '$area', kind: 'pie', percent: true })
 })
 
 test('elementy: przesunięcie, tekst bez wykonania znaczników, zapis w projekcie i cofanie', async ({ app, page }) => {

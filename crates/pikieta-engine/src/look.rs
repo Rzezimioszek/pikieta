@@ -296,8 +296,13 @@ pub(crate) fn distinct(
     class: &str,
     text: &str,
     epsg: u32,
+    sum: Option<&str>,
 ) -> Result<Value, String> {
-    let e = Ready::new(text, &d.columns(class)?)?;
+    let columns = d.columns(class)?;
+    let e = Ready::new(text, &columns)?;
+    if let Some(what) = sum {
+        return totals(d, class, &e, &Ready::new(what, &columns)?, epsg);
+    }
     let mut seen: HashMap<String, usize> = HashMap::new();
     let m = e.expr.uses_geometry().then_some(epsg);
     d.each(class, m, None, &mut |r| {
@@ -314,6 +319,31 @@ pub(crate) fn distinct(
         (a.0.is_empty().cmp(&b.0.is_empty()))
             .then_with(|| pikieta_formats::compare_text(&a.0, &b.0))
     });
+    Ok(json!({ "values": list, "total": total }))
+}
+
+/// Suma wyrażenia `what` dla każdej wartości `by`: `[wartość, liczba obiektów, suma]`, od największej sumy.
+fn totals(
+    d: &mut dyn Rows,
+    class: &str,
+    by: &Ready,
+    what: &Ready,
+    epsg: u32,
+) -> Result<Value, String> {
+    let mut seen: HashMap<String, (usize, f64)> = HashMap::new();
+    let m = (by.expr.uses_geometry() || what.expr.uses_geometry()).then_some(epsg);
+    d.each(class, m, None, &mut |r| {
+        let v = what.eval(r).num().filter(|v| v.is_finite()).unwrap_or(0.0);
+        let s = seen.entry(by.eval(r).show()).or_default();
+        s.0 += 1;
+        s.1 += v;
+        Ok(())
+    })?;
+    let total = seen.len();
+    let mut list: Vec<(String, usize, f64)> =
+        seen.into_iter().map(|(k, (n, s))| (k, n, s)).collect();
+    list.sort_by(|a, b| b.2.total_cmp(&a.2).then_with(|| a.0.cmp(&b.0)));
+    list.truncate(MAX_VALUES);
     Ok(json!({ "values": list, "total": total }))
 }
 

@@ -1,7 +1,8 @@
 // Wydruki: dane arkuszy z projektu, serie arkuszy, zapis PDF i druk.
 import { tick } from 'svelte'
+import type { Drawing } from '../section/draw'
 import { crsLabel, epsgOf } from '../crs'
-import { renderReport } from '../core'
+import { renderReport, transformXY } from '../core'
 import { fc } from '../calcs/util'
 import { projectFile, saveBytes } from '../files.svelte'
 import { engine } from '../gml-engine'
@@ -17,8 +18,9 @@ import { workspace } from '../workspace.svelte'
 import bold from '../fonts/sans-bold.ttf?url'
 import mono from '../fonts/mono.ttf?url'
 import sans from '../fonts/sans.ttf?url'
-import type { Layout, MapItem, Series } from './layout'
-import { drawPage, MAX_PAGES, MONO, pagesOf, placed, SANS, type Data, type LegendEntry, type Page, type ReportBlock, type Sheet, type Shot } from './sheet'
+import type { ChartItem, Layout, MapItem, SectionItem, Series } from './layout'
+import type { ChartRow } from './chart'
+import { drawPage, MAX_PAGES, MONO, pagesOf, placed, SANS, turnOf, type Data, type LegendEntry, type Page, type ReportBlock, type Sheet, type Shot } from './sheet'
 import { shootMap, type ShotResult } from './shot.svelte'
 
 const FONTS: [string, string, string][] = [
@@ -145,6 +147,63 @@ export function layoutData(l: Layout): Data {
   }
 }
 
+/** Grupy wykresu z atrybutów warstwy; tekst mówi, czego brakuje. */
+async function chartRows(i: ChartItem): Promise<ChartRow[] | string> {
+  if (!i.layer || !i.field) return T('Wybierz warstwę i pole.')
+  const [id, cls = ''] = i.layer.split('\n')
+  const l = findLayer(id)
+  if (!l || l.status !== 'ready' || l.released) return T('Warstwa wykresu nie jest wczytana.')
+  const column = (k: string) => (k.startsWith('$') ? k : `"${k.replaceAll('"', '""')}"`)
+  const epsg = epsgOf(project.crs)
+  const list = i.value ? (await engine.totals(l.doc, cls, column(i.field), column(i.value), epsg)).values.map(([v, , s]): [string, number] => [v, s]) : (await engine.distinct(l.doc, cls, column(i.field), epsg)).values
+  const style = l.styles[cls]
+  const same = style?.kind === 'values' && [i.field, column(i.field)].includes(style.expr.trim())
+  return list.map(([v, value]) => {
+    const c = same ? style.classes.find((x) => (x.value ?? '') === v) : undefined
+    const color = c && (c.symbol.fill ?? c.symbol.stroke)
+    // Opis klasy z mapy, żeby wykres i legenda mówiły to samo.
+    return { name: c?.label || v || T('(brak)'), value, ...(color ? { color } : {}) }
+  })
+}
+async function sectionDrawing(i: SectionItem): Promise<Drawing | string> {
+  if (i.at.length < 2) return T('Narysuj linię w oknie „Przekrój” i weź ją do wydruku.')
+  const [{ collect }, { drawSection, niceScale }, { axisOf, lengthOf }] = await Promise.all([import('../section/collect'), import('../section/draw'), import('../section/geometry')])
+  const at = i.at.map((p): [number, number] => {
+    if (!i.crs || i.crs === project.crs) return [p[0], p[1]]
+    const q = transformXY(epsgOf(i.crs), epsgOf(project.crs), { x: p[1], y: p[0] })
+    return q ? [q.y, q.x] : [NaN, NaN]
+  })
+  if (!at.flat().every(Number.isFinite)) return T('Linii przekroju nie da się przeliczyć do układu projektu.')
+  const axis = axisOf(at)
+  if (!(lengthOf(axis) > 0)) return T('Linia przekroju ma zerową długość.')
+  const names = at.map((_, k) => i.names[k] || String.fromCharCode(65 + (k % 26)))
+  const { section } = await collect(axis, names, { near: i.near, step: i.step, skip: i.skip })
+  const d = drawSection(section, { h: i.hor, v: i.ver, width: i.w })
+  // Skala pionowa o kilka stopni mniejsza, jeśli dzięki temu rysunek mieści się w ramce; bardziej spłaszczony byłby nieczytelny.
+  for (let k = 0, v = d?.scale.v ?? 0; !i.ver && d && d.h > i.h && k < 4; k++) {
+    v = niceScale(v * 1.01)
+    const e = drawSection(section, { h: i.hor, v, width: i.w })
+    if (e && e.h <= i.h) return e
+  }
+  return d ?? T('Wzdłuż tej linii nic nie ma wysokości.')
+}
+/** Wykresy i przekroje arkusza; każdy z osobna, więc błąd jednego nie psuje reszty. */
+export async function layoutExtras(l: Layout): Promise<Pick<Data, 'charts' | 'sections'>> {
+  const why = (e: unknown) => (e instanceof Error ? e.message : String(e))
+  const charts: NonNullable<Data['charts']> = {}
+  const sections: NonNullable<Data['sections']> = {}
+  for (const i of l.items) {
+    if (i.type === 'chart') charts[i.id] = await chartRows(i).catch(why)
+    if (i.type === 'section') sections[i.id] = await sectionDrawing(i).catch(why)
+  }
+  return { charts, sections }
+}
+
+/** Boki obszaru `w` × `h` widzianego na mapie obróconej o `turn` [rad]. */
+export const turned = (w: number, h: number, turn: number): [number, number] => {
+  const [c, s] = [Math.abs(Math.cos(turn)), Math.abs(Math.sin(turn))]
+  return [w * c + h * s, w * s + h * c]
+}
 /** Skala z typowego szeregu, w której obszar mieści się na mapie. */
 export function fitScale(w: number, h: number, m: { w: number; h: number }): number {
   const need = Math.max((w * 1000) / m.w, (h * 1000) / m.h, 10)
@@ -161,7 +220,7 @@ export function settleMaps(l: Layout) {
     if (i.type !== 'map' || (i.center && i.crs === project.crs) || !v || !e) continue
     i.center = [v.center[0], v.center[1]]
     i.crs = project.crs
-    i.scale = fitScale((e[2] - e[0]) * 0.8, (e[3] - e[1]) * 0.8, i)
+    i.scale = fitScale(...turned((e[2] - e[0]) * 0.8, (e[3] - e[1]) * 0.8, turnOf(i)), i)
   }
 }
 
@@ -202,7 +261,7 @@ export async function sheetsOf(l: Layout): Promise<Sheet[]> {
       if (!e || !c) continue
       out.push({
         center: [(e[0] + e[2]) / 2, (e[1] + e[3]) / 2],
-        scale: s.fit ? fitScale((e[2] - e[0]) * 1.2, (e[3] - e[1]) * 1.2, m) : undefined,
+        scale: s.fit ? fitScale(...turned((e[2] - e[0]) * 1.2, (e[3] - e[1]) * 1.2, turnOf(m)), m) : undefined,
         // Pola obiektu są dostępne w tekstach pod swoją nazwą.
         vars: { ...Object.fromEntries(fields.keys.map((k, i) => [k, c[4][i] ?? ''])), nazwa: c[1] },
       })
@@ -222,14 +281,17 @@ export async function sheetsOf(l: Layout): Promise<Sheet[]> {
   if (!e) throw new Error(T('Nie ma obszaru do podziału na arkusze.'))
   const [w, h] = [(m.w * m.scale) / 1000, (m.h * m.scale) / 1000]
   const [dx, dy] = [w * (1 - s.overlap / 100), h * (1 - s.overlap / 100)]
-  const cols = Math.max(1, Math.ceil((e[2] - e[0] - w) / dx + 1 - 1e-9))
-  const rows = Math.max(1, Math.ceil((e[3] - e[1] - h) / dy + 1 - 1e-9))
+  const [wide, tall] = turned(e[2] - e[0], e[3] - e[1], turnOf(m))
+  const cols = Math.max(1, Math.ceil((wide - w) / dx + 1 - 1e-9))
+  const rows = Math.max(1, Math.ceil((tall - h) / dy + 1 - 1e-9))
   if (cols * rows > MAX_SHEETS) throw new Error(T('Wyszłoby {0} arkuszy, a najwięcej może być {1}. Zmień skalę albo obszar.', cols * rows, MAX_SHEETS))
   const [cx, cy] = [(e[0] + e[2]) / 2, (e[1] + e[3]) / 2]
   return Array.from({ length: rows * cols }, (_, i): Sheet => {
     const [r, c] = [Math.floor(i / cols), i % cols]
     // Pasy od północy, w pasie od zachodu; całość wyśrodkowana na obszarze.
-    return { center: [cx + (c - (cols - 1) / 2) * dx, cy - (r - (rows - 1) / 2) * dy], vars: { nazwa: `${r + 1}-${c + 1}` } }
+    const [right, up] = [(c - (cols - 1) / 2) * dx, ((rows - 1) / 2 - r) * dy]
+    const [cos, sin] = [Math.cos(turnOf(m)), Math.sin(turnOf(m))]
+    return { center: [cx + right * cos - up * sin, cy + right * sin + up * cos], vars: { nazwa: `${r + 1}-${c + 1}` } }
   })
 }
 
@@ -248,11 +310,11 @@ export async function shotsFor(l: Layout, p: Page, dpi: number, cache: Map<strin
   for (const m of l.items) {
     if (m.type !== 'map') continue
     const { center, scale } = placed(l, m, p.sheet)
-    const key = [center, scale, m.w, m.h, dpi, project.crs].join('|')
+    const key = [center, scale, m.w, m.h, m.turn, dpi, project.crs].join('|')
     let s = cache.get(key)
     if (!s) {
       // Jedna mapa naraz; w pamięci zostaje kilka ostatnich obrazów.
-      s = shootMap({ center, scale, w: m.w, h: m.h, dpi, signal })
+      s = shootMap({ center, scale, w: m.w, h: m.h, dpi, turn: turnOf(m), signal })
       s.catch(() => cache.delete(key))
       cache.set(key, s)
       while (cache.size > 6) cache.delete(cache.keys().next().value!)
@@ -268,7 +330,7 @@ export async function shotsFor(l: Layout, p: Page, dpi: number, cache: Map<strin
 async function eachPage(l: Layout, job: Job, use: (svg: string) => void | Promise<void>): Promise<string[]> {
   await loadFonts()
   settleMaps(l)
-  const [data, sheets] = [layoutData(l), await sheetsOf(l)]
+  const [data, sheets] = [{ ...layoutData(l), ...(await layoutExtras(l)) }, await sheetsOf(l)]
   const pages = pagesOf(l, sheets, data)
   if (pages.length === MAX_PAGES) notify(T('Wydruk ucięto do {0} stron.', MAX_PAGES), 'error')
   const cache = new Map<string, Promise<ShotResult>>()

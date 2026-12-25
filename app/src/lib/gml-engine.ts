@@ -306,6 +306,8 @@ export const engine = {
   /** Sprawdza wyrażenie: pola, których warstwa nie ma, i wynik dla pierwszego obiektu. */
   check: (id: string, cls: string, expr: string, epsg: number) => call<{ missing: string[]; sample: string | null }>(id, 'check', { class: cls, expr, epsg }),
   distinct: (id: string, cls: string, expr: string, epsg: number) => call<{ values: [string, number][]; total: number }>(id, 'distinct', { class: cls, expr, epsg }),
+  /** Suma wyrażenia `sum` dla każdej wartości `expr`: wartość, liczba obiektów, suma. */
+  totals: (id: string, cls: string, expr: string, sum: string, epsg: number) => call<{ values: [string, number, number][]; total: number }>(id, 'distinct', { class: cls, expr, sum, epsg }),
   breaks: (id: string, cls: string, expr: string, epsg: number, method: string, n: number) =>
     call<{ breaks: number[]; counts: number[]; count: number; skipped: number }>(id, 'breaks', { class: cls, expr, epsg, method, n }),
   /** Nowe wartości pola: numer, było, będzie, identyfikator. Niczego nie zapisuje. */

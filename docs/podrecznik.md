@@ -377,6 +377,11 @@ Wczytasz bryły i powierzchnie z CityGML, CityJSON, OBJ, DXF, DWG i LandXML, a z
 - W tekstach i tabelce działają zmienne, np. `{skala}`, `{uklad}`, `{data}`.
 - **Seria arkuszy** dzieli obszar na arkusze albo tworzy osobny arkusz dla każdego obiektu. Pola obiektu wstawiasz nazwą, np. `{numer}`.
 - Wykaz punktów i raport same przechodzą na następne strony.
+- **Obrót w prawo** ustawia mapę np. wzdłuż ulicy. Obracają się treść, siatka i strzałka północy, a etykiety zostają poziome. Seria arkuszy
+  dzieli wtedy obszar w obróconych pasach.
+- **Wykres** liczy obiekty warstwy, ich powierzchnię, długość albo sumę pola w grupach według wybranego pola: słupki albo koło. Koło pokazuje
+  najwyżej sześć części, mniejsze grupy są razem jako „pozostałe”.
+- **Przekrój**: narysuj linię w oknie **Mapa → Przekrój**, a potem dodaj element. Skala jest dokładna; za duży rysunek jest przycięty i edytor o tym mówi.
 
 Wzory polskich map to punkt wyjścia. Pola tabelki sprawdź z wymaganiami ośrodka.
 

@@ -374,6 +374,12 @@ Solids are read from CityGML, CityJSON, OBJ, DXF, DWG and LandXML, and saved to 
 - Texts and the title block accept variables, e.g. `{skala}` (scale), `{uklad}` (coordinate system), `{data}` (date).
 - A **sheet series** splits an area into sheets or makes a separate sheet for each feature. Insert feature fields by name, e.g. `{numer}`.
 - The point list and the report continue on further pages by themselves.
+- **Clockwise rotation** aligns the map, e.g. with a street. The content, grid and north arrow turn; labels stay horizontal. A sheet series
+  then splits the area in rotated strips.
+- **Chart** counts layer features, their area, length or a field sum, grouped by a chosen field: bars or a pie. The pie shows at most six
+  parts; smaller groups are collected as “other”.
+- **Cross-section**: draw a line in **Map → Cross-section**, then add the element. The scale is exact; a drawing that is too large is cut off
+  and the editor says so.
 
 ## Command line and AI agents
 

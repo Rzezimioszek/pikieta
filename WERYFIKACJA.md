@@ -660,6 +660,8 @@ krycie działa.
 - [ ] **[D]** Cięcie rastra na kafle na dużym GeoTIFF (np. z EVR): siatka, usuwanie i zmniejszanie kafli, zapis do folderu. Czy tak
   ma działać zmniejszanie (od lewego górnego rogu)?
 - [ ] **[D]** Narzędzia CAD w warstwie DXF/DWG i nowej warstwie: łuk, linia, okrąg, wielobok, prostokąt; rozbij i połącz.
+- [ ] **[D]** Wydruk z obrotem mapy na prawdziwych danych (mapa zasadnicza z GML i WMS): czy opisy mapy zasadniczej i redakcja wyglądają dobrze po obrocie; pomiar skali na papierze.
+- [ ] **[D]** Wykres powierzchni użytków i przekrój na arkuszu A3: czytelność po wydruku.
 - [ ] **[D]** Mapa offline z prawdziwego Geoportalu (orto 0,25 m i mapa zasadnicza 0,1 m, ok. 1 km²): czas, rozmiar, styki fragmentów, napisy przecięte na styku; ten sam plik w QGIS.
 - [ ] **[A]** Mapa offline na telefonie: pobranie, zamknięcie programu, tryb samolotowy, otwarcie.
 - [ ] **[D]** Zetnij, domknij lukę i szyk (słupy wzdłuż drogi, drzewa wzdłuż krawężnika) na prawdziwym rysunku: czy obrót i strona są takie, jakich oczekujesz.

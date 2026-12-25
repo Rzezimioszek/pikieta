@@ -3,6 +3,8 @@
 import { decimal, LOCALE, T } from '../i18n'
 import { hatchPath, tickPath } from '../patterns'
 import type { MapSymbol } from '../style'
+import type { Drawing } from '../section/draw'
+import { drawChart, type ChartRow } from './chart'
 import type { Box, Item, Layout, LegendItem, MapItem, PointsItem, ReportItem, TableItem, TextItem } from './layout'
 
 export const SANS = 'Pikieta Sans'
@@ -61,6 +63,9 @@ export interface Data {
   legend: LegendEntry[]
   points: PointRow[]
   report: ReportBlock[]
+  /** Wykresy i przekroje według identyfikatora elementu; tekst zamiast danych to powód, dla którego ich nie ma. */
+  charts?: Record<string, ChartRow[] | string>
+  sections?: Record<string, Drawing | string>
   /** Szerokość tekstu w milimetrach dla pisma o wysokości 1 mm. */
   measure: (text: string, bold: boolean) => number
 }
@@ -72,6 +77,9 @@ export function placed(l: Layout, m: MapItem, s: Sheet): { center: [number, numb
   const main = m === mainMap(l)
   return { center: (main && s.center) || m.center || [0, 0], scale: (main && s.scale) || m.scale }
 }
+
+/** Obrót mapy w prawo [rad]. */
+export const turnOf = (m: { turn?: number } | undefined) => ((m?.turn ?? 0) * Math.PI) / 200
 
 export const fillVars = (text: string, vars: Record<string, string>) => text.replace(/\{([^{}]+)\}/g, (all, k: string) => vars[k.trim()] ?? all)
 
@@ -125,33 +133,64 @@ function drawMap(l: Layout, m: MapItem, s: Sheet, shot: Shot | undefined, clip: 
     const [w, h] = [shot.ground[0] * k, shot.ground[1] * k]
     out += `<image x="${f(cx - w / 2)}" y="${f(cy - h / 2)}" width="${f(w)}" height="${f(h)}" preserveAspectRatio="none" href="${esc(shot.href)}"/>`
   }
-  const px = (e: number) => cx + (e - center[0]) * k
-  const py = (n: number) => cy - (n - center[1]) * k
   if (m.grid !== 'none') {
     const step = m.step > 0 ? m.step : niceDown(scale / 10 + 1e-9)
     // Zbyt gęsta siatka zasłoniłaby mapę (i zawiesiła rysowanie).
     if (step * k >= 5) {
-      const [half, tall] = [m.w / 2 / k, m.h / 2 / k]
+      const [c, s] = [Math.cos(turnOf(m)), Math.sin(turnOf(m))]
+      const at = (e: number, n: number): [number, number] => {
+        const [de, dn] = [(e - center[0]) * k, (n - center[1]) * k]
+        return [cx + de * c + dn * s, cy - dn * c + de * s]
+      }
+      // Pół boku prostokąta w terenie, który obejmuje obróconą ramkę.
+      const half = (m.w * Math.abs(c) + m.h * Math.abs(s)) / 2 / k
+      const tall = (m.w * Math.abs(s) + m.h * Math.abs(c)) / 2 / k
       const list = (a: number, b: number) => Array.from({ length: Math.max(0, Math.floor(b / step) - Math.ceil(a / step) + 1) }, (_, i) => (Math.ceil(a / step) + i) * step)
       const es = list(center[0] - half, center[0] + half)
       const ns = list(center[1] - tall, center[1] + tall)
+      const [north, east] = [
+        [s, -c],
+        [c, s],
+      ]
+      /** Odcinek prostej wewnątrz ramki. */
+      const inside = ([x, y]: number[], [dx, dy]: number[]): [number, number][] | null => {
+        let [a, b] = [-Infinity, Infinity]
+        for (const [p, d, lo, hi] of [[x, dx, m.x, m.x + m.w], [y, dy, m.y, m.y + m.h]]) {
+          if (Math.abs(d) < 1e-9) {
+            if (p < lo || p > hi) return null
+            continue
+          }
+          const [t0, t1] = [(lo - p) / d, (hi - p) / d]
+          a = Math.max(a, Math.min(t0, t1))
+          b = Math.min(b, Math.max(t0, t1))
+        }
+        return a < b ? [[x + a * dx, y + a * dy], [x + b * dx, y + b * dy]] : null
+      }
+      const lines = [...es.map((e) => ({ v: e, ends: inside(at(e, center[1]), north) })), ...ns.map((n) => ({ v: n, ends: inside(at(center[0], n), east) }))].filter((l) => l.ends) as { v: number; ends: [number, number][] }[]
       const path =
         m.grid === 'lines'
-          ? es.map((e) => `M${f(px(e))} ${f(m.y)}V${f(m.y + m.h)}`).join('') + ns.map((n) => `M${f(m.x)} ${f(py(n))}H${f(m.x + m.w)}`).join('')
-          : es.flatMap((e) => ns.map((n) => `M${f(px(e) - 2)} ${f(py(n))}h4M${f(px(e))} ${f(py(n) - 2)}v4`)).join('')
+          ? lines.map(({ ends: [a, b] }) => `M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}`).join('')
+          : es
+              .flatMap((e) => ns.map((n) => at(e, n)))
+              .filter(([x, y]) => x > m.x - 2 && x < m.x + m.w + 2 && y > m.y - 2 && y < m.y + m.h + 2)
+              .map(([x, y]) => [north, east].map(([dx, dy]) => `M${f(x - 2 * dx)} ${f(y - 2 * dy)}l${f(4 * dx)} ${f(4 * dy)}`).join(''))
+              .join('')
       out += `<path d="${path}" stroke="${INK}" stroke-width="0.13" fill="none"${m.grid === 'lines' ? ' stroke-opacity="0.55"' : ''}/>`
       if (m.coords) {
         const show = (v: number) => v.toLocaleString(LOCALE, { maximumFractionDigits: 2 }).replace(/[\s ,](?=\d{3})/g, ' ')
-        for (const e of es) {
-          if (px(e) < m.x + 8 || px(e) > m.x + m.w - 8) continue
-          out += `<path d="M${f(px(e))} ${f(m.y)}v2M${f(px(e))} ${f(m.y + m.h)}v-2" stroke="${INK}" stroke-width="0.2"/>`
-          out += label(px(e), m.y + 4.4, show(e), 2, { anchor: 'middle', halo: true }) + label(px(e), m.y + m.h - 2.8, show(e), 2, { anchor: 'middle', halo: true })
-        }
-        for (const n of ns) {
-          if (py(n) < m.y + 12 || py(n) > m.y + m.h - 12) continue
-          out += `<path d="M${f(m.x)} ${f(py(n))}h2M${f(m.x + m.w)} ${f(py(n))}h-2" stroke="${INK}" stroke-width="0.2"/>`
-          out += label(m.x + 4.4, py(n), show(n), 2, { anchor: 'middle', halo: true, rotate: -90 }) + label(m.x + m.w - 2.8, py(n), show(n), 2, { anchor: 'middle', halo: true, rotate: -90 })
-        }
+        for (const { v, ends } of lines)
+          for (const [p, q] of [ends, [ends[1], ends[0]]]) {
+            const long = Math.hypot(q[0] - p[0], q[1] - p[1])
+            const [dx, dy] = [(q[0] - p[0]) / long, (q[1] - p[1]) / long]
+            const level = Math.abs(p[1] - m.y) < 1e-6 || Math.abs(p[1] - m.y - m.h) < 1e-6
+            const first = level ? dy > 0 : dx > 0
+            const way = Math.abs(level ? dy : dx)
+            // Opis nie nachodzi na narożnik ramki ani nie leży wzdłuż jej boku.
+            if (way < 0.35 || (level ? p[0] < m.x + 8 || p[0] > m.x + m.w - 8 : p[1] < m.y + 12 || p[1] > m.y + m.h - 12)) continue
+            const t = (first ? 4.4 : 2.8) / way
+            out += `<path d="M${f(p[0])} ${f(p[1])}l${f(2 * dx)} ${f(2 * dy)}" stroke="${INK}" stroke-width="0.2"/>`
+            out += label(p[0] + dx * t, p[1] + dy * t, show(v), 2, { anchor: 'middle', halo: true, rotate: level ? undefined : -90 })
+          }
       }
     }
   }
@@ -384,7 +423,15 @@ export function drawPage(l: Layout, pages: Page[], index: number, d: Data, shots
       case 'scalebar':
         return scale ? drawScalebar(i, scale) : ''
       case 'north':
-        return drawNorth(i)
+        return main?.turn ? `<g transform="rotate(${f(main.turn * 0.9)} ${f(i.x + i.w / 2)} ${f(i.y + i.h / 2)})">${drawNorth(i)}</g>` : drawNorth(i)
+      case 'chart':
+        return drawChart(i, d.charts?.[i.id], label, d.measure)
+      case 'section': {
+        const s = d.sections?.[i.id]
+        if (typeof s !== 'object') return label(i.x, i.y + 3, s ?? T('Przekrój: wczytywanie…'), 2.8, { color: '#555' })
+        // Skala rysunku jest dokładna, więc za duży przekrój jest przycięty, a nie zmniejszony.
+        return `<svg x="${f(i.x)}" y="${f(i.y)}" width="${f(Math.min(i.w, s.w))}" height="${f(Math.min(i.h, s.h))}" viewBox="0 0 ${f(Math.min(i.w, s.w))} ${f(Math.min(i.h, s.h))}">${s.body}</svg>`
+      }
       case 'image':
         return i.data ? `<image x="${f(i.x)}" y="${f(i.y)}" width="${f(i.w)}" height="${f(i.h)}" href="${esc(i.data)}"/>` : ''
       case 'frame':

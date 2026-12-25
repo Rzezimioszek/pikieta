@@ -6,7 +6,6 @@
   import { currentMode, mapBusy, stopModes } from './modes.svelte'
   import { env, notify } from './project.svelte'
   import { editing } from './geomedit.svelte'
-  import EditBar from './EditBar.svelte'
 
   let { map }: { map: MapHandle | undefined } = $props()
 
@@ -26,7 +25,7 @@
 </script>
 
 {#if editing.layer && (editing.start || editing.draw)}
-  <EditBar {map} />
+  {#await import('./EditBar.svelte') then { default: EditBar }}<EditBar {map} />{/await}
 {:else if mode}
   <div class="modebar" class:touch={buttons} class:short={!mode.vertices && !mode.removal} role="status">
     <span>{removal ? T('Dotknij wierzchołka, żeby go usunąć') : mode.text}</span>

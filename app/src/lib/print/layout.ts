@@ -22,6 +22,8 @@ export interface MapItem extends Base {
   /** Odstęp siatki w metrach; 0: 10 cm na papierze. */
   step: number
   coords: boolean
+  /** Obrót mapy w prawo [g]. */
+  turn: number
 }
 export interface TextItem extends Base {
   type: 'text'
@@ -59,10 +61,37 @@ export interface ImageItem extends Base {
   type: 'image'
   data: string
 }
+export interface ChartItem extends Base {
+  type: 'chart'
+  title: string
+  /** Warstwa i klasa (`warstwa\nklasa`), pole grupujące i to, co się sumuje: pole, `$area`, `$length`; puste: liczba obiektów. */
+  layer: string
+  field: string
+  value: string
+  unit: string
+  kind: 'bars' | 'pie'
+  size: number
+  percent: boolean
+  /** Barwy klas ze stylu warstwy zamiast własnych. */
+  mapColors: boolean
+}
+/** Przekrój: oś i ustawienia wzięte z okna „Przekrój”. */
+export interface SectionItem extends Base {
+  type: 'section'
+  at: [number, number][]
+  names: string[]
+  crs: string
+  /** Mianowniki skali poziomej i pionowej; 0: dobrane do ramki. */
+  hor: number
+  ver: number
+  near: number
+  step: number
+  skip: string[]
+}
 export interface PlainItem extends Base {
   type: 'scalebar' | 'north' | 'frame'
 }
-export type Item = MapItem | TextItem | LegendItem | TableItem | ReportItem | PointsItem | ImageItem | PlainItem
+export type Item = MapItem | TextItem | LegendItem | TableItem | ReportItem | PointsItem | ImageItem | ChartItem | SectionItem | PlainItem
 export type ItemType = Item['type']
 
 /** Seria arkuszy: podział obszaru na siatkę arkuszy albo osobny arkusz dla każdego obiektu warstwy. */
@@ -116,6 +145,8 @@ export const ITEM_NAMES: Record<ItemType, string> = {
   table: T('Tabelka'),
   points: T('Wykaz punktów'),
   report: T('Raport z obliczeń'),
+  chart: T('Wykres'),
+  section: T('Przekrój'),
   image: T('Obraz'),
   frame: T('Ramka'),
 }
@@ -125,7 +156,7 @@ export function newItem(type: ItemType, x = 20, y = 20): Item {
   const at = (w: number, h: number) => ({ id: newId(), x, y, w, h })
   switch (type) {
     case 'map':
-      return { type, ...at(120, 90), center: null, crs: '', scale: 500, grid: 'cross', step: 0, coords: true }
+      return { type, ...at(120, 90), center: null, crs: '', scale: 500, grid: 'cross', step: 0, coords: true, turn: 0 }
     case 'text':
       return { type, ...at(80, 8), text: T('Tekst'), size: 11, bold: false, align: 'left', color: '#111111' }
     case 'legend':
@@ -136,6 +167,10 @@ export function newItem(type: ItemType, x = 20, y = 20): Item {
       return { type, ...at(120, 80), size: 8, columns: 1, selected: false }
     case 'report':
       return { type, ...at(170, 200), size: 8 }
+    case 'chart':
+      return { type, ...at(90, 60), title: '', layer: '', field: '', value: '', unit: '', kind: 'bars', size: 8, percent: false, mapColors: false }
+    case 'section':
+      return { type, ...at(180, 130), at: [], names: [], crs: '', hor: 0, ver: 0, near: 1, step: 0, skip: [] }
     case 'image':
       return { type, ...at(30, 30), data: '' }
     case 'scalebar':
@@ -158,7 +193,7 @@ export interface Template {
 }
 
 const text = (b: Box, t: string, size: number, bold = false, align: TextItem['align'] = 'left'): TextItem => ({ type: 'text', id: newId(), ...b, text: t, size, bold, align, color: '#111111' })
-const map = (b: Box, grid: GridKind = 'cross'): MapItem => ({ type: 'map', id: newId(), ...b, center: null, crs: '', scale: 500, grid, step: 0, coords: grid !== 'none' })
+const map = (b: Box, grid: GridKind = 'cross'): MapItem => ({ type: 'map', id: newId(), ...b, center: null, crs: '', scale: 500, grid, step: 0, coords: grid !== 'none', turn: 0 })
 const table = (b: Box, columns: number, cells: [string, string][]): TableItem => ({ type: 'table', id: newId(), ...b, columns, cells: cells.map(([label, value]) => ({ label, value })) })
 const legend = (b: Box, columns = 1): LegendItem => ({ type: 'legend', id: newId(), ...b, title: T('Legenda'), size: 8, columns, hidden: [] })
 const plain = (type: PlainItem['type'], b: Box): PlainItem => ({ type, id: newId(), ...b })
@@ -260,7 +295,7 @@ function cleanItem(v: unknown): Item | null {
     case 'map': {
       const c = o.center
       const center = Array.isArray(c) && c.length === 2 && c.every((x) => typeof x === 'number' && Number.isFinite(x)) ? (c as [number, number]) : null
-      return { ...base, ...box, center, crs: str(o.crs), scale: num(o.scale, 500, 1, 1e8), grid: one(o.grid, ['none', 'cross', 'lines'], 'cross'), step: num(o.step, 0, 0, 1e7), coords: o.coords !== false }
+      return { ...base, ...box, center, crs: str(o.crs), scale: num(o.scale, 500, 1, 1e8), grid: one(o.grid, ['none', 'cross', 'lines'], 'cross'), step: num(o.step, 0, 0, 1e7), coords: o.coords !== false, turn: num(o.turn, 0, -400, 400) }
     }
     case 'text':
       return { ...base, ...box, text: str(o.text), size: num(o.size, 11, 3, 200), bold: o.bold === true, align: one(o.align, ['left', 'center', 'right'], 'left'), color: COLOR.test(str(o.color)) ? str(o.color) : '#111111' }
@@ -274,6 +309,13 @@ function cleanItem(v: unknown): Item | null {
       return { ...base, ...box, size: num(o.size, 8, 3, 40), columns: num(o.columns, 1, 1, 6), selected: o.selected === true }
     case 'report':
       return { ...base, ...box, size: num(o.size, 8, 3, 40) }
+    case 'chart':
+      return { ...base, ...box, title: str(o.title), layer: str(o.layer), field: str(o.field), value: str(o.value), unit: str(o.unit).slice(0, 20), kind: one(o.kind, ['bars', 'pie'], 'bars'), size: num(o.size, 8, 3, 40), percent: o.percent === true, mapColors: o.mapColors === true }
+    case 'section': {
+      const pair = (p: unknown): p is [number, number] => Array.isArray(p) && p.length === 2 && p.every((x) => typeof x === 'number' && Number.isFinite(x))
+      const texts = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string').slice(0, 1000) : [])
+      return { ...base, ...box, at: Array.isArray(o.at) ? o.at.filter(pair).slice(0, 1000) : [], names: texts(o.names), crs: str(o.crs), hor: num(o.hor, 0, 0, 1e7), ver: num(o.ver, 0, 0, 1e7), near: num(o.near, 1, 0, 1000), step: num(o.step, 0, 0, 1e5), skip: texts(o.skip) }
+    }
     case 'image':
       return { ...base, ...box, data: typeof o.data === 'string' && o.data.length <= MAX_IMAGE && IMAGE.test(o.data) ? o.data : '' }
     default:

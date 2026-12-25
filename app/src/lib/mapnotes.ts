@@ -68,6 +68,7 @@ export class NoteLayer {
           backgroundStroke: box ? new Stroke({ color: n.color, width: 1.25 }) : undefined,
           padding: box ? [4, 6, 3, 6] : undefined,
           rotation: o.angle ?? 0,
+          rotateWithView: o.angle !== undefined,
           offsetY: o.up ? -n.size * 0.9 : 0,
           overflow: true,
         }),
@@ -78,7 +79,7 @@ export class NoteLayer {
       return new Style({
         geometry: new Point(to),
         zIndex: 1,
-        image: new RegularShape({ points: 3, radius: 7, scale: [0.75, 1.25], rotation: turn, displacement: [0, -7], fill: new Fill({ color: n.color }), stroke: new Stroke({ color: HALO, width: 1 }) }),
+        image: new RegularShape({ points: 3, radius: 7, scale: [0.75, 1.25], rotation: turn, rotateWithView: true, displacement: [0, -7], fill: new Fill({ color: n.color }), stroke: new Stroke({ color: HALO, width: 1 }) }),
       })
     }
     if (g.getType() === 'Point') return [label((g as Point).getCoordinates(), n.text || '•', !!n.text)]
