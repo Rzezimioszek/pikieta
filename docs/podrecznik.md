@@ -70,6 +70,9 @@ systemowy magazyn haseł, a nie plik projektu.
 
 Karta **Usługi sieciowe**:
 - **Z katalogu**: ortofotomapa, działki, sieci uzbrojenia, plany miejscowe i inne usługi GUGiK.
+- **Z katalogu → Wykaz GUGiK** (także przycisk **Usługa** w panelu warstw): pełny [wykaz usług Geoportalu Krajowego](https://www.geoportal.gov.pl/pl/usluga/wykaz-uslug/),
+  ponad 400 usług WMS, WMTS, WFS, WCS, OGC API i ATOM, także geologia, lasy, środowisko, INSPIRE i dane archiwalne. Szukaj po nazwie, wybierz usługę, a potem jej warstwy.
+  Wykaz jest wbudowany w program; w aplikacji na komputer odświeża go **Odśwież wykaz**. W przeglądarce część usług nie działa, bo ich serwery nie pozwalają na odczyt z innych stron.
 - **EZiUDP**: usługi powiatów i gmin, jak we wtyczce Power EZiUDP. Z lewej lista zbiorów z filtrem, rodzajem usługi i sortowaniem, z prawej usługi wybranego zbioru
   (dodaj, podgląd w Geoportalu, walidator, kopiuj adres). **Zestawy danych i praca bez sieci**: **Wczytaj zestaw** włącza gotową grupę usług dla jednostki, przybliża mapę i w pustym projekcie ustawia strefę PL-2000.
 - **Lokalizator**: adres (UUG), działka, budynek, obręb, gmina, powiat albo województwo (ULDK); gminę i powiat znajdziesz też po nazwie miejscowości. **Co tu jest?** pokazuje

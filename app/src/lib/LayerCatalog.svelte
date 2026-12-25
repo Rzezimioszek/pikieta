@@ -25,6 +25,7 @@
   import { probeWcs, type WcsService } from './wcs'
   import { showNetLog } from './project.svelte'
   import { project, ui } from './project.svelte'
+  import { POLAND } from './poland'
   import { crsName, grouped, isRaster, KIND_LABEL, OVERLAYS, requestCrs, type WmsService } from './services'
 
   let dialog = $state<HTMLDialogElement>()
@@ -37,6 +38,10 @@
 
   // --- Katalog ---
   let query = $state('')
+  /** Usługa z adresu otwarta z wykazu GUGiK: przycisk powrotu. */
+  let listed = $state(false)
+  /** Nazwa usługi z wykazu. */
+  let called = ''
   const fold = (t: string) =>
     t
       .toLowerCase()
@@ -96,6 +101,7 @@
     const p = catalog.prefill
     if (!p || catalog.tab !== 'url') return
     catalog.prefill = null
+    called = p.name ?? ''
     url = p.url
     kind = p.kind
     kindTouched = true
@@ -189,7 +195,8 @@
     else {
       const r = f.probe
       result = r
-      name = r.kind === 'xyz' ? r.title : ''
+      // Nazwa z wykazu mówi więcej niż tytuł z opisu usługi (często „WMS”).
+      name = r.kind === 'xyz' ? r.title : r.kind === 'wms' || r.offers.length === 1 ? called : ''
       color = nextColor()
       if (r.offers.length === 1) picked = [r.offers[0].name]
       loadStats(r)
@@ -304,6 +311,7 @@
   }
 
   function finish() {
+    listed = false
     url = ''
     kind = 'auto'
     kindTouched = false
@@ -323,6 +331,11 @@
       <button role="tab" aria-selected={catalog.tab === 'catalog'} tabindex={catalog.tab === 'catalog' ? 0 : -1} onclick={() => (catalog.tab = 'catalog')}>
         {T('Katalog usług')}
       </button>
+      {#if POLAND}
+        <button role="tab" aria-selected={catalog.tab === 'gugik'} tabindex={catalog.tab === 'gugik' ? 0 : -1} onclick={() => (catalog.tab = 'gugik')}>
+          {T('Wykaz GUGiK')}
+        </button>
+      {/if}
       <button role="tab" aria-selected={catalog.tab === 'url'} tabindex={catalog.tab === 'url' ? 0 : -1} onclick={() => (catalog.tab = 'url')}>
         {T('Usługa z adresu')}
       </button>
@@ -369,7 +382,17 @@
         {/each}
         {#if !groups.length && !mine.length}<p class="hint">{T('Nic nie pasuje do „{0}”.', query)}</p>{/if}
         <p class="hint">{T('Część usług pokazuje treść dopiero po przybliżeniu mapy.')}</p>
+        {#if POLAND}
+          <button class="more" onclick={() => (catalog.tab = 'gugik')}><Icon name="globe" size={15} /> {T('Szukaj w pełnym wykazie usług GUGiK (ponad 400)')}</button>
+        {/if}
+      {:else if catalog.tab === 'gugik'}
+        {#await import('./pl/RegisterView.svelte')}
+          <p class="hint">{T('Wczytywanie…')}</p>
+        {:then { default: RegisterView }}
+          <RegisterView bind:query onopen={(s) => ((listed = true), (catalog.prefill = { url: s.url, kind: s.kind, name: s.name }), (catalog.tab = 'url'))} />
+        {/await}
       {:else}
+        {#if listed}<button class="more" onclick={() => (catalog.tab = 'gugik')}><Icon name="chevronLeft" size={15} /> {T('Wróć do wykazu GUGiK')}</button>{/if}
         <form
           class="probe"
           onsubmit={(e) => {
@@ -379,7 +402,7 @@
         >
           <label class="field">
             <span>{T('Adres usługi')}</span>
-            <input type="url" bind:value={url} placeholder={EXAMPLES[kind]} required oninput={reset} />
+            <input type="url" bind:value={url} placeholder={EXAMPLES[kind]} required oninput={() => ((called = ''), reset())} />
           </label>
           <label class="field">
             <span>{T('Rodzaj')}</span>
@@ -542,6 +565,12 @@
     min-height: 0;
     overflow-y: auto;
     padding: 12px 18px 16px;
+  }
+  .more {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    justify-self: start;
   }
   .search {
     display: flex;

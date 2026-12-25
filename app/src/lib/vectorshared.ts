@@ -6,7 +6,7 @@ import { LOCALE, T } from './i18n'
 export const VECTOR_MAX_RES = 40
 
 /** Układy, w których EPSG podaje najpierw północ. */
-export const NORTH_FIRST = ['EPSG:2176', 'EPSG:2177', 'EPSG:2178', 'EPSG:2179', 'EPSG:2180', 'EPSG:4326']
+export const NORTH_FIRST = ['EPSG:2176', 'EPSG:2177', 'EPSG:2178', 'EPSG:2179', 'EPSG:2180', 'EPSG:4326', 'EPSG:4258']
 
 const plural = (n: number) =>
   n === 1 ? T('obiekt') : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? T('obiekty') : T('obiektów')

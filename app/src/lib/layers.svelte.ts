@@ -10,7 +10,7 @@ import { project, ui, type OverlayEntry } from './project.svelte'
 import { persistRaster, rasters } from './raster.svelte'
 import { byTree, groupOn, POINTS, syncTree, treeOrder } from './tree.svelte'
 import { countText } from './vectorshared'
-import { probe, unionBbox } from './ogc'
+import { probe, unionBbox, type AutoKind } from './ogc'
 import { BASEMAPS, DEFAULT_BASEMAP, OVERLAYS, isRaster, unavailable, type WmsService, type ServiceKind } from './services'
 
 /** Zaznaczone obiekty nakładek wektorowych (identyfikatory obiektów na mapie, nie zapisywane). */
@@ -35,7 +35,7 @@ export const identify = $state<{ at: XY | null; items: IdentifyItem[] }>({ at: n
 
 /** Okno dodawania warstw: karta katalogu albo adresu; `null` zamknięte. */
 /** Okno „Dodaj warstwę”; `prefill` otwiera kartę adresu z gotowym adresem i od razu go sprawdza. */
-export const catalog = $state<{ tab: 'catalog' | 'url' | null; prefill: { url: string; kind: ServiceKind } | null }>({
+export const catalog = $state<{ tab: 'catalog' | 'gugik' | 'url' | null; prefill: { url: string; kind: AutoKind; name?: string } | null }>({
   tab: null,
   prefill: null,
 })

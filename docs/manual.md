@@ -76,6 +76,9 @@ there. A remembered password is kept in the system credential store, not in the 
 - **Locator**: address (UUG), parcel, building, precinct, municipality, county or voivodeship (ULDK); municipalities and counties also by town name. **What is here?** shows everything
   at the clicked place. For a result: area from geometry (in PL-2000), coordinates in several systems, a point or boundary vertices to the project, the outline as a layer, copying and
   navigation in Google Maps. The last 20 searches stay on the list.
+- **From catalogue → GUGiK register** (also the **Service** button in the layers panel): the full [service register of the Polish national Geoportal](https://www.geoportal.gov.pl/pl/usluga/wykaz-uslug/),
+  over 400 WMS, WMTS, WFS, WCS, OGC API and ATOM services, including geology, forests, environment, INSPIRE and archival data. Search by name, choose a service, then its layers.
+  The register is built into the program; in the desktop app **Refresh register** updates it. In the browser some services do not work, as their servers do not allow reading from other sites.
 - **Download data**: parcels, buildings, transactions and boundaries from GUGiK services. The **Result** is a layer in the program with no file (fastest) or a GeoPackage, FlatGeobuf,
   GeoParquet, GeoJSON, Shapefile or original GML file. The **Packages** group downloads ready files of a whole county or voivodeship: BDOT10k, BDOO, EGiB and LoD1/LoD2 3D buildings.
 ## Window layout

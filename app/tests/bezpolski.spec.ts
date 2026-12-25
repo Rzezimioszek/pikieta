@@ -19,6 +19,8 @@ test('bez modułu polskiego: karty, katalog, układ i brak zapytań do polskich 
   await app.tab('Mapa')
   await expect(page.locator('#ribbon-panel').getByRole('combobox').first()).not.toContainText('PL-2000')
   await page.locator('#ribbon-panel').getByRole('button', { name: 'Z katalogu' }).click()
+  await expect(page.getByRole('tab', { name: 'Usługa z adresu' })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Wykaz GUGiK' })).toHaveCount(0)
   await expect(page.getByRole('dialog')).not.toContainText(/KIEG|GUGiK|BDOT/)
   await page.keyboard.press('Escape')
   await page.waitForTimeout(800)

@@ -662,6 +662,8 @@ krycie działa.
 - [ ] **[D]** Narzędzia CAD w warstwie DXF/DWG i nowej warstwie: łuk, linia, okrąg, wielobok, prostokąt; rozbij i połącz.
 - [ ] **[D]** Odsuń, przytnij, wydłuż, zaokrąglij na prawdziwym rysunku DXF/DWG: czy kolejność kliknięć jest taka jak w Twoim CAD.
 - [ ] **[D]** Siatka TIN z Twoich pikiet z liniami skarp i bez: przebieg trójkątów, widok 3D (**Ustawienia → Teren**), zapis do LandXML i DXF.
+- [ ] **[D]** **Usługa → Wykaz GUGiK**: szukanie, dodanie warstw kilku usług, **Odśwież wykaz**. 25.12.2026 przez formularz programu
+  przeszły wszystkie 419: 395 otworzyło się z warstwami, 24 nie (głównie błędy serwerów: IMGW 503, CLC 403, część INSPIRE i WCS 400/401/500).
 - [ ] **[D]** EVR zapisany z GeoTIFF otwiera się w EWMAPIE (nieznane pola nagłówka są skopiowane z Twoich plików).
 
 ## Błędy znalezione przez testy

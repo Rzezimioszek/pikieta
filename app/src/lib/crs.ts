@@ -43,6 +43,8 @@ for (const [zone, lon] of [
   proj4.defs(`EPSG:${2171 + zone}`, `+proj=tmerc +lat_0=0 +lon_0=${lon} +k=0.999923 +x_0=${zone}500000 +y_0=0 ${GRS80}`)
 }
 proj4.defs('EPSG:2180', `+proj=tmerc +lat_0=0 +lon_0=19 +k=0.9993 +x_0=500000 +y_0=-5300000 ${GRS80}`)
+// ETRS89 w stopniach: część usług INSPIRE nie zna innego układu.
+proj4.defs('EPSG:4258', '+proj=longlat +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +no_defs')
 register(proj4)
 
 /** Strefy układu 1965 (1–5). */

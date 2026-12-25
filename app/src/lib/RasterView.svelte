@@ -40,7 +40,7 @@
   const cs = $derived(layer.style as CloudStyle)
   // svelte-ignore state_referenced_locally
   let showPlace = $state(layer.info.kind === 'cloud' && layer.info.local)
-  const PLANAR = $derived((void project.crs, KNOWN_CRS.filter((c) => c !== 'EPSG:4326' && c !== 'EPSG:3857')))
+  const PLANAR = $derived((void project.crs, KNOWN_CRS.filter((c) => !['EPSG:4326', 'EPSG:4258', 'EPSG:3857'].includes(c))))
   const f = (v: number, d = 2) => v.toLocaleString(LOCALE, { maximumFractionDigits: d })
 
   // --- Styl ---

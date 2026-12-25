@@ -1,4 +1,5 @@
 // Usługi GUGiK z zapisanymi odpowiedziami: bez sieci, więc test nie zależy od serwerów.
+import { CATALOGS, readCatalog, unique } from '../src/lib/pl/register-read.js'
 import { readFileSync } from 'node:fs'
 import { App, expect, test } from './app'
 
@@ -93,4 +94,52 @@ test('zestaw danych dla powiatu: grupa usług i strefa', async ({ app, page }) =
   expect(ui.layers.map((l: { id: string }) => l.id)).toEqual(['gdos', 'kimp', 'kieg', 'kiut'])
   // Powiat myślenicki leży przy południku 20°: strefa 7.
   expect((await app.project()).crs).toBe('EPSG:2178')
+})
+
+test('wykaz GUGiK: odczyt drzewa folderów', () => {
+  expect(CATALOGS.map((c) => c[1])).toEqual(['wms', 'wmts', 'wfs', 'wcs', 'oapif', 'atom'])
+  const s = (name: string, serviceUrl: string) => ({ name, serviceUrl })
+  const tree = {
+    folders: [
+      { name: 'Usługi Krajowe WFS', folders: [{ name: 'Osnowa geodezyjna', services: [s(' Osnowa  pozioma', 'http://mapy.geoportal.gov.pl/a'), s('bez adresu', ''), s('zły', 'javascript:alert(1)')] }] },
+      { name: 'Usługi INSPIRE ATOM', services: [s('Adresy', 'https://mapy.geoportal.gov.pl/atom/AD')] },
+      { name: 'Usługi krajowe', folders: [{ name: 'Dane innych instytucji', folders: [{ name: 'Lasy', services: [s('', 'http://lasy.example.pl/wfs')] }] }] },
+    ],
+  }
+  const got = readCatalog(tree, 'wfs')
+  expect(got).toEqual([
+    ['wfs', 'Osnowa geodezyjna', 'Osnowa pozioma', 'https://mapy.geoportal.gov.pl/a'],
+    ['atom', 'INSPIRE', 'Adresy', 'https://mapy.geoportal.gov.pl/atom/AD'],
+    ['wfs', 'Lasy', 'http://lasy.example.pl/wfs', 'http://lasy.example.pl/wfs'],
+  ])
+  expect(unique([...got, ...got])).toHaveLength(3)
+  expect(readCatalog(null, 'wms')).toEqual([])
+})
+
+test('wykaz GUGiK: szukanie, rodzaj usługi i przejście do jej warstw', async ({ app, page }) => {
+  await page.route('**/PodstawowaOsnowaGeodezyjnaPozioma**', (r) =>
+    r.fulfill({
+      contentType: 'text/xml',
+      headers: { 'access-control-allow-origin': '*' },
+      body: '<WMS_Capabilities version="1.3.0" xmlns="http://www.opengis.net/wms"><Service><Title>WMS</Title></Service><Capability><Request><GetMap><Format>image/png</Format></GetMap></Request><Layer><CRS>EPSG:2180</CRS><CRS>EPSG:2178</CRS><Layer><Name>pozioma</Name><Title>Bazowa</Title></Layer></Layer></Capability></WMS_Capabilities>',
+    }),
+  )
+  await app.open()
+  await (await app.layers()).getByRole('button', { name: 'Dodaj usługę' }).click()
+  const d = page.getByRole('dialog')
+  await d.getByRole('button', { name: /pełnym wykazie/ }).click()
+  await expect(d.getByRole('tab', { name: 'Wykaz GUGiK' })).toHaveAttribute('aria-selected', 'true')
+  // Wykaz jest wbudowany: działa bez sieci.
+  await expect(d.locator('summary').first()).toBeVisible()
+  expect(await d.locator('summary').count()).toBeGreaterThan(40)
+  await d.getByLabel('Szukaj w wykazie GUGiK').fill('osnowa pozioma')
+  await d.getByRole('button', { name: /^WMS/ }).first().click()
+  const rows = d.locator('li button')
+  for (const t of await rows.allInnerTexts()) expect(t).toContain('WMS')
+  await rows.and(d.locator('[title$="PodstawowaOsnowaGeodezyjnaPozioma"]')).first().click()
+  await expect(d.getByLabel('Adres usługi')).toHaveValue(/PodstawowaOsnowaGeodezyjnaPozioma$/)
+  await expect(d.locator('.offer')).toHaveCount(1)
+  await expect(d.getByLabel('Nazwa na liście')).not.toHaveValue('')
+  await d.getByRole('button', { name: 'Wróć do wykazu GUGiK' }).click()
+  await expect(d.getByLabel('Szukaj w wykazie GUGiK')).toHaveValue('osnowa pozioma')
 })

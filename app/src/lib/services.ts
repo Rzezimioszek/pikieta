@@ -93,7 +93,7 @@ export function matches(props: Record<string, unknown>, c: Condition): boolean {
 }
 
 /** Układy, w których umiemy przeliczać obraz i obiekty. */
-export const KNOWN_CRS = ['EPSG:2176', 'EPSG:2177', 'EPSG:2178', 'EPSG:2179', 'EPSG:2180', 'EPSG:4326', 'EPSG:3857']
+export const KNOWN_CRS = ['EPSG:2176', 'EPSG:2177', 'EPSG:2178', 'EPSG:2179', 'EPSG:2180', 'EPSG:4326', 'EPSG:3857', 'EPSG:4258']
 
 /** Dopisuje układ, który mapa umie już przeliczać (układ projektu spoza polskich). */
 export function addKnownCrs(code: string, name: string) {
@@ -157,6 +157,7 @@ const CRS_NAMES: Record<string, string> = {
   'EPSG:2179': T('PL-2000 strefa 8'),
   'EPSG:2180': 'PL-1992',
   'EPSG:4326': 'WGS 84',
+  'EPSG:4258': 'ETRS89',
   'EPSG:3857': 'Web Mercator',
 }
 export const crsName = (c: string) => CRS_NAMES[c] ?? c
