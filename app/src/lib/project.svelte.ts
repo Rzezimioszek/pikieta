@@ -836,7 +836,7 @@ export async function stepHistory(dir: 'undo' | 'redo') {
   try {
     const label = await (dir === 'undo' ? undo() : redo())
     if (label) notify(`${dir === 'undo' ? T('Cofnięto') : T('Ponowiono')}: ${label}.`)
-    else if (!history.busy) notify(dir === 'undo' ? T('Nie ma czego cofnąć.') : T('Nie ma czego ponowić.'))
+    else notify(dir === 'undo' ? T('Nie ma czego cofnąć.') : T('Nie ma czego ponowić.'))
   } catch (e) {
     notify(e instanceof Error ? e.message : String(e), 'error')
   }

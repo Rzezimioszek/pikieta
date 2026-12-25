@@ -7,3 +7,7 @@ license.workspace = true
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
+pikieta-data = { workspace = true, features = ["gpkg"] }
+
+[dev-dependencies]
+rusqlite = "0.43"

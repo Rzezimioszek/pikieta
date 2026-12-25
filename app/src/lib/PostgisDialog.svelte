@@ -102,7 +102,7 @@
       </div>
     </form>
   {:else}
-    <p class="hint">{postgis.current ? nameOf(postgis.current) : ''}. {T('Pikieta tylko czyta bazę: wczytuje kopię tabeli do pliku, a zmiany w warstwie zostają w tym pliku.')}</p>
+    <p class="hint">{postgis.current ? nameOf(postgis.current) : ''}. {T('Pikieta wczytuje kopię tabeli do pliku. Zmiany trafią do bazy dopiero, gdy je zapiszesz we właściwościach warstwy, w części „Baza PostGIS”.')}</p>
     <input placeholder={T('Szukaj tabeli')} aria-label={T('Szukaj tabeli')} bind:value={find} />
     <div class="tables" role="radiogroup" aria-label={T('Tabele')}>
       {#each shown as t (keyOf(t))}

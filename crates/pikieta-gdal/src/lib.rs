@@ -240,12 +240,26 @@ impl Gdal {
             clean();
             return Err(Failure::Said(notes));
         }
-        std::fs::rename(&tmp, &target).map_err(|e| {
+        replace(&tmp, &target).map_err(|e| {
             clean();
             Failure::Other(format!("Nie można zapisać pliku: {e}"))
         })?;
         clean();
         Ok(notes)
+    }
+}
+
+/// Podmienia plik. Windows odmawia, póki poprzedni jest jeszcze otwarty, a zamknięcie warstwy trwa chwilę.
+fn replace(from: &Path, to: &Path) -> std::io::Result<()> {
+    let mut tries = 0;
+    loop {
+        match std::fs::rename(from, to) {
+            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied && tries < 20 => {
+                tries += 1;
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            r => return r,
+        }
     }
 }
 

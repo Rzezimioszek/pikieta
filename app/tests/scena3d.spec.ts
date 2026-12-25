@@ -131,7 +131,7 @@ test('widok 3D: teren, bryła, zaznaczanie i rysowanie na dachu', async ({ app, 
   await app.settled()
   const [x, y] = await middle(app)
   await page.mouse.click(x, y)
-  await expect(page.locator('.props')).toContainText('mieszkalny')
+  await expect(page.getByLabel('rodzaj', { exact: true })).toHaveValue('mieszkalny')
   await page.screenshot({ path: test.info().outputPath('scena.png') })
 
   // Punkt narysowany w 3D ma wysokość ściany (podłoga bryły: 100 m), a nie terenu.

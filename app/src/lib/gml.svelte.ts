@@ -951,6 +951,16 @@ export async function releaseLayer(layer: GmlLayer) {
   notify(T('Zwolniono z pamięci: {0}.', layer.name))
 }
 
+/** Zamyka plik warstwy przed jego podmianą; zmiany są już zapisane albo odrzucone. Potem `reloadLayer`. */
+export async function closeForReload(layer: GmlLayer) {
+  for (const k of [...gmlSelection]) if (k.startsWith(`${layer.id}:`)) gmlSelection.delete(k)
+  forget(layer.id)
+  unload(layer)
+  layer.edits = []
+  layer.dirty = false
+  layer.source = undefined
+}
+
 /** Wczytuje zwolnioną warstwę z jej źródła. */
 export async function reloadLayer(layer: GmlLayer) {
   if (layer.status === 'loading' && !layer.released) return

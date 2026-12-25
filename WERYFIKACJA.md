@@ -679,6 +679,8 @@ krycie działa.
 - [ ] **[D]** Wzory linii i szrafy w Twoich warstwach, na ekranie i na wydruku PDF; Twoje style QML z QGIS: szrafy, własne kreski, drogi z obwódką.
 - [ ] **[D]** Formularz obiektu i zasady pól w Twojej warstwie; listy wartości z Twoich plików QML.
 - [ ] **[D]** Adnotacje na mapie i na wydruku PDF: wielkość pisma i strzałek w skali arkusza.
+- [ ] **[D]** PostGIS w oknie programu: wczytanie tabeli, zmiana, **Zapisz zmiany w bazie**, **Zapisz jako tabelę**. Sam zapis sprawdzony na prawdziwej bazie z testów, okno nie.
+  Zacznij na kopii tabeli. Na Windows sprawdź, czy ponowne wczytanie podmienia plik.
 - [ ] **[P]** Pozycja GPS w terenie, w przeglądarce telefonu i w APK: pytanie o zgodę, okrąg dokładności, strzałka kierunku, zdjęcie z aparatu, ślad
   przy zgaszonym ekranie. Sprawdzone tylko z położeniem podstawionym w przeglądarce testowej.
 - [ ] **[P]** Zapis ZIP ze zdjęciami na Androidzie.

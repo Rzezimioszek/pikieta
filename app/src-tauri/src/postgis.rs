@@ -1,6 +1,8 @@
-//! Połączenie z PostGIS: lista tabel i kopia tabeli do GeoPackage (`pikieta-gdal`). Hasło zostaje po stronie
+//! Połączenie z PostGIS: lista tabel, kopia tabeli do GeoPackage, zapis zmian i nowe tabele (`pikieta-gdal`). Hasło zostaje po stronie
 //! Rusta: do interfejsu nie wraca, a zapamiętane trafia do systemowego magazynu haseł.
 
+use pikieta_data::origin;
+use pikieta_engine::{Job, Reply};
 use pikieta_gdal::Gdal;
 use pikieta_gdal::postgis::{Connection, Part, Table};
 use std::collections::HashMap;
@@ -153,7 +155,7 @@ pub async fn postgis_copy(
     state
         .run(job, progress, move |_, j| {
             let password = known.or_else(|| store::read(&k)).unwrap_or_default();
-            gdal()?.postgis_copy(
+            let notes = gdal()?.postgis_copy(
                 &connection,
                 &password,
                 &table,
@@ -161,7 +163,119 @@ pub async fn postgis_copy(
                 &out,
                 j.progress,
                 &|| j.cancelled.load(Ordering::Relaxed),
-            )
+            )?;
+            // Plik wie, skąd jest i jaki był: z tego powstają zmiany do zapisu w bazie.
+            let source =
+                serde_json::json!({ "connection": connection, "table": table, "part": part });
+            origin::remember(&out, &table.name, &source.to_string())?;
+            Ok(notes)
+        })
+        .await
+}
+
+/// Skąd jest plik GeoPackage; `None`, gdy nie z bazy.
+#[tauri::command]
+pub async fn postgis_source(path: String) -> Result<Option<Source>, String> {
+    if pikieta_gdal::extension(&path) != "gpkg" {
+        return Ok(None);
+    }
+    blocking(move || source(&path)).await
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct Source {
+    connection: Connection,
+    table: Table,
+    part: Part,
+}
+
+fn source(path: &str) -> Result<Option<Source>, String> {
+    origin::source(path)?
+        .map(|s| serde_json::from_str(&s).map_err(|e| e.to_string()))
+        .transpose()
+}
+
+/// Ile obiektów zmieniło się od wczytania z bazy.
+#[derive(serde::Serialize)]
+pub struct Count {
+    changed: usize,
+    added: usize,
+    removed: usize,
+    /// Pola, których tabela w bazie nie ma.
+    extra: Vec<String>,
+}
+
+/// Zmiany w kopii tabeli; z `save` zapisuje je w bazie, w jednej transakcji.
+#[tauri::command]
+pub async fn postgis_changes(
+    path: String,
+    save: bool,
+    passwords: State<'_, Passwords>,
+) -> Result<Count, String> {
+    let from = blocking({
+        let path = path.clone();
+        move || source(&path)
+    })
+    .await?
+    .ok_or("Ten plik nie jest kopią tabeli z bazy.")?;
+    let k = key(&from.connection);
+    let known = passwords.get(&k);
+    blocking(move || {
+        let d = origin::delta(&path, &from.table.name)?;
+        if save {
+            let password = known.or_else(|| store::read(&k)).unwrap_or_default();
+            gdal()?.postgis_save(&from.connection, &password, &from.table, &d)?;
+        }
+        Ok(Count {
+            changed: d.changed.len(),
+            added: d.added.len(),
+            removed: d.removed.len(),
+            extra: d.extra,
+        })
+    })
+    .await
+}
+
+/// Nowa tabela w bazie z otwartej warstwy, w układzie `epsg`.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn postgis_create(
+    connection: Connection,
+    id: String,
+    epsg: u32,
+    schema: String,
+    name: String,
+    job: u32,
+    progress: Progress,
+    passwords: State<'_, Passwords>,
+    state: State<'_, Layers>,
+) -> Result<Vec<String>, String> {
+    let k = key(&connection);
+    let known = passwords.get(&k);
+    state
+        .run(job, progress, move |e, j| {
+            let password = known.or_else(|| store::read(&k)).unwrap_or_default();
+            let g = gdal()?;
+            let args = serde_json::json!({ "format": "gpkg", "epsg": epsg, "hidden": [], "name": "warstwa" });
+            let Reply::Bytes(b) = e.call(&id, "export", &args, &Job::NONE)? else {
+                return Err("Warstwy nie udało się zapisać do pliku tymczasowego.".into());
+            };
+            // Przed treścią pliku stoi długość i lista uwag.
+            let n = b.first_chunk::<4>().map_or(0, |n| u32::from_le_bytes(*n) as usize);
+            let data = b.get(4 + n..).unwrap_or_default();
+            let file = std::env::temp_dir().join(format!("pikieta-{}-{job}.gpkg", std::process::id()));
+            let path = file.to_string_lossy().into_owned();
+            let made = std::fs::write(&file, data)
+                .map_err(|e| format!("Nie można zapisać pliku: {e}"))
+                .and_then(|()| pikieta_data::gpkg::list(&path))
+                .and_then(|l| l.first().map(|l| l.name.clone()).ok_or("Warstwa jest pusta.".into()))
+                .and_then(|layer| {
+                    g.postgis_create(&connection, &password, &path, &layer, &schema, &name, j.progress, &|| {
+                        j.cancelled.load(Ordering::Relaxed)
+                    })
+                });
+            let _ = std::fs::remove_file(&file);
+            made
         })
         .await
 }

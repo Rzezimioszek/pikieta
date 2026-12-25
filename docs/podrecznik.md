@@ -69,8 +69,17 @@ Zmiana w tabeli trafia do pliku źródłowego dopiero po **Zapisz zmiany w pliku
 
 Karta **Usługi sieciowe**, przycisk **PostGIS**. Potrzebny jest GDAL ze sterownikiem PostgreSQL, na przykład z instalacji QGIS.
 Podaj serwer, bazę, użytkownika i hasło, wybierz tabelę i wczytaj ją całą, tylko z widocznej części mapy albo z warunkiem SQL.
-Pikieta bazę tylko czyta: tabela trafia do pliku GeoPackage we wskazanym miejscu i tam zostają zmiany. Zapamiętane hasło trzyma
+Tabela trafia do pliku GeoPackage we wskazanym miejscu i tam zostają zmiany, dopóki nie zapiszesz ich w bazie. Zapamiętane hasło trzyma
 systemowy magazyn haseł, a nie plik projektu.
+
+We właściwościach warstwy, w części **Baza PostGIS**:
+
+- **Zapisz zmiany w bazie** pokazuje, ile obiektów jest zmienionych, nowych i usuniętych, i po potwierdzeniu wysyła same zmiany. Wchodzą wszystkie albo żadna. Gdy ktoś w
+  międzyczasie zmienił te same wartości, program nic nie zapisze i poda numery obiektów. Potem tabela wczytuje się od nowa.
+- **Wczytaj od nowa** pobiera tę samą część tabeli jeszcze raz.
+- **Zapisz jako tabelę** robi z dowolnej warstwy nową tabelę w połączonej bazie. Istniejącej tabeli nie zmienia.
+
+Zapis zmian wymaga klucza głównego z jednej liczby całkowitej. Pola dodane w warstwie nie powstaną w bazie. Kolumn liczonych przez bazę program nie rusza.
 
 ## Usługi w Polsce
 

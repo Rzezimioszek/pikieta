@@ -6,6 +6,8 @@ pub mod export;
 #[cfg(feature = "gpkg")]
 pub mod gpkg;
 pub mod model;
+#[cfg(feature = "gpkg")]
+pub mod origin;
 pub mod read;
 pub mod solid;
 pub mod source;

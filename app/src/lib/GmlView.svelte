@@ -64,6 +64,7 @@
 
   let drawn = $state('')
   let design = $state(false)
+  let base = $state(false)
   const drawClass = $derived(layer.classes.some(([c]) => c === drawn) ? drawn : (layer.classes[0]?.[0] ?? ''))
 
   let attrs = $state.raw<[string, string, boolean][]>([])
@@ -203,11 +204,13 @@
             <option value="off">{T('bez zmian u sąsiadów')}</option>
           </select>
         </label>
-        <dl class="card props">
+        <div class="props">
+        <dl class="card">
           <dt>{T('Klasa')}</dt><dd>{className(layer.classOf(selected[0]))}</dd>
           {#if layer.isGml || layer.index?.saves}<dt>{layer.isGml ? 'gml:id' : T('Klucz')}</dt><dd>{layer.index?.id[selected[0]]}</dd>{/if}
         </dl>
         {#key selected[0]}<FieldForm {layer} feature={selected[0]} cls={layer.classOf(selected[0])} {attrs} />{/key}
+        </div>
       </section>
       {:else}
         <p class="hint">{T('Kliknij obiekt na mapie narzędziem „Atrybuty” albo wiersz w tabeli, a tu pojawią się jego atrybuty i edycja.')}</p>
@@ -336,6 +339,13 @@
       <details class="forms" bind:open={design}>
         <summary>{T('Formularz i zasady pól')}{#if Object.keys(layer.forms).length}<span class="count">{Object.values(layer.forms).reduce((n, r) => n + Object.keys(r).length, 0)}</span>{/if}</summary>
         {#if design}{#await import('./FormDesign.svelte') then { default: FormDesign }}<FormDesign {layer} />{/await}{/if}
+      </details>
+    {/if}
+
+    {#if engine.native && !layer.isGml}
+      <details class="forms" bind:open={base}>
+        <summary>{T('Baza PostGIS')}</summary>
+        {#if base}{#await import('./PostgisLayer.svelte') then { default: PostgisLayer }}{#key layer.id}<PostgisLayer {layer} />{/key}{/await}{/if}
       </details>
     {/if}
 
@@ -541,11 +551,13 @@
   }
   .props {
     display: grid;
+    gap: 8px;
+  }
+  .props dl {
+    display: grid;
     grid-template-columns: fit-content(45%) 1fr;
     gap: 4px 14px;
     font-size: 0.8rem;
-    max-height: 260px;
-    overflow: auto;
   }
   .props dt {
     color: var(--ink-soft);

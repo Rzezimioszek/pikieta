@@ -137,11 +137,10 @@ test('kilka obiektów pod kliknięciem: lista do wyboru, jeden od razu', async (
   await expect(list).toHaveCount(2)
   await list.filter({ hasText: /./ }).nth(1).click()
   await expect(page.getByRole('tab', { name: /^Obiekt/ })).toHaveAttribute('aria-selected', 'true')
-  const picked = await page.locator('.props').textContent()
-  expect(picked).toMatch(/duzy|maly/)
+  await expect(page.getByLabel('nazwa', { exact: true })).toHaveValue(/duzy|maly/)
 
   // Poza małym kwadratem tylko duży: od razu jego atrybuty, bez listy.
   await page.mouse.click(...(await app.at([7500050, 5788050], [7500010, 5788010], 0.5)))
-  await expect(page.locator('.props')).toContainText('duzy')
+  await expect(page.getByLabel('nazwa', { exact: true })).toHaveValue('duzy')
   await expect(list).toHaveCount(0)
 })

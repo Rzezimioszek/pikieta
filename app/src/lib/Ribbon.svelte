@@ -522,7 +522,7 @@
             })}
             {@render big('table', 'PostGIS', () => (postgis.open = true), {
               disabled: !engine.native,
-              title: engine.native ? T('Wczytaj tabelę z bazy PostgreSQL z rozszerzeniem PostGIS (tylko odczyt)') : T('Bazę PostGIS otworzysz w wersji na komputer.'),
+              title: engine.native ? T('Tabele z bazy PostgreSQL z rozszerzeniem PostGIS: wczytywanie, zapis zmian i nowe tabele') : T('Bazę PostGIS otworzysz w wersji na komputer.'),
             })}
           </div>
           <span class="cap">{T('Dodaj usługę')}</span>

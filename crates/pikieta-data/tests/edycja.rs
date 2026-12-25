@@ -298,3 +298,44 @@ fn damaged_files_do_not_panic() {
         }
     }
 }
+
+/// Kopia tabeli z bazy: po zapisie zmian w pliku wiadomo dokładnie, co się zmieniło.
+#[test]
+fn copy_of_database_table_knows_its_changes() {
+    use pikieta_data::origin::{delta, remember, source, Cell};
+    let f = Copy::of("obiekty.gpkg");
+    let path = f.0.clone();
+    assert_eq!(source(&path).unwrap(), None);
+    remember(&path, "obiekty", "{\"x\":1}").unwrap();
+    assert_eq!(source(&path).unwrap().as_deref(), Some("{\"x\":1}"));
+    assert!(delta(&path, "obiekty").unwrap().is_empty());
+
+    let mut t = f.open("obiekty");
+    t.set(0, "numer", "99/9").unwrap();
+    let mut g: Json = serde_json::from_str(&t.geometry(1, 2178, false).unwrap()).unwrap();
+    let x = g["coordinates"][0][0][1][0].as_f64().unwrap();
+    g["coordinates"][0][0][1][0] = Json::from(x + 5.0);
+    t.set_geometry(1, &g.to_string(), 2178).unwrap();
+    let copy = t.copy(1).unwrap();
+    t.set(copy, "numer", "kopia").unwrap();
+    t.delete(2).unwrap();
+    t.save(&Ctl::NONE).unwrap();
+
+    let d = delta(&path, "obiekty").unwrap();
+    let columns: Vec<(i64, Vec<&str>)> = d
+        .changed
+        .iter()
+        .map(|(id, c)| (*id, c.iter().map(|c| c.column.as_str()).collect()))
+        .collect();
+    assert_eq!(columns.len(), 2, "{columns:?}");
+    assert_eq!(columns[0], (1, vec!["numer"]));
+    assert_eq!((columns[1].0, columns[1].1.len()), (2, 1));
+    assert_eq!(d.changed[0].1[0].old, Cell::Text("12/1".into()));
+    assert!(matches!(&d.changed[1].1[0].new, Cell::Shape(Some(b)) if b[0] == 1));
+    assert_eq!(d.removed.iter().map(|r| r.0).collect::<Vec<_>>(), [3]);
+    assert_eq!(d.added.len(), 1);
+    assert!(d.added[0].contains(&("numer".into(), Cell::Text("kopia".into()))));
+    // Ponowne zapamiętanie zeruje różnice.
+    remember(&path, "obiekty", "{}").unwrap();
+    assert!(delta(&path, "obiekty").unwrap().is_empty());
+}

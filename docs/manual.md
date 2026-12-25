@@ -70,8 +70,17 @@ A change in the table reaches the source file only after you save changes to the
 
 **Web services** tab, **PostGIS** button. It needs GDAL with the PostgreSQL driver, for example from a QGIS installation. Enter the
 server, database, user and password, choose a table and load all of it, only the visible part of the map, or the rows matching an
-SQL condition. Pikieta only reads the database: the table goes to a GeoPackage file in the place you choose, and your changes stay
-there. A remembered password is kept in the system credential store, not in the project file.
+SQL condition. The table goes to a GeoPackage file in the place you choose, and your changes stay there until you
+save them in the database. A remembered password is kept in the system credential store, not in the project file.
+
+In the layer properties, under **PostGIS database**:
+
+- **Save changes to the database** shows how many features are changed, new and deleted and, after you confirm, sends only the changes. Either all of them go in or none. If somebody
+  has changed the same values in the meantime, nothing is saved and you get the feature numbers. The table is then loaded again.
+- **Load again** fetches the same part of the table once more.
+- **Save as a table** turns any layer into a new table in the connected database. It does not change an existing table.
+
+Saving changes needs a primary key made of one integer. Fields added in the layer are not created in the database. Columns computed by the database are left alone.
 
 
 ### Polish services

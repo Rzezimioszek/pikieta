@@ -3800,6 +3800,8 @@ dependencies = [
 name = "pikieta-gdal"
 version = "0.1.0"
 dependencies = [
+ "pikieta-data",
+ "rusqlite",
  "serde",
 ]
 

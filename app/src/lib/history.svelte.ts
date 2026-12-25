@@ -68,16 +68,23 @@ export function record(step: Step) {
   sync()
 }
 
-async function move(from: Step[], to: Step[], dir: 'undo' | 'redo'): Promise<string | null> {
-  if (history.busy) return null
+/** Kroki idą po kolei: Ctrl+Y wciśnięte w trakcie cofania czeka na jego koniec. */
+let last: Promise<unknown> = Promise.resolve()
+function move(from: Step[], to: Step[], dir: 'undo' | 'redo'): Promise<string | null> {
+  const next = last.then(() => step(from, to, dir))
+  last = next.catch(() => {})
+  return next
+}
+
+async function step(from: Step[], to: Step[], dir: 'undo' | 'redo'): Promise<string | null> {
   flush?.()
-  const step = from.pop()
-  if (!step) return null
+  const s = from.pop()
+  if (!s) return null
   history.busy = true
   try {
-    await step[dir]()
-    to.push(step)
-    return step.label
+    await s[dir]()
+    to.push(s)
+    return s.label
   } finally {
     // Krok, którego nie da się wykonać (wyjątek), znika z historii.
     history.busy = false
