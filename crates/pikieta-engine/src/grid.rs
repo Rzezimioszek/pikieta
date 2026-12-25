@@ -2,7 +2,8 @@
 
 use pikieta_grid::evr_write::save_evr;
 use pikieta_grid::paint::Paint;
-use pikieta_grid::{model::is_model, process, Cloud, Evr, Model, Raster, SparseFile, Tile};
+use pikieta_grid::scan::is_world;
+use pikieta_grid::{model::is_model, process, Cloud, Evr, Model, Raster, Scan, SparseFile, Tile};
 use serde_json::json;
 
 use crate::gml::with_notes;
@@ -20,6 +21,8 @@ pub(crate) enum Grid {
     Model(Box<Model>),
     /// Ortofotomapa EWMAPY.
     Evr(Box<Evr>),
+    /// Skan bez georeferencji.
+    Scan(Box<Scan>),
 }
 
 /// Skąd czytać plik.
@@ -64,6 +67,25 @@ fn made(m: process::Made) -> Reply {
 }
 
 impl Grid {
+    /// Skan do kalibracji: obraz czytany w pikselach, także gdy plik ma georeferencję.
+    pub(crate) fn open_scan(name: &str, from: Origin) -> Result<Self, String> {
+        let s = match from {
+            #[cfg(not(target_family = "wasm"))]
+            Origin::Path(p) => Scan::open_path(&p),
+            Origin::Bytes(b) => Scan::open_bytes(b, name),
+            Origin::Files(mut f) if f.len() == 1 => Scan::open_bytes(f.remove(0).1, name),
+            Origin::Files(_) => Err("Kalibracja przyjmuje jeden skan naraz.".into()),
+            Origin::Sparse(f) => {
+                pikieta_grid::fetch_all(&f)?;
+                let b = f
+                    .read_exact_at(0, f.len() as usize)
+                    .map_err(|e| e.to_string())?;
+                Scan::open_bytes(b, name)
+            }
+        }?;
+        Ok(Grid::Scan(Box::new(s)))
+    }
+
     pub(crate) fn open(name: &str, from: Origin, epsg: Option<u32>) -> Result<Self, String> {
         if is_model(name, &head(&from)) {
             let m = match from {
@@ -103,6 +125,16 @@ impl Grid {
             }?;
             return Ok(Grid::Cloud(Box::new(c)));
         }
+        // Obraz z plikiem WLD wybranym obok (w przeglądarce).
+        if let Origin::Files(f) = &from {
+            let world = f.iter().find(|(n, _)| is_world(n));
+            if let (Some((_, text)), 2) = (world, f.len()) {
+                let text = String::from_utf8_lossy(text);
+                let (n, b) = f.iter().find(|(n, _)| !is_world(n)).ok_or(MANY)?;
+                let r = Raster::open_with_world(b.clone(), n, &text, epsg)?;
+                return Ok(Grid::Raster(Box::new(r)));
+            }
+        }
         let r = match from {
             #[cfg(not(target_family = "wasm"))]
             Origin::Path(p) => Raster::open_path(&p, epsg),
@@ -139,6 +171,11 @@ impl Grid {
                 let mut v = m.info();
                 v["kind"] = json!("model");
                 Reply::json(v)
+            }
+            ("info", Grid::Scan(s)) => Reply::json(s.info()),
+            ("tile", Grid::Scan(s)) => Ok(Reply::Bytes(s.tile(&tile()?)?.unwrap_or_default())),
+            ("process", Grid::Scan(s)) if a.0["op"] == "georef" => {
+                s.warp(&a.0["args"], a.0["out"].as_str()).map(made)
             }
             ("info", Grid::Evr(e)) => Reply::json(e.info()),
             ("paint", Grid::Evr(_)) => Reply::json(
@@ -184,7 +221,7 @@ impl Grid {
                         c.pick(at, h, radius, a.epsg())?
                     }
                     Grid::Model(m) => m.pick(at, h, a.epsg())?,
-                    Grid::Raster(_) | Grid::Evr(_) => None,
+                    Grid::Raster(_) | Grid::Evr(_) | Grid::Scan(_) => None,
                 }))
             }
             ("scene", Grid::Model(m)) => {
@@ -283,7 +320,7 @@ pub(crate) fn many(list: &mut [&mut Grid], op: &str, a: &Args) -> Result<Reply, 
     for g in list {
         match g {
             Grid::Raster(r) => rasters.push(r),
-            Grid::Cloud(_) | Grid::Model(_) | Grid::Evr(_) => {
+            Grid::Cloud(_) | Grid::Model(_) | Grid::Evr(_) | Grid::Scan(_) => {
                 return Err("Ta operacja działa tylko na rastrach.".into())
             }
         }

@@ -162,7 +162,7 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
  * a dla siatek i plików LAS w module „Polska” PL-1992 (układ danych GUGiK).
  */
 export async function addRaster(name: string, source: GridSource, o: { crs?: string; quiet?: boolean; saved?: SavedRaster } = {}): Promise<RasterLayer | null> {
-  const crs = o.saved?.crs ?? o.crs ?? (isModelFile(name) ? project.crs : 'EPSG:2180')
+  const crs = o.saved?.crs ?? o.crs ?? (isModelFile(name) || isPicture(name) ? project.crs : 'EPSG:2180')
   rasters.loading = name
   let doc = ''
   try {
@@ -198,6 +198,12 @@ export async function addRaster(name: string, source: GridSource, o: { crs?: str
     return layer
   } catch (e) {
     if (doc) grids.close(doc)
+    // Obraz bez miejsca na mapie: zamiast błędu od razu kalibracja.
+    if (!o.saved && /georef/i.test(message(e))) {
+      void import('./scan.svelte').then((m) => m.openScan(name, source))
+      notify(T('{0} nie ma georeferencji. Wskaż na nim punkty o znanych współrzędnych.', name))
+      return null
+    }
     notify(T('Nie udało się wczytać {0}: {1}', name, message(e)), 'error')
     return null
   } finally {
@@ -334,6 +340,10 @@ export const hasHeights = () => rasters.layers.some((l) => l.on && l.heights)
 
 // --- Wczytywanie ---
 
+/** Obrazy: z plikiem WLD (JGW, PGW…) są rastrem, bez niego skanem do kalibracji. */
+export const PICTURE_EXT = ['png', 'jpg', 'jpeg']
+export const WORLD_EXT = ['wld', 'jgw', 'pgw', 'tfw', 'jpgw', 'pngw', 'tifw', 'jpegw', 'tiffw']
+const isPicture = (name: string) => new RegExp(`\\.(${PICTURE_EXT.join('|')})$`, 'i').test(name)
 export const RASTER_EXT = ['tif', 'tiff', 'asc', 'evr', 'las', 'laz', 'e57', 'ply']
 export const MODEL_EXT = ['obj', 'gltf', 'glb', 'ply', 'zip']
 /** Materiały, tekstury i przesunięcia obok modelu: w przeglądarce wybiera się je razem z nim. */

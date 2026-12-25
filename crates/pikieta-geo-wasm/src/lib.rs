@@ -37,6 +37,15 @@ pub fn crs_search(text: &str, limit: usize) -> String {
     Value::Array(search_planar(text, limit).iter().map(entry).collect()).to_string()
 }
 
+/// Kalibracja skanu na punkty dostosowania; dane i wynik w JSON.
+#[wasm_bindgen]
+pub fn georef(json: &str) -> Result<String, JsError> {
+    let v = serde_json::from_str(json).map_err(|e| JsError::new(&e.to_string()))?;
+    pikieta_calc::georef::georef_json(&v)
+        .map(|r| r.to_string())
+        .map_err(|e| JsError::new(&e))
+}
+
 thread_local! {
     static TRANSFORMS: RefCell<HashMap<(u32, u32), Transform>> = RefCell::default();
     static REDUCTIONS: RefCell<HashMap<u32, Reductions>> = RefCell::default();

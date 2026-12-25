@@ -421,7 +421,7 @@ pub const GRID_COMMANDS: &[Command] = &[
     edit("setEpsg", "układ pliku, który go nie podaje"),
     edit("place", "położenie chmury albo modelu 3D: przesunięcie, obrót, pochylenie, skala, oś pionowa"),
     read("pick", "punkt chmury albo modelu 3D pod wskazaniem, we współrzędnych pliku"),
-    read("process", "operacja z wynikiem w pliku: przeliczenie, przycięcie, analiza terenu, warstwice, siatka z chmury, chmura do LAZ, raster z modelu 3D"),
+    read("process", "operacja z wynikiem w pliku: przeliczenie, przycięcie, analiza terenu, warstwice, siatka z chmury, chmura do LAZ, raster z modelu 3D, kalibracja skanu"),
 ];
 
 /// Argumenty polecenia: obiekt JSON z czytelnym błędem, gdy czegoś brakuje.
@@ -654,7 +654,11 @@ impl Engine {
         options: &Value,
     ) -> Result<String, String> {
         let epsg = Args(options).epsg();
-        let g = grid::Grid::open(name, from, (epsg != 0).then_some(epsg))?;
+        let g = if options["scan"] == true {
+            grid::Grid::open_scan(name, from)
+        } else {
+            grid::Grid::open(name, from, (epsg != 0).then_some(epsg))
+        }?;
         let id = format!("g{}", self.next.fetch_add(1, Ordering::Relaxed));
         self.grids
             .lock()

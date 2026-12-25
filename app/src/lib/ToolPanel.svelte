@@ -121,6 +121,8 @@
               ? T('Usługi powiatów i gmin (EZiUDP)')
               : ui.active?.kind === 'locate'
                 ? T('Lokalizator')
+                : ui.active?.kind === 'scan'
+                  ? T('Kalibracja skanu')
                 : T('Narzędzia analizy')}
   </h2>
   <header>
@@ -190,6 +192,12 @@
         <strong class="heading">{T('Lokalizator')}</strong>
         <span class="sub">{T('Adresy (UUG), działki, budynki i jednostki (ULDK)')}</span>
       </div>
+    {:else if ui.active?.kind === 'scan'}
+      <span class="ic"><Icon name="map" size={20} /></span>
+      <div class="titles">
+        <strong class="heading">{T('Kalibracja skanu')}</strong>
+        <span class="sub">{T('Mapa, szkic albo PDF wpasowane na punkty')}</span>
+      </div>
     {/if}
     <div class="right">
       {#if !env.phone}
@@ -226,6 +234,8 @@
       {#await import('./pl/EziudpView.svelte') then { default: EziudpView }}<EziudpView />{/await}
     {:else if ui.active?.kind === 'locate'}
       {#await import('./pl/LocateView.svelte') then { default: LocateView }}<LocateView />{/await}
+    {:else if ui.active?.kind === 'scan'}
+      {#await import('./ScanView.svelte') then { default: ScanView }}<ScanView />{/await}
     {/if}
   </div>
 </section>

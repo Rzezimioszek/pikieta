@@ -14,8 +14,7 @@
   import IdentifyPanel from './lib/IdentifyPanel.svelte'
   import { newLayer } from './lib/newlayer.svelte'
   import ImportPreview from './lib/ImportPreview.svelte'
-  import LayerCatalog from './lib/LayerCatalog.svelte'
-  import { identify, restored } from './lib/layers.svelte'
+  import { catalog, identify, restored } from './lib/layers.svelte'
   import LayerDoc from './lib/LayerDoc.svelte'
   import LayersPanel from './lib/LayersPanel.svelte'
   import MapPane from './lib/MapPane.svelte'
@@ -61,6 +60,11 @@
   import { changeCrs, closeIdentify, focusGml, workspace, zoomTo, zoomToGml } from './lib/workspace.svelte'
 
   let coreVersion = $state('')
+  /** Okno usług pobiera się przy pierwszym otwarciu i zostaje (pamięta wpisany adres). */
+  let catalogUsed = $state(false)
+  $effect(() => {
+    if (catalog.tab) catalogUsed = true
+  })
   const crsLabel = $derived(labelOf(project.crs))
   const epsg = $derived(epsgOf(project.crs))
   /** Otwarte narzędzie ma okno przy bąbelkach. */
@@ -216,7 +220,9 @@
 
 <TaskPicker />
 <ImportPreview {crsLabel} />
-<LayerCatalog />
+{#if catalogUsed}
+  {#await import('./lib/LayerCatalog.svelte') then { default: LayerCatalog }}<LayerCatalog />{/await}
+{/if}
 <GpkgDialog />
 {#if newLayer.open}
   {#await import('./lib/NewLayerDialog.svelte') then { default: NewLayerDialog }}<NewLayerDialog />{/await}

@@ -12,12 +12,14 @@ pub mod paint;
 pub mod place;
 pub mod process;
 pub mod raster;
+pub mod scan;
 
 pub use cloud::Cloud;
 pub use evr::Evr;
 pub use model::Model;
 pub use place::Place;
 pub use raster::Raster;
+pub use scan::Scan;
 pub use terrio::sparse::SparseFile;
 
 use terrio::crs::SpatialRef;
@@ -103,7 +105,7 @@ pub(crate) fn overlap(a: &[f64; 4], b: &[f64; 4]) -> bool {
 }
 
 /// Cały plik z przeglądarki w pamięci: brakujące kawałki zgłasza naraz, a wołający dociąga je i powtarza polecenie.
-pub(crate) fn fetch_all(f: &SparseFile) -> Result<(), String> {
+pub fn fetch_all(f: &SparseFile) -> Result<(), String> {
     const PIECE: u64 = 4 << 20;
     let mut result = Ok(());
     let mut at = 0;

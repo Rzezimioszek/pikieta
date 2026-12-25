@@ -105,7 +105,7 @@ export interface MapHandle {
   /** Wynik wyszukiwania (WKT w układzie `crs`, domyślnie EPSG:2180) wyróżniony na mapie; `null` czyści. */
   showSearch(wkt: string | null, crs?: string): void
   /** Znaczniki kontroli jakości (punkty i obrysy luk, wschód, północ w układzie `crs`); pusta lista czyści. */
-  showMarks(marks: { at: number[]; ring: number[][] | null; error: boolean }[], crs: string): void
+  showMarks(marks: { at: number[]; ring: number[][] | null; error: boolean; /** Sam obrys, bez wypełnienia. */ line?: boolean }[], crs: string): void
   /** Obiekty nakładki wektorowej wczytane w widoku (`null`, gdy nakładka nie jest wektorowa). */
   overlayRows(id: string): OverlayRow[] | null
   /** Wyróżnia zaznaczone obiekty nakładki (identyfikatory z `overlayRows`). */

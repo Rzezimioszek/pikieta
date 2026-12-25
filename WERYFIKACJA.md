@@ -666,6 +666,13 @@ krycie działa.
   przeszły wszystkie 419: 395 otworzyło się z warstwami, 24 nie (głównie błędy serwerów: IMGW 503, CLC 403, część INSPIRE i WCS 400/401/500).
 - [ ] **[D]** EVR zapisany z GeoTIFF otwiera się w EWMAPIE (nieznane pola nagłówka są skopiowane z Twoich plików).
 
+## Etap 29: to, co przydatne z QGIS
+
+- [ ] **[D]** Kalibracja prawdziwego skanu mapy (także w układzie 1965) i PDF: wygoda klikania, odchyłki, wynik na tle ortofotomapy.
+  Sprawdzone: skan 29655 × 11107 px otwiera się w 4 s i kalibruje w 7 s.
+- [ ] **[D]** Plik `.points` z QGIS wczytany w Pikiecie i odwrotnie; WLD zapisany z Pikiety otwarty w EWMAPIE albo QGIS.
+- [ ] **[P]** Kalibracja na telefonie: dodawanie punktów palcem, wskazywanie na mapie przyciskiem pinezki.
+
 ## Błędy znalezione przez testy
 
 - 24.12.2026: po usunięciu ostatniego obiektu warstwy tabela dalej pokazywała jego wiersz. Naprawione.

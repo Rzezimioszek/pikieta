@@ -754,3 +754,12 @@ Esc, a zaraz Ctrl+K zamykało świeżo otwarte okno wyboru zadania.
 | CAD, część 2 | odsuń (linia, wielobok z otworami; pętle na ciasnych załamaniach wycinane), przytnij, wydłuż, zaokrąglij (narożnik albo dwie linie, promień 0: ostry); wielobok i prostokąt w warstwie linii; cała operacja to jeden krok cofania (`grouped`); geometria w `cad.ts`, klikanie w `cadops.ts` |
 | Siatka TIN | narzędzie „Siatka trójkątów (TIN)” z przyciskiem przy warstwach punktowych i na wstążce; opcjonalne linie nieciągłości także bez wysokości (z punktów) i przecinające się (podział), najdłuższy bok trójkąta; punkty projektu z wysokością H |
 | Wykaz GUGiK | karta „Wykaz GUGiK” w oknie usług: 419 usług w 68 grupach z `gpsr/katalog*` (`scripts/gugik.mjs` → `pl/register.json`, osobny plik pobierany przy otwarciu), szukanie i filtr rodzaju, wybór prowadzi do warstw usługi; odświeżanie w aplikacji na komputer; nowy układ usług ETRS89 (EPSG:4258). OpenLS pominięte (trasy, nie warstwy) |
+
+### Etap 29. To, co przydatne z QGIS (rozpoczęty 25.12.2026)
+
+Kolejność uzgodniona 25.12.2026: skany, chmury punktów, spływ wody, czyszczenie pokrycia, pozycja GPS; potem przekrój przez wszystkie
+dane, style, formularze, adnotacje, zapis do PostGIS, CAD (fazowanie, szyk), mapa offline, wydruk (obrót, wykresy).
+
+| Krok | Stan |
+|---|---|
+| Kalibracja skanu | `pikieta-calc/georef.rs` (Helmert, afiniczne, rzutowe, wielomiany 2 i 3, funkcje sklejane, kontrola „bez punktu”), `pikieta-grid/scan.rs` (PNG, JPEG, TIFF także 1-bitowy i CCITT; podgląd w pikselach, wynik GeoTIFF z przezroczystością i piramidą), okno „Kalibracja skanu” z podglądem i wskazywaniem na mapie, PDF przez PDF.js (pobierany przy pierwszym pliku), pliki `.points` QGIS i WLD; obraz z JGW/PGW/WLD od razu jest rastrem |

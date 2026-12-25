@@ -6,7 +6,7 @@ import { engine } from './gml-engine'
 import { gdalInfo } from './gdal.svelte'
 import { importFiles, LAYER_EXT, SIDE_EXT, type Picked } from './gml.svelte'
 import { notify } from './project.svelte'
-import { addRaster, MODEL_SIDE, RASTER_EXT, show, type RasterLayer } from './raster.svelte'
+import { addRaster, MODEL_SIDE, PICTURE_EXT, RASTER_EXT, show, WORLD_EXT, type RasterLayer } from './raster.svelte'
 
 const ext = (name: string) => name.split('.').pop()?.toLowerCase() ?? ''
 /** Modele z teksturami; OBJ też (bryły OBJ jako warstwę wczytasz z archiwum ZIP albo „Wczytaj warstwę”). */
@@ -15,7 +15,7 @@ const MODELS = ['obj', 'gltf', 'glb']
 const GRIDS = RASTER_EXT
 
 /** Wszystkie rozszerzenia, które przycisk przyjmuje. */
-export const ANY_EXT = [...new Set([...LAYER_EXT, ...GRIDS, ...MODELS])]
+export const ANY_EXT = [...new Set([...LAYER_EXT, ...GRIDS, ...MODELS, ...PICTURE_EXT, 'pdf'])]
 
 /** Okno wyboru plików dowolnego obsługiwanego formatu i wczytanie każdego właściwą drogą. */
 export async function addFiles() {
@@ -29,6 +29,7 @@ export async function addFiles() {
         { name: T('Warstwy (GML, GeoPackage, Shapefile, DXF, DWG, GeoJSON, KML, GPX, FlatGeobuf, GeoParquet, MapInfo, CSV z WKT, ZIP)'), extensions: LAYER_EXT },
         { name: T('Rastry i chmury punktów (GeoTIFF, siatka ASCII, EVR, LAS, LAZ, E57, PLY)'), extensions: GRIDS },
         { name: T('Modele 3D (OBJ, glTF, GLB, PLY, ZIP)'), extensions: [...MODELS, 'ply'] },
+        { name: T('Skany (PNG, JPEG, TIFF, PDF)'), extensions: [...PICTURE_EXT, 'tif', 'tiff', 'pdf'] },
       ],
     })
     const paths = Array.isArray(picked) ? picked : picked ? [picked] : []
@@ -37,7 +38,7 @@ export async function addFiles() {
   const input = document.createElement('input')
   input.type = 'file'
   input.multiple = true
-  input.accept = [...ANY_EXT, ...SIDE_EXT, ...MODEL_SIDE].map((e) => `.${e}`).join(',')
+  input.accept = [...new Set([...ANY_EXT, ...SIDE_EXT, ...MODEL_SIDE, ...WORLD_EXT])].map((e) => `.${e}`).join(',')
   input.onchange = () => void route([...(input.files ?? [])].map((f) => ({ name: f.name, src: { files: [{ name: f.name, file: f }] } })))
   input.click()
 }
@@ -46,17 +47,30 @@ export async function addFiles() {
 export async function route(picked: Picked[]) {
   const file = (p: Picked) => ('files' in p.src ? p.src.files[0].file : null)
   const models = picked.filter((p) => MODELS.includes(ext(p.name)))
-  const grids = picked.filter((p) => GRIDS.includes(ext(p.name)))
-  const modelSides = picked.filter((p) => MODEL_SIDE.includes(ext(p.name)) && !LAYER_EXT.includes(ext(p.name)))
+  // Obraz obok modelu to jego tekstura, a sam jest rastrem (z plikiem WLD) albo skanem.
+  const pictures = models.length ? [] : picked.filter((p) => PICTURE_EXT.includes(ext(p.name)))
+  const worlds = picked.filter((p) => WORLD_EXT.includes(ext(p.name)))
+  const pdfs = picked.filter((p) => ext(p.name) === 'pdf')
+  const grids = [...picked.filter((p) => GRIDS.includes(ext(p.name))), ...pictures]
+  const modelSides = picked.filter((p) => MODEL_SIDE.includes(ext(p.name)) && !LAYER_EXT.includes(ext(p.name)) && !pictures.includes(p))
   if (modelSides.length && !models.length && picked.every((p) => modelSides.includes(p))) return notify(T('Wśród wybranych plików nie ma modelu (OBJ, glTF, GLB, PLY, ZIP).'), 'error')
-  const layers = picked.filter((p) => !models.includes(p) && !grids.includes(p) && !modelSides.includes(p))
+  const layers = picked.filter((p) => !models.includes(p) && !grids.includes(p) && !modelSides.includes(p) && !worlds.includes(p) && !pdfs.includes(p))
+  const stem = (n: string) => n.replace(/\.\w+$/, '').toLowerCase()
   let shown: RasterLayer | null = null
   for (const p of [...grids, ...models]) {
     const f = file(p)
     const isModel = models.includes(p)
-    const src = 'path' in p.src ? { path: p.src.path } : isModel ? { files: [{ name: p.name, file: f! }, ...modelSides.map((s) => ({ name: s.name, file: file(s)! }))] } : { blob: f! }
+    // Na komputerze plik WLD silnik znajduje sam, obok obrazu.
+    const world = !isModel && f && worlds.find((w) => stem(w.name) === stem(p.name))
+    const src = 'path' in p.src ? { path: p.src.path } : isModel ? { files: [{ name: p.name, file: f! }, ...modelSides.map((s) => ({ name: s.name, file: file(s)! }))] } : world ? { files: [p, world].map((s) => ({ name: s.name, file: file(s)! })) } : { blob: f! }
     shown = (await addRaster(p.name, src)) ?? shown
   }
+  if (pdfs.length) {
+    const [p] = pdfs
+    const f = file(p)
+    void import('./scan.svelte').then((m) => m.openPdfScan(p.name, 'path' in p.src ? { path: p.src.path } : { blob: f! }))
+  }
+  if (worlds.length === picked.length) return notify(T('Plik WLD wskaż razem z obrazem.'), 'error')
   if (layers.length && layers.every((p) => SIDE_EXT.includes(ext(p.name)))) {
     if (!grids.length && !models.length) notify(T('Wybierz też główny plik .shp, .tab albo .mif (pozostałe tylko go uzupełniają).'), 'error')
   } else if (layers.length) {

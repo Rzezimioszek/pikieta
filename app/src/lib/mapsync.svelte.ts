@@ -12,6 +12,7 @@ import { measure, measureLabel } from './measure.svelte'
 import { timed } from './perf'
 import { onPlacePick, placing } from './placing.svelte'
 import { pin } from './portals.svelte'
+import { scanMap } from './scanmap.svelte'
 import { env, notify, project, selection, ui } from './project.svelte'
 import { quality, qualityMarks } from './quality.svelte'
 import { searchState } from './search.svelte'
@@ -36,8 +37,12 @@ export function syncMap() {
     else if (draw) workspace.map?.setDrawTool(draw, drawn, shape)
     else workspace.map?.setGeometryEdit(start || null, geometryChanged)
   })
-  // Zgłoszenia kontroli działek na mapie.
-  $effect(() => workspace.map?.showMarks(qualityMarks(), quality.crs))
+  // Zgłoszenia kontroli działek albo, przy otwartej kalibracji, punkty i ramka skanu.
+  $effect(() => {
+    void project.crs
+    if (scanMap.marks) workspace.map?.showMarks(scanMap.marks, scanMap.crs)
+    else workspace.map?.showMarks(qualityMarks(), quality.crs)
+  })
   // Zaznaczanie obszarem: obiekty nakładek i GML dotknięte obszarem.
   $effect(() => {
     const kind = shapeTool.kind
@@ -99,7 +104,7 @@ export function syncMap() {
   $effect(() => workspace.map?.setCrs(project.crs))
   $effect(() =>
     workspace.map?.setPinTool(
-      pin.active ? onPinPick : eziudp.picking ? onUnitPick : locate.picking ? onLocatePick : placing.pair ? onPlacePick : rasterTools.pickColor ? onColorPick : null,
+      pin.active ? onPinPick : eziudp.picking ? onUnitPick : locate.picking ? onLocatePick : placing.pair ? onPlacePick : scanMap.picking ? scanMap.onpick : rasterTools.pickColor ? onColorPick : null,
     ),
   )
   // Obszar pobierania GUGiK: rysowanie prostokąta i jego ramka, gdy panel pobierania jest otwarty.

@@ -9,10 +9,11 @@
 
   interface Props {
     open: boolean
+    title?: string
     onpick: (code: string) => void
     onclose: () => void
   }
-  let { open, onpick, onclose }: Props = $props()
+  let { open, title = T('Układ współrzędnych projektu'), onpick, onclose }: Props = $props()
 
   let dialog = $state<HTMLDialogElement>()
   let text = $state('')
@@ -47,7 +48,7 @@
 </script>
 
 <dialog bind:this={dialog} class="surface" aria-labelledby="crsp-title" onclose={() => open && onclose()}>
-  <h2 id="crsp-title"><Icon name="globe" /> {T('Układ współrzędnych projektu')}</h2>
+  <h2 id="crsp-title"><Icon name="globe" /> {title}</h2>
   <!-- svelte-ignore a11y_autofocus -->
   <input autofocus placeholder={T('Nazwa, kod EPSG albo kraj, np. 1965, UTM 32, 27700, Czech')} aria-label={T('Szukaj układu')} bind:value={text} />
   {#if error}

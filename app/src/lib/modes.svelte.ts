@@ -10,6 +10,7 @@ import { measure } from './measure.svelte'
 import { placing, stopPlacing } from './placing.svelte'
 import { locate } from './pl/locate.svelte'
 import { pin } from './portals.svelte'
+import { scanMap } from './scanmap.svelte'
 import { env, nextId, phone, picker, ui } from './project.svelte'
 
 export interface Mode {
@@ -25,6 +26,7 @@ export interface Mode {
 export function currentMode(): Mode | null {
   const tap = env.touch || env.phone
   if (placing.pair) return { text: T('{0} punkt warstwy {1}, który odpowiada punktowi {2}', tap ? T('Dotknij') : T('Kliknij'), placing.layer?.name ?? '', placing.pair.id || '?'), done: T('Anuluj') }
+  if (scanMap.picking) return { text: T('{0} na mapie miejsce punktu {1} ze skanu', tap ? T('Dotknij') : T('Kliknij'), scanMap.number), done: T('Anuluj') }
   if (picker.fill) return { text: T('{0} na mapie: {1}', tap ? T('Dotknij punktu') : T('Kliknij punkt'), picker.label), done: T('Gotowe') }
   if (ui.addByClick) return { text: T('{0}, żeby dodać punkt {1}', tap ? T('Dotknij mapy') : T('Kliknij na mapie'), nextId()), done: T('Gotowe') }
   if (editing.draw && cad.op) return { text: T('Kliknij obiekt do zmiany'), done: T('Anuluj') }
@@ -65,7 +67,7 @@ export function currentMode(): Mode | null {
 }
 
 /** Czy tryb zajmuje mapę: na telefonie panel się wtedy chowa. Samo pole punktu jeszcze nie, bo numer można wpisać. */
-export const mapBusy = () => !!currentMode() && (!picker.fill || phone.picking || !!placing.pair)
+export const mapBusy = () => !!currentMode() && (!picker.fill || phone.picking || !!placing.pair || !!scanMap.picking)
 
 /** Kończy wszystkie tryby (Esc, przycisk na pasku). */
 export function stopModes() {
@@ -74,6 +76,7 @@ export function stopModes() {
   ui.addByClick = false
   pin.active = false
   stopPlacing()
+  scanMap.picking = null
   eziudp.picking = false
   locate.picking = false
   gugik.drawing = false

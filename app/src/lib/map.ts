@@ -340,7 +340,7 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks, o: Ma
       markSource.addFeatures(
         marks.flatMap((m) => {
           const out: Feature[] = [new Feature({ geometry: new Point(tr(m.at)), error: m.error })]
-          if (m.ring) out.push(new Feature({ geometry: new Polygon([[...m.ring, m.ring[0]].map(tr)]), error: m.error }))
+          if (m.ring) out.push(new Feature({ geometry: m.line ? new LineString([...m.ring, m.ring[0]].map(tr)) : new Polygon([[...m.ring, m.ring[0]].map(tr)]), error: m.error }))
           return out
         }),
       )

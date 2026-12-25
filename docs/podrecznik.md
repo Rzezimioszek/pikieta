@@ -219,6 +219,32 @@ wpasować na punkty projektu:
 - **Dopasuj pochylenie** służy do plików, których oś z nie jest pionowa. Potrzeba 3 punktów z wysokością, nie na jednej prostej.
 - Plik się nie zmienia. **Zapis chmury do LAZ** w **Operacjach** zapisuje całą chmurę w nowym położeniu, z układem współrzędnych. Zamienia też E57 i PLY na LAZ.
 
+## Kalibracja skanu
+
+Skan mapy, szkic, wyrys albo zdjęcie dokumentu (PNG, JPEG, TIFF, PDF) ustawisz na mapie na punkty o znanych współrzędnych. Otwórz go przez
+**Dodaj plik** albo **Projekt → Skan**. PDF pyta najpierw o stronę i rozdzielczość.
+
+1. Wybierz **Układ skanu**, czyli ten, w którym są krzyże siatki na mapie. Nie musi być taki jak w projekcie; układ 1965 jest pod **Inny układ**.
+2. Kliknij na skanie krzyż siatki, punkt osnowy albo narożnik. Pikselowe położenie poprawisz, przeciągając krzyżyk.
+3. Podaj, gdzie to jest: kliknij to samo miejsce na mapie albo wpisz współrzędne **X Y** (północ, wschód) lub numer punktu projektu.
+4. Gdy punktów jest dość, zobaczysz odchyłki, błąd średni i obrys skanu na mapie. Punkt, który nie pasuje do reszty, jest zaznaczony na czerwono.
+5. **Kalibruj i dodaj do mapy** zapisuje GeoTIFF w układzie skanu i dodaje go jako raster. Kolejna kalibracja zastępuje poprzednią warstwę.
+
+| Przekształcenie | Kiedy | Najmniej punktów |
+|---|---|---|
+| Helmerta | skan bez zniekształceń, tylko obrót i skala | 2 |
+| Afiniczne | zwykła mapa papierowa: różny skurcz w obu kierunkach | 3 |
+| Rzutowe | zdjęcie kartki zrobione pod kątem | 4 |
+| Wielomian 2. i 3. stopnia | arkusz pofalowany albo rozciągnięty | 6 i 10 |
+| Funkcje sklejane | miejscowe zniekształcenia, dużo punktów | 4 |
+
+- Daj więcej punktów niż najmniej i rozłóż je po całym arkuszu. Tylko nadliczbowe punkty pokazują pomyłki.
+- Funkcje sklejane przechodzą dokładnie przez punkty, więc odchyłki są zerowe. Patrz na odległość „bez tego punktu”.
+- Komunikat o lustrzanym odbiciu oznacza zwykle zamienione X i Y.
+- **Zapisz punkty** tworzy plik `.points`, który czyta też QGIS. Punkty ostatnich 10 skanów program pamięta sam.
+- **Zapisz plik WLD** (przekształcenie Helmerta i afiniczne) zostawia skan bez zmian i zapisuje obok jego położenie.
+- Obraz PNG albo JPEG z plikiem JGW, PGW lub WLD od razu jest rastrem. W przeglądarce wskaż oba pliki razem.
+
 ## Widok 3D
 
 **Mapa → Widok 3D** albo przycisk **3D** na pasku z lewej strony mapy pokazuje obszar, który widać na mapie.

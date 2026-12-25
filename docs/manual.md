@@ -216,6 +216,32 @@ fit it to project points:
 - **Fit tilt** is for files whose z axis is not vertical. It needs 3 points with heights, not on one straight line.
 - The file does not change. **Save cloud as LAZ** under **Operations** writes the whole cloud in its new position, with the CRS. It also converts E57 and PLY to LAZ.
 
+## Georeferencing a scan
+
+A scanned map, sketch or a photo of a document (PNG, JPEG, TIFF, PDF) can be placed on the map using points with known coordinates. Open it with
+**Add file** or **Project → Scan**. A PDF first asks for the page and resolution.
+
+1. Choose the **Scan CRS**: the one used by the grid crosses on the map. It may differ from the project CRS.
+2. Click a grid cross, a control point or a corner on the scan. Drag the cross to correct its position.
+3. Say where it is: click the same place on the map, or type its coordinates **X Y** (north, east) or the number of a project point.
+4. With enough points you see the residuals, the standard error and the scan outline on the map. A point that does not fit the others is marked red.
+5. **Georeference and add to the map** saves a GeoTIFF in the scan CRS and adds it as a raster. Doing it again replaces the previous layer.
+
+| Transformation | When | Fewest points |
+|---|---|---|
+| Helmert | undistorted scan, rotation and scale only | 2 |
+| Affine | ordinary paper map: different shrinkage in each direction | 3 |
+| Projective | photo of a sheet taken at an angle | 4 |
+| Polynomial, degree 2 and 3 | warped or stretched sheet | 6 and 10 |
+| Thin plate spline | local distortions, many points | 4 |
+
+- Use more points than the minimum and spread them over the whole sheet. Only extra points reveal mistakes.
+- The spline passes exactly through the points, so its residuals are zero. Look at the distance "without this point".
+- A message about a mirrored scan usually means that X and Y are swapped.
+- **Save points** writes a `.points` file that QGIS reads too. The program remembers the points of the last 10 scans.
+- **Save world file** (Helmert and affine) leaves the scan unchanged and saves its position beside it.
+- A PNG or JPEG with a JGW, PGW or WLD file opens directly as a raster. In the browser select both files together.
+
 ## 3D view
 
 **Map → 3D view**, or the **3D** button on the bar on the left of the map, shows the area visible on the map.

@@ -83,6 +83,13 @@ export interface ModelScene {
   parts: { start: number; count: number; color: [number, number, number, number]; image: number | null }[]
   images: Blob[]
 }
+/** Skan do kalibracji: obraz w pikselach. */
+export interface ScanInfo {
+  kind: 'scan'
+  width: number
+  height: number
+  bands: number
+}
 export type GridInfo = RasterInfo | CloudInfo | ModelInfo
 
 export type GridSource = { path: string } | { url: string } | { blob: Blob } | { files: { name: string; file: Blob }[] }
@@ -276,6 +283,9 @@ export const grids = {
   /** Rust czyta i zapisuje pliki po ścieżkach. */
   native,
   open: (name: string, src: GridSource, epsg: number) => transport.open(name, src, { epsg }),
+  /** Skan do kalibracji; kafle w pikselach obrazu, `[kolumna, −wiersz]`. */
+  openScan: (name: string, src: GridSource) => transport.open(name, src, { scan: true }),
+  scanInfo: (id: string) => call<ScanInfo>(id, 'info'),
   info: (id: string) => call<GridInfo>(id, 'info'),
   /** Styl domyślny świeżo wczytanego rastra. */
   paint: (id: string) => call<object>(id, 'paint'),

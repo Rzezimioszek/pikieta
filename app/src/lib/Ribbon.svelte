@@ -44,6 +44,7 @@
     showDownload,
     showEziudp,
     showLocate,
+    showScan,
     showNetLog,
     showReport,
     startCalc,
@@ -291,6 +292,10 @@
         <div class="group">
           <div class="btns">
             {@render big('layers', T('Wczytaj warstwę'), doImportGml, { title: T('Wczytaj plik dowolnego obsługiwanego formatu: warstwy (GML, DXF, DWG, Shapefile, GeoJSON, KML, GPX, CSV z WKT, ZIP), rastry, chmury punktów i modele 3D') })}
+            {@render big('map', T('Skan'), showScan, {
+              on: ui.active?.kind === 'scan',
+              title: T('Kalibracja skanu: stara mapa, szkic, zdjęcie albo PDF wpasowane na punkty o znanych współrzędnych'),
+            })}
             {#if engine.native}
               {@render big('folder', T('Geobaza'), importGeodatabase, { title: T('Otwórz geobazę Esri (katalog .gdb) przez GDAL zainstalowany w systemie') })}
             {/if}
@@ -299,7 +304,7 @@
               disabled: project.points.length === 0,
             })}
           </div>
-          <span class="cap">GML</span>
+          <span class="cap">{T('Warstwy')}</span>
         </div>
         <div class="group">
           <div class="btns">

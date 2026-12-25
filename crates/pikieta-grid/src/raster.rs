@@ -2,6 +2,7 @@
 
 use serde_json::{json, Value};
 use terrio::crs::SpatialRef;
+use terrio::formats::RasterDriver;
 use terrio::ops::warp::{warp_lazy, Nodata, WarpOptions};
 use terrio::ops::Resampling;
 use terrio::raster::DataType;
@@ -50,6 +51,30 @@ impl Raster {
         Self::new(r, fallback, None)
     }
 
+    /// Obraz z treścią pliku WLD.
+    pub fn open_with_world(
+        bytes: Vec<u8>,
+        name: &str,
+        text: &str,
+        fallback: Option<u32>,
+    ) -> Result<Self, String> {
+        let mut r = terrio::memory::open_raster_lazy_bytes(bytes, name).map_err(err)?;
+        if r.has_geo_transform() {
+            return Self::new(r, fallback, None);
+        }
+        let place = crate::scan::world(text).ok_or("Plik WLD (JGW, PGW…) nie ma sześciu liczb.")?;
+        if matches!(r.driver(), RasterDriver::PNG | RasterDriver::JPEG) {
+            return Self::picture(r, place, fallback);
+        }
+        let (w, h) = (r.width(), r.height());
+        fits(w, h, r.band_count())?;
+        let mut ds = r
+            .read_window(Window::full(w, h), &WindowOptions::default())
+            .map_err(err)?;
+        ds.set_geo_transform(place);
+        Self::new(LazyRaster::from(ds), fallback, None)
+    }
+
     /// Plik czytany kawałkami, które dostarcza wołający.
     pub fn open_sparse(file: SparseFile, fallback: Option<u32>) -> Result<Self, String> {
         let r = LazyRaster::from_sparse(file.clone())
@@ -64,7 +89,11 @@ impl Raster {
         sparse: Option<SparseFile>,
     ) -> Result<Self, String> {
         if !src.has_geo_transform() {
-            return Err("Raster nie ma georeferencji, więc nie wiadomo, gdzie leży.".into());
+            return Err(crate::scan::NO_PLACE.into());
+        }
+        if matches!(src.driver(), RasterDriver::PNG | RasterDriver::JPEG) {
+            let place = src.geo_transform();
+            return Self::picture(src, place, fallback);
         }
         let mut crs = src.crs().clone();
         let assumed = crs.is_unknown();
