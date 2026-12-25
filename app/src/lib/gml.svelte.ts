@@ -554,6 +554,11 @@ async function refreshLook(layer: GmlLayer, list: number[]) {
   const labels = new Map(layer.look.labels ?? [])
   for (const [n, t] of r.labels ?? []) labels.set(n, t)
   layer.look.labels = [...labels]
+  if (r.vars?.length) {
+    const vars = new Map(layer.look.vars ?? [])
+    for (const [n, v] of r.vars) vars.set(n, v)
+    layer.look.vars = [...vars]
+  }
   layer.filtered = r.hidden
   layer.geomRev++
 }

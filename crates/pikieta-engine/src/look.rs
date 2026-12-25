@@ -116,6 +116,8 @@ struct ClassLook {
     filter: Option<Ready>,
     by: By,
     label: Option<Ready>,
+    /// Wyrażenia właściwości symbolu (wielkość, obrót, kolor, grubość) w kolejności z interfejsu.
+    vars: Vec<Option<Ready>>,
     geometry: bool,
 }
 
@@ -156,7 +158,19 @@ impl ClassLook {
         };
         let filter = opt("filter", "Filtr")?;
         let label = opt("label", "Etykieta")?;
+        let vars: Vec<Option<Ready>> = v["vars"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|t| match t.as_str().map(str::trim) {
+                None | Some("") => Ok(None),
+                Some(t) => make(t)
+                    .map(Some)
+                    .map_err(|e| format!("Właściwość z danych: {e}")),
+            })
+            .collect::<Result<_, _>>()?;
         let mut all: Vec<&Ready> = filter.iter().chain(&label).collect();
+        all.extend(vars.iter().flatten());
         match &by {
             By::One => {}
             By::Values(e, _) | By::Ranges(e, _) => all.push(e),
@@ -168,6 +182,7 @@ impl ClassLook {
             filter,
             by,
             label,
+            vars,
             geometry,
         })
     }
@@ -262,6 +277,35 @@ impl Look {
                 if let Some(t) = c.label(r) {
                     out.push((r.n, t));
                 }
+                Ok(())
+            })?;
+        }
+        Ok(out)
+    }
+}
+
+impl Look {
+    /// Właściwości symbolu z danych: numer obiektu i wartości (liczba, tekst albo `null`).
+    pub(crate) fn vars(
+        &self,
+        d: &mut dyn Rows,
+        only: Option<&[usize]>,
+    ) -> Result<Vec<(usize, Value)>, String> {
+        let mut out = Vec::new();
+        for c in self
+            .classes
+            .iter()
+            .filter(|c| c.vars.iter().any(Option::is_some))
+        {
+            d.each(&c.class, c.geometry.then_some(self.epsg), only, &mut |r| {
+                if self.hides(r.n) {
+                    return Ok(());
+                }
+                let list = c.vars.iter().map(|e| match e.as_ref().map(|e| e.eval(r)) {
+                    None | Some(Val::Null) => Value::Null,
+                    Some(v) => v.num().map_or_else(|| json!(v.show()), |x| json!(x)),
+                });
+                out.push((r.n, Value::Array(list.collect())));
                 Ok(())
             })?;
         }

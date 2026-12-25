@@ -156,6 +156,8 @@ export interface MapHandle {
   setVertexRemoval(on: boolean): void
   /** Narzędzie edycji (wierzchołki, usuwanie wierzchołków, przesuwanie obiektu) i przyciąganie. */
   setEditOptions(o: { mode: 'vertex' | 'delete' | 'move'; snap: import('./precise').SnapKind[] }): void
+  /** Przeciąganie etykiet warstw z plików; `onMove` dostaje klucz obiektu i przesunięcie [m] (`null`: z powrotem na miejsce). */
+  setLabelTool(onMove: ((key: string, by: [number, number] | null) => void) | null): void
   /** Wymuszona długość, kąt albo współrzędne następnego wierzchołka; obowiązują do jego dodania. */
   setGuide(g: import('./precise').Guide): void
   /** Dodaje wierzchołek w miejscu z `setGuide` (bez kliknięcia). */

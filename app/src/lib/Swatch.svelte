@@ -6,10 +6,10 @@
   let { symbol, kind = 3, size = 18 }: { symbol: MapSymbol; kind?: number; size?: number } = $props()
   const fill = $derived(symbol.fill ?? 'none')
   const stroke = $derived(symbol.stroke ?? 'none')
-  const w = $derived(Math.min(4, symbol.width))
+  const w = $derived(symbol.ground && kind !== 1 ? 2 : Math.min(4, symbol.width))
   const dash = $derived(symbol.pattern?.length ? symbol.pattern.map((v) => Math.min(7, v * 0.7)).join(' ') : { solid: undefined, dash: '5 3', dot: '1.5 2.5', dashdot: '5 2 1.5 2' }[symbol.dash])
   const ticks = $derived(symbol.ticks ? { ...symbol.ticks, length: Math.min(6, symbol.ticks.length) } : null)
-  const r = $derived(Math.min(7.5, Math.max(2, symbol.size / 2)))
+  const r = $derived(Math.min(7.5, Math.max(2, symbol.ground ? 5 : symbol.size / 2)))
 </script>
 
 <svg width={size} height={size} viewBox="0 0 18 18" aria-hidden="true">
@@ -20,6 +20,10 @@
         <path d="M1 9h16" fill="none" />
         {#if ticks}<path d={tickPath(ticks, 1, 9, 16, 0.7)} fill="none" stroke-width={Math.min(2, ticks.width)} stroke-dasharray="none" />{/if}
       {:else}<path d="M1.5 13 7 6l4 5 5.5-7" fill="none" />{/if}
+    {:else if kind === 1 && symbol.image}
+      {#await import('./symbolart') then m}
+        <image href={m.artUrl(symbol.image, symbol.fill, symbol.stroke) ?? ''} x="0.5" y="0.5" width="17" height="17" />
+      {/await}
     {:else if kind === 1}
       {#if symbol.shape === 'square'}<rect x={9 - r * 0.88} y={9 - r * 0.88} width={r * 1.76} height={r * 1.76} />
       {:else if symbol.shape === 'diamond'}<path d="M9 {9 - r}L{9 + r} 9 9 {9 + r} {9 - r} 9z" />

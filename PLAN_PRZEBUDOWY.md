@@ -784,3 +784,4 @@ Kolejność uzgodniona 25.12.2026 po porównaniu z QGIS i ArcGIS; doszło zaznac
 |---|---|
 | Zaznaczanie | wspólne przyciski tabel (`SelectButtons.svelte`): odwrócenie, warunki albo wyrażenie (`selection.ts`, polecenie silnika `matching`), położenie względem warstwy (narzędzie „wybierz” z `pick`, numery z polecenia `numbers`), obszar na mapie także dla punktów |
 | Dokładne rysowanie | `precise.ts` (geometria) i `snapping.ts` (zamiast `Snap` z OpenLayers): przecięcia, środki, prostopadłe, krawędzie; wymuszona długość, kąt, krok kierunku, współrzędne i przyrosty; pasek „Następny wierzchołek” |
+| Redakcja mapy | znaki z biblioteki i z plików SVG/PNG (`symbolart.ts`, tekstury w `glrender.ts`), wielkości w metrach, właściwości z danych (`vars` w `look.rs`, grupowanie po wartościach, obrót w buforze punktów), przesuwanie etykiet z linią do obiektu (`labelmove.svelte.ts`, przesunięcia w stylu); odczyt z QML; znaki w legendzie wydruku |

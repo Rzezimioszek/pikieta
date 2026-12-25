@@ -71,15 +71,20 @@ void main() {
 
 const POINT_VS = `#version 300 es
 in vec2 a_c;
+// Obrót znaku w prawo od północy; powyżej 900: znak stoi pionowo na ekranie.
+in float a_turn;
 uniform mat3 u_m;
 uniform vec2 u_size;
 uniform float u_extent;
+uniform float u_north;
 out vec2 v_off;
 void main() {
   vec2 c = (u_m * vec3(a_c, 1.0)).xy;
   vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
-  v_off = corner * u_extent;
-  vec2 pos = c + v_off;
+  vec2 off = corner * u_extent;
+  float a = a_turn > 900.0 ? 0.0 : a_turn + u_north;
+  v_off = vec2(cos(a) * off.x + sin(a) * off.y, cos(a) * off.y - sin(a) * off.x);
+  vec2 pos = c + off;
   gl_Position = vec4(pos.x / u_size.x * 2.0 - 1.0, 1.0 - pos.y / u_size.y * 2.0, 0.0, 1.0);
 }`
 
@@ -92,6 +97,9 @@ uniform int u_shape;
 uniform vec4 u_strokeColor;
 uniform vec4 u_fill;
 uniform vec4 u_dotColor;
+uniform sampler2D u_tex;
+// Znak z obrazka: krycie warstwy; 0: kształt.
+uniform float u_image;
 in vec2 v_off;
 out vec4 o;
 vec4 over(vec4 top, vec4 base) { return top + base * (1.0 - top.a); }
@@ -105,6 +113,13 @@ float reach(vec2 p) {
 }
 void main() {
   vec4 c = vec4(0.0);
+  if (u_image > 0.0) {
+    vec2 uv = v_off / (2.0 * u_radius) + 0.5;
+    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) discard;
+    o = texture(u_tex, uv) * u_image;
+    if (o.a <= 0.0) discard;
+    return;
+  }
   if (u_shape >= 4) {
     // Krzyżyk prosty i ukośny: same kreski.
     vec2 p = u_shape == 4 ? v_off : vec2(v_off.x + v_off.y, v_off.y - v_off.x) * 0.7071;
@@ -198,11 +213,16 @@ export interface GpuGroup {
   cls: string
   style: ClassStyle
   list: number[]
+  /** Obrót znaku każdego obiektu z `list` [rad, w prawo od północy]; brak: bez obrotu. */
+  turns?: number[]
 }
+/** Znacznik „bez obrotu” w buforze punktów. */
+const UPRIGHT = 1000
 
 const WHITE: Rgba = [1, 1, 1, 1]
 const NONE: Rgba = [0, 0, 0, 0]
 const LINE_STRIDE = 5
+const POINT_STRIDE = 3
 
 function compile(gl: WebGL2RenderingContext, vs: string, fs: string) {
   const prog = gl.createProgram()!
@@ -236,6 +256,12 @@ export class GmlGpu {
   private point: ReturnType<typeof compile>
   private fill: ReturnType<typeof compile>
   private layers = new Map<string, GpuLayer>()
+  /** Znaki z obrazków; `null`: jeszcze się wczytuje albo nie da się go narysować. */
+  private arts = new Map<string, WebGLTexture | null>()
+  /** Znaki w trakcie wczytywania: wydruk na nie czeka. */
+  readonly loading = new Set<Promise<void>>()
+  /** Znak gotowy: trzeba narysować warstwę jeszcze raz. */
+  onart: (() => void) | null = null
   /** Informacja o karcie graficznej (do diagnostyki). */
   readonly renderer: string
 
@@ -249,6 +275,35 @@ export class GmlGpu {
     this.fill = compile(gl, FILL_VS, FILL_FS)
     const dbg = gl.getExtension('WEBGL_debug_renderer_info')
     this.renderer = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : 'WebGL2'
+  }
+
+  /** Tekstura znaku; pierwsze użycie zaczyna wczytywanie. */
+  private art(a: { art: string; fill: string | null; line: string | null }): WebGLTexture | null {
+    const key = `${a.fill}|${a.line}|${a.art}`
+    const known = this.arts.get(key)
+    if (known !== undefined) return known
+    this.arts.set(key, null)
+    const job: Promise<void> = import('./symbolart')
+      .then((m) => m.artCanvas(a.art, a.fill, a.line))
+      .then((canvas) => {
+        if (!canvas) return
+        const gl = this.gl
+        const tex = gl.createTexture()
+        gl.bindTexture(gl.TEXTURE_2D, tex)
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas)
+        gl.generateMipmap(gl.TEXTURE_2D)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+        this.arts.set(key, tex)
+        this.onart?.()
+      })
+      // Zepsuty obrazek: zostaje kształt.
+      .catch(() => {})
+      .finally(() => this.loading.delete(job))
+    this.loading.add(job)
+    return null
   }
 
   /** Buduje bufory warstwy: grupy (klasa, wariant) w kolejności rysowania. */
@@ -266,6 +321,7 @@ export class GmlGpu {
     }
     const origin: [number, number] = d.coords.length ? [(minX + maxX) / 2, (minY + maxY) / 2] : [0, 0]
 
+    for (const g of defs) if (g.style.point?.image) this.art(g.style.point.image)
     const groupDefs = [...defs].sort((a, b) => a.style.order - b.style.order)
 
     // Wstępne policzenie rozmiarów buforów.
@@ -286,7 +342,7 @@ export class GmlGpu {
       }
     }
     const lines = new Float32Array(nSeg * LINE_STRIDE)
-    const points = new Float32Array(nPts * 2)
+    const points = new Float32Array(nPts * POINT_STRIDE)
     const fillV = new Float32Array(nFillV * 2)
     const fillI: number[] = []
     const [ox, oy] = origin
@@ -295,7 +351,7 @@ export class GmlGpu {
 
     const groups: Group[] = []
     for (const g of groupDefs) {
-      const start = { line: li / LINE_STRIDE, point: pi / 2, fill: fillI.length }
+      const start = { line: li / LINE_STRIDE, point: pi / POINT_STRIDE, fill: fillI.length }
       const pushLine = (s: number, n: number) => {
         let dist = 0
         for (let k = s; k < s + n - 1; k++) {
@@ -305,11 +361,12 @@ export class GmlGpu {
           dist += Math.hypot(x1 - x0, y1 - y0)
         }
       }
-      for (const i of g.list) {
+      for (const [k, i] of g.list.entries()) {
         for (const p of parts(d, i)) {
           if (p.t === 'point') {
             points[pi++] = c[2 * p.c] - ox
             points[pi++] = c[2 * p.c + 1] - oy
+            points[pi++] = g.turns?.[k] ?? UPRIGHT
           } else if (p.t === 'line') {
             pushLine(p.c, p.n)
           } else {
@@ -334,7 +391,7 @@ export class GmlGpu {
         cls: g.cls,
         style: g.style,
         line: [start.line, li / LINE_STRIDE - start.line],
-        point: [start.point, pi / 2 - start.point],
+        point: [start.point, pi / POINT_STRIDE - start.point],
         fill: [start.fill, fillI.length - start.fill],
       })
     }
@@ -438,7 +495,7 @@ export class GmlGpu {
       this.drawFills(l, shown, m, [(t[0] * ox + t[2] * oy + t[4]) * pr, (t[1] * ox + t[3] * oy + t[5]) * pr], w, h, pr)
       this.drawLines(l, shown, m, w, h, pr, res, true)
       this.drawLines(l, shown, m, w, h, pr, res, false)
-      this.drawPoints(l, shown, m, w, h, pr)
+      this.drawPoints(l, shown, m, w, h, pr, res, Math.atan2(t[2], -t[3]))
     }
     gl.bindVertexArray(null)
     if (!copy) return this.canvas
@@ -512,7 +569,7 @@ export class GmlGpu {
       const s = g.style.line
       if (!s || g.line[1] === 0) continue
       const far = s.far && res > s.far.res ? s.far : undefined
-      const width = far?.width ?? s.width
+      const width = s.ground ? s.width / res : (far?.width ?? s.width)
       const haloW = far?.halo ?? s.halo ?? 0
       if (halo && haloW <= 0) continue
       const bytes = g.line[0] * LINE_STRIDE * 4
@@ -531,7 +588,8 @@ export class GmlGpu {
     }
   }
 
-  private drawPoints(l: GpuLayer, groups: Group[], m: Float32Array, w: number, h: number, pr: number) {
+  /** `north`: o ile północ jest obrócona w prawo na ekranie [rad]. */
+  private drawPoints(l: GpuLayer, groups: Group[], m: Float32Array, w: number, h: number, pr: number, res: number, north: number) {
     const gl = this.gl
     const p = this.point
     gl.useProgram(p.prog)
@@ -542,14 +600,26 @@ export class GmlGpu {
     const a = p.attr('a_c')
     gl.enableVertexAttribArray(a)
     gl.vertexAttribDivisor(a, 1)
+    const b = p.attr('a_turn')
+    gl.enableVertexAttribArray(b)
+    gl.vertexAttribDivisor(b, 1)
+    gl.uniform1f(p.u('u_north'), north)
+    gl.uniform1i(p.u('u_tex'), 0)
+    gl.activeTexture(gl.TEXTURE0)
     for (const g of groups) {
       const s = g.style.point
       if (!s || g.point[1] === 0) continue
-      gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 8, g.point[0] * 8)
-      gl.uniform1f(p.u('u_radius'), s.radius * pr)
+      const step = POINT_STRIDE * 4
+      gl.vertexAttribPointer(a, 2, gl.FLOAT, false, step, g.point[0] * step)
+      gl.vertexAttribPointer(b, 1, gl.FLOAT, false, step, g.point[0] * step + 8)
+      const radius = s.ground ? s.radius / res : s.radius
+      const tex = s.image ? this.art(s.image) : null
+      if (tex) gl.bindTexture(gl.TEXTURE_2D, tex)
+      gl.uniform1f(p.u('u_image'), tex ? l.alpha : 0)
+      gl.uniform1f(p.u('u_radius'), radius * pr)
       gl.uniform1f(p.u('u_stroke'), s.strokeWidth * pr)
       gl.uniform1f(p.u('u_dot'), (s.dot ?? 0) * pr)
-      gl.uniform1f(p.u('u_extent'), (s.radius * (s.shape ? 1.3 : 1) + s.strokeWidth + 1.5) * pr)
+      gl.uniform1f(p.u('u_extent'), (radius * (tex ? 1.42 : s.shape ? 1.3 : 1) + s.strokeWidth + 1.5) * pr)
       gl.uniform1i(p.u('u_shape'), s.shape ?? 0)
       gl.uniform4fv(p.u('u_strokeColor'), faded(s.stroke, l.alpha) as Float32List)
       gl.uniform4fv(p.u('u_fill'), faded(s.fill ?? [0, 0, 0, 0], l.alpha) as Float32List)

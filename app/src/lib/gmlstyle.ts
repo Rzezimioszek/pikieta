@@ -35,6 +35,8 @@ export interface LineStyle {
   /** Obwódka (halo) w px z każdej strony, domyślnie biała. */
   halo?: number
   haloColor?: Rgba
+  /** Grubość w metrach w terenie. */
+  ground?: boolean
   /** Kreski poprzeczne (skarpy, ogrodzenia, tory). */
   ticks?: Ticks
   /** Grubość i halo przy oddaleniu (rozdzielczość powyżej `res`). */
@@ -52,6 +54,10 @@ export interface PointStyle {
   dotColor?: Rgba
   /** Kształt: numer z `SHAPES` w `style.ts`; brak oznacza koło. */
   shape?: number
+  /** Promień w metrach w terenie. */
+  ground?: boolean
+  /** Znak zamiast kształtu (`symbolart.ts`) z kolorami wypełnienia i linii. */
+  image?: { art: string; fill: string | null; line: string | null }
 }
 
 export interface LabelStyle {
@@ -63,6 +69,8 @@ export interface LabelStyle {
   halo?: { color: string; width: number } | null
   /** Opis linii biegnie wzdłuż niej. */
   along?: boolean
+  /** Linia od przesuniętego opisu do obiektu. */
+  leader?: boolean
 }
 
 export interface ClassStyle {

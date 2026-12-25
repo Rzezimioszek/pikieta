@@ -1,5 +1,6 @@
 // Wydruki: dane arkuszy z projektu, serie arkuszy, zapis PDF i druk.
 import { tick } from 'svelte'
+import { SvelteMap } from 'svelte/reactivity'
 import type { Drawing } from '../section/draw'
 import { crsLabel, epsgOf } from '../crs'
 import { renderReport, transformXY } from '../core'
@@ -51,9 +52,28 @@ export function measure(text: string, heavy: boolean): number {
 
 const color = (c: Rgba | undefined) => (c ? hex(c[0] * 255, c[1] * 255, c[2] * 255) : null)
 
+/** Znaki z obrazków do legendy; podgląd odświeża się, gdy obraz jest gotowy, a wydruk na nie czeka. */
+const arts = new SvelteMap<string, string>()
+const drawing = new Map<string, Promise<void>>()
+function artOf(m: MapSymbol): string | undefined {
+  if (!m.image) return undefined
+  const key = `${m.fill}|${m.stroke}|${m.image}`
+  if (!drawing.has(key))
+    drawing.set(
+      key,
+      import('../symbolart')
+        .then((x) => x.artCanvas(m.image!, m.fill, m.stroke))
+        .then((c) => void (c && arts.set(key, c.toDataURL('image/png'))))
+        .catch(() => {}),
+    )
+  return arts.get(key)
+}
+
 function fromSymbol(m: MapSymbol): Partial<LegendEntry> {
+  // Wielkości w metrach zależą od skali mapy: w legendzie znak ma stały rozmiar.
+  if (m.ground) m = { ...m, ground: undefined, size: 12, width: 2 }
   const dash = m.pattern?.length ? m.pattern : DASH_PX[m.dash]
-  return { fill: m.fill, fillOpacity: m.fillOpacity, stroke: m.stroke, strokeOpacity: m.strokeOpacity, width: m.width, dash, size: m.size, shape: m.shape, hatch: m.hatch, casing: m.casing, ticks: m.ticks }
+  return { fill: m.fill, fillOpacity: m.fillOpacity, stroke: m.stroke, strokeOpacity: m.strokeOpacity, width: m.width, dash, size: m.size, shape: m.shape, hatch: m.hatch, casing: m.casing, ticks: m.ticks, image: artOf(m) }
 }
 function fromStyle(s: ClassStyle, kind: number): Partial<LegendEntry> {
   const p = s.point
@@ -330,6 +350,8 @@ export async function shotsFor(l: Layout, p: Page, dpi: number, cache: Map<strin
 async function eachPage(l: Layout, job: Job, use: (svg: string) => void | Promise<void>): Promise<string[]> {
   await loadFonts()
   settleMaps(l)
+  legendEntries()
+  await Promise.all(drawing.values())
   const [data, sheets] = [{ ...layoutData(l), ...(await layoutExtras(l)) }, await sheetsOf(l)]
   const pages = pagesOf(l, sheets, data)
   if (pages.length === MAX_PAGES) notify(T('Wydruk ucięto do {0} stron.', MAX_PAGES), 'error')

@@ -22,7 +22,7 @@ import { GmlGpu } from './glrender'
 import { timed } from './perf'
 import { forEachSpan, parts, type Decoded } from './gmlbuf'
 import type { ByFeature, CartoText } from './gml-engine'
-import type { Styler } from './style'
+import { tune, varsKey, type Styler, type Vars } from './style'
 import { pickPriority, styleOf, textStyle, type ClassStyle, type Rgba } from './gmlstyle'
 
 export interface GmlLayerData {
@@ -40,7 +40,7 @@ export interface GmlLayerData {
   /** Warstwa z pliku innego niż GML: styl widoczny w każdej skali. */
   plain?: boolean
   /** Styl użytkownika klas obiektów: numer klasy stylu i etykieta obiektu w kolejności bufora. */
-  look?: { styler: (cls: string) => Styler | undefined; style: ArrayLike<number>; labels: globalThis.Map<number, string>; labelled: Set<string> }
+  look?: { styler: (cls: string) => Styler | undefined; style: ArrayLike<number>; labels: globalThis.Map<number, string>; labelled: Set<string>; vars: globalThis.Map<number, Vars>; moved: globalThis.Map<number, [number, number]> }
   /** Teksty kartograficzne z pliku; zastępują automatyczne etykiety opisywanych obiektów. */
   texts?: CartoText[]
 }
@@ -251,7 +251,18 @@ export class GmlMapLayers {
   private runs: GmlRun[] = []
   private entries = new globalThis.Map<string, Entry>()
   private labelSource = new VectorSource()
-  private labelLayer: VectorLayer
+  readonly labelLayer: VectorLayer
+  /** Linie od przesuniętych etykiet do obiektów. */
+  private leaderSource = new VectorSource()
+  private leaderLayer = new VectorLayer({
+    source: this.leaderSource,
+    zIndex: 19,
+    style: (f, res) => {
+      const s = f.get('style') as ClassStyle
+      if (!s.label || res > s.label.maxRes || res > s.maxRes || res < (s.minRes ?? 0)) return undefined
+      return new Style({ stroke: new Stroke({ color: css(s.label.color), width: 1 }) })
+    },
+  })
   private selSource = new VectorSource()
   private selected: string[] = []
   /** Warstwy, których etykiety są jeszcze w budowie. */
@@ -260,6 +271,8 @@ export class GmlMapLayers {
 
   constructor(private map: Map) {
     this.gpu = new GmlGpu()
+    this.gpu.onart = () => this.changed()
+    map.addLayer(this.leaderLayer)
     this.labelLayer = new VectorLayer({
       source: this.labelSource,
       declutter: true,
@@ -283,6 +296,11 @@ export class GmlMapLayers {
         }),
       }),
     )
+  }
+
+  /** Czeka na znaki z obrazków. */
+  async artReady() {
+    while (this.gpu.loading.size) await Promise.all([...this.gpu.loading])
   }
 
   get gpuInfo() {
@@ -321,13 +339,16 @@ export class GmlMapLayers {
     const pt = !!f.get('pt')
     const along = f.getGeometry()!.getType() === 'LineString'
     const h = s.label.halo
-    const key = `${css(s.label.color)}|${s.label.font}|${pt}|${along}|${h ? `${h.color}${h.width}` : h}`
+    const moved = !!f.get('moved')
+    const key = `${css(s.label.color)}|${s.label.font}|${pt}|${along}|${moved}|${h ? `${h.color}${h.width}` : h}`
     let st = this.labelStyles.get(key)
     if (!st) {
       st = new Style({
         text: new Text({
           font: s.label.font,
-          offsetY: pt ? -10 : 0,
+          offsetY: pt && !moved ? -10 : 0,
+          // Etykieta ustawiona ręcznie jest zawsze widoczna, a pozostałe ją omijają.
+          ...(moved ? { declutterMode: 'obstacle' as const } : {}),
           fill: new Fill({ color: css(s.label.color) }),
           stroke: h === null ? undefined : h ? new Stroke({ color: h.color, width: h.width }) : HALO,
           overflow: !pt && !along,
@@ -345,7 +366,7 @@ export class GmlMapLayers {
     this.remove(id)
     const d = data.decoded
     // Styl liczony raz na (klasa, kod znaku, wariant); grupy o tym samym stylu i klasie trafiają razem na GPU.
-    const groups = new globalThis.Map<number | string, { cls: string; style: ClassStyle; list: number[] }>()
+    const groups = new globalThis.Map<number | string, { cls: string; style: ClassStyle; list: number[]; turns: number[] }>()
     const styles = new Array<ClassStyle>(d.count)
     const custom = data.classes.map((c) => data.look?.styler(c))
     for (let i = 0; i < d.count; i++) {
@@ -355,14 +376,21 @@ export class GmlMapLayers {
       const n = own ? (data.look!.style[i] ?? 0) : 0
       const auto = (c * 4096 + k) * 256 + v
       // Styl użytkownika: klasa stylu, a przy symbolach automatycznych także znak.
-      const key = own ? `${n}|${auto}` : auto
+      const vars = own ? data.look!.vars.get(i) : undefined
+      const base = vars && own!(n, () => styleOf(data.classes[c], data.codes?.[k] ?? '', v, data.plain))
+      const line = !!vars && !!base!.line && parts(d, i)[0]?.t === 'line'
+      const key = own ? `${n}|${auto}${vars ? `|${line}${varsKey(vars, !!(base!.point?.ground || base!.line?.ground))}` : ''}` : auto
       let g = groups.get(key)
       if (!g) {
         const cls = data.classes[c]
-        groups.set(key, (g = { cls, style: own ? own(n, () => styleOf(cls, data.codes?.[k] ?? '', v, data.plain)) : styleOf(cls, data.codes?.[k] ?? '', v, data.plain), list: [] }))
+        groups.set(key, (g = { cls, style: vars && base!.maxRes >= 0 ? tune(base!, vars, line) : own ? own(n, () => styleOf(cls, data.codes?.[k] ?? '', v, data.plain)) : styleOf(cls, data.codes?.[k] ?? '', v, data.plain), list: [], turns: [] }))
       }
       styles[i] = g.style
-      if (g.style.maxRes >= 0) g.list.push(i)
+      if (g.style.maxRes < 0) continue
+      g.list.push(i)
+      // Obrót ma każdy obiekt osobno, w buforze punktów; reszta grupy dostaje znacznik braku obrotu.
+      const turn = vars?.[1]
+      if (typeof turn === 'number' && Number.isFinite(turn)) g.turns[g.list.length - 1] = (turn * Math.PI) / 180
     }
     timed('GPU: bufory warstwy', () => this.gpu.set(id, d, [...groups.values()], visible, hidden))
     const index = timed('indeks przestrzenny', () => new GridIndex(d))
@@ -420,14 +448,17 @@ export class GmlMapLayers {
         if (!s.label || !text || (described.has(i) && !own)) continue
         const at = labelAnchor(d, i)
         if (!at) continue
-        const path = s.label.along ? lineOf(d, i) : null
-        const f = new Feature(path ?? new Point(at))
+        const by = data.look?.moved.get(i)
+        const path = s.label.along && !by ? lineOf(d, i) : null
+        const f = new Feature(path ?? new Point(by ? [at[0] + by[0], at[1] + by[1]] : at))
         f.setProperties(
           {
             label: text,
             style: s,
             cls: data.classes[data.cls[i]],
             key: `${id}:${numOf(entry, i)}`,
+            home: at,
+            moved: !!by,
             pt:
               entry.index.bbox[4 * i] === entry.index.bbox[4 * i + 2] &&
               entry.index.bbox[4 * i + 1] === entry.index.bbox[4 * i + 3],
@@ -453,6 +484,29 @@ export class GmlMapLayers {
       for (const f of e.labels) if (!e.hidden.has(f.get('cls'))) all.push(f)
     }
     this.labelSource.addFeatures(all)
+    this.refreshLeaders()
+  }
+
+  private refreshLeaders() {
+    const out: Feature[] = []
+    for (const f of this.labelSource.getFeatures()) {
+      const s = f.get('style') as ClassStyle
+      if (!f.get('moved') || !s.label?.leader) continue
+      const line = new Feature(new LineString([f.get('home') as number[], (f.getGeometry() as Point).getCoordinates()]))
+      line.set('style', s, true)
+      out.push(line)
+    }
+    this.leaderSource.clear(true)
+    this.leaderSource.addFeatures(out)
+  }
+
+  /** Przeciągana etykieta: `null` przesunięcie wraca na miejsce automatyczne. Oddaje klucz obiektu i przesunięcie. */
+  placeLabel(f: Feature, at: number[] | null): { key: string; by: [number, number] | null } {
+    const home = f.get('home') as number[]
+    f.setGeometry(new Point(at ?? home))
+    f.set('moved', !!at)
+    this.refreshLeaders()
+    return { key: f.get('key') as string, by: at && [at[0] - home[0], at[1] - home[1]] }
   }
 
   setVisibility(id: string, visible: boolean, hidden: string[]) {

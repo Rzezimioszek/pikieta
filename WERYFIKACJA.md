@@ -698,9 +698,13 @@ krycie działa.
 - [ ] **[D]** Rysowanie z wpisywaną długością i kątem, współrzędnymi i przyrostami: wygoda w porównaniu z Twoim CAD, pasek na dole mapy.
 - [ ] **[D]** Przyciąganie do przecięć, środków i prostopadle na gęstej mapie zasadniczej: czy łapie to, co trzeba, i czy kursor się nie zacina.
 - [ ] **[P]** Wpisywanie wymiarów na telefonie.
+- [ ] **[D]** Znaki z biblioteki i Twoje pliki SVG (np. z QGIS): wygląd na mapie i na wydruku PDF.
+- [ ] **[D]** Grubość przewodów i obrót znaków z pól Twojej warstwy GESUT; szybkość przy dużej warstwie.
+- [ ] **[D]** Przesuwanie etykiet na mapie zasadniczej i ich położenie na arkuszu w skali 1:500. Tekstów z pliku GML (PrezentacjaGraficzna) nie da się tak przesunąć.
 
 ## Błędy znalezione przez testy
 
+- 25.12.2026: styl QML z jednym symbolem wczytywał się, ale mapa zostawała przy wyglądzie automatycznym. Naprawione.
 - 24.12.2026: po usunięciu ostatniego obiektu warstwy tabela dalej pokazywała jego wiersz. Naprawione.
 - 24.12.2026 (Twoje zrzuty): okno aplikacji na komputerze działa; EGiB 126 991 i GESUT 187 163 obiektów się wczytują.
 - 24.12.2026: część „Położenie” we właściwościach chmury zwijała się po każdej zmianie. Naprawione.

@@ -108,6 +108,11 @@ fn window(
         let place: std::collections::HashMap<usize, usize> =
             order.iter().map(|&i| (detail[i], i)).collect();
         let labels = l.labels(t, Some(&sorted))?;
+        let vars = l.vars(t, Some(&sorted))?;
+        drawn.info["vars"] = vars
+            .into_iter()
+            .filter_map(|(n, v)| Some(json!([place.get(&n)?, v])))
+            .collect();
         drawn.info["style"] = json!(style);
         drawn.info["labels"] = labels
             .into_iter()

@@ -72,6 +72,7 @@ type Methods =
   | 'setVertexRemoval'
   | 'setEditOptions'
   | 'setGuide'
+  | 'setLabelTool'
   | 'placeVertex'
   | 'watchDrawing'
 
@@ -120,6 +121,7 @@ export function createTools(map: Map, pointSource: VectorSource, gmlLayers: GmlM
   /** Trwająca edycja geometrii: obiekt i odbiorca zmian, do przełączania narzędzi bez utraty obiektu. */
   let editing: { feature: Feature; onChange: (geojson: string) => void } | null = null
   let shapeTool: Draw | null = null
+  let labelTool: PointerInteraction | null = null
   // Edycja geometrii: obiekt na osobnej warstwie z wierzchołkami, przyciąganie do punktów i GML.
   const editSource = new VectorSource()
   const editLayer = new VectorLayer({
@@ -277,6 +279,43 @@ export function createTools(map: Map, pointSource: VectorSource, gmlLayers: GmlM
       })
       editTools = [draw, makePrecise(draw)]
       editTools.forEach((t) => map.addInteraction(t))
+    },
+    setLabelTool(onMove) {
+      if (labelTool) map.removeInteraction(labelTool)
+      labelTool = null
+      if (!onMove) return
+      let grabbed: Feature | null = null
+      let from: number[] = []
+      let start: number[] = []
+      const find = (pixel: number[]) =>
+        map.forEachFeatureAtPixel(pixel, (f) => (f instanceof Feature && f.get('home') ? f : undefined), { layerFilter: (l) => l === gmlLayers.labelLayer, hitTolerance: 4 }) ?? null
+      labelTool = new PointerInteraction({
+        handleDownEvent(e) {
+          grabbed = find(e.pixel)
+          if (!grabbed) return false
+          from = e.coordinate
+          const g = grabbed.getGeometry()
+          start = g instanceof Point ? g.getCoordinates() : from
+          return true
+        },
+        handleDragEvent(e) {
+          if (grabbed) gmlLayers.placeLabel(grabbed, [start[0] + e.coordinate[0] - from[0], start[1] + e.coordinate[1] - from[1]])
+        },
+        handleMoveEvent(e) {
+          const el = map.getTargetElement()
+          if (el) el.style.cursor = find(e.pixel) ? 'grab' : ''
+        },
+        handleUpEvent(e) {
+          if (!grabbed) return false
+          const at = [start[0] + e.coordinate[0] - from[0], start[1] + e.coordinate[1] - from[1]]
+          const still = at[0] === start[0] && at[1] === start[1]
+          const r = !still || altKeyOnly(e) ? gmlLayers.placeLabel(grabbed, still ? null : at) : null
+          grabbed = null
+          if (r) onMove(r.key, r.by)
+          return false
+        },
+      })
+      map.addInteraction(labelTool)
     },
     setMeasureTool(kind, label) {
       if (measureTool) map.removeInteraction(measureTool)
@@ -452,5 +491,5 @@ export function createTools(map: Map, pointSource: VectorSource, gmlLayers: GmlM
       areaSource.addFeature(new Feature(new Polygon([[[a, b], [c, b], [c, d], [a, d], [a, b]]])))
     },
   }
-  return { methods, busy: () => !!shapeTool || !!measureTool || editTools.length > 0 }
+  return { methods, busy: () => !!shapeTool || !!labelTool || !!measureTool || editTools.length > 0 }
 }

@@ -11,6 +11,7 @@ import { placing, stopPlacing } from './placing.svelte'
 import { locate } from './pl/locate.svelte'
 import { pin } from './portals.svelte'
 import { mapDraw } from './mapdraw.svelte'
+import { labelMove } from './labelmove.svelte'
 import { scanMap } from './scanmap.svelte'
 import { env, nextId, phone, picker, ui } from './project.svelte'
 
@@ -28,6 +29,7 @@ export function currentMode(): Mode | null {
   const tap = env.touch || env.phone
   if (placing.pair) return { text: T('{0} punkt warstwy {1}, który odpowiada punktowi {2}', tap ? T('Dotknij') : T('Kliknij'), placing.layer?.name ?? '', placing.pair.id || '?'), done: T('Anuluj') }
   if (mapDraw.now) return { text: mapDraw.now.text, vertices: mapDraw.now.kind !== 'Point', done: T('Anuluj') }
+  if (labelMove.on) return { text: tap ? T('Przeciągnij etykietę w nowe miejsce') : T('Przeciągnij etykietę w nowe miejsce; Alt+klik przywraca automatyczne'), done: T('Gotowe') }
   if (scanMap.picking) return { text: T('{0} na mapie miejsce punktu {1} ze skanu', tap ? T('Dotknij') : T('Kliknij'), scanMap.number), done: T('Anuluj') }
   if (picker.fill) return { text: T('{0} na mapie: {1}', tap ? T('Dotknij punktu') : T('Kliknij punkt'), picker.label), done: T('Gotowe') }
   if (ui.addByClick) return { text: T('{0}, żeby dodać punkt {1}', tap ? T('Dotknij mapy') : T('Kliknij na mapie'), nextId()), done: T('Gotowe') }
@@ -80,6 +82,7 @@ export function stopModes() {
   stopPlacing()
   scanMap.picking = null
   mapDraw.now = null
+  labelMove.on = false
   eziudp.picking = false
   locate.picking = false
   gugik.drawing = false

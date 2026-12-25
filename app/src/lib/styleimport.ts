@@ -1,7 +1,8 @@
 // Wczytywanie stylów QGIS (QML) i OGC (SLD 1.0, SE 1.1). Odtwarzane są symbole proste, kategorie, przedziały,
 // reguły i etykiety; każda rzecz, której nie da się odtworzyć, trafia do uwag z nazwą.
 import { T } from './i18n'
-import { hex, newStyle, scaleOf, SYMBOL, type Dash, type LayerStyle, type MapSymbol, type Shape, type StyleClass } from './style'
+import { cleanSvg } from './symbolart'
+import { hex, newStyle, scaleOf, SYMBOL, type Dash, type DataProps, type LayerStyle, type MapSymbol, type Shape, type StyleClass } from './style'
 
 export interface Imported {
   style: LayerStyle
@@ -79,7 +80,31 @@ const Q_BRUSH: Record<string, ['lines' | 'cross' | 'dots', number]> = { horizont
 const Q_DASH: Record<string, Dash | null> = { solid: 'solid', dash: 'dash', dot: 'dot', 'dash dot': 'dashdot', 'dash dot dot': 'dashdot', no: null }
 const Q_SHAPE: Record<string, Shape> = { circle: 'circle', square: 'square', rectangle: 'square', diamond: 'diamond', triangle: 'triangle', equilateral_triangle: 'triangle', cross: 'cross', cross_fill: 'cross', cross2: 'x', x: 'x' }
 
-function qSymbol(symbol: Element | undefined, notes: Notes): MapSymbol {
+/** Jednostki terenowe QGIS: wielkość zostaje w metrach. */
+const inMap = (unit: string | undefined) => unit === 'MapUnit' || unit === 'RenderMetersInMapUnits'
+
+/** Właściwości sterowane danymi: nazwa w QGIS → nasza; `true`, gdy wszystkie dały się przenieść. */
+function qData(l: Element, p: Map<string, string>, ground: boolean, data: DataProps): boolean {
+  const list = [...(kid(l, 'data_defined_properties', 'Option')?.children ?? [])].find((o) => o.getAttribute('name') === 'properties')
+  let all = true
+  for (const o of list ? kids(list, 'Option') : []) {
+    const q = new Map(kids(o, 'Option').map((x) => [x.getAttribute('name'), x.getAttribute('value') ?? '']))
+    if (q.get('active') !== 'true') continue
+    const field = q.get('field')
+    const e = q.get('type') === '2' && field ? `"${field.replace(/"/g, '""')}"` : q.get('type') === '3' ? q.get('expression') : null
+    const name = o.getAttribute('name') ?? ''
+    const px = (unit: string | undefined) => Math.round(qSize('1', unit, 1, new Notes()) * 1000) / 1000
+    if (!e) all = false
+    else if (name === 'angle') data.turn = e
+    else if (name === 'fillColor' || (name === 'outlineColor' && l.getAttribute('class') === 'SimpleLine')) data.color = e
+    else if (name === 'size') data.size = ground ? e : `(${e}) * ${px(p.get('size_unit'))}`
+    else if (name === 'outlineWidth' && l.getAttribute('class') === 'SimpleLine') data.width = ground ? e : `(${e}) * ${px(p.get('line_width_unit'))}`
+    else all = false
+  }
+  return all
+}
+
+function qSymbol(symbol: Element | undefined, notes: Notes, data: DataProps = {}): MapSymbol {
   const out: MapSymbol = { ...SYMBOL, fill: null, stroke: null }
   if (!symbol) return { ...SYMBOL }
   const alpha = num(symbol.getAttribute('alpha'), 1)
@@ -88,7 +113,10 @@ function qSymbol(symbol: Element | undefined, notes: Notes): MapSymbol {
     if (l.getAttribute('enabled') === '0') continue
     const cls = l.getAttribute('class') ?? ''
     const p = props(l)
-    if (kid(l, 'data_defined_properties', 'Option')?.querySelector('Option[name="active"][value="true"]')) notes.add(T('właściwość sterowana danymi'))
+    const ground = (cls === 'SimpleMarker' || cls === 'SvgMarker') ? inMap(p.get('size_unit')) : cls === 'SimpleLine' && inMap(p.get('line_width_unit'))
+    if (!qData(l, p, ground, data)) notes.add(T('właściwość sterowana danymi'))
+    // Stały obrót znaku.
+    if (cls.endsWith('Marker') && num(p.get('angle'), 0) && !data.turn) data.turn = String(num(p.get('angle'), 0))
     if (kids(l, 'effect').some((e) => e.getAttribute('enabled') === '1')) notes.add(T('efekt rysowania'))
     if (cls === 'SimpleFill') {
       const fill = qColor(p.get('color'))
@@ -104,6 +132,7 @@ function qSymbol(symbol: Element | undefined, notes: Notes): MapSymbol {
       // Druga linia na szerszej to droga z obwódką.
       const under = out.stroke ? { color: out.stroke, width: out.width } : null
       line(p, p.has('line_color') ? 'line_color' : 'color', p.has('line_width') ? 'line_width' : 'width', 'line_width_unit', p.has('line_style') ? 'line_style' : 'penstyle')
+      if (ground) [out.ground, out.width] = [true, num(p.get('line_width'), 1)]
       if (p.get('use_custom_dash') === '1') {
         const v = (p.get('customdash') ?? '').split(';').map((x) => qSize(x, p.get('customdash_unit'), 0, notes)).filter((x) => x > 0)
         const even = v.length >= 4 ? v.slice(0, 4) : v.slice(0, 2)
@@ -143,11 +172,25 @@ function qSymbol(symbol: Element | undefined, notes: Notes): MapSymbol {
       }
       notes.add(T('warstwa symbolu {0}', cls))
       continue
+    } else if (cls === 'SvgMarker') {
+      const name = p.get('name') ?? ''
+      try {
+        if (!name.startsWith('base64:')) throw new Error()
+        out.image = cleanSvg(new TextDecoder().decode(Uint8Array.from(atob(name.slice(7)), (c) => c.charCodeAt(0))))
+      } catch {
+        notes.add(T('znak SVG „{0}” nie jest zapisany w pliku stylu; wskaż go w edycji symbolu', name.split(/[\\/]/).pop()!.slice(0, 60)))
+      }
+      out.size = ground ? num(p.get('size'), 2) : qSize(p.get('size'), p.get('size_unit'), 4, notes)
+      if (ground) out.ground = true
+      const fill = qColor(p.get('color'))
+      if (fill) [out.fill, out.fillOpacity] = [fill[0], fill[1] * alpha]
+      line(p, 'outline_color', 'outline_width', 'outline_width_unit', 'outline_style')
     } else if (cls === 'SimpleMarker') {
       const name = p.get('name') ?? 'circle'
       if (!Q_SHAPE[name]) notes.add(T('kształt „{0}” zamieniono na koło', name))
       out.shape = Q_SHAPE[name] ?? 'circle'
-      out.size = qSize(p.get('size'), p.get('size_unit'), 2, notes)
+      out.size = ground ? num(p.get('size'), 2) : qSize(p.get('size'), p.get('size_unit'), 2, notes)
+      if (ground) out.ground = true
       const fill = qColor(p.get('color'))
       if (fill) [out.fill, out.fillOpacity] = [fill[0], fill[1] * alpha]
       line(p, 'outline_color', 'outline_width', 'outline_width_unit', 'outline_style')
@@ -182,8 +225,16 @@ function qml(root: Element): Imported {
   const r = kid(root, 'renderer-v2')
   if (!r) throw new Error(T('Styl QML nie ma opisu symboli warstwy wektorowej.'))
   const symbols = new Map(kids(kid(r, 'symbols') ?? r, 'symbol').map((s) => [s.getAttribute('name') ?? '', s]))
-  const sym = (name: string | null) => qSymbol(symbols.get(name ?? ''), notes)
-  const s = newStyle()
+  // Właściwości z danych dotyczą całego stylu: bierze się je z pierwszego symbolu, który je ma.
+  const data: DataProps = {}
+  const sym = (name: string | null) => {
+    const own: DataProps = {}
+    const m = qSymbol(symbols.get(name ?? ''), notes, own)
+    if (Object.keys(data).length && JSON.stringify(own) !== JSON.stringify(data)) notes.add(T('klasy mają różne właściwości z danych: użyto pierwszych'))
+    else Object.assign(data, own)
+    return m
+  }
+  const s = newStyle('one')
   const type = r.getAttribute('type')
   if (type === 'singleSymbol') s.base = sym('0')
   else if (type === 'categorizedSymbol') {
@@ -244,6 +295,7 @@ function qml(root: Element): Imported {
     s.minScale = num(root.getAttribute('maxScale'), 0)
     s.maxScale = num(root.getAttribute('minScale'), 0)
   }
+  if (Object.keys(data).length) s.data = data
   qLabels(root, s, notes)
   const blend = num(kid(root, 'layerOpacity')?.textContent, 1)
   if (blend < 1) notes.add(T('krycie całej warstwy ustaw w panelu Warstwy ({0}%)', Math.round(blend * 100)))

@@ -20,7 +20,24 @@ function lookOf(l: GmlLayer, d: Decoded): GmlLayerData['look'] {
     style: (from ? from.style : l.look?.style) ?? [],
     labelled: new Set(Object.keys(l.styles).filter((c) => l.styles[c].label.on && l.styles[c].label.expr.trim())),
     labels: new Map((from ? from.labels : l.look?.labels) ?? []),
+    vars: new Map((from ? from.vars : l.look?.vars) ?? []),
+    moved: movedLabels(l, d),
   }
+}
+
+/** Przesunięcia etykiet według miejsca obiektu w buforze. */
+function movedLabels(l: GmlLayer, d: Decoded): Map<number, [number, number]> {
+  const out = new Map<number, [number, number]>()
+  const [ids, x] = [d.info?.id ?? l.index!.id, l.index!]
+  for (const [c, s] of Object.entries(l.styles)) {
+    const moved = s.label.moved
+    if (!moved || !Object.keys(moved).length) continue
+    for (let i = 0; i < d.count; i++) {
+      const at = moved[ids[i]]
+      if (at && x.classes[(d.info ?? x).cls[i]] === c) out.set(i, at)
+    }
+  }
+  return out
 }
 
 /** Opis warstwy dla mapy: dla dużej warstwy z wycinka (ostatniego albo `part`), dla pozostałych z indeksu. */

@@ -403,7 +403,7 @@ impl Open {
                 .map(|&n| l.style.get(n).copied().unwrap_or(0))
                 .collect();
             return Reply::json(
-                serde_json::json!({ "list": list, "style": style, "labels": labels, "hidden": hidden }),
+                serde_json::json!({ "list": list, "style": style, "labels": labels, "vars": l.vars(self.doc.rows(), Some(&list))?, "hidden": hidden }),
             );
         }
         // Dużą warstwę opisują wycinki.
@@ -411,7 +411,10 @@ impl Open {
             return Reply::json(serde_json::json!({ "hidden": hidden }));
         }
         let labels = l.labels(self.doc.rows(), None)?;
-        Reply::json(serde_json::json!({ "style": l.style, "labels": labels, "hidden": hidden }))
+        let vars = l.vars(self.doc.rows(), None)?;
+        Reply::json(
+            serde_json::json!({ "style": l.style, "labels": labels, "vars": vars, "hidden": hidden }),
+        )
     }
 
     /// Zapisuje wiele wartości jednego pola. Wartości niezgodne z typem pola pomija i wymienia.

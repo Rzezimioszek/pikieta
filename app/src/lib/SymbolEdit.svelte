@@ -2,7 +2,9 @@
   // Edycja symbolu: wypełnienie, linia i kształt punktu. Zmiana zawsze daje nowy obiekt.
   import { T } from './i18n'
   import { DASHES, preset, PRESETS, SHAPES, SYMBOL, type Dash, type MapSymbol, type Preset, type Shape } from './style'
+  import { notify } from './project.svelte'
   import Swatch from './Swatch.svelte'
+  import { ART, readArt } from './symbolart'
 
   interface Props {
     symbol: MapSymbol
@@ -22,11 +24,39 @@
     const v = (e.currentTarget as HTMLInputElement).value.trim().split(/[\s;,]+/).map(Number).filter((x) => x > 0)
     set({ pattern: v.length === 2 || v.length === 4 ? v : undefined })
   }
+  /** Kształt, znak z biblioteki albo plik; znak potrzebuje więcej miejsca niż kropka. */
+  function setMark(v: string) {
+    if (v === 'file') return pickFile()
+    if (v === 'own') return
+    if (v.startsWith('art:')) set({ image: v.slice(4), ...(symbol.ground ? {} : { size: Math.max(20, symbol.size) }), ...(symbol.fill ? { fillOpacity: 1 } : {}) })
+    else set({ shape: v as Shape, image: undefined })
+  }
+  function pickFile() {
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.accept = '.svg,image/svg+xml,image/png,image/jpeg,image/webp'
+    input.onchange = async () => {
+      const f = input.files?.[0]
+      if (!f) return
+      try {
+        set({ image: await readArt(f), ...(symbol.ground ? {} : { size: Math.max(20, symbol.size) }) })
+      } catch (e) {
+        notify(T('Nie udało się wczytać {0}: {1}', f.name, e instanceof Error ? e.message : String(e)), 'error')
+      }
+    }
+    input.click()
+  }
   const number = (e: Event, min: number, max: number, alt: number) => {
     const v = Number((e.currentTarget as HTMLInputElement).value.replace(',', '.'))
     return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : alt
   }
 </script>
+
+{#snippet unit()}
+  <select class="unit" aria-label={T('Jednostka')} title={T('Piksele: stała wielkość na ekranie. Metry: wielkość w terenie, rośnie przy przybliżaniu.')} value={symbol.ground ? 'm' : 'px'} onchange={(e) => set({ ground: e.currentTarget.value === 'm' || undefined })}>
+    <option value="px">px</option><option value="m">{T('m w terenie')}</option>
+  </select>
+{/snippet}
 
 {#if kind !== 1}
   <div class="presets" role="group" aria-label={T('Gotowe wzory')}>
@@ -44,7 +74,8 @@
   {#if symbol.stroke}
     <input type="color" aria-label={T('Kolor linii')} value={symbol.stroke} oninput={(e) => set({ stroke: e.currentTarget.value })} />
     <span class="pair">
-      <input type="number" min="0.5" max="30" step="0.5" aria-label={T('Grubość linii')} value={symbol.width} onchange={(e) => set({ width: number(e, 0.5, 30, symbol.width) })} /> px
+      <input type="number" min="0.01" max="1000" step="any" aria-label={T('Grubość linii')} value={symbol.width} onchange={(e) => set({ width: symbol.ground && kind !== 1 ? number(e, 0.01, 1000, symbol.width) : number(e, 0.5, 30, symbol.width) })} />
+      {#if kind === 1}px{:else}{@render unit()}{/if}
       <select aria-label={T('Rodzaj linii')} value={symbol.dash} onchange={(e) => set({ dash: e.currentTarget.value as Dash })}>
         {#each DASHES as d (d)}<option value={d}>{DASH_NAME[d]}</option>{/each}
       </select>
@@ -89,9 +120,19 @@
   {#if kind !== 2}
   <span class="on">{T('Punkt')}</span>
   <span class="pair wide">
-    <input type="number" min="1" max="60" step="1" aria-label={T('Wielkość punktu')} value={symbol.size} onchange={(e) => set({ size: number(e, 1, 60, symbol.size) })} /> px
-    <select aria-label={T('Kształt punktu')} value={symbol.shape} onchange={(e) => set({ shape: e.currentTarget.value as Shape })}>
+    <input type="number" min="0.1" max="1000" step="any" aria-label={T('Wielkość punktu')} value={symbol.size} onchange={(e) => set({ size: symbol.ground ? number(e, 0.01, 1000, symbol.size) : number(e, 1, 200, symbol.size) })} />
+    {@render unit()}
+    <select
+      aria-label={T('Kształt punktu')}
+      value={symbol.image ? (symbol.image.startsWith('<') ? 'own' : `art:${symbol.image}`) : symbol.shape}
+      onchange={(e) => (setMark(e.currentTarget.value), e.currentTarget.value === 'file' && (e.currentTarget.value = symbol.shape))}
+    >
       {#each SHAPES as s (s)}<option value={s}>{SHAPE_NAME[s]}</option>{/each}
+      <optgroup label={T('Znaki')}>{#each ART as [k, n] (k)}<option value={`art:${k}`}>{n}</option>{/each}</optgroup>
+      <optgroup label={T('Własny znak')}>
+        {#if symbol.image?.startsWith('<')}<option value="own">{T('wczytany z pliku')}</option>{/if}
+        <option value="file">{T('z pliku SVG albo PNG…')}</option>
+      </optgroup>
     </select>
   </span>
   {/if}

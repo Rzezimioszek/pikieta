@@ -62,6 +62,15 @@ A symbol has **ready patterns**: road with a casing, railway, fence, slope with 
 (dash and gap in pixels, e.g. `8 3 2 3`), a casing, cross ticks, and a hatch with angle, spacing and width. Slope ticks point to the right of the line direction; you can change the
 side. Line labels can run along the lines. **Analysis → Heat map** turns points into a raster of their density.
 
+**Point markers** are chosen at **Point**: shapes, a marker library (tree, hydrant, manhole, pole, control point, arrow…) or your own SVG or PNG file.
+Symbol colours apply to library markers and to QGIS SVG files. Point size and line width can be in pixels or **in metres on the ground**, e.g. a tree crown.
+
+**Data-defined properties** (**Style** tab) take size, rotation, colour and width from a field or an expression for every feature: `"dn" / 100` makes pipes as thick as their diameter,
+and an azimuth field turns an arrow. Rotation is in degrees clockwise from north; multiply an azimuth in gons by 0.9. These settings and markers embedded in the file are also read from QML.
+
+**Move labels** lets you drag labels on the map. A moved label is always visible and the others avoid it. You can turn on a line from it to the feature.
+Alt and click, or **Reset positions**, returns to the automatic place. Positions are saved in the project and also used in print.
+
 A raster with an analysis result (slopes, density, catchments) is not treated as terrain. The **terrain heights** field in the raster properties switches this.
 
 A change in the table reaches the source file only after you save changes to the file (desktop) or export the layer.

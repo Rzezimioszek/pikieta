@@ -12,6 +12,7 @@ import { measure, measureLabel } from './measure.svelte'
 import { timed } from './perf'
 import { onPlacePick, placing } from './placing.svelte'
 import { pin } from './portals.svelte'
+import { labelMove, labelMoved } from './labelmove.svelte'
 import { finishMapDraw, mapDraw } from './mapdraw.svelte'
 import { sectionLine } from './sectionline.svelte'
 import { position } from './position.svelte'
@@ -34,6 +35,7 @@ export function syncMap() {
   $effect(() => {
     for (const l of tableOverlays()) workspace.map?.setOverlaySelection(l.id, [...overlaySelection(l.id)])
   })
+  $effect(() => workspace.map?.setLabelTool(labelMove.on ? labelMoved : null))
   $effect(() => workspace.map?.setMeasureTool(measure.kind, measureLabel))
   $effect(() => workspace.map?.setEditOptions({ mode: editTools.mode, snap: editTools.snap ? [...ui.snaps] : [] }))
   // Edycja geometrii GML albo rysowanie nowego obiektu (jedno narzędzie naraz).

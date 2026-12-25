@@ -13,6 +13,7 @@
   import { className, geomKind, setLayerStyle, type GmlLayer } from './gml.svelte'
   import Icon from './Icon.svelte'
   import { notify, project } from './project.svelte'
+  import { labelMove } from './labelmove.svelte'
   import { categoryColor, newStyle, RAMPS, rampColor, readStyle, type MapSymbol, type StyleClass, type StyleKind } from './style'
   import Swatch from './Swatch.svelte'
   import SymbolEdit from './SymbolEdit.svelte'
@@ -159,6 +160,18 @@
     notes = []
     setLayerStyle(layer, cls, null)
   }
+  /** Właściwości z danych pasujące do rodzaju geometrii. */
+  const PROPS = $derived(
+    (
+      [
+        ['size', T('Wielkość'), T('np. "srednica" / 10'), geom === 1],
+        ['turn', T('Obrót [°]'), T('w prawo od północy; grady pomnóż przez 0,9'), geom === 1],
+        ['color', T('Kolor'), T('pole z #rrggbb albo r,g,b'), true],
+        ['width', geom === 1 ? T('Grubość obrysu') : T('Grubość linii'), T('np. "dn" / 100'), true],
+      ] as const
+    ).filter((p) => p[3]),
+  )
+  const moved = $derived(Object.keys(style?.label.moved ?? {}).length)
   const scale = (e: Event) => Math.max(0, Math.round(Number((e.currentTarget as HTMLInputElement).value.replace(/[\s.,]/g, '')) || 0))
 </script>
 
@@ -170,7 +183,7 @@
       </select>
     {/if}
     <button onclick={load} title={T('Styl QGIS (QML) albo SLD')}><Icon name="upload" size={15} /> {T('Wczytaj styl')}</button>
-    {#if style}<button onclick={() => (clip.style = $state.snapshot(style) as LayerStyle)}><Icon name="copy" size={15} /> {T('Kopiuj')}</button>{/if}
+    {#if style}<button onclick={() => (clip.style = { ...($state.snapshot(style) as LayerStyle), label: { ...style.label, moved: undefined } })}><Icon name="copy" size={15} /> {T('Kopiuj')}</button>{/if}
     {#if clip.style}<button onclick={() => put(readStyle(clip.style)!)}><Icon name="check" size={15} /> {T('Wklej')}</button>{/if}
     {#if style}<button onclick={reset} title={T('Wróć do wyglądu automatycznego')}><Icon name="undo" size={15} /> {T('Domyślny')}</button>{/if}
   </div>
@@ -257,6 +270,19 @@
     {/if}
   </section>
 
+  {#if style && style.kind !== 'auto'}
+    <details open={!!style.data && Object.keys(style.data).length > 0}>
+      <summary>{T('Właściwości z danych')}</summary>
+      <p class="hint">{T('Wyrażenie liczone dla każdego obiektu zastępuje wartość z symbolu. Puste pole: bez zmian.')}</p>
+      {#each PROPS as [k, name, tip] (k)}
+        <div class="prop">
+          <span>{name}</span>
+          <ExprInput {layer} {cls} optional label={T('Z danych: {0}', name)} placeholder={tip} value={style.data?.[k] ?? ''} onchange={(v) => patch({ data: { ...style!.data, [k]: v.trim() || undefined } })} />
+        </div>
+      {/each}
+    </details>
+  {/if}
+
   <section>
     <h3><label class="chk"><input type="checkbox" checked={style?.label.on ?? false} onchange={(e) => patch({ label: { ...(style ?? newStyle()).label, on: e.currentTarget.checked } })} /> {T('Etykiety')}</label></h3>
     {#if style?.label.on}
@@ -271,8 +297,13 @@
         {#if geom === 2}<label class="chk"><input type="checkbox" checked={!!l.along} onchange={(e) => patch({ label: { ...l, along: e.currentTarget.checked } })} /> {T('wzdłuż linii')}</label>{/if}
         <label>{T('Widoczne od skali 1:')}<input class="den" inputmode="numeric" placeholder={T('zawsze')} value={l.maxScale || ''} onchange={(e) => patch({ label: { ...l, maxScale: scale(e) } })} /></label>
       </div>
+      <label class="chk"><input type="checkbox" checked={!!l.leader} onchange={(e) => patch({ label: { ...l, leader: e.currentTarget.checked || undefined } })} /> {T('linia od przesuniętej etykiety do obiektu')}</label>
       <p class="hint">{T('Etykiety, które by na siebie zachodziły, są pomijane do czasu przybliżenia mapy.')}</p>
     {/if}
+    <div class="top">
+      <button aria-pressed={labelMove.on} class:on={labelMove.on} title={T('Przeciągaj etykiety na mapie; ustawione ręcznie są zawsze widoczne')} onclick={() => (labelMove.on = !labelMove.on)}><Icon name="pan" size={15} /> {T('Przesuwaj etykiety')}</button>
+      {#if moved}<button onclick={() => patch({ label: { ...style!.label, moved: undefined } })}><Icon name="undo" size={15} /> {T('Przywróć położenia ({0})', moved)}</button>{/if}
+    </div>
   </section>
 
   <section>
@@ -294,6 +325,24 @@
   .style {
     gap: 14px;
     font-size: 0.84rem;
+  }
+  details {
+    display: grid;
+    gap: 8px;
+  }
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .prop {
+    display: grid;
+    grid-template-columns: 92px minmax(0, 1fr);
+    gap: 8px;
+    margin-top: 6px;
+  }
+  .prop span {
+    padding-top: 5px;
+    font-size: 0.78rem;
   }
   h3 {
     margin: 0;
@@ -317,6 +366,7 @@
     font-size: 0.78rem;
     border-radius: 9px;
   }
+  .top button.on,
   .kinds button.on {
     border-color: var(--accent);
     background: var(--accent);

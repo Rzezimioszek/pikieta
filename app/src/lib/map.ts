@@ -180,6 +180,7 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks, o: Ma
     ...tools.methods,
     async layersReady() {
       await stack.methods.layersReady()
+      await gmlLayers.artReady()
       while (gmlLayers.labelling.size) await new Promise((r) => setTimeout(r, 20))
     },
     setCrs(code) {

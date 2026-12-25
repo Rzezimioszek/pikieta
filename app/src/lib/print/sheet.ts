@@ -32,6 +32,8 @@ export interface LegendEntry {
   dash?: number[]
   size?: number
   shape?: string
+  /** Znak punktu jako obraz (`data:`). */
+  image?: string
   hatch?: MapSymbol['hatch']
   casing?: MapSymbol['casing']
   ticks?: MapSymbol['ticks']
@@ -241,6 +243,10 @@ function swatch(e: LegendEntry, x: number, y: number): string {
   }
   if (e.kind !== 1) return `<rect x="${f(x)}" y="${f(y + 0.2)}" width="7" height="3.6" ${paint}${dash}/>`
   const [cx, cy, r] = [x + 3.5, y + 2, Math.min(1.9, Math.max(0.4, ((e.size ?? 6) / 2) * px))]
+  if (e.image) {
+    const half = Math.min(2.2, Math.max(1.2, ((e.size ?? 16) / 2) * px))
+    return `<image x="${f(cx - half)}" y="${f(cy - half)}" width="${f(2 * half)}" height="${f(2 * half)}" href="${esc(e.image)}"/>`
+  }
   const poly = (p: number[][], open = false) => `<path d="M${p.map(([a, b]) => `${f(cx + a * r)} ${f(cy + b * r)}`).join('L')}${open ? '' : 'z'}" ${paint}/>`
   switch (e.shape) {
     case 'square':

@@ -61,6 +61,15 @@ Symbol ma **gotowe wzory**: droga z obwódką, tory, ogrodzenie, skarpa z kreska
 (kreska i odstęp w pikselach, np. `8 3 2 3`), obwódka, kreski w poprzek i szraf z kątem, odstępem i grubością. Kreski skarpy idą w prawo, patrząc zgodnie z kierunkiem linii;
 stronę zmienisz w ustawieniach. Etykiety linii mogą biec wzdłuż nich. **Analiza → Mapa cieplna** robi z punktów raster ich gęstości.
 
+**Znaki punktów** wybierzesz przy **Punkt**: kształty, biblioteka znaków (drzewo, hydrant, studzienka, słup, punkt osnowy, strzałka…) albo własny plik SVG lub PNG.
+Kolory z symbolu działają na znaki z biblioteki i na pliki SVG z QGIS. Wielkość punktu i grubość linii może być w pikselach albo **w metrach w terenie**, np. korona drzewa.
+
+**Właściwości z danych** (karta **Styl**) biorą wielkość, obrót, kolor i grubość z pola albo wyrażenia, osobno dla każdego obiektu: `"dn" / 100` pogrubia przewody według średnicy,
+a pole z azymutem obraca strzałkę. Obrót jest w stopniach w prawo od północy; azymut w gradach pomnóż przez 0,9. Te ustawienia i znaki zapisane w pliku wczytują się też z QML.
+
+**Przesuwaj etykiety** pozwala przeciągać opisy na mapie. Przesunięta etykieta jest zawsze widoczna, a pozostałe ją omijają. Możesz włączyć linię od niej do obiektu.
+Alt i kliknięcie albo **Przywróć położenia** wraca do miejsca automatycznego. Położenia zapisują się w projekcie i działają też na wydruku.
+
 Raster z wynikiem analizy (spadki, gęstość, zlewnie) nie jest traktowany jak teren. Przełącza to pole **to wysokości terenu** we właściwościach rastra.
 
 Zmiana w tabeli trafia do pliku źródłowego dopiero po **Zapisz zmiany w pliku** (komputer) albo po eksporcie.

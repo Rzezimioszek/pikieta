@@ -36,7 +36,6 @@
   import { project, ui } from './project.svelte'
   import { dxfTextHeight } from './files.svelte'
   import QualityCheck from './QualityCheck.svelte'
-  import StylePanel from './StylePanel.svelte'
   import { rovingKeys } from './a11y'
   import { drawHeight, drawnKey, editing, explodeFeatures, joinFeatures, startDrawing, startGeometryEdit, startNew, startOp, stopEditing, wantsZ } from './geomedit.svelte'
 
@@ -152,7 +151,7 @@
       {/each}
     </div>
     {#if layerTab.id === 'style'}
-      {#key layer.id}<StylePanel {layer} />{/key}
+      {#key layer.id}{#await import('./StylePanel.svelte') then { default: StylePanel }}<StylePanel {layer} />{/await}{/key}
     {:else if layerTab.id === 'object'}
       {#if selected.length}
       <section class="picked">

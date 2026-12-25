@@ -44,6 +44,8 @@ export interface LookReply {
   style?: number[]
   /** Numer obiektu i etykieta. */
   labels?: [number, string][]
+  /** Numer obiektu i właściwości symbolu z danych (`DATA_KEYS`). */
+  vars?: [number, (number | string | null)[]][]
   list?: number[]
   /** Liczba obiektów odrzuconych przez filtr. */
   hidden: number

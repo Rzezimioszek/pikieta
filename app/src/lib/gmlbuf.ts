@@ -16,6 +16,7 @@ export interface WindowInfo {
   /** Klasy stylu i etykiety (miejsce w buforze, tekst), gdy warstwa ma styl użytkownika. */
   style?: number[]
   labels?: [number, string][]
+  vars?: [number, (number | string | null)[]][]
 }
 
 export interface Decoded {

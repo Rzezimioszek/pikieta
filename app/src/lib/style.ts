@@ -29,6 +29,10 @@ export interface MapSymbol {
   ticks?: Ticks
   /** Szraf wieloboku. */
   hatch?: Omit<Hatch, 'color'> & { color: string }
+  /** Znak punktu zamiast kształtu: nazwa z biblioteki (`symbolart.ts`) albo treść SVG. */
+  image?: string
+  /** Wielkość punktu i grubość linii w metrach w terenie zamiast pikseli. */
+  ground?: boolean
 }
 
 /** Gotowe wzory; kolory i rozmiary można potem zmienić. */
@@ -76,9 +80,27 @@ export interface LabelConf {
   haloColor: string
   /** Wzdłuż linii. */
   along?: boolean
+  /** Linia od przesuniętej etykiety do obiektu. */
+  leader?: boolean
+  /** Ręcznie ustawione etykiety: stały identyfikator obiektu → przesunięcie [m] na wschód i północ od miejsca automatycznego. */
+  moved?: Record<string, [number, number]>
   /** Etykieta widoczna przy skali 1:n i większej; 0 bez ograniczenia. */
   maxScale: number
 }
+
+/** Właściwości symbolu z wyrażeń, liczone dla każdego obiektu; pusta albo brak: wartość z symbolu. */
+export interface DataProps {
+  /** Wielkość punktu i grubość linii w jednostce symbolu. */
+  size?: string
+  width?: string
+  /** Obrót znaku w prawo od północy [°]. */
+  turn?: string
+  /** `#rrggbb` albo „r,g,b”. */
+  color?: string
+}
+export const DATA_KEYS = ['size', 'turn', 'color', 'width'] as const
+/** Wartości z silnika w kolejności `DATA_KEYS`. */
+export type Vars = (number | string | null)[]
 
 /** `auto`: symbole wyglądu automatycznego (np. mapy zasadniczej) z własnym filtrem, etykietą i skalami. */
 export type StyleKind = 'auto' | 'one' | 'values' | 'ranges' | 'rules'
@@ -96,6 +118,7 @@ export interface LayerStyle {
   other: { on: boolean; symbol: MapSymbol }
   label: LabelConf
   filter: string
+  data?: DataProps
   /** Obiekty widoczne w skalach od 1:minScale do 1:maxScale (mianowniki); 0 bez ograniczenia. */
   minScale: number
   maxScale: number
@@ -178,6 +201,7 @@ export function engineLook(s: LayerStyle) {
     filter: s.filter.trim() || undefined,
     by: useful ? by : undefined,
     label: s.label.on ? s.label.expr.trim() || undefined : undefined,
+    vars: s.kind !== 'auto' && s.data && DATA_KEYS.some((k) => s.data![k]?.trim()) ? DATA_KEYS.map((k) => s.data![k]?.trim() || null) : undefined,
   }
 }
 
@@ -190,7 +214,7 @@ const INVISIBLE: ClassStyle = { order: 0, maxRes: -1 }
 
 function draw(m: MapSymbol, order: number): ClassStyle {
   const stroke: Rgba | null = m.stroke && m.width > 0 ? rgba(m.stroke, m.strokeOpacity) : null
-  const line: LineStyle | undefined = stroke ? { color: stroke, width: m.width, dash: m.pattern?.length ? m.pattern : DASH_PX[m.dash], ...(m.casing ? { halo: m.casing.width, haloColor: rgba(m.casing.color, m.strokeOpacity) } : {}), ticks: m.ticks } : undefined
+  const line: LineStyle | undefined = stroke ? { color: stroke, width: m.width, ...(m.ground ? { ground: true } : {}), dash: m.pattern?.length ? m.pattern : DASH_PX[m.dash], ...(m.casing ? { halo: m.casing.width, haloColor: rgba(m.casing.color, m.strokeOpacity) } : {}), ticks: m.ticks } : undefined
   const fill = m.fill ? rgba(m.fill, m.fillOpacity) : undefined
   const point: PointStyle = {
     radius: Math.max(0.5, m.size / 2),
@@ -198,9 +222,45 @@ function draw(m: MapSymbol, order: number): ClassStyle {
     strokeWidth: stroke ? m.width : 0,
     fill,
     shape: SHAPES.indexOf(m.shape),
+    ...(m.ground ? { ground: true, radius: m.size / 2 } : {}),
+    ...(m.image ? { image: { art: m.image, fill: m.fill, line: m.stroke } } : {}),
   }
   const hatch = m.hatch ? { ...m.hatch, color: rgba(m.hatch.color) } : undefined
   return { order, maxRes: Infinity, line, fill, hatch, point }
+}
+
+/** Kolor z danych: `#rgb`, `#rrggbb` albo składowe „r,g,b”; `null`, gdy to nie kolor. */
+export function parseColor(v: unknown): string | null {
+  const t = String(v ?? '').trim()
+  if (/^#[0-9a-f]{6}$/i.test(t)) return t.toLowerCase()
+  if (/^#[0-9a-f]{3}$/i.test(t)) return '#' + [...t.slice(1)].map((c) => c + c).join('').toLowerCase()
+  const n = t.split(/[\s,;]+/).map(Number)
+  return n.length >= 3 && n.slice(0, 3).every((x) => x >= 0 && x <= 255) ? hex(n[0], n[1], n[2]) : null
+}
+const size = (v: number | string | null | undefined) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null)
+/**
+ * Część klucza grupy: obiekty o tych samych wartościach rysują się razem. Wielkości zaokrąglone do 0,25 px albo 1 cm,
+ * żeby pole z tysiącami różnych liczb nie dało tysięcy grup.
+ */
+export function varsKey(v: Vars, ground: boolean): string {
+  const r = (x: number | null) => (x === null ? '' : ground ? Math.round(x * 100) : Math.round(x * 4))
+  return `${r(size(v[0]))}|${r(size(v[3]))}|${parseColor(v[2]) ?? ''}`
+}
+/** Styl klasy z wartościami obiektu; `line`: kolor dotyczy linii. */
+export function tune(s: ClassStyle, v: Vars, line: boolean): ClassStyle {
+  const [d, w, c] = [size(v[0]), size(v[3]), parseColor(v[2])]
+  const paint = (old: Rgba | undefined): Rgba => rgba(c!, old && old[3] > 0 ? old[3] : 1)
+  const out = { ...s }
+  if (out.line && (w !== null || (c && (line || !s.fill)))) out.line = { ...out.line, ...(w !== null ? { width: w } : {}), ...(c && (line || !s.fill) ? { color: paint(out.line.color) } : {}) }
+  if (c && s.fill && !line) out.fill = paint(s.fill)
+  if (out.point && (d !== null || c || w !== null)) {
+    const p = { ...out.point, ...(d !== null ? { radius: d / 2 } : {}), ...(w !== null ? { strokeWidth: w } : {}) }
+    if (c && p.fill) p.fill = paint(p.fill)
+    else if (c) p.stroke = paint(p.stroke)
+    if (c && p.image) p.image = { ...p.image, ...(p.image.fill ? { fill: c } : { line: c }) }
+    out.point = p
+  }
+  return out
 }
 
 /** Styl renderera dla numeru klasy z silnika. Ten sam obiekt dla tego samego numeru. */
@@ -214,6 +274,7 @@ export function styler(s: LayerStyle): Styler {
         font: `${s.label.bold ? 'bold ' : ''}${s.label.size}px sans-serif`,
         halo: s.label.halo > 0 ? { color: s.label.haloColor, width: 2 * s.label.halo } : null,
         along: !!s.label.along,
+        leader: !!s.label.leader,
       }
     : undefined
   const limits = { ...(s.maxScale ? { maxRes: resOf(s.maxScale) } : {}), ...(s.minScale ? { minRes: resOf(s.minScale) } : {}) }
@@ -255,6 +316,8 @@ function extras(m: Partial<MapSymbol> | undefined): Partial<MapSymbol> {
   if (t && size(t.every, 500) && size(t.length, 100) && size(t.width, 30)) out.ticks = { every: t.every, length: t.length, width: t.width, side: t.side === 1 || t.side === -1 ? t.side : 0, alternate: !!t.alternate }
   const h = m?.hatch
   if (h && ['lines', 'cross', 'dots'].includes(h.kind) && Number.isFinite(h.angle) && size(h.gap, 200) && size(h.width, 60) && color(h.color)) out.hatch = { kind: h.kind, angle: h.angle, gap: h.gap, width: h.width, color: h.color }
+  if (typeof m?.image === 'string' && /^([a-z]+$|<svg)/.test(m.image) && m.image.length <= 500_000) out.image = m.image
+  if (m?.ground) out.ground = true
   return out
 }
 
@@ -301,7 +364,12 @@ export function readStyle(v: unknown): LayerStyle | null {
       haloColor: color(x.label?.haloColor, '#ffffff')!,
       maxScale: num(x.label?.maxScale, 0),
       ...(x.label?.along ? { along: true } : {}),
+      ...(x.label?.leader ? { leader: true } : {}),
+      ...(x.label?.moved && typeof x.label.moved === 'object'
+        ? { moved: Object.fromEntries(Object.entries(x.label.moved).filter(([, v]) => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite))) }
+        : {}),
     },
+    ...(x.data && typeof x.data === 'object' ? { data: Object.fromEntries(DATA_KEYS.flatMap((k) => (typeof x.data![k] === 'string' && x.data![k] ? [[k, x.data![k]]] : []))) } : {}),
     filter: String(x.filter ?? ''),
     minScale: num(x.minScale, 0),
     maxScale: num(x.maxScale, 0),

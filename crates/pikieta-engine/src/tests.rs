@@ -266,9 +266,12 @@ fn look_filters_classifies_and_labels() {
     let r = set(json!({
         "filter": "nr < 5",
         "by": { "kind": "values", "expr": "\"rodzaj\"", "values": ["las", "woda"] },
-        "label": "nr || ': ' || round($area)"
+        "label": "nr || ': ' || round($area)",
+        "vars": ["nr * 2", null, "rodzaj", ""]
     }))
     .unwrap();
+    assert_eq!(r["vars"][1], json!([1, [4.0, null, "łąka", null]]));
+    assert_eq!(r["vars"].as_array().unwrap().len(), 4);
     assert_eq!(r["style"], json!([0, OTHER, 0, 1, HIDDEN]));
     assert_eq!(r["labels"][2], json!([2, "3: 900"]));
     assert_eq!(r["hidden"], 1);
