@@ -4,7 +4,10 @@
 use geo::Contains;
 use rstar::primitives::{GeomWithData, Rectangle};
 use rstar::{RTree, AABB};
-use spade::{ConstrainedDelaunayTriangulation, HasPosition, Point2, Triangulation};
+use spade::handles::FixedVertexHandle;
+use spade::{
+    ConstrainedDelaunayTriangulation, FloatTriangulation, HasPosition, Point2, Triangulation,
+};
 use terrio::ops::vector_filter::explode;
 use terrio::vector::{Coord, Ring};
 use terrio::{FieldType, FieldValue, Geometry, Layer};
@@ -385,7 +388,68 @@ impl HasPosition for Spot {
     }
 }
 
-/// TIN z punktów i linii nieciągłości.
+/// Powierzchnia z samych punktów pomiaru: daje wysokości liniom, które ich nie mają.
+struct Ground<'a> {
+    tin: &'a ConstrainedDelaunayTriangulation<Spot>,
+    points: RTree<GeomWithData<[f64; 2], f64>>,
+}
+
+impl<'a> Ground<'a> {
+    fn new(tin: &'a ConstrainedDelaunayTriangulation<Spot>) -> Self {
+        let points = tin
+            .vertices()
+            .map(|v| GeomWithData::new([v.data().p.x, v.data().p.y], v.data().z))
+            .collect();
+        Ground {
+            tin,
+            points: RTree::bulk_load(points),
+        }
+    }
+
+    /// Wysokość na trójkącie pod punktem, a poza siatką z najbliższego punktu.
+    fn at(&self, x: f64, y: f64) -> Option<f64> {
+        self.tin
+            .barycentric()
+            .interpolate(|v| v.data().z, Point2::new(x, y))
+            .or_else(|| self.points.nearest_neighbor([x, y]).map(|p| p.data))
+    }
+
+    /// Linia z wysokością w każdym wierzchołku i liczba uzupełnionych. Między wierzchołkami z wysokością jest liczona
+    /// wzdłuż linii, a linia bez żadnej kładzie się na punktach.
+    fn fit(&self, path: &[Coord]) -> (Vec<Option<T>>, usize) {
+        let known: Vec<Option<f64>> = path.iter().map(|c| c.z.filter(|z| z.is_finite())).collect();
+        let mut way = vec![0.0];
+        for w in path.windows(2) {
+            way.push(way[way.len() - 1] + (w[1].x - w[0].x).hypot(w[1].y - w[0].y));
+        }
+        let some = known.iter().any(Option::is_some);
+        let mut added = 0;
+        let out = (0..path.len())
+            .map(|i| {
+                let z = known[i].or_else(|| {
+                    let z = if some {
+                        let a = (0..i).rev().find_map(|k| Some((way[k], known[k]?)));
+                        let b = (i + 1..path.len()).find_map(|k| Some((way[k], known[k]?)));
+                        match (a, b) {
+                            (Some(a), Some(b)) if b.0 > a.0 => {
+                                Some(a.1 + (b.1 - a.1) * (way[i] - a.0) / (b.0 - a.0))
+                            }
+                            (a, b) => a.or(b).map(|p| p.1),
+                        }
+                    } else {
+                        self.at(path[i].x, path[i].y)
+                    };
+                    added += usize::from(z.is_some());
+                    z
+                })?;
+                Some([path[i].x, path[i].y, z])
+            })
+            .collect();
+        (out, added)
+    }
+}
+
+/// TIN z punktów i (opcjonalnie) linii nieciągłości: krawędzie trójkątów idą po liniach, a żaden ich nie przecina.
 pub fn tin(r: &mut Run) -> Result<Layer, String> {
     let l = r.layer("warstwa")?;
     let has = |r: &Run, k: &str| r.layers.iter().any(|(p, _)| p == k);
@@ -396,6 +460,7 @@ pub fn tin(r: &mut Run) -> Result<Layer, String> {
     } else {
         Some(join::numbers(&l, r.field(&l, "pole")?))
     };
+    let longest = r.number("najdluzszy");
     let mut t = ConstrainedDelaunayTriangulation::<Spot>::new();
     let bad = |_| "Współrzędne punktów są niepoprawne.".to_string();
     let mut lost = 0;
@@ -417,38 +482,62 @@ pub fn tin(r: &mut Run) -> Result<Layer, String> {
             }
         }
     }
+    // Najpierw wysokości wszystkich linii, z samych punktów: wstawiona linia nie może wpływać na następną.
+    let mut breaks: Vec<Vec<T>> = Vec::new();
+    let mut taken = 0;
+    if let Some(l) = &lines {
+        let ground = Ground::new(&t);
+        for path in l
+            .features
+            .iter()
+            .filter_map(|f| f.geometry.as_ref())
+            .flat_map(paths)
+        {
+            let (path, n) = ground.fit(&path);
+            taken += n;
+            lost += path.iter().filter(|p| p.is_none()).count();
+            breaks.extend(
+                path.split(Option::is_none)
+                    .map(|p| p.iter().flatten().copied().collect()),
+            );
+        }
+    }
     let mut crossed = 0;
-    for path in lines
-        .iter()
-        .flat_map(|l| &l.features)
-        .filter_map(|f| f.geometry.as_ref())
-        .flat_map(paths)
-    {
-        let mut before = None;
-        for c in &path {
-            let Some(z) = c.z.filter(|z| z.is_finite()) else {
-                lost += 1;
-                before = None;
-                continue;
-            };
-            let p = Point2::new(c.x, c.y);
-            let v = t.insert(Spot { p, z }).map_err(bad)?;
-            if let Some(a) = before.filter(|a| *a != v) {
+    for path in &breaks {
+        let mut before: Option<(FixedVertexHandle, T)> = None;
+        for c in path {
+            let p = Point2::new(c[0], c[1]);
+            let v = t.insert(Spot { p, z: c[2] }).map_err(bad)?;
+            if let Some((a, from)) = before.filter(|(a, _)| *a != v) {
                 if t.can_add_constraint(a, v) {
                     t.add_constraint(a, v);
                 } else {
+                    // Obie linie zostają krawędziami, a w miejscu przecięcia powstaje wierzchołek.
                     crossed += 1;
+                    let len = (c[0] - from[0]).hypot(c[1] - from[1]);
+                    t.add_constraint_and_split(a, v, |p| {
+                        let k = (p.x - from[0]).hypot(p.y - from[1]) / len;
+                        Spot {
+                            p,
+                            z: from[2] + (c[2] - from[2]) * k.clamp(0.0, 1.0),
+                        }
+                    });
                 }
             }
-            before = Some(v);
+            before = Some((v, *c));
         }
     }
     if lost > 0 {
         r.note(format!("Wierzchołki bez wysokości, pominięte: {lost}"));
     }
+    if taken > 0 {
+        r.note(format!(
+            "Wierzchołki linii nieciągłości, którym wysokość policzono z sąsiednich punktów: {taken}"
+        ));
+    }
     if crossed > 0 {
         r.note(format!(
-            "Odcinki linii nieciągłości, które się przecinają, pominięte: {crossed}"
+            "Odcinki linii nieciągłości przecinające inne linie, podzielone w miejscu przecięcia: {crossed}"
         ));
     }
     if t.num_inner_faces() == 0 {
@@ -479,6 +568,10 @@ pub fn tin(r: &mut Run) -> Result<Layer, String> {
         let c = [0, 1].map(|k| (v[0][k] + v[1][k] + v[2][k]) / 3.0);
         let middle = geo::Point::new(c[0], c[1]);
         if !area.is_empty() && !area.iter().any(|a| a.contains(&middle)) {
+            continue;
+        }
+        let side = |a: T, b: T| (a[0] - b[0]).hypot(a[1] - b[1]);
+        if longest > 0.0 && side(v[0], v[1]).max(side(v[1], v[2])).max(side(v[2], v[0])) > longest {
             continue;
         }
         let n = cross(v[0], v[1], v[2]);

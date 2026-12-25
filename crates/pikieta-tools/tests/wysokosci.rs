@@ -242,6 +242,91 @@ fn tin_respects_breaklines_and_area() {
     assert!(one.map(|r| r.1.features.len()).unwrap_or(0) < 2);
 }
 
+/// Czy krawędzie trójkątów pokrywają cały odcinek (także podzielony na części).
+fn covered(t: &Layer, a: [f64; 2], b: [f64; 2]) -> bool {
+    let len = (b[0] - a[0]).hypot(b[1] - a[1]);
+    let on = |p: &Coord| {
+        let (dx, dy) = (p.x - a[0], p.y - a[1]);
+        let off = (dx * (b[1] - a[1]) - dy * (b[0] - a[0])) / len;
+        let s = (dx * (b[0] - a[0]) + dy * (b[1] - a[1])) / len;
+        (off.abs() < 1e-6 && s > -1e-6 && s < len + 1e-6).then_some(s)
+    };
+    let mut parts: Vec<(i64, i64)> = Vec::new();
+    for f in &t.features {
+        let g = f.geometry.as_ref().unwrap();
+        for w in g.all_coords().windows(2) {
+            if let (Some(p), Some(q)) = (on(w[0]), on(w[1])) {
+                let mm = |v: f64| (v * 1000.0).round() as i64;
+                parts.push((mm(p.min(q)), mm(p.max(q))));
+            }
+        }
+    }
+    parts.sort_unstable();
+    parts.dedup();
+    parts.iter().map(|(p, q)| q - p).sum::<i64>() == (len * 1000.0).round() as i64
+}
+
+#[test]
+fn breaklines_without_heights_and_crossing_ones() {
+    // Płaszczyzna H = x + 2y w siatce punktów co 10 m.
+    let h = |x: f64, y: f64| x + 2.0 * y;
+    let p: Vec<[f64; 3]> = (0..36)
+        .map(|i| (f64::from(i % 6) * 10.0, f64::from(i / 6) * 10.0))
+        .map(|(x, y)| [x, y, h(x, y)])
+        .collect();
+    let l = layer(vec![
+        // Bez wysokości; druga przecina pierwszą; trzecia ma wysokość tylko na końcach.
+        (line(&[&[3.0, 4.0], &[47.0, 41.0]]), 0.0),
+        (line(&[&[4.0, 43.0], &[44.0, 6.0]]), 0.0),
+    ]);
+    let s = vec![source("warstwa", points(&p)), source("linie", l)];
+    let (d, t) = go("tin", json!({}), s, vec![]).unwrap();
+    assert!(covered(&t, [3.0, 4.0], [47.0, 41.0]));
+    assert!(covered(&t, [4.0, 43.0], [44.0, 6.0]));
+    for f in &t.features {
+        for c in f.geometry.as_ref().unwrap().all_coords() {
+            assert!((c.z.unwrap() - h(c.x, c.y)).abs() < 1e-6, "{c:?}");
+        }
+    }
+    let has = |t: &str| d.notes.iter().any(|n| n.contains(t));
+    assert!(has("z sąsiednich punktów: 4"), "{:?}", d.notes);
+    assert!(has("w miejscu przecięcia: 1"), "{:?}", d.notes);
+
+    // Bez linii ta sama liczba punktów i żadnych uwag; krótki limit boku usuwa wszystko poza siatką co 10 m.
+    let (d, t) = go(
+        "tin",
+        json!({}),
+        vec![source("warstwa", points(&p))],
+        vec![],
+    )
+    .unwrap();
+    assert_eq!((t.features.len(), d.notes.len()), (50, 0), "{:?}", d.notes);
+    let mut far = p.clone();
+    far.push([500.0, 25.0, 7.0]);
+    let a = json!({ "najdluzszy": 20 });
+    let (_, t) = go("tin", a, vec![source("warstwa", points(&far))], vec![]).unwrap();
+    assert_eq!(t.features.len(), 50);
+
+    // Wysokość tylko na końcach linii: środek jest liczony wzdłuż niej, a nie z terenu.
+    let mixed = Geometry::LineString(vec![
+        Coord::xyz(5.0, 25.0, 100.0),
+        Coord::xyz(25.0, 25.0, f64::NAN),
+        Coord::xyz(45.0, 25.0, 200.0),
+    ]);
+    let s = vec![
+        source("warstwa", points(&p)),
+        source("linie", layer(vec![(mixed, 0.0)])),
+    ];
+    let (_, t) = go("tin", json!({}), s, vec![]).unwrap();
+    let mid = t
+        .features
+        .iter()
+        .flat_map(|f| f.geometry.as_ref().unwrap().all_coords())
+        .find(|c| c.x == 25.0 && c.y == 25.0)
+        .unwrap();
+    assert!((mid.z.unwrap() - 150.0).abs() < 1e-9);
+}
+
 #[test]
 fn solids_have_walls_floor_and_roof() {
     let hole = Geometry::polygon(

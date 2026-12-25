@@ -243,3 +243,36 @@ test('zmiana układu, topologia i interpolacja', async ({ app, page }) => {
   await run()
   await expect(t.getByRole('status')).toContainText('grunty_centroidy_interpoluj.tif', RESULT)
 })
+
+test('siatka trójkątów z warstwy punktowej, z linią nieciągłości albo bez', async ({ app, page }) => {
+  const [e, n] = [637240, 486760]
+  // Siatka 5 × 5 punktów co 10 m, wysokość tylko w polu H; linia bez wysokości między punktami.
+  const pts = Array.from({ length: 25 }, (_, i) => ({ type: 'Feature', properties: { nr: i + 1, H: 100 + (i % 5) }, geometry: { type: 'Point', coordinates: [e + (i % 5) * 10, n + Math.floor(i / 5) * 10] } }))
+  const line = [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[e + 3, n + 4], [e + 37, n + 31]] } }]
+  const fc = (features: object[]) => Buffer.from(JSON.stringify({ type: 'FeatureCollection', crs: { type: 'name', properties: { name: 'EPSG:2180' } }, features }))
+  await app.open({ crs: 'EPSG:2180', points: [[0, 0, 5], [30, 0, 6], [0, 30, 7]].map(([x, y, h], i) => ({ id: `${i + 1}`, x: n + y, y: e + x, h, code: '' })) })
+  const panel = await app.layers()
+  const chooser = page.waitForEvent('filechooser')
+  await panel.getByRole('button', { name: 'Dodaj plik' }).click()
+  await (await chooser).setFiles([
+    { name: 'skarpa.geojson', mimeType: 'application/json', buffer: fc(line) },
+    { name: 'pikiety.geojson', mimeType: 'application/json', buffer: fc(pts) },
+  ])
+  await expect(page.locator('strong.title')).toHaveText('pikiety.geojson')
+  await page.getByRole('button', { name: 'Utwórz siatkę (TIN)…' }).click()
+  // Warstwa i pole z wysokością są już wybrane, a linie nieciągłości puste, bo są opcjonalne.
+  const form = page.locator('.window')
+  await expect(form.getByLabel('Wysokość z pola')).toHaveValue('H')
+  await expect(form.getByLabel('Linie nieciągłości')).toHaveValue('')
+  await form.getByRole('button', { name: 'Wykonaj' }).click()
+  await expect(form).toContainText('32')
+  await form.getByLabel('Linie nieciągłości').selectOption({ label: 'skarpa.geojson' })
+  await form.getByRole('button', { name: 'Wykonaj' }).click()
+  await expect(form).toContainText('wysokość policzono z sąsiednich punktów: 2')
+  // Punkty projektu: wysokość H bez wybierania pola.
+  await form.getByLabel('Warstwa punktów').selectOption({ label: 'Punkty projektu' })
+  await form.getByLabel('Linie nieciągłości').selectOption('')
+  await form.getByRole('button', { name: 'Wykonaj' }).click()
+  await expect(form).not.toContainText('nieciągłości, którym')
+  await expect(form.getByRole('alert')).toHaveCount(0)
+})

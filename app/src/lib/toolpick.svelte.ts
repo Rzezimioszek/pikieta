@@ -15,4 +15,12 @@ class Picked {
 }
 export const picked = new Picked()
 
-export const openTool = (name: string) => showTools(name)
+/** Wartości, z którymi ma się otworzyć formularz narzędzia (np. warstwa, z której je wywołano). */
+export const preset = new (class {
+  now = $state.raw<{ tool: string; values: Record<string, unknown> } | null>(null)
+})()
+
+export function openTool(name: string, values?: Record<string, unknown>) {
+  if (values) preset.now = { tool: name, values }
+  showTools(name)
+}

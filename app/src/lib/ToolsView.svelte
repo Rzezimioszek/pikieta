@@ -15,7 +15,7 @@
   import ModelEditor from './ModelEditor.svelte'
   import { exportModel, fromHistory, importModel, models, modelTools, removeModel } from './models.svelte'
   import { notify } from './project.svelte'
-  import { picked } from './toolpick.svelte'
+  import { picked, preset } from './toolpick.svelte'
   import {
     fieldsOf,
     findTool,
@@ -55,6 +55,11 @@
   let step = $state('')
   $effect.pre(() => {
     const t = tool
+    const asked = preset.now
+    if (t && asked?.tool === t.name) {
+      forms[t.name] = untrack(() => ({ ...defaults(t), ...asked.values }))
+      preset.now = null
+    }
     // Lista warstw zmienia się po każdym wyniku; formularz ma zostać bez zmian.
     values = t ? untrack(() => forms[t.name] ?? defaults(t)) : {}
     error = ''

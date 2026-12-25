@@ -906,10 +906,10 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "tin",
         group: SOLIDS,
-        title: "Model TIN",
-        about: "Trójkąty z wysokościami z punktów pomiaru i linii nieciągłości (skarpy, krawędzie).",
+        title: "Siatka trójkątów (TIN)",
+        about: "Model terenu z punktów pomiaru: trójkąty z wysokościami. Można dołączyć linie nieciągłości (skarpy, krawędzie, osie rowów), do których trójkąty się dopasują.",
         output: Output::Vector,
-        params: &[POINTS, field("pole", "Wysokość z pola", true).help("Bez wyboru: wysokość zapisana w geometrii."), Param::new("linie", "Linie nieciągłości", Kind::Layer(Shape::Line)).optional().help("Muszą mieć wysokości w wierzchołkach."), Param::new("obszar", "Tylko w obszarze", Kind::Layer(Shape::Polygon)).optional()],
+        params: &[POINTS, field("pole", "Wysokość z pola", true).help("Bez wyboru: wysokość zapisana w geometrii."), Param::new("linie", "Linie nieciągłości", Kind::Layer(Shape::Line)).optional().help("Bez wyboru: same punkty. Krawędzie trójkątów idą po tych liniach i żaden trójkąt ich nie przecina. Linie bez wysokości dostają ją z sąsiednich punktów."), Param::new("obszar", "Tylko w obszarze", Kind::Layer(Shape::Polygon)).optional(), Param::new("najdluzszy", "Najdłuższy bok trójkąta [m]", positive()).or("0").help("0: bez ograniczenia. Usuwa długie trójkąty na brzegu i nad miejscami bez pomiaru.")],
     },
     Tool {
         name: "bryly",

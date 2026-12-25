@@ -8,6 +8,7 @@ import { coreText, T } from './i18n'
 import { modelTool, models, type Model } from './models.svelte'
 import { openLayerDoc, project, ui } from './project.svelte'
 import { addRaster, baseOf, rasters, showTerrain } from './raster.svelte'
+import { openTool } from './toolpick.svelte'
 import registry from './tools.json'
 
 export type Shape = 'any' | 'polygon' | 'line' | 'point'
@@ -116,6 +117,14 @@ export async function fieldsOf(r: LayerRef, numeric: boolean): Promise<string[]>
   return f.keys.filter((_, i) => !numeric || l.isGml || f.kinds[i] === 'int' || f.kinds[i] === 'real')
 }
 
+/** Otwiera siatkę trójkątów z punktów warstwy; gdy geometria nie ma wysokości, proponuje pole z wysokością. */
+export async function openTin(ref: LayerRef) {
+  const l = findLayer(ref.layer)
+  const fields = l && (!l.index?.z || l.isGml) ? await fieldsOf(ref, true).catch(() => []) : []
+  const pole = fields.find((f) => /^(h|z|wys\w*|rzedna\w*|rz\u0119dna\w*|elev\w*|height)$/i.test(f))
+  openTool('tin', { warstwa: ref, pole })
+}
+
 /** Nazwy warstw w zapytaniu SQL, jak `sql_names` w `pikieta-tools`. */
 export function sqlNames(names: string[]): string[] {
   const out: string[] = []
@@ -133,7 +142,7 @@ export function sqlNames(names: string[]): string[] {
 async function openPoints(epsg: number): Promise<{ doc: string; cls: string }> {
   const features = project.points
     .filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y))
-    .map((p) => ({ type: 'Feature', properties: { numer: p.id, kod: p.code, h: p.h }, geometry: { type: 'Point', coordinates: [p.y, p.x] } }))
+    .map((p) => ({ type: 'Feature', properties: { numer: p.id, kod: p.code, h: p.h }, geometry: { type: 'Point', coordinates: p.h !== null && Number.isFinite(p.h) ? [p.y, p.x, p.h] : [p.y, p.x] } }))
   const text = JSON.stringify({ type: 'FeatureCollection', crs: { type: 'name', properties: { name: `EPSG:${epsg}` } }, features })
   const r = await engine.open({ files: [{ name: 'punkty.geojson', file: new Blob([text]) }] }, { epsg })
   return { doc: r.id, cls: r.index.classes[0] }

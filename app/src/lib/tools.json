@@ -2709,8 +2709,8 @@
   {
     "name": "tin",
     "group": "Wysokości i 3D",
-    "title": "Model TIN",
-    "about": "Trójkąty z wysokościami z punktów pomiaru i linii nieciągłości (skarpy, krawędzie).",
+    "title": "Siatka trójkątów (TIN)",
+    "about": "Model terenu z punktów pomiaru: trójkąty z wysokościami. Można dołączyć linie nieciągłości (skarpy, krawędzie, osie rowów), do których trójkąty się dopasują.",
     "output": "vector",
     "params": [
       {
@@ -2744,7 +2744,7 @@
         },
         "default": null,
         "optional": true,
-        "help": "Muszą mieć wysokości w wierzchołkach."
+        "help": "Bez wyboru: same punkty. Krawędzie trójkątów idą po tych liniach i żaden trójkąt ich nie przecina. Linie bez wysokości dostają ją z sąsiednich punktów."
       },
       {
         "name": "obszar",
@@ -2755,6 +2755,18 @@
         },
         "default": null,
         "optional": true
+      },
+      {
+        "name": "najdluzszy",
+        "label": "Najdłuższy bok trójkąta [m]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 0,
+        "optional": false,
+        "help": "0: bez ograniczenia. Usuwa długie trójkąty na brzegu i nad miejscami bez pomiaru."
       }
     ]
   },
