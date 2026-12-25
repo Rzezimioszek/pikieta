@@ -90,6 +90,7 @@ export type ActiveDoc =
   | { kind: 'eziudp' }
   | { kind: 'locate' }
   | { kind: 'scan' }
+  | { kind: 'gps' }
   | null
 
 /** `pan`: nic (tylko przesuwanie), `select`: zaznaczanie, `info`: zaznaczenie i atrybuty obiektu. */
@@ -735,6 +736,10 @@ export function showEziudp() {
 
 export function showLocate() {
   show({ kind: 'locate' })
+}
+
+export function showGps() {
+  show({ kind: 'gps' })
 }
 
 export function showScan() {

@@ -106,6 +106,8 @@ export interface MapHandle {
   showSearch(wkt: string | null, crs?: string): void
   /** Znaczniki kontroli jakości (punkty i obrysy luk, wschód, północ w układzie `crs`); pusta lista czyści. */
   showMarks(marks: { at: number[]; ring: number[][] | null; error: boolean; /** Sam obrys, bez wypełnienia. */ line?: boolean }[], crs: string): void
+  /** Pozycja z GPS: kropka, okrąg dokładności i kierunek ruchu; `null` chowa. */
+  setPosition(fix: import('./position.svelte').Fix | null): void
   /** Obiekty nakładki wektorowej wczytane w widoku (`null`, gdy nakładka nie jest wektorowa). */
   overlayRows(id: string): OverlayRow[] | null
   /** Wyróżnia zaznaczone obiekty nakładki (identyfikatory z `overlayRows`). */

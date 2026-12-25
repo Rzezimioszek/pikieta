@@ -7,12 +7,12 @@ import { defaults as defaultControls, ScaleLine } from 'ol/control'
 import View from 'ol/View'
 import { boundingExtent, containsCoordinate } from 'ol/extent'
 import { defaults as defaultInteractions } from 'ol/interaction/defaults'
-import { LineString, Point, Polygon } from 'ol/geom'
+import { Circle as CircleShape, LineString, Point, Polygon } from 'ol/geom'
 import VectorLayer from 'ol/layer/Vector'
 import { get as getProjection, transform, transformExtent } from 'ol/proj'
 import WKT from 'ol/format/WKT'
 import VectorSource from 'ol/source/Vector'
-import { Circle, Fill, Stroke, Style, Text } from 'ol/style'
+import { Circle, Fill, RegularShape, Stroke, Style, Text } from 'ol/style'
 import { isPolish } from './crs'
 import { GmlMapLayers } from './gmlmap'
 import { toGeo, toOl, type Callbacks, type MapHandle, type MapOptions, type MapPoint } from './mapapi'
@@ -147,6 +147,23 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks, o: Ma
       source: markSource,
       zIndex: 24,
       style: (f) => markStyle[f.get('error') ? 'true' : 'false'],
+    }),
+  )
+  // Pozycja z GPS: okrąg dokładności (68%), kropka i strzałka kierunku ruchu.
+  const positionSource = new VectorSource()
+  map.addLayer(
+    new VectorLayer({
+      source: positionSource,
+      zIndex: 40,
+      style: (f) => {
+        if (f.get('acc')) return new Style({ fill: new Fill({ color: 'rgba(37, 99, 235, 0.14)' }), stroke: new Stroke({ color: 'rgba(37, 99, 235, 0.55)', width: 1.5 }) })
+        const heading = f.get('heading') as number | null
+        const dot = new Style({ image: new Circle({ radius: 8, fill: new Fill({ color: '#2563eb' }), stroke: new Stroke({ color: '#fff', width: 3 }) }) })
+        if (heading === null) return dot
+        const turn = (heading * Math.PI) / 180
+        const arrow = new Style({ image: new RegularShape({ points: 3, radius: 8, rotation: turn, displacement: [16 * Math.sin(turn), 16 * Math.cos(turn)], fill: new Fill({ color: '#2563eb' }), stroke: new Stroke({ color: '#fff', width: 2 }) }) })
+        return [arrow, dot]
+      },
     }),
   )
   let viewPadding: [number, number, number, number] = [0, 0, 0, 0]
@@ -344,6 +361,16 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks, o: Ma
           return out
         }),
       )
+    },
+    setPosition(fix) {
+      positionSource.clear(true)
+      if (!fix) return
+      const at = fix.crs === crsNow() ? toOl(fix) : transform(toOl(fix), fix.crs, crsNow())
+      const area = new Feature(new CircleShape(at, fix.acc))
+      area.set('acc', fix.acc)
+      const dot = new Feature(new Point(at))
+      dot.set('heading', fix.heading)
+      positionSource.addFeatures([area, dot])
     },
     showSearch(wkt, crs = 'EPSG:2180') {
       searchSource.clear()

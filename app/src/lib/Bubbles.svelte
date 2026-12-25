@@ -30,6 +30,7 @@
     if (key === 'net') return { icon: 'pulse', label: T('Debuger usług') }
     if (key === 'locate') return { icon: 'pin', label: T('Lokalizator') }
     if (key === 'scan') return { icon: 'map', label: T('Kalibracja skanu') }
+    if (key === 'gps') return { icon: 'pin', label: T('Pozycja GPS') }
     if (key === 'download') return { icon: 'download', label: T('Pobierz dane GUGiK') }
     return { icon: 'search', label: T('Usługi powiatów i gmin') }
   }

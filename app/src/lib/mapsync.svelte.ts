@@ -12,6 +12,7 @@ import { measure, measureLabel } from './measure.svelte'
 import { timed } from './perf'
 import { onPlacePick, placing } from './placing.svelte'
 import { pin } from './portals.svelte'
+import { position } from './position.svelte'
 import { scanMap } from './scanmap.svelte'
 import { env, notify, project, selection, ui } from './project.svelte'
 import { quality, qualityMarks } from './quality.svelte'
@@ -43,6 +44,7 @@ export function syncMap() {
     if (scanMap.marks) workspace.map?.showMarks(scanMap.marks, scanMap.crs)
     else workspace.map?.showMarks(qualityMarks(), quality.crs)
   })
+  $effect(() => workspace.map?.setPosition(position.fix))
   // Zaznaczanie obszarem: obiekty nakładek i GML dotknięte obszarem.
   $effect(() => {
     const kind = shapeTool.kind

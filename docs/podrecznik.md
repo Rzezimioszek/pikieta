@@ -250,6 +250,18 @@ We właściwościach chmury, w części **Obróbka punktów**. Wynik to nowy pli
 
 Obróbka trzyma chmurę w pamięci: na komputerze do 25 mln punktów (porównanie: 2 × 12 mln), w przeglądarce do 6 mln (2 × 3 mln).
 
+## Pozycja GPS i zapisy terenowe
+
+Przycisk **GPS** na mapie (przeglądarka na telefonie i aplikacja na Androida) pokazuje, gdzie stoisz: kropka, okrąg dokładności i kierunek ruchu.
+
+- **Zmierz tutaj** uśrednia pozycję przez wybrany czas. Potem wpisz numer i notatkę, dodaj zdjęcie i **Zapisz punkt**. Punkt trafia do projektu, a notatka do kolumny Kod.
+- **Prowadź do punktu** podaje odległość i przesunięcie na północ i wschód do punktu projektu; w ruchu także strzałkę.
+- **Zapisuj ślad** robi z przebytej drogi warstwę z linią.
+- **Zapisz wykaz i zdjęcia (ZIP)**: plik CSV i folder ze zdjęciami. Zapisy leżą tylko w pamięci urządzenia, więc zrób to po powrocie.
+
+Telefon ma dokładność kilku metrów. To pomoc w odnajdywaniu punktów i notatkach, a nie pomiar geodezyjny. Uśrednianie zmniejsza drgania, ale nie usuwa
+błędu całej serii. Wysokości program nie zapisuje, bo telefon podaje elipsoidalną. Pozycja GPS jest w WGS 84 i program przyjmuje ją jako ETRS89.
+
 ## Kalibracja skanu
 
 Skan mapy, szkic, wyrys albo zdjęcie dokumentu (PNG, JPEG, TIFF, PDF) ustawisz na mapie na punkty o znanych współrzędnych. Otwórz go przez

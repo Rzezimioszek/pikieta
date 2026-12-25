@@ -247,6 +247,18 @@ In the cloud properties, under **Point processing**. The result is a new LAZ fil
 
 Processing keeps the cloud in memory: up to 25 million points on a computer (comparison: 2 × 12 million), up to 6 million in the browser (2 × 3 million).
 
+## GPS position and field records
+
+The **GPS** button on the map (phone browser and the Android app) shows where you stand: a dot, an accuracy circle and the direction of movement.
+
+- **Measure here** averages the position over the chosen time. Then type a number and a note, add a photo and **Save point**. The point goes to the project and the note to the Code column.
+- **Guide to a point** gives the distance and the shift north and east to a project point; an arrow too while you move.
+- **Record a track** turns your route into a line layer.
+- **Save the list and photos (ZIP)**: a CSV file and a folder of photos. The records are stored only on the device, so do this when you are back.
+
+A phone is accurate to a few metres. Use it to find points and take notes, not as a survey. Averaging reduces jitter but does not remove the error of the whole
+series. Heights are not saved because a phone gives ellipsoidal ones. The GPS position is in WGS 84 and the program takes it as ETRS89.
+
 ## Georeferencing a scan
 
 A scanned map, sketch or a photo of a document (PNG, JPEG, TIFF, PDF) can be placed on the map using points with known coordinates. Open it with

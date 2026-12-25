@@ -675,6 +675,9 @@ krycie działa.
 - [ ] **[D]** Porównanie dwóch prawdziwych pomiarów (hałda, osiadanie) z wynikiem CloudCompare albo QGIS. Sprawdzone tylko na danych sztucznych.
 - [ ] **[D]** Cieki i zlewnie z prawdziwego NMT (1 m, Geoportal) w znanym terenie: przebieg i powierzchnia zlewni do przepustu.
 - [ ] **[D]** Usunięcie nakładek i luk na prawdziwej warstwie działek: które działki się zmieniły i o ile.
+- [ ] **[P]** Pozycja GPS w terenie, w przeglądarce telefonu i w APK: pytanie o zgodę, okrąg dokładności, strzałka kierunku, zdjęcie z aparatu, ślad
+  przy zgaszonym ekranie. Sprawdzone tylko z położeniem podstawionym w przeglądarce testowej.
+- [ ] **[P]** Zapis ZIP ze zdjęciami na Androidzie.
 - [ ] **[P]** Kalibracja na telefonie: dodawanie punktów palcem, wskazywanie na mapie przyciskiem pinezki.
 
 ## Błędy znalezione przez testy

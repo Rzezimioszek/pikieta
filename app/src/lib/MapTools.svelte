@@ -6,7 +6,8 @@
   import Icon from './Icon.svelte'
   import type { IconName } from './icons'
   import { mapBusy } from './modes.svelte'
-  import { ui, type MapTool } from './project.svelte'
+  import { position } from './position.svelte'
+  import { showGps, ui, type MapTool } from './project.svelte'
   import { view3d } from './view3d.svelte'
 
   let { selected, onclear }: { selected: number; onclear: () => void } = $props()
@@ -49,6 +50,9 @@
     <span class="sep" aria-hidden="true"></span>
     <button class="d3" title={T('Widok 3D: teren, bryły, chmury punktów i modele')} onclick={() => (view3d.open = true)}>
       <Icon name="cube" size={20} /><span>3D</span>
+    </button>
+    <button class="d3" aria-pressed={position.on} title={T('Moja pozycja z GPS i zapisy terenowe')} onclick={() => (position.on ? showGps() : void import('./gps.svelte').then((m) => m.startGps()))}>
+      <Icon name="pin" size={20} /><span>GPS</span>
     </button>
     {#if ui.mapTool === 'select' && selected}
       <button class="clear" title={T('Czyści całe zaznaczenie')} aria-label={T('Wyczyść zaznaczenie ({0})', selected)} onclick={onclear}>

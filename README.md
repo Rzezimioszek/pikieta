@@ -71,7 +71,7 @@ cargo build --release -p pikieta-cli
 claude mcp add pikieta -- "$PWD/target/release/pikieta" mcp
 ```
 
-Android wymaga Android SDK i NDK oraz JDK 17: `npm run tauri android init`, potem `npm run tauri android dev`.
+Android wymaga Android SDK i NDK oraz JDK 17: `npm run tauri android init`, `node scripts/android.mjs` (uprawnienia do położenia), potem `npm run tauri android dev`.
 
 ## Licencje
 
