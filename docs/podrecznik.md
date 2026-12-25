@@ -122,6 +122,24 @@ Przykład: działki w strefie 50 m od gazociągu z powierzchnią.
 
 Model jest potem na liście narzędzi, w grupie „Moje modele”. **Zapisz do pliku** daje plik `.json` dla innej osoby albo wiersza poleceń. Wynikiem modelu jest wynik ostatniego kroku.
 
+### Woda i widoczność
+
+Narzędzia działają na modelu wysokościowym (NMT). Zagłębienia bez odpływu są na czas obliczeń wypełniane do poziomu przelania.
+
+- **Cieki**: linie spływu z rzędem według Strahlera, spadkiem i powierzchnią zlewni. Próg w hektarach mówi, od jak dużej zlewni zaczyna się ciek.
+- **Zlewnie**: obszar, z którego woda spływa do wskazanych punktów (przepust, wylot), z powierzchnią, wysokościami i najdłuższą drogą spływu. Punkt sam przesuwa
+  się do najbliższego cieku. Uwaga „dochodzi do brzegu rastra” oznacza, że NMT nie obejmuje całej zlewni. Bez punktów powstaje podział na zlewnie cząstkowe.
+- **Raster spływu**: powierzchnia zlewni każdej komórki, kierunek spływu, głębokość zagłębień (gdzie stanie woda) albo teren bez zagłębień.
+- **Widoczność z punktów**: z ilu punktów widać każde miejsce, z krzywizną Ziemi i refrakcją.
+
+Przepusty i mosty blokują wodę w NMT: przed obliczeniem obniż raster w tych miejscach albo podziel zlewnię sam.
+
+### Nakładki i luki
+
+**Geometria → Nakładki i luki** poprawia warstwę, która ma pokrywać teren, np. działki. Nakładka trafia do jednego obiektu, a luka nie szersza niż podana dołącza do sąsiada.
+Pole `zmiana_m2` mówi, o ile zmieniła się powierzchnia. Oryginał zostaje bez zmian, a wynik jest nową warstwą. Najpierw sprawdź błędy narzędziem **Topologia**.
+Narzędzie wyrównuje rysunek; o przebiegu granic w ewidencji decydują dokumenty.
+
 ## Wyrównanie sieci
 
 Zadania „Wyrównanie sieci” (Oblicz → Osnowa) i „Sieć niwelacyjna” (Oblicz → Wysokości) wyrównują pomiar ściśle, metodą najmniejszych kwadratów.

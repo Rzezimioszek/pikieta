@@ -138,7 +138,7 @@
 {/if}
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 <div class="actions start">
-  <button class="primary" disabled={busy || (op === 'change' && !other)} onclick={run}>{busy ? T('liczę…') : T('Wykonaj obróbkę')}</button>
+  <button class="primary" disabled={busy || (op === 'change' && !other)} onclick={run}>{busy ? T('liczę…') : T('Obrób punkty')}</button>
 </div>
 
 <style>

@@ -119,6 +119,24 @@ A **model** is several tools saved as one:
 
 The model then appears in the tool list under “My models”. **Save to file** gives a `.json` file for another person or the command line. The result of a model is the result of its last step.
 
+### Water and visibility
+
+These tools work on an elevation model (DTM). Closed depressions are filled to their spill level for the calculation.
+
+- **Streams**: flow lines with Strahler order, slope and catchment area. The threshold in hectares sets the catchment size at which a stream starts.
+- **Catchments**: the area draining to the given points (culvert, outlet), with its area, heights and longest flow path. The point moves to the nearest stream by itself.
+  The note "reach the raster edge" means the DTM does not cover the whole catchment. Without points you get subcatchments of all streams.
+- **Flow raster**: catchment area of each cell, flow direction, depth of depressions (where water will stand) or the terrain without depressions.
+- **Visibility from points**: from how many points each place is visible, with Earth curvature and refraction.
+
+Culverts and bridges block water in a DTM: lower the raster there first or split the catchment yourself.
+
+### Overlaps and gaps
+
+**Geometry → Overlaps, gaps** repairs a layer that should cover the terrain, such as parcels. An overlap goes to one feature, and a gap no wider than the given value joins a
+neighbour. The field `zmiana_m2` tells how much the area changed. The original stays unchanged and the result is a new layer. Check for errors with **Topology** first.
+The tool tidies up the drawing; the legal course of boundaries is decided by documents.
+
 ## Network adjustment
 
 The tasks “Network adjustment” (Calculate → Control network) and “Levelling network” (Calculate → Elevations) adjust measurements rigorously by least squares.

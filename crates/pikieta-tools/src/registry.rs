@@ -217,6 +217,7 @@ const VECTOR: &str = "Warstwy";
 const GEOMETRY: &str = "Geometria";
 const TABLE: &str = "Tabela i położenie";
 const RASTERS: &str = "Rastry";
+const TERRAIN: &str = "Woda i widoczność";
 const SOLIDS: &str = "Wysokości i 3D";
 
 pub const TOOLS: &[Tool] = &[
@@ -741,6 +742,19 @@ pub const TOOLS: &[Tool] = &[
             .or("[\"geometria\",\"nakladanie\",\"luki\",\"wierzcholki\"]"), Param::new("najmniejsze", "Pomiń nakładanie i luki mniejsze niż [m²]", positive()).or("0.01"), Param::new("tolerancja", "Szukaj wierzchołków nie dalej niż [m]", positive()).or("0.05"), Param::new("postac", "Pokaż jako", Kind::Choice(&[("punkty", "punkty, wszystkie błędy"), ("obszary", "wieloboki nakładania i luk")])).or("\"punkty\"")],
     },
     Tool {
+        name: "czyszczenie",
+        group: GEOMETRY,
+        title: "Usunięcie nakładek i luk",
+        about: "Dopasowuje do siebie wieloboki, które powinny się stykać, np. działki: usuwa nakładki i wąskie luki, a wspólne granice mają te same wierzchołki. Najpierw sprawdź warstwę narzędziem „Kontrola topologii”.",
+        output: Output::Vector,
+        params: &[
+            POLYGONS,
+            Param::new("luka", "Wypełnij luki nie szersze niż [m]", positive()).or("0.1").help("0: luki zostają. Szersze (drogi, rowy) się nie zmieniają. Luka dołącza do obiektu z najdłuższą wspólną granicą."),
+            Param::new("nakladki", "Nakładka przypada obiektowi", Kind::Choice(&[("longest-border", "z najdłuższą wspólną granicą"), ("max-area", "większemu"), ("min-area", "mniejszemu"), ("min-index", "pierwszemu w warstwie")])).or("\"longest-border\""),
+            Param::new("przyciaganie", "Połącz wierzchołki bliższe niż [m]", positive()).or("0.001").help("Usuwa różnice zaokrągleń. Wartość większa niż dokładność danych przesunie granice."),
+        ],
+    },
+    Tool {
         name: "statystyki_strefowe",
         group: RASTERS,
         title: "Statystyki strefowe",
@@ -894,6 +908,59 @@ pub const TOOLS: &[Tool] = &[
         about: "Komórki bez danych dostają wartości z otoczenia.",
         output: Output::Raster,
         params: &[RASTER, BAND, Param::new("odleglosc", "Szukaj nie dalej niż [komórek]", between(1.0, 100000.0)).or("100")],
+    },
+    Tool {
+        name: "cieki",
+        group: TERRAIN,
+        title: "Cieki z modelu terenu",
+        about: "Linie, którymi woda spływa po terenie, od źródeł do brzegu rastra: z rzędem według Strahlera, spadkiem i powierzchnią zlewni.",
+        output: Output::Vector,
+        params: &[
+            RASTER,
+            BAND,
+            Param::new("prog", "Ciek zaczyna się od zlewni [ha]", positive()).or("1").help("Mniejsza wartość: gęstsza sieć."),
+        ],
+    },
+    Tool {
+        name: "zlewnie",
+        group: TERRAIN,
+        title: "Zlewnie",
+        about: "Obszar, z którego woda spływa do wskazanego punktu (przepust, wylot, most), z powierzchnią, wysokościami i najdłuższą drogą spływu. Bez punktów: zlewnie cząstkowe wszystkich cieków.",
+        output: Output::Vector,
+        params: &[
+            RASTER,
+            BAND,
+            Param::new("punkty", "Punkty ujścia", Kind::Layer(Shape::Point)).optional().help("Bez wyboru: podział całego terenu na zlewnie cieków."),
+            Param::new("promien", "Przesuń ujście do cieku nie dalej niż [m]", positive()).or("5").help("Punkt z pomiaru rzadko trafia dokładnie w linię spływu. W tym promieniu brana jest komórka, przez którą płynie najwięcej wody."),
+            Param::new("prog", "Ciek zaczyna się od zlewni [ha]", positive()).or("1").help("Tylko bez punktów ujścia."),
+        ],
+    },
+    Tool {
+        name: "splyw",
+        group: TERRAIN,
+        title: "Raster spływu",
+        about: "Raster z modelu terenu: powierzchnia zlewni każdej komórki, kierunek spływu, zagłębienia, w których stanie woda, albo teren z wypełnionymi zagłębieniami.",
+        output: Output::Raster,
+        params: &[
+            RASTER,
+            BAND,
+            Param::new("wynik", "Wynik", Kind::Choice(&[("zlewnia", "powierzchnia zlewni [m²]"), ("zaglebienia", "głębokość zagłębień [m]"), ("wypelniony", "teren bez zagłębień"), ("kierunek", "kierunek spływu [°]")])).or("\"zlewnia\""),
+        ],
+    },
+    Tool {
+        name: "widocznosc",
+        group: TERRAIN,
+        title: "Widoczność z punktów",
+        about: "Z ilu punktów widać każde miejsce terenu. Uwzględnia krzywiznę Ziemi i refrakcję. Na modelu pokrycia (NMPT) zasłaniają też budynki i drzewa.",
+        output: Output::Raster,
+        params: &[
+            RASTER,
+            BAND,
+            Param::new("punkty", "Punkty obserwacji", Kind::Layer(Shape::Point)),
+            Param::new("oko", "Wysokość oka albo anteny nad terenem [m]", positive()).or("1.6"),
+            Param::new("cel", "Wysokość celu nad terenem [m]", positive()).or("0"),
+            Param::new("zasieg", "Najwyżej do [m]", positive()).or("0").help("0: bez ograniczenia."),
+        ],
     },
     Tool {
         name: "wysokosci",

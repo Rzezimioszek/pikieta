@@ -673,6 +673,8 @@ krycie działa.
 - [ ] **[D]** Plik `.points` z QGIS wczytany w Pikiecie i odwrotnie; WLD zapisany z Pikiety otwarty w EWMAPIE albo QGIS.
 - [ ] **[D]** Klasyfikacja gruntu, szum i wysokość nad gruntem na prawdziwym skaningu lotniczym (LAZ z Geoportalu) i na chmurze ze skanera.
 - [ ] **[D]** Porównanie dwóch prawdziwych pomiarów (hałda, osiadanie) z wynikiem CloudCompare albo QGIS. Sprawdzone tylko na danych sztucznych.
+- [ ] **[D]** Cieki i zlewnie z prawdziwego NMT (1 m, Geoportal) w znanym terenie: przebieg i powierzchnia zlewni do przepustu.
+- [ ] **[D]** Usunięcie nakładek i luk na prawdziwej warstwie działek: które działki się zmieniły i o ile.
 - [ ] **[P]** Kalibracja na telefonie: dodawanie punktów palcem, wskazywanie na mapie przyciskiem pinezki.
 
 ## Błędy znalezione przez testy

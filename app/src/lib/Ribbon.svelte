@@ -154,6 +154,10 @@
     punkty_na_linie: T('Połącz punkty po kolei w linię albo wielobok'),
     polacz_warstwy: T('Obiekty kilku warstw w jednej'),
     topologia: T('Znajdź luki, nakładanie i wierzchołki bez pary'),
+    czyszczenie: T('Usuń nakładki i wąskie luki między wielobokami, np. działkami'),
+    cieki: T('Linie spływu wody z NMT, z rzędem i powierzchnią zlewni'),
+    zlewnie: T('Obszar, z którego woda spływa do punktu, albo podział terenu na zlewnie'),
+    widocznosc: T('Miejsca widoczne z punktów na modelu terenu'),
     teren: T('Spadki, ekspozycja i cieniowanie z NMT'),
   }
   const toolTitle = (name: string) => TOOL_HINTS[name]
@@ -488,9 +492,10 @@
           [T('Narzędzia'), [['list', T('Wszystkie'), ''], ['clock', T('Historia'), 'historia']]],
           [T('Warstwy'), [['polar', T('Bufor'), 'bufor'], ['intersect', T('Część wspólna'), 'czesc_wspolna'], ['division', T('Przycięcie'), 'przytnij']]],
           [T('Tabela i położenie'), [['link', T('Złączenie'), 'zlacz_przestrzennie'], ['filter', T('Wybór'), 'wybierz'], ['table', 'SQL', 'sql']]],
-          [T('Geometria'), [['point', T('Punkty na linię'), 'punkty_na_linie'], ['layers', T('Połączenie'), 'polacz_warstwy'], ['check', T('Topologia'), 'topologia']]],
+          [T('Geometria'), [['point', T('Punkty na linię'), 'punkty_na_linie'], ['layers', T('Połączenie'), 'polacz_warstwy'], ['check', T('Topologia'), 'topologia'], ['join', T('Nakładki i luki'), 'czyszczenie']]],
           [T('Wysokości'), [['mesh', T('Siatka TIN'), 'tin'], ['mountain', T('Nadaj'), 'wysokosci']]],
           [T('Rastry'), [['sigma', T('Statystyki'), 'statystyki_strefowe'], ['point', T('Wartości'), 'probkuj'], ['mountain', T('Teren'), 'teren']]],
+          [T('Woda i widoczność'), [['drop', T('Cieki'), 'cieki'], ['area', T('Zlewnie'), 'zlewnie'], ['info', T('Widoczność'), 'widocznosc']]],
         ] as [string, [IconName, string, string][]][] as [cap, list] (cap)}
           <div class="group">
             <div class="btns">

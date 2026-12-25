@@ -1896,6 +1896,76 @@
     ]
   },
   {
+    "name": "czyszczenie",
+    "group": "Geometria",
+    "title": "Usunięcie nakładek i luk",
+    "about": "Dopasowuje do siebie wieloboki, które powinny się stykać, np. działki: usuwa nakładki i wąskie luki, a wspólne granice mają te same wierzchołki. Najpierw sprawdź warstwę narzędziem „Kontrola topologii”.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa wieloboków",
+        "kind": {
+          "type": "layer",
+          "shape": "polygon"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "luka",
+        "label": "Wypełnij luki nie szersze niż [m]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 0.1,
+        "optional": false,
+        "help": "0: luki zostają. Szersze (drogi, rowy) się nie zmieniają. Luka dołącza do obiektu z najdłuższą wspólną granicą."
+      },
+      {
+        "name": "nakladki",
+        "label": "Nakładka przypada obiektowi",
+        "kind": {
+          "type": "choice",
+          "options": [
+            [
+              "longest-border",
+              "z najdłuższą wspólną granicą"
+            ],
+            [
+              "max-area",
+              "większemu"
+            ],
+            [
+              "min-area",
+              "mniejszemu"
+            ],
+            [
+              "min-index",
+              "pierwszemu w warstwie"
+            ]
+          ]
+        },
+        "default": "longest-border",
+        "optional": false
+      },
+      {
+        "name": "przyciaganie",
+        "label": "Połącz wierzchołki bliższe niż [m]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 0.001,
+        "optional": false,
+        "help": "Usuwa różnice zaokrągleń. Wartość większa niż dokładność danych przesunie granice."
+      }
+    ]
+  },
+  {
     "name": "statystyki_strefowe",
     "group": "Rastry",
     "title": "Statystyki strefowe",
@@ -2543,6 +2613,240 @@
         },
         "default": 100,
         "optional": false
+      }
+    ]
+  },
+  {
+    "name": "cieki",
+    "group": "Woda i widoczność",
+    "title": "Cieki z modelu terenu",
+    "about": "Linie, którymi woda spływa po terenie, od źródeł do brzegu rastra: z rzędem według Strahlera, spadkiem i powierzchnią zlewni.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "raster",
+        "label": "Raster",
+        "kind": {
+          "type": "raster"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "kanal",
+        "label": "Kanał",
+        "kind": {
+          "type": "number",
+          "min": 1.0,
+          "max": null
+        },
+        "default": 1,
+        "optional": false
+      },
+      {
+        "name": "prog",
+        "label": "Ciek zaczyna się od zlewni [ha]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 1,
+        "optional": false,
+        "help": "Mniejsza wartość: gęstsza sieć."
+      }
+    ]
+  },
+  {
+    "name": "zlewnie",
+    "group": "Woda i widoczność",
+    "title": "Zlewnie",
+    "about": "Obszar, z którego woda spływa do wskazanego punktu (przepust, wylot, most), z powierzchnią, wysokościami i najdłuższą drogą spływu. Bez punktów: zlewnie cząstkowe wszystkich cieków.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "raster",
+        "label": "Raster",
+        "kind": {
+          "type": "raster"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "kanal",
+        "label": "Kanał",
+        "kind": {
+          "type": "number",
+          "min": 1.0,
+          "max": null
+        },
+        "default": 1,
+        "optional": false
+      },
+      {
+        "name": "punkty",
+        "label": "Punkty ujścia",
+        "kind": {
+          "type": "layer",
+          "shape": "point"
+        },
+        "default": null,
+        "optional": true,
+        "help": "Bez wyboru: podział całego terenu na zlewnie cieków."
+      },
+      {
+        "name": "promien",
+        "label": "Przesuń ujście do cieku nie dalej niż [m]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 5,
+        "optional": false,
+        "help": "Punkt z pomiaru rzadko trafia dokładnie w linię spływu. W tym promieniu brana jest komórka, przez którą płynie najwięcej wody."
+      },
+      {
+        "name": "prog",
+        "label": "Ciek zaczyna się od zlewni [ha]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 1,
+        "optional": false,
+        "help": "Tylko bez punktów ujścia."
+      }
+    ]
+  },
+  {
+    "name": "splyw",
+    "group": "Woda i widoczność",
+    "title": "Raster spływu",
+    "about": "Raster z modelu terenu: powierzchnia zlewni każdej komórki, kierunek spływu, zagłębienia, w których stanie woda, albo teren z wypełnionymi zagłębieniami.",
+    "output": "raster",
+    "params": [
+      {
+        "name": "raster",
+        "label": "Raster",
+        "kind": {
+          "type": "raster"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "kanal",
+        "label": "Kanał",
+        "kind": {
+          "type": "number",
+          "min": 1.0,
+          "max": null
+        },
+        "default": 1,
+        "optional": false
+      },
+      {
+        "name": "wynik",
+        "label": "Wynik",
+        "kind": {
+          "type": "choice",
+          "options": [
+            [
+              "zlewnia",
+              "powierzchnia zlewni [m²]"
+            ],
+            [
+              "zaglebienia",
+              "głębokość zagłębień [m]"
+            ],
+            [
+              "wypelniony",
+              "teren bez zagłębień"
+            ],
+            [
+              "kierunek",
+              "kierunek spływu [°]"
+            ]
+          ]
+        },
+        "default": "zlewnia",
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "widocznosc",
+    "group": "Woda i widoczność",
+    "title": "Widoczność z punktów",
+    "about": "Z ilu punktów widać każde miejsce terenu. Uwzględnia krzywiznę Ziemi i refrakcję. Na modelu pokrycia (NMPT) zasłaniają też budynki i drzewa.",
+    "output": "raster",
+    "params": [
+      {
+        "name": "raster",
+        "label": "Raster",
+        "kind": {
+          "type": "raster"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "kanal",
+        "label": "Kanał",
+        "kind": {
+          "type": "number",
+          "min": 1.0,
+          "max": null
+        },
+        "default": 1,
+        "optional": false
+      },
+      {
+        "name": "punkty",
+        "label": "Punkty obserwacji",
+        "kind": {
+          "type": "layer",
+          "shape": "point"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "oko",
+        "label": "Wysokość oka albo anteny nad terenem [m]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 1.6,
+        "optional": false
+      },
+      {
+        "name": "cel",
+        "label": "Wysokość celu nad terenem [m]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 0,
+        "optional": false
+      },
+      {
+        "name": "zasieg",
+        "label": "Najwyżej do [m]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 0,
+        "optional": false,
+        "help": "0: bez ograniczenia."
       }
     ]
   },

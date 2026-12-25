@@ -4,6 +4,7 @@
 mod fields;
 mod graph;
 mod heights;
+mod hydro;
 mod join;
 mod make;
 pub mod model;
@@ -14,8 +15,8 @@ use pikieta_grid::{process, Raster};
 use serde_json::{json, Value};
 use terrio::ops::layer_algebra::{layer_algebra, LayerAlgebraOperation as Op, LayerAlgebraOptions};
 use terrio::ops::{
-    coverage_simplify, fill_nodata, geometry, hull, polygonize, rasterize, simplify, sql, topology,
-    vector_grid, zonal,
+    coverage_clean, coverage_simplify, fill_nodata, geometry, hull, polygonize, rasterize,
+    simplify, sql, topology, vector_grid, zonal,
 };
 use terrio::raster::DataType;
 use terrio::{Feature, FieldType, FieldValue, Geometry, Layer};
@@ -573,6 +574,9 @@ fn vector_tool(r: &mut Run, name: &str) -> Result<Layer, String> {
         "przeciecia" => make::intersections(r),
         "duplikaty" => make::duplicates(r),
         "topologia" => make::check(r),
+        "czyszczenie" => clean(r),
+        "cieki" => hydro::streams(r),
+        "zlewnie" => hydro::basins(r),
         "wysokosci" => heights::assign(r),
         "tin" => heights::tin(r),
         "bryly" => heights::extrude(r),
@@ -649,6 +653,69 @@ fn buffer(r: &mut Run) -> Result<Layer, String> {
         out = topology::dissolve(&out, &[]).map_err(err)?;
         rename(&mut out, "feature_count", "liczba");
     }
+    Ok(out)
+}
+
+/// Usuwa nakładki i wąskie luki między wielobokami.
+fn clean(r: &mut Run) -> Result<Layer, String> {
+    let mut l = r.valid("warstwa")?;
+    let all = l.features.len();
+    l.features
+        .retain(|f| f.geometry.as_ref().and_then(dim) == Some(2));
+    if l.features.len() < all {
+        r.note(format!(
+            "Obiekty bez geometrii, pominięte: {}",
+            all - l.features.len()
+        ));
+    }
+    let before: Vec<f64> = l
+        .features
+        .iter()
+        .map(|f| f.geometry.as_ref().map_or(0.0, |g| measure(g).0))
+        .collect();
+    let o = coverage_clean::CoverageCleanOptions {
+        snapping_distance: r.number("przyciaganie"),
+        merge_strategy: r.text("nakladki").parse().map_err(err)?,
+        maximum_gap_width: r.number("luka"),
+    };
+    let mut out = coverage_clean::clean_coverage(&l, &o).map_err(err)?;
+    let after: Vec<f64> = out
+        .features
+        .iter()
+        .map(|f| f.geometry.as_ref().map_or(0.0, |g| measure(g).0))
+        .collect();
+    let (mut changed, mut most) = (0, 0.0f64);
+    let diff: Vec<FieldValue> = before
+        .iter()
+        .zip(&after)
+        .map(|(a, b)| {
+            let d = b - a;
+            if d.abs() > 0.005 {
+                changed += 1;
+                most = if d.abs() > most.abs() { d } else { most };
+            }
+            FieldValue::Float(round(d))
+        })
+        .collect();
+    append(&mut out, "zmiana_m2", FieldType::Float, diff);
+    // Wielobok, który cały leżał w innym, zostaje bez geometrii.
+    let n = out.features.len();
+    out.features
+        .retain(|f| f.geometry.as_ref().is_some_and(|g| measure(g).0 > 0.0));
+    if out.features.len() < n {
+        r.note(format!(
+            "Obiekty, po których nic nie zostało: {}",
+            n - out.features.len()
+        ));
+    }
+    r.note(if changed == 0 {
+        "Powierzchnia żadnego obiektu się nie zmieniła".into()
+    } else {
+        format!(
+            "Obiekty o zmienionej powierzchni: {changed}, największa zmiana {} m²",
+            format!("{most:.2}").replace('.', ",")
+        )
+    });
     Ok(out)
 }
 
@@ -834,6 +901,8 @@ fn raster_tool(r: &mut Run, name: &str) -> Result<process::Made, String> {
             process::many(&mut list, "calc", &a, r.out)
         }
         "rasteryzuj" => burn(r),
+        "splyw" => hydro::flow(r),
+        "widocznosc" => hydro::visible(r),
         "interpoluj" => interpolate(r),
         "przytnij_raster" => {
             let l = r.valid("maska")?;

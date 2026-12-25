@@ -59,3 +59,6 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.terrio]
 opt-level = 3
+# Spływ wody i analizy: bez optymalizacji testy na większych danych trwają minutami.
+[profile.dev.package.pikieta-tools]
+opt-level = 3

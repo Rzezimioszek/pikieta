@@ -356,6 +356,19 @@ impl Raster {
         epsg: u32,
         smooth: bool,
     ) -> Result<Vec<f64>, String> {
+        let at = self.cells_of(points, epsg)?;
+        let mut out = vec![f64::NAN; points.len()];
+        let idx: Vec<usize> = (0..at.len()).filter(|&i| at[i].is_some()).collect();
+        self.fill_values(band, &at, &idx, smooth, &mut out)?;
+        Ok(out)
+    }
+
+    /// Położenie punktów układu `epsg` w komórkach (kolumna, wiersz); `None` poza rastrem.
+    pub fn cells_of(
+        &self,
+        points: &[[f64; 2]],
+        epsg: u32,
+    ) -> Result<Vec<Option<[f64; 2]>>, String> {
         let from = srs(epsg)?;
         let same = from.same_as(&self.crs) || self.crs.is_unknown();
         let t = (!same)
@@ -364,8 +377,7 @@ impl Raster {
             .map_err(err)?;
         let inv =
             invert(&self.src.geo_transform()).ok_or("Raster ma niepoprawną georeferencję.")?;
-        // Położenie w komórkach: kolumna, wiersz.
-        let at: Vec<Option<[f64; 2]>> = points
+        Ok(points
             .iter()
             .map(|p| {
                 let (x, y) = match &t {
@@ -380,11 +392,7 @@ impl Raster {
                     && r <= self.src.height() as f64;
                 inside.then_some([c, r])
             })
-            .collect();
-        let mut out = vec![f64::NAN; points.len()];
-        let idx: Vec<usize> = (0..at.len()).filter(|&i| at[i].is_some()).collect();
-        self.fill_values(band, &at, &idx, smooth, &mut out)?;
-        Ok(out)
+            .collect())
     }
 
     /// Czyta jedno okno na grupę punktów leżących blisko siebie; rozległą grupę dzieli na pół.
