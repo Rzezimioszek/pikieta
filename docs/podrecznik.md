@@ -262,6 +262,18 @@ Przycisk **GPS** na mapie (przeglądarka na telefonie i aplikacja na Androida) p
 Telefon ma dokładność kilku metrów. To pomoc w odnajdywaniu punktów i notatkach, a nie pomiar geodezyjny. Uśrednianie zmniejsza drgania, ale nie usuwa
 błędu całej serii. Wysokości program nie zapisuje, bo telefon podaje elipsoidalną. Pozycja GPS jest w WGS 84 i program przyjmuje ją jako ETRS89.
 
+## Przekrój
+
+**Mapa → Przekrój** rysuje przekrój pionowy wzdłuż linii przez wszystkie widoczne warstwy. Linię narysuj na mapie albo weź z zaznaczonych punktów lub z zaznaczonej linii.
+
+- **Teren**: każdy raster wysokościowy to osobna linia (np. NMT i NMPT). Bez rastra teren bierze się z siatki TIN.
+- **Przewody**: kółko na rzędnej w miejscu przecięcia, z opisem. Przewód bez rzędnej ma puste kółko na terenie.
+- **Budynki i bryły** z wysokościami są przecięte płaszczyzną, a **chmury punktów** pokazane w pasie po bokach linii.
+- **Działki** i inne wieloboki bez wysokości trafiają do tabelki pod rysunkiem. Opisy to etykiety ustawione w stylu warstwy.
+
+Skale pozioma i pionowa są dobrane albo wybrane z listy. **Zapisz PDF w skali** daje stronę, którą drukuje się w 100%. Kursor na rysunku pokazuje to samo miejsce na mapie.
+Obliczenie **Profil terenu** zostaje do raportu ze spadkami między punktami.
+
 ## Kalibracja skanu
 
 Skan mapy, szkic, wyrys albo zdjęcie dokumentu (PNG, JPEG, TIFF, PDF) ustawisz na mapie na punkty o znanych współrzędnych. Otwórz go przez

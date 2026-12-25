@@ -286,6 +286,19 @@ async function eachPage(l: Layout, job: Job, use: (svg: string) => void | Promis
 
 const warn = (missing: string[]) => missing.length && notify(T('Na wydruku brakuje: {0}.', missing.join('; ')), 'error')
 
+/** Jedna strona PDF z gotowego rysunku SVG (wymiary w mm). */
+export async function onePage(svg: string, w: number, h: number, title: string): Promise<Uint8Array> {
+  const [{ default: init, PdfWriter }, files] = await Promise.all([import('../wasm-print/wydruk.js'), Promise.all(FONTS.map(async (f) => new Uint8Array(await (await fetch(f[2])).arrayBuffer())))])
+  await init()
+  const pdf = new PdfWriter(title, files)
+  try {
+    pdf.page(svg, w, h)
+    return pdf.finish()
+  } finally {
+    pdf.free()
+  }
+}
+
 export async function savePdf(l: Layout, job: Job = {}): Promise<string | null> {
   const [{ default: init, PdfWriter }, files] = await Promise.all([import('../wasm-print/wydruk.js'), Promise.all(FONTS.map(async (f) => new Uint8Array(await (await fetch(f[2])).arrayBuffer())))])
   await init()

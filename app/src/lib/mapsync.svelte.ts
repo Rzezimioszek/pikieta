@@ -12,6 +12,7 @@ import { measure, measureLabel } from './measure.svelte'
 import { timed } from './perf'
 import { onPlacePick, placing } from './placing.svelte'
 import { pin } from './portals.svelte'
+import { sectionLine } from './sectionline.svelte'
 import { position } from './position.svelte'
 import { scanMap } from './scanmap.svelte'
 import { env, notify, project, selection, ui } from './project.svelte'
@@ -34,7 +35,8 @@ export function syncMap() {
   $effect(() => {
     const [start, draw] = [editing.start, editing.draw]
     const [shape, op] = [cad.shape, cad.op]
-    if (draw && op) workspace.map?.setDrawTool(null, drawn)
+    if (sectionLine.drawing) workspace.map?.setDrawTool('LineString', (g) => sectionLine.ondraw?.(g))
+    else if (draw && op) workspace.map?.setDrawTool(null, drawn)
     else if (draw) workspace.map?.setDrawTool(draw, drawn, shape)
     else workspace.map?.setGeometryEdit(start || null, geometryChanged)
   })
@@ -102,7 +104,11 @@ export function syncMap() {
   $effect(() => void timed('mapa: punkty', () => workspace.map?.setPoints(project.points)))
   // Zaznaczenie osobno: zmienia wygląd kilku punktów zamiast budować wszystkie od nowa.
   $effect(() => workspace.map?.setSelection(new Set(selection)))
-  $effect(() => workspace.map?.setSketch(ui.active?.kind === 'calc' ? workspace.sketch : { paths: [] }))
+  $effect(() => {
+    const { axis, at } = sectionLine
+    const geo = (p: number[]) => ({ x: p[1], y: p[0] })
+    workspace.map?.setSketch(axis ? { paths: [], outlines: [axis.map(geo)], results: at ? [geo(at)] : [] } : ui.active?.kind === 'calc' ? workspace.sketch : { paths: [] })
+  })
   $effect(() => workspace.map?.setCrs(project.crs))
   $effect(() =>
     workspace.map?.setPinTool(

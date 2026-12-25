@@ -45,6 +45,7 @@
     showEziudp,
     showLocate,
     showScan,
+    showSection,
     showNetLog,
     showReport,
     startCalc,
@@ -474,7 +475,8 @@
             {#if !env.phone}
               {@render big('table', T('Tabela'), () => (ui.tableMode = ui.tableMode === 'hidden' ? 'half' : 'hidden'), { on: ui.tableMode !== 'hidden', title: T('Pokaż albo ukryj tabelę atrybutów pod mapą') })}
             {/if}
-            {@render big('mountain', T('Widok 3D'), () => (view3d.open = !view3d.open), { on: view3d.open, title: T('Teren, bryły, chmury punktów i warstwy w trzech wymiarach') })}
+            {@render big('cube', T('Widok 3D'), () => (view3d.open = !view3d.open), { on: view3d.open, title: T('Teren, bryły, chmury punktów i warstwy w trzech wymiarach') })}
+            {@render big('mountain', T('Przekrój'), showSection, { on: ui.active?.kind === 'section', title: T('Przekrój pionowy wzdłuż linii: teren, chmury punktów, przewody z rzędnymi, budynki i działki') })}
             {@render big('printer', T('Wydruki'), openPrints, {
               title: T('Arkusze do druku i PDF: mapa w skali, siatka, legenda, tabelka, seria arkuszy'),
             })}

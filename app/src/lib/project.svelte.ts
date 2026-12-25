@@ -91,6 +91,7 @@ export type ActiveDoc =
   | { kind: 'locate' }
   | { kind: 'scan' }
   | { kind: 'gps' }
+  | { kind: 'section' }
   | null
 
 /** `pan`: nic (tylko przesuwanie), `select`: zaznaczanie, `info`: zaznaczenie i atrybuty obiektu. */
@@ -740,6 +741,10 @@ export function showLocate() {
 
 export function showGps() {
   show({ kind: 'gps' })
+}
+
+export function showSection() {
+  show({ kind: 'section' })
 }
 
 export function showScan() {

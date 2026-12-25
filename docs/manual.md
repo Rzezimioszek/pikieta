@@ -259,6 +259,18 @@ The **GPS** button on the map (phone browser and the Android app) shows where yo
 A phone is accurate to a few metres. Use it to find points and take notes, not as a survey. Averaging reduces jitter but does not remove the error of the whole
 series. Heights are not saved because a phone gives ellipsoidal ones. The GPS position is in WGS 84 and the program takes it as ETRS89.
 
+## Cross-section
+
+**Map → Cross-section** draws a vertical section along a line through all visible layers. Draw the line on the map or take it from selected points or a selected line.
+
+- **Terrain**: each elevation raster is a separate line (e.g. DTM and DSM). Without a raster the terrain comes from a TIN.
+- **Utility lines**: a circle at the height where they cross, with a label. A line without a height has an empty circle on the terrain.
+- **Buildings and solids** with heights are cut by the plane, and **point clouds** are shown within a strip on each side of the line.
+- **Parcels** and other polygons without heights go to the table below the drawing. The texts are the labels set in the layer style.
+
+The horizontal and vertical scales are automatic or chosen from a list. **Save PDF to scale** gives a page to print at 100%. The cursor on the drawing shows the same place
+on the map. The **Terrain profile** calculation remains for reports with slopes between points.
+
 ## Georeferencing a scan
 
 A scanned map, sketch or a photo of a document (PNG, JPEG, TIFF, PDF) can be placed on the map using points with known coordinates. Open it with

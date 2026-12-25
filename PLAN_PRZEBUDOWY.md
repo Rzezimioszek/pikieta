@@ -767,3 +767,4 @@ dane, style, formularze, adnotacje, zapis do PostGIS, CAD (fazowanie, szyk), map
 | Spływ wody | grupa narzędzi „Woda i widoczność” (`pikieta-tools/hydro.rs`): cieki z rzędem Strahlera, zlewnie punktów i cząstkowe, raster spływu, kierunku i zagłębień (Priority-Flood i D8, 36 mln komórek w 12 s), widoczność z punktów (terrio) |
 | Czyszczenie pokrycia | narzędzie „Usunięcie nakładek i luk” (terrio, algorytm z GEOS): wybór właściciela nakładki, największa szerokość luki, pole ze zmianą powierzchni |
 | Pozycja GPS | `gps.svelte.ts`: położenie z przeglądarki albo WebView Androida (uprawnienia dopisuje `scripts/android.mjs`), uśrednianie, zapis punktu z notatką i zdjęciem w IndexedDB, eksport ZIP, prowadzenie do punktu, ślad jako warstwa |
+| Przekrój | okno „Przekrój” (`section/`): teren z każdego rastra, chmury w pasie, przewody z rzędnymi, cięte bryły, działki w tabelce; skale poziom i pion, PDF i SVG w skali; położenie kursora także na mapie |

@@ -35,7 +35,7 @@ export function modeOf(l: GmlLayer): Exclude<Mode3d, 'auto'> {
 }
 /** Warstwa leży na terenie jako obraz. GML ma wysokości zwykle tylko w części obiektów, więc jego mapa zostaje też wtedy, gdy one stoją w 3D. */
 const draped = (l: GmlLayer) => modeOf(l) === 'drape' || (l.isGml && modeOf(l) === 'own')
-const usable = (l: GmlLayer) => l.on && !l.released && l.status === 'ready' && !!l.index
+export const usable = (l: GmlLayer) => l.on && !l.released && l.status === 'ready' && !!l.index
 /** Warstwy, które mogą być terenem: wieloboki z wysokościami (TIN, bryły). */
 export const surfaces = () => gml.layers.filter((l) => usable(l) && l.index!.z && [3, 4].some((k) => Object.values(l.index!.geom).includes(k)))
 
@@ -334,7 +334,7 @@ function moved(s: Shape, up: number): Shape {
 }
 
 /** Obiekty z bufora mapy 2D, bez wysokości, przecinające prostokąt. */
-function flatBodies(l: GmlLayer, bbox: number[], only?: Set<number>): Body[] {
+export function flatBodies(l: GmlLayer, bbox: number[], only?: Set<number>): Body[] {
   const d = l.decoded
   if (!d || !l.index) return []
   const out: Body[] = []
@@ -395,7 +395,7 @@ async function heights(l: GmlLayer, bodies: Body[], field: string, fixed: number
 }
 
 /** Kolor obiektu: ten sam styl co na mapie, bez przezroczystości. */
-function colors(l: GmlLayer): (b: Body) => { fill: Rgb; line: Rgb; dot: Rgb } {
+export function colors(l: GmlLayer): (b: Body) => { fill: Rgb; line: Rgb; dot: Rgb } {
   const x = l.index!
   const own = new Map(Object.entries(l.styles).map(([c, s]) => [c, styler(s)]))
   const solid = (c: readonly number[] | undefined): Rgb | null => c ? [0, 1, 2].map((k) => c[k] * (c[3] ?? 1) + 1 - (c[3] ?? 1)) as Rgb : null
