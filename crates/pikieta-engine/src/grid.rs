@@ -3,7 +3,9 @@
 use pikieta_grid::evr_write::save_evr;
 use pikieta_grid::paint::Paint;
 use pikieta_grid::scan::is_world;
-use pikieta_grid::{model::is_model, process, Cloud, Evr, Model, Raster, Scan, SparseFile, Tile};
+use pikieta_grid::{
+    cloud_ops, model::is_model, process, Cloud, Evr, Model, Raster, Scan, SparseFile, Tile,
+};
 use serde_json::json;
 
 use crate::gml::with_notes;
@@ -63,7 +65,9 @@ fn head(from: &Origin) -> Vec<u8> {
 }
 
 fn made(m: process::Made) -> Reply {
-    Reply::Bytes(with_notes(m.bytes, &[m.ext.into()]))
+    let mut head = vec![m.ext.to_string()];
+    head.extend(m.notes);
+    Reply::Bytes(with_notes(m.bytes, &head))
 }
 
 impl Grid {
@@ -303,6 +307,11 @@ impl Grid {
             ("process", Grid::Cloud(c)) if a.0["op"] == "save" => {
                 process::save_cloud(c, a.0["out"].as_str()).map(made)
             }
+            ("process", Grid::Cloud(c))
+                if matches!(a.text("op")?, "ground" | "noise" | "above") =>
+            {
+                cloud_ops::one(c, a.text("op")?, &a.0["args"], a.0["out"].as_str()).map(made)
+            }
             ("process", Grid::Cloud(c)) => {
                 process::from_cloud(c, &a.0["args"], a.0["out"].as_str()).map(made)
             }
@@ -316,6 +325,12 @@ impl Grid {
 
 /// Operacja na kilku rastrach (kalkulator, mozaika).
 pub(crate) fn many(list: &mut [&mut Grid], op: &str, a: &Args) -> Result<Reply, String> {
+    if op == "change" {
+        let [Grid::Cloud(old), Grid::Cloud(new)] = list else {
+            return Err("Porównanie potrzebuje dwóch chmur punktów.".into());
+        };
+        return cloud_ops::change(old, new, &a.0["args"], a.0["out"].as_str()).map(made);
+    }
     let mut rasters: Vec<&mut Raster> = Vec::new();
     for g in list {
         match g {

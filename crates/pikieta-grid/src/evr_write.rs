@@ -34,18 +34,12 @@ fn save(
             let _ = std::fs::remove_file(path);
             return Err(e);
         }
-        return Ok(Made {
-            ext,
-            bytes: Vec::new(),
-        });
+        return Ok(Made::new(ext, Vec::new()));
     }
     let _ = out;
     let mut w = Cursor::new(Vec::new());
     work(&mut w)?;
-    Ok(Made {
-        ext,
-        bytes: w.into_inner(),
-    })
+    Ok(Made::new(ext, w.into_inner()))
 }
 
 fn io(e: std::io::Error) -> String {

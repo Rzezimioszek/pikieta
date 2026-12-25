@@ -473,7 +473,7 @@ impl Scan {
             }
             _ => terrio::memory::write_raster_bytes(&ds, "skan.tif", &o).map_err(err)?,
         };
-        Ok(Made { ext: "tif", bytes })
+        Ok(Made::new("tif", bytes))
     }
 }
 

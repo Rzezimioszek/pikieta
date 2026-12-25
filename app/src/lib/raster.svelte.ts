@@ -26,7 +26,7 @@ export interface RasterStyle {
 }
 /** Styl chmury punktów. */
 export interface CloudStyle {
-  by: 'class' | 'height' | 'intensity' | 'rgb'
+  by: 'class' | 'height' | 'intensity' | 'rgb' | 'above' | 'change'
   /** Pokazywane klasy; pusta lista: wszystkie. */
   classes: number[]
   size: number
@@ -212,7 +212,8 @@ export async function addRaster(name: string, source: GridSource, o: { crs?: str
 }
 
 /** Chmura bez barw i klas (np. ze skanera) jest kolorowana wysokością. */
-export const cloudStyle = (i: { rgb: boolean; classes: [number, number][]; heights: [number, number] | null }): CloudStyle =>
+export const cloudStyle = (i: { rgb: boolean; classes: [number, number][]; heights: [number, number] | null; change: [number, number] | null }): CloudStyle =>
+  i.change ? { by: 'change', classes: [], size: 2, range: [i.change], colors: RAMPS.diverging } :
   !i.rgb && !i.classes.length && i.heights
     ? { by: 'height', classes: [], size: 2, range: [i.heights], colors: RAMPS.viridis }
     : { by: i.rgb ? 'rgb' : 'class', classes: [], size: 2 }

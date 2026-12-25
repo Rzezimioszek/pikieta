@@ -42,6 +42,9 @@ export interface CloudInfo {
   rgb: boolean
   heights: [number, number] | null
   intensities: [number, number] | null
+  /** Wysokość nad gruntem i zmiana między pomiarami, gdy plik je ma (wynik obróbki). */
+  above: [number, number] | null
+  change: [number, number] | null
   /** Współrzędne bliskie zera: chmurę trzeba ustawić na mapie. */
   local: boolean
   place: Place
@@ -274,9 +277,9 @@ function split<H>(buf: ArrayBuffer): { head: H; bytes: Uint8Array } {
   return { head: JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as H, bytes: new Uint8Array(buf, 4 + n) }
 }
 /** Wynik operacji: rozszerzenie pliku i treść (pusta, gdy silnik zapisał plik sam). */
-function made(buf: ArrayBuffer): { ext: string; bytes: Uint8Array } {
+function made(buf: ArrayBuffer): { ext: string; bytes: Uint8Array; notes: string[] } {
   const { head, bytes } = split<string[]>(buf)
-  return { ext: head[0], bytes }
+  return { ext: head[0], bytes, notes: head.slice(1).map(coreText) }
 }
 
 export const grids = {

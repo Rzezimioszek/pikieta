@@ -3,7 +3,9 @@
 //!
 //! Współrzędne są zawsze w kolejności wschód, północ.
 
+pub mod change;
 pub mod cloud;
+pub mod cloud_ops;
 pub mod evr;
 pub mod evr_write;
 pub mod model;

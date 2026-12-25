@@ -671,6 +671,8 @@ krycie działa.
 - [ ] **[D]** Kalibracja prawdziwego skanu mapy (także w układzie 1965) i PDF: wygoda klikania, odchyłki, wynik na tle ortofotomapy.
   Sprawdzone: skan 29655 × 11107 px otwiera się w 4 s i kalibruje w 7 s.
 - [ ] **[D]** Plik `.points` z QGIS wczytany w Pikiecie i odwrotnie; WLD zapisany z Pikiety otwarty w EWMAPIE albo QGIS.
+- [ ] **[D]** Klasyfikacja gruntu, szum i wysokość nad gruntem na prawdziwym skaningu lotniczym (LAZ z Geoportalu) i na chmurze ze skanera.
+- [ ] **[D]** Porównanie dwóch prawdziwych pomiarów (hałda, osiadanie) z wynikiem CloudCompare albo QGIS. Sprawdzone tylko na danych sztucznych.
 - [ ] **[P]** Kalibracja na telefonie: dodawanie punktów palcem, wskazywanie na mapie przyciskiem pinezki.
 
 ## Błędy znalezione przez testy

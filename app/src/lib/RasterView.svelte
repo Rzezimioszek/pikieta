@@ -148,8 +148,8 @@
   }
   function setBy(by: CloudStyle['by']) {
     if (info.kind !== 'cloud') return
-    const range = by === 'height' ? info.heights : by === 'intensity' ? info.intensities : null
-    setRasterStyle(layer, { ...cs, by, range: range ? [range] : undefined, colors: by === 'height' ? (cs.colors ?? RAMPS.viridis) : undefined })
+    const range = { height: info.heights, intensity: info.intensities, above: info.above, change: info.change, class: null, rgb: null }[by]
+    setRasterStyle(layer, { ...cs, by, range: range ? [range] : undefined, colors: by === 'height' || by === 'above' ? RAMPS.viridis : by === 'change' ? RAMPS.diverging : undefined })
   }
 
   // --- Operacje ---
@@ -405,12 +405,22 @@
             {#if info.classes.length}<option value="class">{T('klasa')}</option>{/if}
             <option value="height">{T('wysokość')}</option>
             {#if info.intensities}<option value="intensity">{T('intensywność odbicia')}</option>{/if}
+            {#if info.above}<option value="above">{T('wysokość nad gruntem')}</option>{/if}
+            {#if info.change}<option value="change">{T('zmiana między pomiarami')}</option>{/if}
             {#if info.rgb}<option value="rgb">{T('kolor ze zdjęć')}</option>{/if}
           </select>
         </label>
         <label>{T('Wielkość punktu')}<input type="number" min="1" max="12" value={cs.size} onchange={(e) => setRasterStyle(layer, { ...cs, size: Math.min(12, Math.max(1, +e.currentTarget.value || 2)) })} /></label>
         <button class="mini" onclick={() => info.kind === 'cloud' && setRasterStyle(layer, cloudStyle(info))}>{T('Domyślny')}</button>
       </div>
+      {#if (cs.by === 'above' || cs.by === 'change') && cs.range}
+        <div class="opts">
+          <label>{T('od')}<input class="num" inputmode="decimal" value={+cs.range[0][0].toFixed(3)} onchange={(e) => setRange(0, 0, e.currentTarget.value)} /></label>
+          <span class="ramp" aria-hidden="true" style:background={`linear-gradient(to right, ${(cs.colors ?? RAMPS.viridis).join(', ')})`}></span>
+          <label>{T('do')}<input class="num" inputmode="decimal" value={+cs.range[0][1].toFixed(3)} onchange={(e) => setRange(0, 1, e.currentTarget.value)} /> m</label>
+        </div>
+        {#if cs.by === 'change'}<p class="hint">{T('Dodatnia zmiana: powierzchnia wyżej albo dalej na zewnątrz niż w starszym pomiarze. Szare: poniżej progu dokładności.')}</p>{/if}
+      {/if}
       <ul class="classes">
         {#each info.classes as [c, count] (c)}
           <li>
@@ -463,6 +473,10 @@
       <summary>{T('Położenie')}</summary>
       <section><PlaceEdit {layer} /></section>
     </details>
+    <section>
+      <h3>{T('Obróbka punktów')}</h3>
+      {#await import('./CloudTools.svelte') then { default: CloudTools }}<CloudTools {layer} />{/await}
+    </section>
   {/if}
 
   {#if info.kind === 'raster'}

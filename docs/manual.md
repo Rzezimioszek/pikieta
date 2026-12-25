@@ -216,6 +216,19 @@ fit it to project points:
 - **Fit tilt** is for files whose z axis is not vertical. It needs 3 points with heights, not on one straight line.
 - The file does not change. **Save cloud as LAZ** under **Operations** writes the whole cloud in its new position, with the CRS. It also converts E57 and PLY to LAZ.
 
+## Point cloud processing
+
+In the cloud properties, under **Point processing**. The result is a new LAZ file that appears on the map at once.
+
+- **Noise removal**: points far from their neighbours get class 7 or are removed from the file. Do this before ground classification.
+- **Ground classification**: SMRF or CSF. Ground points get class 2. The **Largest object** should be wider than the largest building, and the **Terrain
+  slope** steeper than the real terrain. Use the ground to build a terrain model: **Operations → Elevation model from points**, class 2 only.
+- **Height above ground**: the height of trees, buildings and wires regardless of the terrain. Colour: "height above ground".
+- **Comparison with another survey** (M3C2): the change between two surveys, such as a growing heap or settlement. Open the properties of the **older** cloud and
+  pick the newer one. Both must have the same CRS. Grey points are changes smaller than the accuracy; the **Alignment error** raises that threshold.
+
+Processing keeps the cloud in memory: up to 25 million points on a computer (comparison: 2 × 12 million), up to 6 million in the browser (2 × 3 million).
+
 ## Georeferencing a scan
 
 A scanned map, sketch or a photo of a document (PNG, JPEG, TIFF, PDF) can be placed on the map using points with known coordinates. Open it with

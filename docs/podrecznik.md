@@ -219,6 +219,19 @@ wpasować na punkty projektu:
 - **Dopasuj pochylenie** służy do plików, których oś z nie jest pionowa. Potrzeba 3 punktów z wysokością, nie na jednej prostej.
 - Plik się nie zmienia. **Zapis chmury do LAZ** w **Operacjach** zapisuje całą chmurę w nowym położeniu, z układem współrzędnych. Zamienia też E57 i PLY na LAZ.
 
+## Obróbka chmury punktów
+
+We właściwościach chmury, w części **Obróbka punktów**. Wynik to nowy plik LAZ, który od razu pojawia się na mapie.
+
+- **Usunięcie szumu**: punkty daleko od sąsiadów dostają klasę 7 albo znikają z pliku. Zrób to przed klasyfikacją gruntu.
+- **Klasyfikacja gruntu**: metodą SMRF albo CSF. Punkty gruntu dostają klasę 2. **Największy obiekt** ma być szerszy niż największy budynek, a **Spadek
+  terenu** większy niż prawdziwy spadek. Z gruntu zrobisz model terenu: **Operacje → Model wysokościowy z punktów**, tylko klasa 2.
+- **Wysokość nad gruntem**: wysokość drzew, budynków i przewodów bez wpływu terenu. Kolor: „wysokość nad gruntem”.
+- **Porównanie z drugim pomiarem** (M3C2): zmiana między dwoma pomiarami, np. przyrost hałdy albo osiadanie. Otwórz właściwości **starszej** chmury i wskaż
+  nowszą. Obie muszą mieć ten sam układ. Szare punkty to zmiany mniejsze niż dokładność; **Błąd wpasowania** podnosi ten próg.
+
+Obróbka trzyma chmurę w pamięci: na komputerze do 25 mln punktów (porównanie: 2 × 12 mln), w przeglądarce do 6 mln (2 × 3 mln).
+
 ## Kalibracja skanu
 
 Skan mapy, szkic, wyrys albo zdjęcie dokumentu (PNG, JPEG, TIFF, PDF) ustawisz na mapie na punkty o znanych współrzędnych. Otwórz go przez

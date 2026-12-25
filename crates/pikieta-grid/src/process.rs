@@ -20,6 +20,18 @@ use crate::{err, exact, srs};
 pub struct Made {
     pub ext: &'static str,
     pub bytes: Vec<u8>,
+    /// Podsumowanie dla użytkownika.
+    pub notes: Vec<String>,
+}
+
+impl Made {
+    pub fn new(ext: &'static str, bytes: Vec<u8>) -> Self {
+        Made {
+            ext,
+            bytes,
+            notes: Vec::new(),
+        }
+    }
 }
 
 fn options() -> RasterWriteOptions {
@@ -40,7 +52,7 @@ pub fn finish(ds: &RasterDataset, out: Option<&str>) -> Result<Made, String> {
         }
         _ => terrio::memory::write_raster_bytes(ds, "wynik.tif", &options()).map_err(err)?,
     };
-    Ok(Made { ext: "tif", bytes })
+    Ok(Made::new("tif", bytes))
 }
 
 fn resampling(v: &Value) -> Resampling {
@@ -213,10 +225,7 @@ fn terrain(r: &mut Raster, op: &str, a: &Value, out: Option<&str>) -> Result<Mad
         if !r.assumed {
             terrio::ops::dem::dem_to_path(&mut r.src, product, &o, path, &options())
                 .map_err(err)?;
-            return Ok(Made {
-                ext: "tif",
-                bytes: Vec::new(),
-            });
+            return Ok(Made::new("tif", Vec::new()));
         }
     }
     finish(&dem(&r.whole()?, product, &o).map_err(err)?, out)
@@ -247,7 +256,7 @@ fn contour(r: &mut Raster, a: &Value) -> Result<Made, String> {
     r.crs.apply_to_layer(&mut layer);
     let bytes = terrio::memory::write_vector_bytes(&[layer], "warstwice.fgb", &Default::default())
         .map_err(err)?;
-    Ok(Made { ext: "fgb", bytes })
+    Ok(Made::new("fgb", bytes))
 }
 
 /// Operacja na kilku rastrach: `mosaic` albo `calc` (rastry nazywają się kolejno A, B, C…).
@@ -325,7 +334,7 @@ pub fn from_model(
 
 /// Chmura w ustawionym położeniu jako plik LAZ.
 pub fn save_cloud(c: &mut Cloud, out: Option<&str>) -> Result<Made, String> {
-    c.save(out).map(|bytes| Made { ext: "laz", bytes })
+    c.save(out).map(|bytes| Made::new("laz", bytes))
 }
 
 /// Model terenu z chmury punktów.

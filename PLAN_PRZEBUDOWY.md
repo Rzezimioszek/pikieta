@@ -763,3 +763,4 @@ dane, style, formularze, adnotacje, zapis do PostGIS, CAD (fazowanie, szyk), map
 | Krok | Stan |
 |---|---|
 | Kalibracja skanu | `pikieta-calc/georef.rs` (Helmert, afiniczne, rzutowe, wielomiany 2 i 3, funkcje sklejane, kontrola „bez punktu”), `pikieta-grid/scan.rs` (PNG, JPEG, TIFF także 1-bitowy i CCITT; podgląd w pikselach, wynik GeoTIFF z przezroczystością i piramidą), okno „Kalibracja skanu” z podglądem i wskazywaniem na mapie, PDF przez PDF.js (pobierany przy pierwszym pliku), pliki `.points` QGIS i WLD; obraz z JGW/PGW/WLD od razu jest rastrem |
+| Chmury punktów | `pikieta-grid/cloud_ops.rs`: grunt (SMRF, CSF), szum (odległość od sąsiadów, promień) i wysokość nad gruntem z filtrów terrio (jak PDAL); porównanie dwóch pomiarów M3C2 z progiem istotności 95% (`change.rs`); style „wysokość nad gruntem” i „zmiana”; 4,8 mln punktów w 8–15 s |

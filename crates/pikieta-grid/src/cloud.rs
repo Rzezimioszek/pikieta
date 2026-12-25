@@ -36,6 +36,11 @@ const MAX_TIN: u64 = 20_000_000;
 #[cfg(target_family = "wasm")]
 const MAX_SAVE: u64 = 15_000_000;
 
+/// Wymiary dopisywane przez operacje na chmurze.
+pub(crate) const ABOVE: &str = "height_above_ground";
+pub(crate) const CHANGE: &str = "m3c2_distance";
+pub(crate) const LIMIT: &str = "m3c2_limit";
+
 /// Punkty do rysowania: kolumny, bez zbędnych wymiarów.
 #[derive(Default)]
 struct Points {
@@ -45,6 +50,10 @@ struct Points {
     class: Vec<u8>,
     intensity: Vec<u16>,
     rgb: Vec<[u8; 3]>,
+    /// Wysokość nad gruntem.
+    above: Vec<f32>,
+    /// Zmiana względem drugiej chmury; `NaN`, gdy jest poniżej progu istotności.
+    change: Vec<f32>,
 }
 
 impl Points {
@@ -62,7 +71,20 @@ impl Points {
         // Kolory zapisuje się w 16 bitach, ale część programów wpisuje wartości 0–255.
         let deep = r.iter().chain(&g).chain(&b).any(|v| *v > 255.0);
         let k = if deep { 257.0 } else { 1.0 };
+        let limit = col(LIMIT);
         Points {
+            above: col(ABOVE).iter().map(|v| *v as f32).collect(),
+            change: col(CHANGE)
+                .iter()
+                .enumerate()
+                .map(|(i, d)| {
+                    if limit.get(i).is_some_and(|l| d.abs() > *l) {
+                        *d as f32
+                    } else {
+                        f32::NAN
+                    }
+                })
+                .collect(),
             x: col("x"),
             y: col("y"),
             z: col("z").iter().map(|v| *v as f32).collect(),
@@ -176,6 +198,8 @@ enum By {
     Height,
     Intensity,
     Rgb,
+    Above,
+    Change,
 }
 
 /// Styl chmury z JSON: `by`, `classes`, `size`, `range`, `colors`.
@@ -196,6 +220,8 @@ impl Dots {
                 Some("height") => By::Height,
                 Some("intensity") => By::Intensity,
                 Some("rgb") => By::Rgb,
+                Some("above") => By::Above,
+                Some("change") => By::Change,
                 _ => By::Class,
             },
             classes: v["classes"]
@@ -224,6 +250,17 @@ impl Dots {
                     as u8; 3]
             }
             By::Rgb => p.rgb.get(i).copied().unwrap_or([150; 3]),
+            By::Above | By::Change => {
+                let v = if self.by == By::Above {
+                    &p.above
+                } else {
+                    &p.change
+                };
+                match v.get(i) {
+                    Some(v) if v.is_finite() => ramp(&self.colors, unit(f64::from(*v))),
+                    _ => [170; 3],
+                }
+            }
         }
     }
 }
@@ -239,8 +276,8 @@ pub struct ToGrid {
 }
 
 pub struct Cloud {
-    reader: PointCloudReader,
-    crs: SpatialRef,
+    pub(crate) reader: PointCloudReader,
+    pub(crate) crs: SpatialRef,
     assumed: bool,
     pub sparse: Option<SparseFile>,
     copc: bool,
@@ -405,6 +442,23 @@ impl Cloud {
             // Współrzędne bliskie zera: chmurę trzeba ustawić na mapie.
             "local": m.same && self.assumed && crate::local(&self.extent()),
             "place": self.place.json(),
+            // Budynki i drzewa bywają małą częścią chmury, więc górna granica jest blisko maksimum.
+            "above": p.filter(|p| !p.above.is_empty()).map(|p| {
+                let mut v = finite(&p.above);
+                let k = (v.len().saturating_sub(1) as f64 * 0.995) as usize;
+                let top = if v.is_empty() {
+                    0.0
+                } else {
+                    *v.select_nth_unstable_by(k, f64::total_cmp).1
+                };
+                [0.0, top.max(0.5)]
+            }),
+            "change": p.filter(|p| !p.change.is_empty()).map(|p| {
+                // Zakres symetryczny, żeby zero miało środkową barwę.
+                let [a, b] = range(finite(&p.change)).unwrap_or([0.0, 0.0]);
+                let top = a.abs().max(b.abs()).max(0.01);
+                [-top, top]
+            }),
             "intensities": p.and_then(|p| range(p.intensity.iter().map(|v| f64::from(*v)).collect())),
         })
     }
@@ -703,19 +757,22 @@ impl Cloud {
             .map(|p| points.at(p.0)))
     }
 
-    /// Cała chmura w ustawionym położeniu jako LAZ (albo LAS, gdy tak kończy się `out`).
-    pub fn save(&mut self, out: Option<&str>) -> Result<Vec<u8>, String> {
-        let m = self.place.motion();
+    fn write_options(&self) -> PointWriteOptions {
         let unit = if self.crs.is_geographic() {
             1e-7
         } else {
             0.001
         };
-        let options = PointWriteOptions {
+        PointWriteOptions {
             scale: Some([unit, unit, 0.001]),
             offset: Some(self.world[0].map(f64::floor)),
             ..Default::default()
-        };
+        }
+    }
+
+    /// Poprawki przed zapisem do LAS: położenie i układ chmury oraz zakres intensywności i barw.
+    fn fixer(&mut self) -> Result<impl Fn(PointCloud) -> PointCloud, String> {
+        let m = self.place.motion();
         // LAS trzyma intensywność i barwy jako liczby 16-bitowe; w PLY i E57 bywają ułamki i bajty.
         let sample = self
             .reader
@@ -740,7 +797,7 @@ impl Cloud {
         };
         let deep = if foreign && deep <= 255.0 { 257.0 } else { 1.0 };
         let crs = self.crs.clone();
-        let fix = move |mut c: PointCloud| -> PointCloud {
+        Ok(move |mut c: PointCloud| -> PointCloud {
             for (name, v) in ["x", "y", "z"].into_iter().zip(moved(&c, &m)) {
                 put(&mut c, name, Values::F64(v));
             }
@@ -759,17 +816,59 @@ impl Cloud {
             }
             c.assign_crs(crs.clone());
             c
-        };
+        })
+    }
+
+    /// Plik wyniku nie może być tym, który jest właśnie czytany.
+    #[cfg(not(target_family = "wasm"))]
+    fn check_out(&self, out: &str) -> Result<(), String> {
+        let same = |a: &str| std::fs::canonicalize(a).ok();
+        match &self.path {
+            Some(p) if same(p).is_some() && same(p) == same(out) => {
+                Err("Zapisz chmurę pod inną nazwą: ten plik jest właśnie czytany.".into())
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// Wszystkie punkty w ustawionym położeniu; `most`: najwięcej punktów, które operacja utrzyma w pamięci.
+    pub(crate) fn everything(&mut self, most: u64) -> Result<PointCloud, String> {
+        let n = self.reader.header().point_count;
+        if n > most {
+            return Err(format!(
+                "Ta operacja trzyma całą chmurę w pamięci: {} mln punktów to za dużo (najwyżej {} mln). Podziel chmurę na części.",
+                n.div_ceil(1_000_000),
+                most / 1_000_000
+            ));
+        }
+        let fix = self.fixer()?;
+        let c = self
+            .reader
+            .read(&PointReadOptions::default())
+            .map_err(err)?;
+        Ok(fix(c))
+    }
+
+    /// Zapisuje punkty wyniku jako LAZ: do pliku albo do pamięci.
+    pub(crate) fn write(&self, c: &PointCloud, out: Option<&str>) -> Result<Vec<u8>, String> {
+        let options = self.write_options();
         #[cfg(not(target_family = "wasm"))]
         if let Some(path) = out {
-            let same = |a: &str| std::fs::canonicalize(a).ok();
-            if self
-                .path
-                .as_deref()
-                .is_some_and(|p| same(p).is_some() && same(p) == same(path))
-            {
-                return Err("Zapisz chmurę pod inną nazwą: ten plik jest właśnie czytany.".into());
-            }
+            self.check_out(path)?;
+            pointcloud::write_points(c, path, &options).map_err(err)?;
+            return Ok(Vec::new());
+        }
+        let _ = out;
+        pointcloud::write_points_bytes(c, "chmura.laz", &options).map_err(err)
+    }
+
+    /// Cała chmura w ustawionym położeniu jako LAZ (albo LAS, gdy tak kończy się `out`).
+    pub fn save(&mut self, out: Option<&str>) -> Result<Vec<u8>, String> {
+        #[cfg(not(target_family = "wasm"))]
+        if let Some(path) = out {
+            self.check_out(path)?;
+            let options = self.write_options();
+            let fix = self.fixer()?;
             let template = fix(self.reader.template().map_err(err)?);
             let mut w = pointcloud::PointWriter::create(path, &template, &options).map_err(err)?;
             self.reader
@@ -785,18 +884,22 @@ impl Cloud {
         if self.reader.header().point_count > MAX_SAVE {
             return Err("Tak dużą chmurę zapisze tylko wersja na komputer.".into());
         }
-        let _ = out;
-        let c = self
-            .reader
-            .read(&PointReadOptions::default())
-            .map_err(err)?;
-        pointcloud::write_points_bytes(&fix(c), "chmura.laz", &options).map_err(err)
+        let c = self.everything(u64::MAX)?;
+        self.write(&c, out)
     }
 }
 
-fn put(c: &mut PointCloud, name: &str, v: Values) {
-    if let Some(d) = c.dim_mut(name) {
-        *d = Dimension::new(name, v);
+fn finite(v: &[f32]) -> Vec<f64> {
+    v.iter()
+        .filter(|v| v.is_finite())
+        .map(|v| f64::from(*v))
+        .collect()
+}
+
+pub(crate) fn put(c: &mut PointCloud, name: &str, v: Values) {
+    match c.dim_mut(name) {
+        Some(d) => *d = Dimension::new(name, v),
+        None => c.dimensions.push(Dimension::new(name, v)),
     }
 }
 
