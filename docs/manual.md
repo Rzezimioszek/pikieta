@@ -203,6 +203,18 @@ The adjustment is horizontal: no heights come from GNSS.
 - A layer **with heights** has H at every vertex: from a raster (DEM) or constant.
 - **Save** uses the chosen format. Until then the layer is kept in the program and in the project file.
 
+## Offline map
+
+**Web services** tab, **Offline map** button: a part of the visible basemap and overlays in one GeoTIFF file, for trips without coverage.
+
+- The area is the current view or a drawn rectangle. **Ground pixel** sets the detail: 0.25 m is enough for an orthophoto, 0.1 m keeps
+  labels on a base map readable. The limit is 400 million pixels (1 km² at 5 cm).
+- On a computer you choose where to save the file. In a browser and on a phone the map stays in the app storage and comes back after a
+  restart; from there you can also save it to a file or delete it.
+- The map is an ordinary raster layer, so QGIS and QField open it too. You can turn the services off after downloading.
+- A service that did not answer is listed below the button. The OpenStreetMap policy forbids downloading for offline use, so that basemap
+  is blocked.
+
 ## Form and field rules
 
 Edit the attributes of the selected feature on the **Feature** tab. In the layer properties, under **Form and field rules**, set for each field:

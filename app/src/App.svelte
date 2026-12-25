@@ -341,7 +341,9 @@
     gap: 8px;
     height: 100dvh;
     padding: 8px;
+    /* `clip` nie przewija się nawet programowo (fokus, scrollIntoView). */
     overflow: hidden;
+    overflow: clip;
   }
   .workspace {
     flex: 1;

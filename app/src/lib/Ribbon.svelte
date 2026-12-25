@@ -47,6 +47,7 @@
     showScan,
     showSection,
     showNotes,
+    showOffline,
     showNetLog,
     showReport,
     startCalc,
@@ -520,6 +521,7 @@
             {@render big('globe', T('Z adresu'), () => (catalog.tab = 'url'), {
               title: T('Dodaj usługę WMS, WMTS, WFS, OGC API Features albo kafle XYZ po adresie'),
             })}
+            {@render big('save', T('Mapa offline'), showOffline, { on: ui.active?.kind === 'offline', title: T('Zapisz wycinek podkładu i usług do jednego pliku, na wyjazd bez zasięgu') })}
             {@render big('table', 'PostGIS', () => (postgis.open = true), {
               disabled: !engine.native,
               title: engine.native ? T('Tabele z bazy PostgreSQL z rozszerzeniem PostGIS: wczytywanie, zapis zmian i nowe tabele') : T('Bazę PostGIS otworzysz w wersji na komputer.'),

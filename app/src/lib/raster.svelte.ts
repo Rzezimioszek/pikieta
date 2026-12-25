@@ -83,6 +83,8 @@ export class RasterLayer {
   masks = $state.raw<RasterMask[]>([])
   /** Wartości to nie wysokości (spadki, zlewnie, gęstość), więc raster nie jest terenem. */
   plain = $state(false)
+  /** Mapa offline w pamięci programu: jej numer w `offline.ts`. */
+  stored: string | undefined
 
   constructor(name: string, doc: string, info: GridInfo, crs: string, source: GridSource, id?: string) {
     this.id = id ?? `r-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
@@ -129,6 +131,8 @@ export interface SavedRaster {
   id?: string
   path?: string
   url?: string
+  /** Mapa offline w pamięci programu (`offline.ts`). */
+  stored?: string
   name: string
   crs: string
   visible: boolean
@@ -144,10 +148,11 @@ export interface SavedRaster {
 /** Rastry, które da się otworzyć ponownie: z dysku i z adresu. */
 export const savedRasters = (): SavedRaster[] =>
   rasters.layers
-    .filter((l) => !('blob' in l.source || 'files' in l.source))
+    .filter((l) => l.stored || !('blob' in l.source || 'files' in l.source))
     .map((l) => ({
       id: l.id,
       ...('path' in l.source ? { path: l.source.path } : 'url' in l.source ? { url: l.source.url } : {}),
+      ...(l.stored ? { stored: l.stored } : {}),
       name: l.name,
       crs: l.crs,
       visible: l.visible,
@@ -176,7 +181,7 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
  * Otwiera raster albo chmurę punktów. `crs` przyjmowany, gdy plik go nie podaje; domyślnie układ projektu,
  * a dla siatek i plików LAS w module „Polska” PL-1992 (układ danych GUGiK).
  */
-export async function addRaster(name: string, source: GridSource, o: { crs?: string; quiet?: boolean; saved?: SavedRaster } = {}): Promise<RasterLayer | null> {
+export async function addRaster(name: string, source: GridSource, o: { crs?: string; quiet?: boolean; saved?: SavedRaster; stored?: string } = {}): Promise<RasterLayer | null> {
   const crs = o.saved?.crs ?? o.crs ?? (isModelFile(name) || isPicture(name) ? project.crs : 'EPSG:2180')
   rasters.loading = name
   let doc = ''
@@ -189,6 +194,7 @@ export async function addRaster(name: string, source: GridSource, o: { crs?: str
       info = await grids.info(doc)
     }
     const layer = new RasterLayer(name, doc, info, info.epsg ? `EPSG:${info.epsg}` : crs, source, o.saved?.id)
+    layer.stored = o.stored ?? o.saved?.stored
     // Chmura ze skanera nie ma układu, więc przyjmuje układ projektu, w którym będzie ustawiana.
     if (info.kind === 'cloud' && info.local && !o.saved && layer.crs !== project.crs) {
       await grids.setEpsg(doc, epsgOf(project.crs))
@@ -445,10 +451,15 @@ export async function restoreRasters() {
   if (ui.rasters?.length) await loadRasters($state.snapshot(ui.rasters) as SavedRaster[])
 }
 
+const fromStore = (id: string) =>
+  import('./offline').then((m) => m.storedBlob(id)).then(
+    (blob) => blob && { blob },
+    () => null,
+  )
 /** Wczytuje zapamiętane rastry; z dysku tylko na komputerze. */
 export async function loadRasters(saved: SavedRaster[]) {
   for (const s of saved) {
-    const source: GridSource | null = s.path ? (isTauri() && layerEngine.native ? { path: s.path } : null) : s.url ? { url: s.url } : null
+    const source: GridSource | null = s.path ? (isTauri() && layerEngine.native ? { path: s.path } : null) : s.url ? { url: s.url } : s.stored ? await fromStore(s.stored) : null
     if (source) await addRaster(s.name, source, { quiet: true, saved: s })
   }
   remember()

@@ -163,6 +163,8 @@ export interface MapHandle {
   /** Środek widoku (wschód, północ), rozdzielczość (m na piksel) i układ mapy. */
   viewState(): { center: number[]; resolution: number; crs: string }
   /** Ustawia środek (w układzie `crs`) i rozdzielczość widoku. */
+  /** Obrót mapy w prawo [rad] (wydruk). */
+  setTurn(turn: number): void
   setViewState(center: number[], resolution: number, crs: string): void
   /**
    * Pomiar na mapie: łamana albo wielobok (dwuklik kończy, Esc przerywa). `label` dostaje wierzchołki

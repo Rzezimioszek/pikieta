@@ -32,11 +32,38 @@ export interface ShotResult extends Shot {
 /** Usługa do wydruku: obraz musi się dać odczytać, więc zawsze prosimy o zgodę (CORS) albo pobiera go aplikacja. */
 const printable = (s: WmsService): WmsService => (isRaster(s.kind ?? 'wms') ? { ...s, ...(nativeHttp && !s.cors ? { viaApp: true } : { cors: true }) } : s)
 
-export async function shootMap(o: { center: [number, number]; scale: number; w: number; h: number; dpi: number; signal?: AbortSignal; skip?: (l: GmlLayer) => boolean }): Promise<ShotResult> {
+export interface Render {
+  center: [number, number]
+  /** Metry na piksel CSS, rozmiar w pikselach CSS i ich zagęszczenie. */
+  res: number
+  w: number
+  h: number
+  ratio: number
+  /** Obrót mapy w prawo [rad]; napisy zostają poziome. */
+  turn?: number
+  signal?: AbortSignal
+  skip?: (l: GmlLayer) => boolean
+  /** Same podkłady i usługi, bez warstw z plików, punktów i adnotacji. */
+  online?: boolean
+}
+
+export async function shootMap(o: { center: [number, number]; scale: number; w: number; h: number; dpi: number; turn?: number; signal?: AbortSignal; skip?: (l: GmlLayer) => boolean }): Promise<ShotResult> {
   // Całkowita liczba pikseli, a rozdzielczość dokładnie taka, jak wynika ze skali: obraz wystaje o ułamek piksela.
   const [w, h] = [Math.ceil(o.w * MM_PX), Math.ceil(o.h * MM_PX)]
   const res = o.scale / 1000 / MM_PX
   const ratio = Math.min(o.dpi / 96, MAX_SIDE / Math.max(w, h))
+  const r = await renderMap({ center: o.center, res, w, h, ratio, turn: o.turn, signal: o.signal, skip: o.skip })
+  let href: string
+  try {
+    href = r.photo ? r.canvas.toDataURL('image/jpeg', 0.92) : r.canvas.toDataURL('image/png')
+  } catch {
+    throw new Error(T('Któraś z usług nie pozwala na zapis obrazu mapy. Wyłącz ją na czas wydruku albo użyj wersji na komputer.'))
+  }
+  return { href, ground: [w * res, h * res], missing: r.missing, dpi: Math.round(ratio * 96) }
+}
+
+/** Mapa narysowana poza ekranem; `photo`: są na niej zdjęcia albo rastry. */
+export async function renderMap({ res, w, h, ratio, ...o }: Render): Promise<{ canvas: HTMLCanvasElement; missing: string[]; photo: boolean }> {
   const target = document.createElement('div')
   target.style.cssText = `position:fixed;left:-${w + 10_000}px;top:0;width:${w}px;height:${h}px;pointer-events:none`
   target.setAttribute('aria-hidden', 'true')
@@ -47,8 +74,9 @@ export async function shootMap(o: { center: [number, number]; scale: number; w: 
   const missing: string[] = []
   try {
     map.setViewState(o.center, res, crs)
-    const ground: [number, number] = [w * res, h * res]
-    const [hw, hh] = [ground[0] / 2, ground[1] / 2]
+    if (o.turn) map.setTurn(o.turn)
+    const [c, s] = [Math.abs(Math.cos(o.turn ?? 0)), Math.abs(Math.sin(o.turn ?? 0))]
+    const [hw, hh] = [((w * c + h * s) * res) / 2, ((w * s + h * c) * res) / 2]
     const bbox = [o.center[0] - hw, o.center[1] - hh, o.center[0] + hw, o.center[1] + hh]
 
     const base = ui.basemap === 'none' ? undefined : serviceOf(ui.basemap)
@@ -58,17 +86,17 @@ export async function shootMap(o: { center: [number, number]; scale: number; w: 
     }
     const overlays = overlaySpecs().filter((s) => s.visible)
     map.setOverlays(overlays.map((s) => ({ ...s, service: printable(s.service) })))
-    map.setRasters(rasterSpecs().filter((r) => r.visible))
-    for (const l of gml.layers) {
+    if (!o.online) map.setRasters(rasterSpecs().filter((r) => r.visible))
+    for (const l of o.online ? [] : gml.layers) {
       if (o.skip?.(l) || !l.on || l.released || l.status !== 'ready' || !l.index || !l.decoded) continue
       // Duża warstwa: osobny wycinek dla arkusza, a nie ten z ekranu.
       const part = l.index.windowed ? decode(await engine.window(l.doc, epsgOf(crs), bbox, res)) : undefined
       map.setGmlLayer(l.id, layerData(l, part), true, [...l.hidden])
     }
-    map.setPoints(project.points)
-    map.setPointsVisible(ui.pointsVisible && groupOn(POINTS))
+    if (!o.online) map.setPoints(project.points)
+    map.setPointsVisible(!o.online && ui.pointsVisible && groupOn(POINTS))
     map.setStack(mapStack())
-    if (!notesState.hidden) await map.setNotes($state.snapshot(project.notes) as MapNote[], null)
+    if (!notesState.hidden && !o.online) await map.setNotes($state.snapshot(project.notes) as MapNote[], null)
 
     const start = Date.now()
     await map.layersReady()
@@ -85,14 +113,8 @@ export async function shootMap(o: { center: [number, number]; scale: number; w: 
       missing.push(`${name}: ${s.state === 'loading' ? T('serwer nie odpowiedział na czas') : (s.text ?? T('serwer nie pozwala na zapis obrazu'))}`)
     }
     const canvas = map.snapshot()
-    const photo = !!base || overlays.some((s) => isRaster(s.service.kind ?? 'wms')) || rasterSpecs().some((r) => r.visible)
-    let href: string
-    try {
-      href = photo ? canvas.toDataURL('image/jpeg', 0.92) : canvas.toDataURL('image/png')
-    } catch {
-      throw new Error(T('Któraś z usług nie pozwala na zapis obrazu mapy. Wyłącz ją na czas wydruku albo użyj wersji na komputer.'))
-    }
-    return { href, ground, missing, dpi: Math.round(ratio * 96) }
+    const photo = !!base || overlays.some((s) => isRaster(s.service.kind ?? 'wms')) || (!o.online && rasterSpecs().some((r) => r.visible))
+    return { canvas, missing, photo }
   } finally {
     map.destroy()
     target.remove()

@@ -96,6 +96,7 @@ export type ActiveDoc =
   | { kind: 'gps' }
   | { kind: 'section' }
   | { kind: 'notes' }
+  | { kind: 'offline' }
   | null
 
 /** `pan`: nic (tylko przesuwanie), `select`: zaznaczanie, `info`: zaznaczenie i atrybuty obiektu. */
@@ -751,6 +752,10 @@ export function showLocate() {
 
 export function showGps() {
   show({ kind: 'gps' })
+}
+
+export function showOffline() {
+  show({ kind: 'offline' })
 }
 
 export function showNotes() {

@@ -206,6 +206,18 @@ Wyrównanie jest poziome: z GNSS nie powstają wysokości.
 - Warstwa **z wysokościami** ma H w każdym wierzchołku: z rastra (NMT) albo stałe.
 - **Zapisz** używa wybranego formatu. Do tego czasu warstwa jest w programie i w pliku projektu.
 
+## Mapa offline
+
+Karta **Usługi sieciowe**, przycisk **Mapa offline**: wycinek włączonego podkładu i nakładek w jednym pliku GeoTIFF, na wyjazd bez zasięgu.
+
+- Obszar to widok z ekranu albo narysowany prostokąt. **Piksel w terenie** decyduje o szczegółowości: 0,25 m wystarcza do ortofotomapy,
+  0,1 m do czytelnych opisów na mapie zasadniczej. Najwięcej to 400 mln pikseli (1 km² co 5 cm).
+- Na komputerze wybierasz miejsce pliku. W przeglądarce i na telefonie mapa zostaje w pamięci programu i wraca po ponownym uruchomieniu;
+  stamtąd zapiszesz ją też do pliku albo usuniesz.
+- Mapa jest zwykłą warstwą rastrową, więc otworzy ją też QGIS i QField. Usługi możesz po pobraniu wyłączyć.
+- Usługa, która nie odpowiedziała, jest wymieniona pod przyciskiem. OpenStreetMap w regulaminie zabrania pobierania na zapas, więc ten
+  podkład jest zablokowany.
+
 ## Formularz i zasady pól
 
 Atrybuty zaznaczonego obiektu zmienisz na karcie **Obiekt**. We właściwościach warstwy, w części **Formularz i zasady pól**, ustawisz dla każdego pola:

@@ -350,6 +350,7 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks, o: Ma
       v.setCenter(c)
       v.setResolution(resolution)
     },
+    setTurn: (turn) => map.getView().setRotation(turn),
     viewExtent() {
       return { extent: map.getView().calculateExtent(map.getSize()), crs: crsNow() }
     },
