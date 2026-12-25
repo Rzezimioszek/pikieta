@@ -7,6 +7,7 @@
   import { gml } from '../gml.svelte'
   import { project } from '../project.svelte'
   import { rasters } from '../raster.svelte'
+  import { mapDraw } from '../mapdraw.svelte'
   import { sectionLine } from '../sectionline.svelte'
   import { collect, sources } from './collect'
   import { drawSection, heightOn, svgOf, type Section } from './draw'
@@ -59,7 +60,10 @@
     const at = axis?.at ?? null
     untrack(() => (sectionLine.axis = at))
   })
-  onMount(() => () => Object.assign(sectionLine, { axis: null, at: null, drawing: false }))
+  onMount(() => () => {
+    Object.assign(sectionLine, { axis: null, at: null })
+    mapDraw.now = null
+  })
 
   const drawing = $derived(data ? drawSection(data.section, { h: Number(section.h) || 0, v: Number(section.v) || 0 }) : null)
   const H = [0, 100, 200, 250, 500, 1000, 2000, 5000, 10_000]
@@ -87,7 +91,7 @@
 
 <div class="calc section">
   <div class="actions start">
-    <button class:primary={!axis} aria-pressed={sectionLine.drawing} onclick={() => (sectionLine.drawing ? (sectionLine.drawing = false) : drawAxis())}><Icon name="pencil" size={16} /> {sectionLine.drawing ? T('Rysuj na mapie…') : T('Narysuj linię')}</button>
+    <button class:primary={!axis} aria-pressed={!!mapDraw.now} onclick={() => (mapDraw.now ? (mapDraw.now = null) : drawAxis())}><Icon name="pencil" size={16} /> {mapDraw.now ? T('Rysuj na mapie…') : T('Narysuj linię')}</button>
     <button onclick={axisFromPoints}>{T('Z zaznaczonych punktów')}</button>
     <button onclick={axisFromLine}>{T('Z zaznaczonej linii')}</button>
     {#if axis}<button onclick={() => Object.assign(section, { at: [...section.at].reverse(), names: [...section.names].reverse() })}>{T('Odwróć')}</button>{/if}

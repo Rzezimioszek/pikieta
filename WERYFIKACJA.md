@@ -678,6 +678,7 @@ krycie działa.
 - [ ] **[D]** Przekrój przez GESUT z rzędnymi, NMT, budynki 3D i chmurę: czytelność opisów, układ tabelki jak w Twoich profilach podłużnych.
 - [ ] **[D]** Wzory linii i szrafy w Twoich warstwach, na ekranie i na wydruku PDF; Twoje style QML z QGIS: szrafy, własne kreski, drogi z obwódką.
 - [ ] **[D]** Formularz obiektu i zasady pól w Twojej warstwie; listy wartości z Twoich plików QML.
+- [ ] **[D]** Adnotacje na mapie i na wydruku PDF: wielkość pisma i strzałek w skali arkusza.
 - [ ] **[P]** Pozycja GPS w terenie, w przeglądarce telefonu i w APK: pytanie o zgodę, okrąg dokładności, strzałka kierunku, zdjęcie z aparatu, ślad
   przy zgaszonym ekranie. Sprawdzone tylko z położeniem podstawionym w przeglądarce testowej.
 - [ ] **[P]** Zapis ZIP ze zdjęciami na Androidzie.

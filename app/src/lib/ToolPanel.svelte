@@ -127,6 +127,8 @@
                     ? T('Pozycja GPS')
                     : ui.active?.kind === 'section'
                       ? T('Przekrój')
+                      : ui.active?.kind === 'notes'
+                        ? T('Adnotacje')
                 : T('Narzędzia analizy')}
   </h2>
   <header>
@@ -202,6 +204,12 @@
         <strong class="heading">{T('Pozycja GPS')}</strong>
         <span class="sub">{T('Gdzie stoję, zapis punktów i zdjęć w terenie')}</span>
       </div>
+    {:else if ui.active?.kind === 'notes'}
+      <span class="ic"><Icon name="pencil" size={20} /></span>
+      <div class="titles">
+        <strong class="heading">{T('Adnotacje')}</strong>
+        <span class="sub">{T('Opisy, strzałki i wymiary na mapie')}</span>
+      </div>
     {:else if ui.active?.kind === 'section'}
       <span class="ic"><Icon name="mountain" size={20} /></span>
       <div class="titles">
@@ -252,6 +260,8 @@
       {#await import('./pl/LocateView.svelte') then { default: LocateView }}<LocateView />{/await}
     {:else if ui.active?.kind === 'gps'}
       {#await import('./GpsView.svelte') then { default: GpsView }}<GpsView />{/await}
+    {:else if ui.active?.kind === 'notes'}
+      {#await import('./NotesView.svelte') then { default: NotesView }}<NotesView />{/await}
     {:else if ui.active?.kind === 'section'}
       {#await import('./section/SectionView.svelte') then { default: SectionView }}<SectionView />{/await}
     {:else if ui.active?.kind === 'scan'}

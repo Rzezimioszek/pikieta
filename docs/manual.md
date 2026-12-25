@@ -288,6 +288,12 @@ series. Heights are not saved because a phone gives ellipsoidal ones. The GPS po
 The horizontal and vertical scales are automatic or chosen from a list. **Save PDF to scale** gives a page to print at 100%. The cursor on the drawing shows the same place
 on the map. The **Terrain profile** calculation remains for reports with slopes between points.
 
+## Annotations
+
+**Map → Annotations**: a text with a leader, an arrow, a line, an area and a dimension. They do not change layers, are saved with the project, printed with the map and undone with
+Ctrl+Z. While the window is open, drag arrow ends and texts on the map. Drawing snaps to project points and layer vertices, so a dimension between them is exact. A dimension is the
+length in the map CRS, without reductions.
+
 ## Georeferencing a scan
 
 A scanned map, sketch or a photo of a document (PNG, JPEG, TIFF, PDF) can be placed on the map using points with known coordinates. Open it with

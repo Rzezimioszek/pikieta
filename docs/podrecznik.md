@@ -291,6 +291,12 @@ błędu całej serii. Wysokości program nie zapisuje, bo telefon podaje elipsoi
 Skale pozioma i pionowa są dobrane albo wybrane z listy. **Zapisz PDF w skali** daje stronę, którą drukuje się w 100%. Kursor na rysunku pokazuje to samo miejsce na mapie.
 Obliczenie **Profil terenu** zostaje do raportu ze spadkami między punktami.
 
+## Adnotacje
+
+**Mapa → Adnotacje**: opis ze strzałką, strzałka, linia, obszar i wymiar. Nie zmieniają warstw, zapisują się z projektem, drukują z mapą i cofają się Ctrl+Z. Gdy okno jest otwarte,
+końce strzałek i opisy przeciągniesz na mapie. Rysowanie przyciąga do punktów projektu i wierzchołków warstw, więc wymiar między nimi jest dokładny. Wymiar to długość w układzie
+mapy, bez redukcji.
+
 ## Kalibracja skanu
 
 Skan mapy, szkic, wyrys albo zdjęcie dokumentu (PNG, JPEG, TIFF, PDF) ustawisz na mapie na punkty o znanych współrzędnych. Otwórz go przez

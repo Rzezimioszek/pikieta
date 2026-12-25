@@ -106,6 +106,8 @@ export interface MapHandle {
   showSearch(wkt: string | null, crs?: string): void
   /** Znaczniki kontroli jakości (punkty i obrysy luk, wschód, północ w układzie `crs`); pusta lista czyści. */
   showMarks(marks: { at: number[]; ring: number[][] | null; error: boolean; /** Sam obrys, bez wypełnienia. */ line?: boolean }[], crs: string): void
+  /** Adnotacje; `onchange` włącza przeciąganie ich wierzchołków. */
+  setNotes(list: import('./notes').MapNote[], onchange: ((id: string, at: [number, number][]) => void) | null): Promise<void>
   /** Pozycja z GPS: kropka, okrąg dokładności i kierunek ruchu; `null` chowa. */
   setPosition(fix: import('./position.svelte').Fix | null): void
   /** Obiekty nakładki wektorowej wczytane w widoku (`null`, gdy nakładka nie jest wektorowa). */

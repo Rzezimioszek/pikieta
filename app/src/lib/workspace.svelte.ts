@@ -13,7 +13,7 @@ import { hasTable, identify, overlaySelection, serviceOf } from './layers.svelte
 import type { MapHandle, Sketch } from './mapapi'
 import { untilFrame } from './perf'
 import { placing } from './placing.svelte'
-import { sectionLine } from './sectionline.svelte'
+import { mapDraw } from './mapdraw.svelte'
 import { scanMap } from './scanmap.svelte'
 import { locate, whatIsHere } from './pl/locate.svelte'
 import { currentPortal, openExternal, pin, portalUrl, type PinPick } from './portals.svelte'
@@ -121,7 +121,7 @@ export function onLocatePick(pick: PinPick) {
 export function onMapClick(p: XY, pointId: string | null, additive: boolean, gmlKey: string | null, touch: boolean) {
   // Narzędzie CAD: kliknięcie wskazuje linię albo stronę, a nie wybiera obiekt.
   if (cad.op && editing.layer) return void import('./cadops').then((m) => m.cadClick(p, touch))
-  if (pin.active || eziudp.picking || locate.picking || placing.pair || scanMap.picking || sectionLine.drawing || Date.now() - sectionLine.done < 800 || Date.now() - scanMap.at < 800 || rasterTools.pickColor || Date.now() - colorPicked.at < 800 || Date.now() - drawnKey.at < 1500 || Date.now() - placing.at < 800 || Date.now() - pinPickedAt < 800) return
+  if (pin.active || eziudp.picking || locate.picking || placing.pair || scanMap.picking || mapDraw.now || Date.now() - mapDraw.at < 800 || Date.now() - scanMap.at < 800 || rasterTools.pickColor || Date.now() - colorPicked.at < 800 || Date.now() - drawnKey.at < 1500 || Date.now() - placing.at < 800 || Date.now() - pinPickedAt < 800) return
   workspace.tapped = null
   if (picker.fill && pointId !== null) return picker.fill(pointId)
   // Telefon, wskazywanie punktu: chybione dotknięcie niczego nie zaznacza ani nie otwiera.

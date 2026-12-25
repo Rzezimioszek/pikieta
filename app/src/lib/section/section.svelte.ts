@@ -3,9 +3,9 @@ import { T } from '../i18n'
 import { epsgOf } from '../core'
 import { findLayer, gmlSelection } from '../gml.svelte'
 import { engine } from '../gml-engine'
-import { notify, project, selection } from '../project.svelte'
+import { env, notify, project, selection } from '../project.svelte'
 import { projectFile } from '../files.svelte'
-import { sectionLine } from '../sectionline.svelte'
+import { mapDraw } from '../mapdraw.svelte'
 import type { Drawing } from './draw'
 import { svgOf } from './draw'
 
@@ -26,14 +26,11 @@ function set(at: [number, number][], names: string[] = []) {
   Object.assign(section, { at, names, crs: project.crs })
 }
 export function drawAxis() {
-  Object.assign(sectionLine, {
-    drawing: true,
-    ondraw: (json: string) => {
-      sectionLine.drawing = false
-      sectionLine.done = Date.now()
-      set((JSON.parse(json) as { coordinates: number[][] }).coordinates.map((c) => [c[0], c[1]]))
-    },
-  })
+  mapDraw.now = {
+    kind: 'LineString',
+    text: env.touch || env.phone ? T('Linia przekroju: dotykaj wierzchołków') : T('Linia przekroju: klikaj wierzchołki, dwuklik kończy'),
+    ondraw: (json) => set((JSON.parse(json) as { coordinates: number[][] }).coordinates.map((c) => [c[0], c[1]])),
+  }
 }
 /** Oś przez zaznaczone punkty projektu, w kolejności tabeli. */
 export function axisFromPoints() {

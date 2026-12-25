@@ -10,7 +10,8 @@ import { createMap } from '../map'
 import { layerData, overlaySpecs, rasterSpecs } from '../mapdata.svelte'
 import type { LayerStatus } from '../maplayers'
 import { nativeHttp } from '../net.svelte'
-import { project, ui } from '../project.svelte'
+import type { MapNote } from '../notes'
+import { notesState, project, ui } from '../project.svelte'
 import { isRaster, type WmsService } from '../services'
 import { groupOn, POINTS } from '../tree.svelte'
 import type { Shot } from './sheet'
@@ -67,6 +68,7 @@ export async function shootMap(o: { center: [number, number]; scale: number; w: 
     map.setPoints(project.points)
     map.setPointsVisible(ui.pointsVisible && groupOn(POINTS))
     map.setStack(mapStack())
+    if (!notesState.hidden) await map.setNotes($state.snapshot(project.notes) as MapNote[], null)
 
     const start = Date.now()
     await map.layersReady()

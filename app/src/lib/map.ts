@@ -149,6 +149,8 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks, o: Ma
       style: (f) => markStyle[f.get('error') ? 'true' : 'false'],
     }),
   )
+  let notes: Promise<import('./mapnotes').NoteLayer> | null = null
+  let wanted: { list: unknown; onchange: unknown } | null = null
   // Pozycja z GPS: okrąg dokładności (68%), kropka i strzałka kierunku ruchu.
   const positionSource = new VectorSource()
   map.addLayer(
@@ -161,7 +163,7 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks, o: Ma
         const dot = new Style({ image: new Circle({ radius: 8, fill: new Fill({ color: '#2563eb' }), stroke: new Stroke({ color: '#fff', width: 3 }) }) })
         if (heading === null) return dot
         const turn = (heading * Math.PI) / 180
-        const arrow = new Style({ image: new RegularShape({ points: 3, radius: 8, rotation: turn, displacement: [16 * Math.sin(turn), 16 * Math.cos(turn)], fill: new Fill({ color: '#2563eb' }), stroke: new Stroke({ color: '#fff', width: 2 }) }) })
+        const arrow = new Style({ image: new RegularShape({ points: 3, radius: 8, rotation: turn, displacement: [0, 16], fill: new Fill({ color: '#2563eb' }), stroke: new Stroke({ color: '#fff', width: 2 }) }) })
         return [arrow, dot]
       },
     }),
@@ -361,6 +363,14 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks, o: Ma
           return out
         }),
       )
+    },
+    async setNotes(list, onchange) {
+      if (!notes && !list.length) return
+      notes ??= import('./mapnotes').then((m) => new m.NoteLayer(map))
+      wanted = { list, onchange }
+      const layer = await notes
+      // Liczy się ostatnie wywołanie: wcześniejsze mogło czekać na pobranie modułu.
+      if (wanted?.list === list) layer.set(list, onchange)
     },
     setPosition(fix) {
       positionSource.clear(true)

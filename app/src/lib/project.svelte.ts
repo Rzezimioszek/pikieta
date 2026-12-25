@@ -1,4 +1,5 @@
 // Stan projektu (punkty, obliczenia, raport) i interfejsu, zapisywany w pamięci przeglądarki.
+import { cleanNotes, type MapNote } from './notes'
 import { coreText, LOCALE, T } from './i18n'
 import { timed } from './perf'
 import { history, record, redo, setHistoryFlush, undo } from './history.svelte'
@@ -64,6 +65,8 @@ export interface Saved {
   precision: Precision
   /** Kompozycje wydruku. */
   layouts: Layout[]
+  /** Adnotacje na mapie. */
+  notes: MapNote[]
 }
 
 /** Nakładka na mapie: usługa z katalogu albo dodana po adresie. */
@@ -92,6 +95,7 @@ export type ActiveDoc =
   | { kind: 'scan' }
   | { kind: 'gps' }
   | { kind: 'section' }
+  | { kind: 'notes' }
   | null
 
 /** `pan`: nic (tylko przesuwanie), `select`: zaznaczanie, `info`: zaznaczenie i atrybuty obiektu. */
@@ -193,6 +197,7 @@ export const project = $state<Saved>({
   calcs: Array.isArray(saved.calcs) ? saved.calcs.filter((s) => s.type in CALCS) : [],
   precision: { ...DEFAULT_PRECISION, ...saved.precision },
   layouts: cleanLayouts(saved.layouts),
+  notes: cleanNotes(saved.notes),
 })
 
 // Zapis projektu odroczony: po 400 ms bez zmian, najpóźniej 2 s po pierwszej niezapisanej
@@ -223,6 +228,7 @@ export function trackProject() {
   touch(project.calcs)
   touch(project.report)
   touch(project.layouts)
+  touch(project.notes)
   void project.points.length
   void pointsRev.n
   scheduleProjectSave()
@@ -250,6 +256,7 @@ interface Parts {
   calcsKey: string
   report: string
   layouts: string
+  notes: string
 }
 const PART_LABEL: Record<Exclude<keyof Parts, 'calcs'>, string> = {
   crs: T('układ współrzędnych'),
@@ -258,6 +265,7 @@ const PART_LABEL: Record<Exclude<keyof Parts, 'calcs'>, string> = {
   calcsKey: T('obliczenia'),
   report: T('raport'),
   layouts: T('wydruki'),
+  notes: T('adnotacje'),
 }
 
 function partsOf(prev: Parts | null): Parts {
@@ -271,6 +279,7 @@ function partsOf(prev: Parts | null): Parts {
     calcsKey: JSON.stringify(project.calcs, (k, v) => (k === 'open' || k === 'updated' ? undefined : v)),
     report: s(project.report),
     layouts: s(project.layouts),
+    notes: s(project.notes),
   }
   // Te same napisy co w poprzedniej migawce: pamięć zajmują raz.
   if (prev) for (const k of Object.keys(p) as (keyof Parts)[]) if (p[k] === prev[k]) p[k] = prev[k]
@@ -290,6 +299,7 @@ function restoreParts(p: Parts) {
   if (!cur || cur.precision !== p.precision) project.precision = JSON.parse(p.precision)
   if (!cur || cur.report !== p.report) project.report = JSON.parse(p.report)
   if (!cur || cur.layouts !== p.layouts) project.layouts = JSON.parse(p.layouts)
+  if (!cur || cur.notes !== p.notes) project.notes = JSON.parse(p.notes)
   if (!cur || cur.points !== p.points) {
     project.points = JSON.parse(p.points)
     const ids = new Set(project.points.map((x) => x.id))
@@ -315,7 +325,7 @@ export function flushProjectSave() {
   const parts = timed('migawka projektu', () => partsOf(prev))
   writeRaw(
     PROJECT_KEY,
-    `{"crs":${parts.crs},"points":${parts.points},"report":${parts.report},"calcs":${parts.calcs},"precision":${parts.precision},"layouts":${parts.layouts}}`,
+    `{"crs":${parts.crs},"points":${parts.points},"report":${parts.report},"calcs":${parts.calcs},"precision":${parts.precision},"layouts":${parts.layouts},"notes":${parts.notes}}`,
   )
   lastParts = parts
   const changed = prev ? changedParts(prev, parts) : []
@@ -743,6 +753,10 @@ export function showGps() {
   show({ kind: 'gps' })
 }
 
+export function showNotes() {
+  show({ kind: 'notes' })
+}
+
 export function showSection() {
   show({ kind: 'section' })
 }
@@ -750,6 +764,9 @@ export function showSection() {
 export function showScan() {
   show({ kind: 'scan' })
 }
+
+/** Adnotacje: ukryte na mapie i przeciągane (przy otwartym oknie). */
+export const notesState = $state({ hidden: false, editing: false })
 
 /** Szkic otwartego obliczenia, dołączany do pozycji raportu przy zapisie. */
 let reportSketch: { sketch: Sketch; crs: string } | null = null

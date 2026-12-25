@@ -46,6 +46,7 @@
     showLocate,
     showScan,
     showSection,
+    showNotes,
     showNetLog,
     showReport,
     startCalc,
@@ -178,6 +179,7 @@
     project.calcs = []
     project.report = []
     project.layouts = []
+    project.notes = []
     selection.clear()
     ui.active = null
     ui.layerDoc = null
@@ -477,6 +479,7 @@
             {/if}
             {@render big('cube', T('Widok 3D'), () => (view3d.open = !view3d.open), { on: view3d.open, title: T('Teren, bryły, chmury punktów i warstwy w trzech wymiarach') })}
             {@render big('mountain', T('Przekrój'), showSection, { on: ui.active?.kind === 'section', title: T('Przekrój pionowy wzdłuż linii: teren, chmury punktów, przewody z rzędnymi, budynki i działki') })}
+            {@render big('pencil', T('Adnotacje'), showNotes, { on: ui.active?.kind === 'notes', title: T('Opisy ze strzałką, strzałki, obszary i wymiary na mapie') })}
             {@render big('printer', T('Wydruki'), openPrints, {
               title: T('Arkusze do druku i PDF: mapa w skali, siatka, legenda, tabelka, seria arkuszy'),
             })}

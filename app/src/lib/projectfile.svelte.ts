@@ -1,6 +1,7 @@
 // Plik projektu `.pikieta` (JSON), wersja 2: punkty, obliczenia i raport jak w wersji 1, a do tego cała mapa:
 // drzewo warstw z grupami, usługi z warunkami, podkład, rastry z dysku i położenie widoku.
 // Pliki w wersji 1 przechodzą przez `upgrade` i otwierają się bez strat; zapis jest zawsze w wersji 2.
+import { cleanNotes } from './notes'
 import { coreText, T } from './i18n'
 import { tick } from 'svelte'
 import { invoke, isTauri } from '@tauri-apps/api/core'
@@ -194,6 +195,7 @@ async function openProjectText(file: { name: string; text: string }): Promise<Pt
   project.report = Array.isArray(doc.report) ? doc.report : []
   project.precision = { ...DEFAULT_PRECISION, ...doc.precision }
   project.layouts = cleanLayouts(doc.layouts)
+  project.notes = cleanNotes(doc.notes)
   const files = replaceLayers(Array.isArray(doc.gml) ? doc.gml : [])
   selection.clear()
   ui.active = null

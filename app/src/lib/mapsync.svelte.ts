@@ -12,10 +12,12 @@ import { measure, measureLabel } from './measure.svelte'
 import { timed } from './perf'
 import { onPlacePick, placing } from './placing.svelte'
 import { pin } from './portals.svelte'
+import { finishMapDraw, mapDraw } from './mapdraw.svelte'
 import { sectionLine } from './sectionline.svelte'
 import { position } from './position.svelte'
 import { scanMap } from './scanmap.svelte'
-import { env, notify, project, selection, ui } from './project.svelte'
+import type { MapNote } from './notes'
+import { env, notesState, notify, project, selection, ui } from './project.svelte'
 import { quality, qualityMarks } from './quality.svelte'
 import { searchState } from './search.svelte'
 import { DEFAULT_BASEMAP } from './services'
@@ -35,7 +37,7 @@ export function syncMap() {
   $effect(() => {
     const [start, draw] = [editing.start, editing.draw]
     const [shape, op] = [cad.shape, cad.op]
-    if (sectionLine.drawing) workspace.map?.setDrawTool('LineString', (g) => sectionLine.ondraw?.(g))
+    if (mapDraw.now) workspace.map?.setDrawTool(mapDraw.now.kind, finishMapDraw, mapDraw.now.shape)
     else if (draw && op) workspace.map?.setDrawTool(null, drawn)
     else if (draw) workspace.map?.setDrawTool(draw, drawn, shape)
     else workspace.map?.setGeometryEdit(start || null, geometryChanged)
@@ -47,6 +49,15 @@ export function syncMap() {
     else workspace.map?.showMarks(qualityMarks(), quality.crs)
   })
   $effect(() => workspace.map?.setPosition(position.fix))
+  $effect(() => {
+    void project.crs
+    const list = notesState.hidden ? [] : $state.snapshot(project.notes)
+    const move = (id: string, at: [number, number][]) => {
+      const n = project.notes.find((x) => x.id === id)
+      if (n) n.at = at
+    }
+    void workspace.map?.setNotes(list as MapNote[], notesState.editing && !mapDraw.now ? move : null)
+  })
   // Zaznaczanie obszarem: obiekty nakładek i GML dotknięte obszarem.
   $effect(() => {
     const kind = shapeTool.kind
