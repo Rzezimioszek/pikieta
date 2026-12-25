@@ -68,6 +68,10 @@
     if (importDraft.draft) importUsed = true
     if (gpkgDraft.draft) gpkgUsed = true
   })
+  // Dołączone pola pilnuje osobny moduł, pobierany dopiero, gdy są jakieś powiązania.
+  $effect(() => {
+    if (gml.layers.some((l) => l.links.length)) import('./lib/links.svelte')
+  })
   const crsLabel = $derived(labelOf(project.crs))
   const epsg = $derived(epsgOf(project.crs))
   /** Otwarte narzędzie ma okno przy bąbelkach. */

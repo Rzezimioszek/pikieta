@@ -706,3 +706,140 @@ fn shared_vertices_follow_the_edited_object() {
     );
     assert_eq!(r["list"], json!([]));
 }
+
+/// Druga warstwa z właścicielami: numer jako tekst, powtórzony wiersz i wiersz bez obiektu.
+fn owners() -> String {
+    let row = |nr: &str, name: &str, share: &str| {
+        format!(
+            r#"{{"type":"Feature","properties":{{"dzialka":"{nr}","osoba":"{name}","udzial":{share}}},"geometry":null}}"#
+        )
+    };
+    format!(
+        r#"{{"type":"FeatureCollection","features":[{}]}}"#,
+        [
+            row("1", "Żuk", "0.5"),
+            row("2", "Ącki", "1"),
+            row("1", "Lis", "0.5"),
+            row("9", "Nikt", "1"),
+        ]
+        .join(",")
+    )
+}
+
+#[test]
+fn joined_fields_work_like_own() {
+    let e = Engine::default();
+    let d = open(&e, "kwadraty.geojson", &squares());
+    let o = open(&e, "wlasciciele.geojson", &owners());
+    let run = |id: &str, op: &str, a: Value| e.call(id, op, &a, &Job::NONE);
+    let class = |id: &str| {
+        let i = json_of(run(id, "index", json!({})).unwrap());
+        i["classes"][0].as_str().unwrap().to_string()
+    };
+    let (c, oc) = (class(&d), class(&o));
+    let t = json_of(
+        run(
+            &o,
+            "lookup",
+            json!({ "class": oc, "key": "dzialka", "fields": ["osoba", "udzial"] }),
+        )
+        .unwrap(),
+    );
+    assert_eq!(
+        (t["repeated"].as_u64(), &t["rows"][0][1][0]),
+        (Some(1), &json!("Żuk"))
+    );
+    // Styl ustawiony przed dołączeniem ma dalej działać.
+    let look = |v: Value| {
+        let mut looks = serde_json::Map::new();
+        looks.insert(c.clone(), v);
+        json_of(run(&d, "look", json!({ "epsg": 2178, "looks": looks })).unwrap())
+    };
+    look(json!({ "filter": "nr < 5" }));
+    let joins =
+        json!([{ "class": c, "key": "nr", "names": ["wl_osoba", "wl_udzial"], "rows": t["rows"] }]);
+    let r = json_of(run(&d, "join", json!({ "joins": joins })).unwrap());
+    assert_eq!(r, json!([[2, 5]]));
+
+    let f = json_of(run(&d, "fields", json!({ "class": c })).unwrap());
+    let last = |k: &str| {
+        f[k].as_array()
+            .unwrap()
+            .iter()
+            .rev()
+            .take(2)
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(last("keys"), [json!("wl_udzial"), json!("wl_osoba")]);
+    assert_eq!(last("kinds"), [json!("real"), json!("text")]);
+    assert_eq!(last("editable"), [json!(false), json!(false)]);
+    let cells = json_of(run(&d, "cells", json!({ "list": [2, 0] })).unwrap());
+    let tail = |k: usize| {
+        cells[k][4]
+            .as_array()
+            .unwrap()
+            .iter()
+            .rev()
+            .take(2)
+            .rev()
+            .cloned()
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        (tail(0), tail(1)),
+        (vec![json!(""), json!("")], vec![json!("Żuk"), json!("0.5")])
+    );
+    let p = json_of(run(&d, "properties", json!({ "feature": 1 })).unwrap());
+    assert!(p
+        .as_array()
+        .unwrap()
+        .contains(&json!(["wl_osoba", "Ącki", false])));
+
+    let rows = |a: Value| {
+        let mut m = a.as_object().unwrap().clone();
+        m.insert("class".into(), json!(c));
+        match run(&d, "rows", Value::Object(m)).unwrap() {
+            Reply::Bytes(b) => b
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|x| u32::from_le_bytes(*x))
+                .collect::<Vec<_>>(),
+            _ => panic!(),
+        }
+    };
+    assert_eq!(rows(json!({ "search": "żuk" })), [0]);
+    assert_eq!(rows(json!({ "search": "las" })), [0, 2]);
+    // Filtr warstwy ukrywa piąty obiekt; puste na końcu, Ą przed Ż.
+    assert_eq!(rows(json!({ "sort": "wl_osoba" })), [1, 0, 2, 3]);
+
+    let r = look(
+        json!({ "filter": "wl_udzial > 0", "label": "\"wl_osoba\"", "by": { "kind": "values", "expr": "wl_osoba", "values": ["Ącki"] } }),
+    );
+    assert_eq!(
+        (&r["hidden"], &r["labels"][0]),
+        (&json!(3), &json!([0, "Żuk"]))
+    );
+    assert_eq!(r["style"][1], 0);
+    // Zmiana klucza od razu daje inny wiersz, a nowe pole nie przesuwa dołączonych.
+    run(
+        &d,
+        "addField",
+        json!({ "class": c, "name": "nowe", "type": "text" }),
+    )
+    .unwrap();
+    run(
+        &d,
+        "set",
+        json!({ "feature": 2, "key": "nr", "value": "2" }),
+    )
+    .unwrap();
+    let r = json_of(run(&d, "look", json!({ "epsg": 2178, "list": [2] })).unwrap());
+    assert_eq!(r["labels"], json!([[2, "Ącki"]]));
+
+    // Bez złączeń wszystko wraca do pól własnych.
+    run(&d, "join", json!({ "joins": [] })).unwrap();
+    let f = json_of(run(&d, "fields", json!({ "class": c })).unwrap());
+    assert!(!f["keys"].as_array().unwrap().contains(&json!("wl_osoba")));
+}

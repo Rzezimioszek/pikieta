@@ -74,6 +74,12 @@ Alt i kliknięcie albo **Przywróć położenia** wraca do miejsca automatyczneg
 ikona dyskietki zapisuje w nim obecny stan mapy, a Ctrl+Z cofa zmianę. Widoki zapisują się w projekcie.
 Widok z warstwami wybierzesz też w edytorze wydruku, w polu **Warstwy** mapy i legendy: na jednym arkuszu mogą być dwie mapy tego samego miejsca z różną treścią.
 
+**Powiązania z innymi warstwami** (karta **Warstwa** we właściwościach) łączą obiekty dwóch warstw po wspólnej wartości, np. działki z tabelą właścicieli z CSV po numerze działki.
+Zaznaczony obiekt pokazuje na karcie **Obiekt** wszystkie powiązane, w obie strony; kliknięcie przechodzi do obiektu, a **Zaznacz powiązane** zaznacza je wszystkie.
+**Dołącz pola** dokłada wybrane pola drugiej warstwy: działają jak własne w tabeli, stylu, etykietach, filtrze, zaznaczaniu i kalkulatorze, ale zmienia się je w ich warstwie.
+Zmiana w drugiej warstwie widoczna jest od razu. Gdy kilka obiektów ma tę samą wartość, dołączone pola pochodzą z pierwszego. Dołączonych pól nie ma w eksporcie ani w narzędziach analizy:
+przepisz je kalkulatorem do własnego pola albo użyj narzędzia złączenia, które tworzy nową warstwę.
+
 Raster z wynikiem analizy (spadki, gęstość, zlewnie) nie jest traktowany jak teren. Przełącza to pole **to wysokości terenu** we właściwościach rastra.
 
 Zmiana w tabeli trafia do pliku źródłowego dopiero po **Zapisz zmiany w pliku** (komputer) albo po eksporcie.

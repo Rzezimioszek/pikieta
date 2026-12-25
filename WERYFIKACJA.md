@@ -691,7 +691,7 @@ krycie działa.
 - [ ] **[P]** Zapis ZIP ze zdjęciami na Androidzie.
 - [ ] **[P]** Kalibracja na telefonie: dodawanie punktów palcem, wskazywanie na mapie przyciskiem pinezki.
 
-## Etap 30: zaznaczanie, dokładne rysowanie, redakcja mapy
+## Etap 30: zaznaczanie, dokładne rysowanie, redakcja mapy, widoki, powiązania
 
 - [ ] **[D]** Zaznaczanie po atrybutach i po położeniu na Twoich warstwach EGiB i GESUT (np. działki przecięte przez gazociąg): wynik i czas.
 - [ ] **[D]** Zaznaczanie po atrybutach w tabeli usługi WFS (obiekty wczytane w widoku). Sprawdzone tylko dla punktów i warstw z plików.
@@ -703,6 +703,8 @@ krycie działa.
 - [ ] **[D]** Przesuwanie etykiet na mapie zasadniczej i ich położenie na arkuszu w skali 1:500. Tekstów z pliku GML (PrezentacjaGraficzna) nie da się tak przesunąć.
 - [ ] **[P]** Widoki w Twoim projekcie: zapis kompozycji (np. „EGiB”, „uzbrojenie”), przełączanie, zapis i ponowne otwarcie projektu.
 - [ ] **[D]** Wydruk z dwiema mapami tego samego miejsca, każda z inną kompozycją i własną legendą; PDF przy dużych warstwach.
+- [ ] **[D]** Powiązania na Twoich danych, np. działki EGiB (GML) z tabelą CSV: polskie numery działek, dopasowanie, styl i etykieta z dołączonego pola.
+- [ ] **[D]** Powiązania przy dużej warstwie (ponad 100 000 obiektów): czas dołączenia pól i listy powiązanych po kliknięciu.
 
 ## Błędy znalezione przez testy
 

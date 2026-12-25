@@ -47,6 +47,29 @@ pub(crate) trait Rows {
     ) -> Result<(), String>;
 }
 
+/// Ten sam zapis wywołań co dla obiektów z dołączonymi polami.
+#[cfg(not(feature = "tables"))]
+impl Rows for &mut (dyn Rows + '_) {
+    fn count(&self) -> usize {
+        (**self).count()
+    }
+    fn id(&self, n: usize) -> String {
+        (**self).id(n)
+    }
+    fn columns(&mut self, class: &str) -> Result<Vec<String>, String> {
+        (**self).columns(class)
+    }
+    fn each(
+        &mut self,
+        class: &str,
+        measure: Option<u32>,
+        only: Option<&[usize]>,
+        f: &mut dyn FnMut(&Rec) -> Result<(), String>,
+    ) -> Result<(), String> {
+        (**self).each(class, measure, only, f)
+    }
+}
+
 struct Bound<'a> {
     rec: &'a Rec<'a>,
     cols: &'a [Option<usize>],

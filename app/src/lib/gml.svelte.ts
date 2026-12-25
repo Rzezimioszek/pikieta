@@ -1,6 +1,7 @@
 // Warstwy wektorowe z plików: GML i pozostałe formaty. Dokument żyje w silniku (Web Worker z WASM albo
 // natywny Rust w Tauri), tu jest lekki indeks, uwagi, dziennik zmian i bufor geometrii dla mapy.
 import { broken, readForms, type FormRules } from './forms'
+import { readLinks, type Link } from './links'
 import { convert, gdalInfo, gdalMissing, needsGdal, pickGeodatabase } from './gdal.svelte'
 import { coreText, LOCALE, T, decimal } from './i18n'
 import { groupOn } from './tree.svelte'
@@ -155,6 +156,8 @@ export class GmlLayer {
   geomRev = $state(0)
   /** Zmienia się po cofnięciu albo ponowieniu zmiany atrybutu: tabela i widok pobierają wartości od nowa. */
   attrRev = $state(0)
+  /** Zmienia się po każdej zmianie wartości, także z tabeli: warstwy powiązane pobierają je od nowa. */
+  dataRev = $state(0)
   /** Dokument w silniku. */
   doc = ''
   origin = $state.raw<Origin>({ stored: true })
@@ -182,6 +185,8 @@ export class GmlLayer {
   styles = $state.raw<Record<string, LayerStyle>>({})
   /** Zasady pól według klasy obiektów. */
   forms = $state.raw<Record<string, FormRules>>({})
+  /** Powiązania z innymi warstwami i pola z nich dołączone. */
+  links = $state.raw<Link[]>([])
   /** Przydział do klas stylu i etykiety z silnika (dużą warstwę opisują wycinki). */
   look: LookReply | null = null
   /** Liczba obiektów ukrytych filtrem i błąd ustawienia stylu. */
@@ -323,6 +328,7 @@ interface Meta {
   opacity?: number
   styles?: Record<string, LayerStyle>
   forms?: Record<string, FormRules>
+  links?: Link[]
   hidden: string[]
   dirty: boolean
   order: number
@@ -368,6 +374,7 @@ export function persistLayer(l: GmlLayer) {
     opacity: l.opacity,
     styles: l.styles,
     forms: l.forms,
+    links: l.links,
     hidden: [...l.hidden],
     dirty: l.dirty,
     order: gml.layers.indexOf(l),
@@ -410,6 +417,18 @@ function jobOf(layer: GmlLayer): Job {
   }
 }
 
+/** Warstwa bierze udział w dołączaniu pól, które w przeglądarce zna tylko moduł danych. */
+export const joined = (layer: GmlLayer) => gml.layers.some((l) => l.links.some((k) => k.fields.length > 0 && (l === layer || k.layer === layer.id)))
+
+/** GML otwarty w module startowym przechodzi do modułu danych, razem ze zmianami. */
+export async function openFull(layer: GmlLayer) {
+  const src = await sourceOf(layer)
+  if (!src) return notify(T('{0}: brak kopii pliku, więc nie da się dołączyć pól.', layer.name), 'error')
+  engine.close(layer.doc)
+  layer.decoded = null
+  await load(layer, src)
+}
+
 /**
  * Otwiera źródło w silniku i nakłada zapisane zmiany, gdy źródło się nie zmieniło.
  * `replaced`: nowe źródło wskazane przez użytkownika (zmiany nakładane tylko przy zgodnym odcisku).
@@ -420,7 +439,7 @@ async function load(layer: GmlLayer, src: GmlSource, replaced = false) {
   try {
     const t0 = performance.now()
     const { table, epsg } = layer.origin
-    layer.full = !isPolish(project.crs)
+    layer.full = !isPolish(project.crs) || joined(layer)
     const open = () => engine.open(src, { full: layer.full, only: table ? [table] : undefined, epsg: epsg ?? epsgOf(project.crs) }, jobOf(layer))
     let opened = await open()
     // GML w układzie spoza polskich (np. 1965) przeliczy tylko moduł z pełną bazą układów.
@@ -546,6 +565,16 @@ export async function setLayerStyles(layer: GmlLayer, styles: Record<string, Lay
   if (layer.index?.windowed && layer.lookRev !== before) await renderWindow(layer)
   else if (layer.decoded) layer.geomRev++
   persistLayer(layer)
+}
+
+/** Po zmianie dołączonych pól: przydział do klas stylu, etykiety, tabela i formularz od nowa. */
+export async function relook(layer: GmlLayer) {
+  if (layer.lookKey) {
+    layer.lookKey = ' '
+    await setLook(layer)
+    if (layer.index?.windowed) await renderWindow(layer)
+    else if (layer.decoded) layer.geomRev++
+  } else layer.lookRev++
 }
 
 /** Po zmianie wartości: klasy stylu i etykiety zmienionych obiektów (silnik ma je już przeliczone). */
@@ -887,6 +916,7 @@ export async function restoreLayers() {
     layer.opacity = m.opacity ?? 1
     layer.styles = readStyles(m.styles)
     layer.forms = readForms(m.forms)
+    layer.links = readLinks(m.links)
     layer.hidden = m.hidden
     layer.dirty = m.dirty
     layer.edits = m.edits ?? []
@@ -1150,6 +1180,7 @@ export async function setGmlProperty(layer: GmlLayer, feature: number, key: stri
     return false
   }
   layer.edits.push([feature, key, value, await idOf(layer, feature)])
+  layer.dataRev++
   refreshLook(layer, [feature])
   layer.dirty = true
   persistLayer(layer)
@@ -1179,6 +1210,7 @@ export interface ProjectLayer {
   opacity?: number
   styles?: Record<string, LayerStyle>
   forms?: Record<string, FormRules>
+  links?: Link[]
   hidden?: string[]
   dirty?: boolean
   edits?: Edit[]
@@ -1210,7 +1242,7 @@ export async function layersForProject(): Promise<ProjectLayer[]> {
   const tooBig = (l: GmlLayer) =>
     notify(T('{0} jest za duży, żeby zapisać go w pliku projektu; wczytaj go osobno.', l.name), 'error')
   for (const l of gml.layers) {
-    const base = { id: l.id, name: l.name, visible: l.visible, opacity: l.opacity, styles: Object.keys(l.styles).length ? l.styles : undefined, forms: Object.keys(l.forms).length ? l.forms : undefined, hidden: [...l.hidden], dirty: l.dirty, table: l.origin.table, epsg: l.isGml ? undefined : l.origin.epsg, city: l.origin.city, made: l.origin.made && { ...l.origin.made, path: undefined } }
+    const base = { id: l.id, name: l.name, visible: l.visible, opacity: l.opacity, styles: Object.keys(l.styles).length ? l.styles : undefined, forms: Object.keys(l.forms).length ? l.forms : undefined, links: l.links.length ? l.links : undefined, hidden: [...l.hidden], dirty: l.dirty, table: l.origin.table, epsg: l.isGml ? undefined : l.origin.epsg, city: l.origin.city, made: l.origin.made && { ...l.origin.made, path: undefined } }
     if ('path' in l.origin)
       out.push({ ...base, path: l.origin.path, edits: l.edits, released: l.released || undefined, source: l.source })
     else if (!l.isGml) {
@@ -1279,6 +1311,13 @@ export function replaceLayers(list: ProjectLayer[]): Map<string, string> {
       stored.then(
         () => !layer.copyOk && notify(T('{0}: nie udało się zapisać kopii pliku w programie.', layer.name), 'error'),
       )
+  }
+  // Powiązania dopiero teraz: znane są nowe identyfikatory wszystkich warstw.
+  for (const rec of list) {
+    const layer = rec.links && gml.layers.find((l) => l.id === ids.get(rec.id ?? ''))
+    if (!layer) continue
+    layer.links = readLinks(rec.links, (id) => ids.get(id))
+    persistLayer(layer)
   }
   return ids
 }

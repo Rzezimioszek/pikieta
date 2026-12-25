@@ -313,6 +313,10 @@ export const engine = {
   matching: (id: string, cls: string, expr: string, epsg: number) => numbers(call<ArrayBuffer>(id, 'matching', { class: cls, expr, epsg })),
   /** Numery obiektów w kolejności, w jakiej daje je `features`. */
   numbers: (id: string, cls: string) => numbers(call<ArrayBuffer>(id, 'numbers', { class: cls })),
+  /** Tabela do dołączenia w innej warstwie: `[klucz, wartości]` i liczba powtórzonych kluczy. */
+  lookup: (id: string, cls: string, key: string, fields: string[]) => call<{ rows: [string, unknown[]][]; repeated: number }>(id, 'lookup', { class: cls, key, fields }),
+  /** Zastępuje dołączone pola; dla każdego złączenia zwraca liczbę dopasowanych i wszystkich obiektów. */
+  join: (id: string, joins: object[]) => call<[number, number][]>(id, 'join', { joins }),
   distinct: (id: string, cls: string, expr: string, epsg: number) => call<{ values: [string, number][]; total: number }>(id, 'distinct', { class: cls, expr, epsg }),
   /** Suma wyrażenia `sum` dla każdej wartości `expr`: wartość, liczba obiektów, suma. */
   totals: (id: string, cls: string, expr: string, sum: string, epsg: number) => call<{ values: [string, number, number][]; total: number }>(id, 'distinct', { class: cls, expr, sum, epsg }),

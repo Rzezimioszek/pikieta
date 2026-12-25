@@ -7,7 +7,7 @@
   import { project } from './project.svelte'
 
   interface Props {
-    layer: Pick<GmlLayer, 'doc' | 'status' | 'attrRev'>
+    layer: Pick<GmlLayer, 'doc' | 'status' | 'attrRev'> & { lookRev?: number }
     cls: string
     value: string
     label: string
@@ -31,6 +31,7 @@
   let fields = $state.raw<string[]>([])
   $effect(() => {
     void layer.attrRev
+    void layer.lookRev
     if (layer.status !== 'ready' || !layer.doc) return
     let stale = false
     engine.fields(layer.doc, cls).then((f) => !stale && (fields = f.keys), () => {})

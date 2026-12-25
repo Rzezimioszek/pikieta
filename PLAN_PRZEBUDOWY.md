@@ -776,7 +776,7 @@ dane, style, formularze, adnotacje, zapis do PostGIS, CAD (fazowanie, szyk), map
 | Mapa offline | okno „Mapa offline”: usługi rysowane poza ekranem blokami, kafle JPEG z piramidą zapisywane do GeoTIFF we własnym zapisie (`offline.ts`), do 400 mln pikseli; w przeglądarce i na telefonie mapa zostaje w IndexedDB i wraca po uruchomieniu; blokada dla serwera OSM |
 | Wydruk, część 2 | obrót mapy na arkuszu (treść, siatka z opisami, strzałka północy, serie), element „Wykres” (słupki albo koło: liczba, powierzchnia, długość, suma pola; suma liczona w silniku), element „Przekrój” w skali |
 
-### Etap 30. Zaznaczanie, dokładne rysowanie, redakcja, widoki, złączenia (rozpoczęty 25.12.2026)
+### Etap 30. Zaznaczanie, dokładne rysowanie, redakcja, widoki, złączenia (25–26.12.2026, zrobiony)
 
 Kolejność uzgodniona 25.12.2026 po porównaniu z QGIS i ArcGIS; doszło zaznaczanie w tabelach.
 
@@ -786,3 +786,4 @@ Kolejność uzgodniona 25.12.2026 po porównaniu z QGIS i ArcGIS; doszło zaznac
 | Dokładne rysowanie | `precise.ts` (geometria) i `snapping.ts` (zamiast `Snap` z OpenLayers): przecięcia, środki, prostopadłe, krawędzie; wymuszona długość, kąt, krok kierunku, współrzędne i przyrosty; pasek „Następny wierzchołek” |
 | Redakcja mapy | znaki z biblioteki i z plików SVG/PNG (`symbolart.ts`, tekstury w `glrender.ts`), wielkości w metrach, właściwości z danych (`vars` w `look.rs`, grupowanie po wartościach, obrót w buforze punktów), przesuwanie etykiet z linią do obiektu (`labelmove.svelte.ts`, przesunięcia w stylu); odczyt z QML; znaki w legendzie wydruku |
 | Widoki i kompozycje | nazwane widoki w projekcie (`views.ts`, `views.svelte.ts`, `ViewsPanel.svelte`): miejsce, warstwy ze stylem albo oba; kompozycja osobno dla każdej mapy i legendy na wydruku (style liczone obok ekranowych: `look` z `aside`, `window` z `looks`) |
+| Złączenia i relacje | powiązanie warstw po wspólnej wartości (`links.ts`, `links.svelte.ts`, `LinksDesign.svelte`, `Related.svelte`): lista powiązanych w formularzu w obie strony, dołączone pola liczone na bieżąco w silniku (`join.rs`, polecenia `lookup` i `join`), bez nowej warstwy |

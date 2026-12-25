@@ -75,6 +75,12 @@ Alt and click, or **Reset positions**, returns to the automatic place. Positions
 the save icon stores the current map state in it, and Ctrl+Z undoes the change. Views are saved in the project.
 A view with layers can also be chosen in the layout editor, in the **Layers** field of a map or a legend: one sheet can hold two maps of the same place with different content.
 
+**Links to other layers** (**Layer** tab in the properties) connect features of two layers by a common value, e.g. parcels with a CSV table of owners by parcel number.
+A selected feature lists all linked ones on the **Object** tab, in both directions; click one to go to it, or use **Select linked** to select them all.
+**Join fields** adds chosen fields of the other layer: they work like own fields in the table, style, labels, filter, selection and calculator, but are edited in their own layer.
+A change in the other layer shows at once. When several features share a value, joined fields come from the first one. Joined fields are not included in exports or analysis tools:
+copy them to an own field with the calculator or use the join tool, which creates a new layer.
+
 A raster with an analysis result (slopes, density, catchments) is not treated as terrain. The **terrain heights** field in the raster properties switches this.
 
 A change in the table reaches the source file only after you save changes to the file (desktop) or export the layer.

@@ -8,6 +8,7 @@ use pikieta_expr::Val;
 use pikieta_gml::GmlDocument;
 use serde_json::{json, Value};
 
+use crate::join::{Join, With};
 use crate::look::{Look, Measure, Measurer, Rec, Rows};
 use crate::{gml, numbers, Args, Job, Reply};
 
@@ -83,6 +84,7 @@ fn window(
     w: Window,
     ctl: &Ctl,
     look: Option<&Look>,
+    joins: &[Join],
 ) -> Result<Reply, String> {
     let mut style: Vec<u16> = Vec::new();
     let mut detail: Vec<usize> = Vec::new();
@@ -107,6 +109,7 @@ fn window(
         let sorted: Vec<usize> = order.iter().map(|&i| detail[i]).collect();
         let place: std::collections::HashMap<usize, usize> =
             order.iter().map(|&i| (detail[i], i)).collect();
+        let t = &mut With { rows: t, joins };
         let labels = l.labels(t, Some(&sorted))?;
         let vars = l.vars(t, Some(&sorted))?;
         drawn.info["vars"] = vars
@@ -144,6 +147,7 @@ pub(crate) fn run(
     a: &Args,
     job: &Job,
     look: Option<&Look>,
+    joins: &[Join],
 ) -> Result<Reply, String> {
     let ctl = Ctl {
         progress: job.progress,
@@ -172,7 +176,7 @@ pub(crate) fn run(
                 bbox,
                 res: a.real("res")?,
             };
-            window(t, a.epsg(), w, &ctl, look)
+            window(t, a.epsg(), w, &ctl, look, joins)
         }
         "extent" if a.0["list"].is_array() => {
             Reply::json(json!(t.extent_of(&a.nums("list"), a.epsg())?))

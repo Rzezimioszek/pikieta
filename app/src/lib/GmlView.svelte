@@ -19,6 +19,7 @@
     EXPORT_FORMATS,
     deleteFeatures,
     featureKey,
+    gml,
     gmlSelection,
     persistLayer,
     relinkLayer,
@@ -64,12 +65,14 @@
   let drawn = $state('')
   let design = $state(false)
   let base = $state(false)
+  let linking = $state(false)
   const drawClass = $derived(layer.classes.some(([c]) => c === drawn) ? drawn : (layer.classes[0]?.[0] ?? ''))
 
   let attrs = $state.raw<[string, string, boolean][]>([])
   $effect(() => {
     const i = selected[0]
     void layer.attrRev
+    void layer.lookRev
     attrs = []
     if (i === undefined || layer.status !== 'ready' || layer.released) return
     let stale = false
@@ -212,6 +215,9 @@
         </dl>
         {#key selected[0]}<FieldForm {layer} feature={selected[0]} cls={layer.classOf(selected[0])} {attrs} />{/key}
         </div>
+        {#if gml.layers.some((l) => l.links.some((k) => l === layer || k.layer === layer.id))}
+          {#await import('./Related.svelte') then { default: Related }}<Related {layer} cls={layer.classOf(selected[0])} {selected} {onfocus} />{/await}
+        {/if}
       </section>
       {:else}
         <p class="hint">{T('Kliknij obiekt na mapie narzędziem „Atrybuty” albo wiersz w tabeli, a tu pojawią się jego atrybuty i edycja.')}</p>
@@ -342,6 +348,11 @@
         {#if design}{#await import('./FormDesign.svelte') then { default: FormDesign }}<FormDesign {layer} />{/await}{/if}
       </details>
     {/if}
+
+    <details class="forms" bind:open={linking}>
+      <summary>{T('Powiązania z innymi warstwami')}{#if layer.links.length}<span class="count">{layer.links.length}</span>{/if}</summary>
+      {#if linking}{#await import('./LinksDesign.svelte') then { default: LinksDesign }}{#key layer.id}<LinksDesign {layer} />{/key}{/await}{/if}
+    </details>
 
     {#if engine.native && !layer.isGml}
       <details class="forms" bind:open={base}>
@@ -492,6 +503,9 @@
   /* Telefon: po dotknięciu obiektu jego atrybuty od razu na górze panelu. */
   :global(.phone) .picked {
     order: -1;
+  }
+  .picked {
+    min-width: 0;
   }
   .edit {
     margin-bottom: 8px;

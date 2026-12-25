@@ -8,6 +8,13 @@ pub mod files;
 mod gml;
 #[cfg(feature = "rasters")]
 mod grid;
+#[cfg(feature = "tables")]
+mod join;
+/// Moduł startowy przeglądarki nie zna dołączonych pól: warstwę z nimi otwiera moduł danych.
+#[cfg(not(feature = "tables"))]
+mod join {
+    pub(crate) struct Join;
+}
 mod look;
 #[cfg(feature = "tables")]
 mod table;
@@ -135,6 +142,14 @@ pub const COMMANDS: &[Command] = &[
         "numbers",
         "numery obiektów, które daje features, w tej samej kolejności",
     ),
+    read(
+        "lookup",
+        "wartości pól fields według pola key: tabela do dołączenia w innej warstwie",
+    ),
+    read(
+        "join",
+        "dołączone pola z innych warstw (joins: class, key, names i rows z lookup); zastępuje poprzednie",
+    ),
     read("distinct", "unikalne wartości wyrażenia"),
     read("breaks", "granice przedziałów wartości wyrażenia"),
     read("calculate", "podgląd nowych wartości pola z wyrażenia"),
@@ -175,14 +190,15 @@ impl Document {
         a: &Args,
         job: &Job,
         look: Option<&look::Look>,
+        joins: &[join::Join],
     ) -> Result<Reply, String> {
         #[cfg(not(feature = "tables"))]
-        let _ = job;
+        let _ = (job, joins);
         match self {
             Document::Gml(d) if op == "solid" => Ok(d.solid(a, look)),
             Document::Gml(d) => d.run(op, a),
             #[cfg(feature = "tables")]
-            Document::Table(t) => table::run(t, op, a, job, look),
+            Document::Table(t) => table::run(t, op, a, job, look, joins),
         }
     }
 }
@@ -191,6 +207,23 @@ impl Document {
 struct Open {
     doc: Document,
     look: Option<look::Look>,
+    /// Ustawiony wygląd w postaci z polecenia i jego układ: nowe pola przesuwają numery kolumn.
+    #[cfg(feature = "tables")]
+    looks: Option<(Value, u32)>,
+    joins: Vec<join::Join>,
+}
+
+/// Obiekty z dołączonymi polami. Osobna funkcja na polach `Open`, bo wygląd jest wtedy pożyczony obok.
+#[cfg(not(feature = "tables"))]
+fn with<'a>(doc: &'a mut Document, _: &[join::Join]) -> &'a mut dyn look::Rows {
+    doc.rows()
+}
+#[cfg(feature = "tables")]
+fn with<'a>(doc: &'a mut Document, joins: &'a [join::Join]) -> join::With<'a> {
+    join::With {
+        rows: doc.rows(),
+        joins,
+    }
 }
 
 impl Open {
@@ -199,44 +232,73 @@ impl Open {
         match op {
             // Inny wygląd niż na ekranie (kompozycja na wydruku): liczony na bok, bez zmiany ustawionego.
             "look" if a.0["aside"] == true => {
-                let looks = look::Look::new(self.doc.rows(), &a.0["looks"], epsg)?;
+                let looks =
+                    look::Look::new(&mut with(&mut self.doc, &self.joins), &a.0["looks"], epsg)?;
                 let mine = self.look.replace(looks);
                 let r = self.look(&Args(&serde_json::json!({ "epsg": epsg })));
                 self.look = mine;
                 r
             }
             "window" if a.0["looks"].is_object() => {
-                let looks = look::Look::new(self.doc.rows(), &a.0["looks"], epsg)?;
-                self.doc.run(op, a, job, Some(&looks))
+                let looks =
+                    look::Look::new(&mut with(&mut self.doc, &self.joins), &a.0["looks"], epsg)?;
+                self.doc.run(op, a, job, Some(&looks), &self.joins)
             }
             "look" => self.look(a),
             "check" => Reply::json(look::check(
-                self.doc.rows(),
+                &mut with(&mut self.doc, &self.joins),
                 a.text("class")?,
                 a.text("expr")?,
                 epsg,
             )?),
             "matching" => look::matching(
-                self.doc.rows(),
+                &mut with(&mut self.doc, &self.joins),
                 a.text("class")?,
                 a.text("expr")?,
                 epsg,
                 self.look.as_ref(),
             )
             .map(|l| numbers(&l)),
+            #[cfg(feature = "tables")]
+            "lookup" => Reply::json(join::lookup(
+                self.doc.rows(),
+                a.text("class")?,
+                a.text("key")?,
+                &a.texts("fields"),
+            )?),
+            #[cfg(feature = "tables")]
+            "join" => {
+                let list = a.0["joins"].as_array().into_iter().flatten();
+                let joins: Vec<join::Join> =
+                    list.map(join::Join::read).collect::<Result<_, _>>()?;
+                let counts: Vec<[usize; 2]> = joins
+                    .iter()
+                    .map(|j| j.matched(self.doc.rows()))
+                    .collect::<Result<_, _>>()?;
+                self.joins = joins;
+                self.again()?;
+                Reply::json(serde_json::json!(counts))
+            }
+            #[cfg(feature = "tables")]
+            "fields" | "cells" | "properties" if !self.joins.is_empty() => {
+                let Reply::Json(r) = self.doc.run(op, a, job, None, &[])? else {
+                    return Err("nieoczekiwana odpowiedź".into());
+                };
+                self.extend(op, a, &r)
+            }
             "numbers" => {
                 let list = a.0["list"].is_array().then(|| a.nums("list"));
                 self.numbers(a.text("class")?, list).map(|l| numbers(&l))
             }
             "distinct" => Reply::json(look::distinct(
-                self.doc.rows(),
+                &mut with(&mut self.doc, &self.joins),
                 a.text("class")?,
                 a.text("expr")?,
                 epsg,
                 a.0["sum"].as_str(),
             )?),
             "breaks" => Reply::json(look::breaks(
-                self.doc.rows(),
+                &mut with(&mut self.doc, &self.joins),
                 a.text("class")?,
                 a.text("expr")?,
                 epsg,
@@ -248,7 +310,7 @@ impl Open {
                 list.sort_unstable();
                 let only = a.0["list"].is_array().then_some(list.as_slice());
                 Reply::json(look::calculate(
-                    self.doc.rows(),
+                    &mut with(&mut self.doc, &self.joins),
                     a.text("class")?,
                     a.text("key")?,
                     a.text("expr")?,
@@ -267,7 +329,7 @@ impl Open {
                 )
                 .map(Reply::Bytes),
             "rows" => {
-                let r = self.doc.run(op, a, job, None)?;
+                let r = self.rows(a, job)?;
                 Ok(match (&self.look, r) {
                     // Filtr warstwy dotyczy także tabeli.
                     (Some(l), Reply::Bytes(b)) => Reply::Bytes(
@@ -283,24 +345,132 @@ impl Open {
                 })
             }
             _ => {
-                let r = self.doc.run(op, a, job, self.look.as_ref())?;
+                let r = self.doc.run(op, a, job, self.look.as_ref(), &self.joins)?;
                 if let Some(l) = &mut self.look {
                     // Zmieniony obiekt mógł zmienić klasę stylu albo przestać przechodzić przez filtr.
                     match (op, &r) {
-                        ("set" | "setGeometry", _) => {
-                            l.refresh(self.doc.rows(), Some(&[a.num("feature")?]))?
-                        }
+                        ("set" | "setGeometry", _) => l.refresh(
+                            &mut with(&mut self.doc, &self.joins),
+                            Some(&[a.num("feature")?]),
+                        )?,
                         ("feature" | "add", Reply::Json(n)) => {
                             let n: usize = n.parse().unwrap_or(0);
-                            l.refresh(self.doc.rows(), Some(&[n]))?;
+                            l.refresh(&mut with(&mut self.doc, &self.joins), Some(&[n]))?;
                         }
-                        ("save", _) => l.refresh(self.doc.rows(), None)?,
+                        ("save", _) => l.refresh(&mut with(&mut self.doc, &self.joins), None)?,
                         _ => {}
                     }
+                }
+                #[cfg(feature = "tables")]
+                if matches!(op, "addField" | "dropField") && !self.joins.is_empty() {
+                    self.again()?;
                 }
                 Ok(r)
             }
         }
+    }
+
+    #[cfg(feature = "tables")]
+    /// Ustawia ten sam wygląd od nowa: zmieniły się numery kolumn.
+    fn again(&mut self) -> Result<(), String> {
+        if let (Some(_), Some((looks, epsg))) = (&self.look, &self.looks) {
+            let mut d = with(&mut self.doc, &self.joins);
+            self.look = Some(look::Look::new(&mut d, looks, *epsg)?);
+        }
+        Ok(())
+    }
+
+    #[cfg(feature = "tables")]
+    /// Dopisuje dołączone pola do odpowiedzi `fields`, `cells` i `properties`.
+    fn extend(&mut self, op: &str, a: &Args, reply: &str) -> Result<Reply, String> {
+        let mut v: Value = serde_json::from_str(reply).map_err(|e| e.to_string())?;
+        let mut d = with(&mut self.doc, &self.joins);
+        let push = |v: &mut Value, x: Value| {
+            if let Some(l) = v.as_array_mut() {
+                l.push(x);
+            }
+        };
+        if op == "fields" {
+            for (name, number) in d.added(a.text("class")?) {
+                push(&mut v["keys"], name.into());
+                push(&mut v["kinds"], if number { "real" } else { "text" }.into());
+                push(&mut v["editable"], false.into());
+            }
+            return Reply::json(v);
+        }
+        let mut list = match op {
+            "cells" => a.nums("list"),
+            _ => vec![a.num("feature")?],
+        };
+        list.sort_unstable();
+        for class in d.classes() {
+            let texts = d.texts(&class, Some(&list))?;
+            if op == "cells" {
+                for row in v.as_array_mut().into_iter().flatten() {
+                    let n = row[0].as_u64().unwrap_or(u64::MAX) as usize;
+                    for t in texts.iter().filter(|t| t.0 == n).flat_map(|t| &t.1) {
+                        push(&mut row[4], t.as_str().into());
+                    }
+                }
+            } else if let Some((_, t)) = texts.first() {
+                for ((name, _), t) in d.added(&class).iter().zip(t) {
+                    push(&mut v, serde_json::json!([name, t, false]));
+                }
+            }
+        }
+        Reply::json(v)
+    }
+
+    #[cfg(not(feature = "tables"))]
+    fn rows(&mut self, a: &Args, job: &Job) -> Result<Reply, String> {
+        self.doc.run("rows", a, job, None, &[])
+    }
+
+    #[cfg(feature = "tables")]
+    /// Wiersze tabeli: szukanie i sortowanie obejmuje też dołączone pola.
+    fn rows(&mut self, a: &Args, job: &Job) -> Result<Reply, String> {
+        let class = a.text("class")?;
+        let search = a.0["search"].as_str().unwrap_or("").trim().to_lowercase();
+        let mut d = with(&mut self.doc, &self.joins);
+        let sort = a.0["sort"].as_str();
+        let by = sort.and_then(|s| d.added(class).iter().position(|(n, _)| *n == s));
+        let own = d.added(class).is_empty() || (by.is_none() && search.is_empty());
+        if own {
+            return self.doc.run("rows", a, job, None, &[]);
+        }
+        let mut texts: Vec<Vec<String>> = vec![Vec::new(); look::Rows::count(&d)];
+        for (n, t) in d.texts(class, None)? {
+            texts[n] = t;
+        }
+        let mut run = |search: &str, sort: Option<&str>| {
+            let args = serde_json::json!({ "class": class, "search": search, "sort": sort, "desc": a.0["desc"] });
+            match self.doc.run("rows", &Args(&args), job, None, &[])? {
+                Reply::Bytes(b) => Ok(b
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .map(|c| u32::from_le_bytes(*c))
+                    .collect::<Vec<u32>>()),
+                Reply::Json(_) => Err("nieoczekiwana odpowiedź".to_string()),
+            }
+        };
+        let mut list = run("", sort.filter(|_| by.is_none()))?;
+        if !search.is_empty() {
+            let mut keep: Vec<bool> = texts
+                .iter()
+                .map(|t| t.iter().any(|t| t.to_lowercase().contains(&search)))
+                .collect();
+            for n in run(&search, None)? {
+                keep[n as usize] = true;
+            }
+            list.retain(|n| keep[*n as usize]);
+        }
+        if let Some(k) = by {
+            let desc = a.0["desc"] == true;
+            let of = |n: &u32| texts[*n as usize].get(k).map_or("", String::as_str);
+            list.sort_by(|x, y| gml::order(of(x), of(y), desc));
+        }
+        Ok(numbers(&list))
     }
 
     fn features(
@@ -331,14 +501,18 @@ impl Open {
         });
         let look = self.look.as_ref();
         let mut out = Vec::new();
-        self.doc
-            .rows()
-            .each(class, None, list.as_deref(), &mut |r| {
+        look::Rows::each(
+            &mut with(&mut self.doc, &self.joins),
+            class,
+            None,
+            list.as_deref(),
+            &mut |r| {
                 if !look.is_some_and(|l| l.hides(r.n)) {
                     out.push(r.n as u32);
                 }
                 Ok(())
-            })?;
+            },
+        )?;
         Ok(out)
     }
 
@@ -371,7 +545,7 @@ impl Open {
                 continue;
             }
             let args = serde_json::json!({ "feature": n, "epsg": epsg, "z": true });
-            let Ok(Reply::Json(g)) = self.doc.run("geometry", &Args(&args), job, None) else {
+            let Ok(Reply::Json(g)) = self.doc.run("geometry", &Args(&args), job, None, &[]) else {
                 continue;
             };
             let g: Value = serde_json::from_str(&g).map_err(bad)?;
@@ -398,8 +572,16 @@ impl Open {
     fn look(&mut self, a: &Args) -> Result<Reply, String> {
         if let Some(looks) = a.0.get("looks") {
             self.look = None;
+            #[cfg(feature = "tables")]
+            {
+                self.looks = Some((looks.clone(), a.epsg()));
+            }
             if looks.as_object().is_some_and(|m| !m.is_empty()) {
-                self.look = Some(look::Look::new(self.doc.rows(), looks, a.epsg())?);
+                self.look = Some(look::Look::new(
+                    &mut with(&mut self.doc, &self.joins),
+                    looks,
+                    a.epsg(),
+                )?);
             }
         }
         let Some(l) = &self.look else {
@@ -409,21 +591,21 @@ impl Open {
         if a.0["list"].is_array() {
             let mut list = a.nums("list");
             list.sort_unstable();
-            let labels = l.labels(self.doc.rows(), Some(&list))?;
+            let labels = l.labels(&mut with(&mut self.doc, &self.joins), Some(&list))?;
             let style: Vec<u16> = list
                 .iter()
                 .map(|&n| l.style.get(n).copied().unwrap_or(0))
                 .collect();
             return Reply::json(
-                serde_json::json!({ "list": list, "style": style, "labels": labels, "vars": l.vars(self.doc.rows(), Some(&list))?, "hidden": hidden }),
+                serde_json::json!({ "list": list, "style": style, "labels": labels, "vars": l.vars(&mut with(&mut self.doc, &self.joins), Some(&list))?, "hidden": hidden }),
             );
         }
         // Dużą warstwę opisują wycinki.
         if self.doc.windowed() {
             return Reply::json(serde_json::json!({ "hidden": hidden }));
         }
-        let labels = l.labels(self.doc.rows(), None)?;
-        let vars = l.vars(self.doc.rows(), None)?;
+        let labels = l.labels(&mut with(&mut self.doc, &self.joins), None)?;
+        let vars = l.vars(&mut with(&mut self.doc, &self.joins), None)?;
         Reply::json(
             serde_json::json!({ "style": l.style, "labels": labels, "vars": vars, "hidden": hidden }),
         )
@@ -442,7 +624,7 @@ impl Open {
                 continue;
             };
             let one = serde_json::json!({ "feature": n, "key": key, "value": text });
-            match self.doc.run("set", &Args(&one), job, None) {
+            match self.doc.run("set", &Args(&one), job, None, &[]) {
                 Ok(_) => done.push(n as usize),
                 Err(e) => {
                     failed.push(n);
@@ -454,7 +636,7 @@ impl Open {
         }
         done.sort_unstable();
         if let Some(l) = &mut self.look {
-            l.refresh(self.doc.rows(), Some(&done))?;
+            l.refresh(&mut with(&mut self.doc, &self.joins), Some(&done))?;
         }
         Reply::json(serde_json::json!({ "failed": failed, "why": why }))
     }
@@ -591,10 +773,16 @@ pub fn set_correction(bytes: Option<&[u8]>, etrf89: bool) -> Result<(), String> 
 impl Engine {
     fn insert(&self, doc: Document) -> Result<String, String> {
         let id = format!("d{}", self.next.fetch_add(1, Ordering::Relaxed));
-        self.docs
-            .lock()
-            .map_err(|_| "blokada dokumentów")?
-            .insert(id.clone(), Arc::new(Mutex::new(Open { doc, look: None })));
+        self.docs.lock().map_err(|_| "blokada dokumentów")?.insert(
+            id.clone(),
+            Arc::new(Mutex::new(Open {
+                doc,
+                look: None,
+                #[cfg(feature = "tables")]
+                looks: None,
+                joins: Vec::new(),
+            })),
+        );
         Ok(id)
     }
 

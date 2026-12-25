@@ -410,7 +410,7 @@ impl Rows for Gml {
 }
 
 /// Kolejność tekstów: liczby według wartości, reszta jak w polskiej tabeli; puste na końcu.
-fn order(a: &str, b: &str, desc: bool) -> std::cmp::Ordering {
+pub(crate) fn order(a: &str, b: &str, desc: bool) -> std::cmp::Ordering {
     use std::cmp::Ordering::*;
     match (a.is_empty(), b.is_empty()) {
         (true, true) => return Equal,
