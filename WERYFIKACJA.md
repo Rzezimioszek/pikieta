@@ -655,12 +655,13 @@ krycie działa.
 - [ ] **[D]** Widok 3D z GESUT i `MDCP_numeryczny_model_terenu_(3D).dwg`: buduje się w kilka sekund; DWG jako teren (Ustawienia → Teren).
 - [ ] **[D]** Właściwości: czy podział na karty jest czytelny; kliknięcie w miejsce z kilkoma obiektami (np. działka i budynek) pokazuje listę,
   a w miejsce z jednym od razu właściwości.
-- [ ] **[D]** **Dodaj plik** z kilkoma różnymi plikami naraz (np. GML, TIF, LAS, DWG). OBJ otwiera się teraz jako model 3D; jako warstwę z bryłami
-  tylko w ZIP. Czy tak ma zostać?
+- [ ] **[D]** **Dodaj plik** z kilkoma różnymi plikami naraz (np. GML, TIF, LAS, DWG). OBJ otwiera się jako model 3D; jako warstwę z bryłami
+  tylko w ZIP (potwierdzone 25.12.2026).
 - [ ] **[D]** Cięcie rastra na kafle na dużym GeoTIFF (np. z EVR): siatka, usuwanie i zmniejszanie kafli, zapis do folderu. Czy tak
   ma działać zmniejszanie (od lewego górnego rogu)?
-- [ ] **[D]** Narzędzia CAD w warstwie DXF/DWG i nowej warstwie: łuk, linia, okrąg, prostokąt; rozbij i połącz. Czego jeszcze brakuje
-  (np. odsunięcie, przycięcie, wydłużenie, zaokrąglenie narożnika)?
+- [ ] **[D]** Narzędzia CAD w warstwie DXF/DWG i nowej warstwie: łuk, linia, okrąg, wielobok, prostokąt; rozbij i połącz.
+- [ ] **[D]** Odsuń, przytnij, wydłuż, zaokrąglij na prawdziwym rysunku DXF/DWG: czy kolejność kliknięć jest taka jak w Twoim CAD.
+- [ ] **[D]** Siatka TIN z Twoich pikiet z liniami skarp i bez: przebieg trójkątów, widok 3D (**Ustawienia → Teren**), zapis do LandXML i DXF.
 - [ ] **[D]** EVR zapisany z GeoTIFF otwiera się w EWMAPIE (nieznane pola nagłówka są skopiowane z Twoich plików).
 
 ## Błędy znalezione przez testy

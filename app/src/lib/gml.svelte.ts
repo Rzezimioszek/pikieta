@@ -1550,7 +1550,7 @@ export async function featureOp(layer: GmlLayer, i: number, op: OpEdit['op']): P
 }
 
 /** Usuwa obiekty warstwy (krok cofania przywraca je). */
-export async function deleteFeatures(layer: GmlLayer, list: number[]) {
+export async function deleteFeatures(layer: GmlLayer, list: number[], quiet = false) {
   const done: number[] = []
   for (const i of list) if ((await featureOp(layer, i, 'delete')) !== null) done.push(i)
   for (const i of done) gmlSelection.delete(featureKey(layer.id, i))
@@ -1561,7 +1561,7 @@ export async function deleteFeatures(layer: GmlLayer, list: number[]) {
     for (const i of done) if ((await featureOp(l, i, op)) === null) throw new Error(T('Nie udało się cofnąć zmiany obiektów.'))
   }
   record({ layer: id, label: T('usunięcie {0} obiektów ({1})', done.length, layer.name), size: 64 * done.length, undo: () => each('restore'), redo: () => each('delete') })
-  notify(T('Usunięto {0} obiektów z warstwy {1} (Ctrl+Z cofa).', done.length, layer.name))
+  if (!quiet) notify(T('Usunięto {0} obiektów z warstwy {1} (Ctrl+Z cofa).', done.length, layer.name))
 }
 
 /** Powiela obiekt; zwraca numer kopii (krok cofania usuwa kopię). */

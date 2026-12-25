@@ -10,6 +10,7 @@
     canSaveSource,
     className,
     describeFeature,
+    geomKind,
     discardEdits,
     exportGml,
     exportLayerDxf,
@@ -36,7 +37,7 @@
   import QualityCheck from './QualityCheck.svelte'
   import StylePanel from './StylePanel.svelte'
   import { rovingKeys } from './a11y'
-  import { drawHeight, drawnKey, editing, explodeFeatures, joinFeatures, startDrawing, startGeometryEdit, startNew, stopEditing, wantsZ } from './geomedit.svelte'
+  import { drawHeight, drawnKey, editing, explodeFeatures, joinFeatures, startDrawing, startGeometryEdit, startNew, startOp, stopEditing, wantsZ } from './geomedit.svelte'
 
   interface Props {
     layer: GmlLayer
@@ -77,6 +78,9 @@
     )
     return () => (stale = true)
   })
+
+  /** Klasy z punktami, z których da się zrobić siatkę trójkątów. W GML tylko te z wysokością. */
+  const pointClasses = $derived(layer.classes.filter(([c, n]) => n > 2 && geomKind(layer, c) === 1 && (!layer.isGml || /Rzedna|Punkt/i.test(c))).map(([c]) => c))
 
   function toggleClass(c: string) {
     layer.hidden = layer.hidden.includes(c) ? layer.hidden.filter((h) => h !== c) : [...layer.hidden, c]
@@ -176,6 +180,14 @@
             <button disabled={selected.length < 2} title={T('Linie stykające się końcami w jedną; zostaje pierwsza z atrybutami')} onclick={() => joinFeatures(layer, selected)}>
               <Icon name="join" /> {T('Połącz')}
             </button>
+            {#if [2, 3].includes(layer.index?.geom[selected[0]] ?? 0)}
+              <button title={T('Równoległa kopia w podanej odległości')} onclick={() => startOp(layer, selected[0], 'offset')}><Icon name="parallel" /> {T('Odsuń')}</button>
+              {#if layer.index?.geom[selected[0]] === 2}
+                <button title={T('Usuń część linii do najbliższych krawędzi')} onclick={() => startOp(layer, selected[0], 'trim')}><Icon name="cut" /> {T('Przytnij')}</button>
+                <button title={T('Przedłuż linię do najbliższej krawędzi')} onclick={() => startOp(layer, selected[0], 'extend')}><Icon name="extend" /> {T('Wydłuż')}</button>
+              {/if}
+              <button title={T('Łuk w narożniku albo między dwiema liniami')} onclick={() => startOp(layer, selected[0], 'fillet')}><Icon name="fillet" /> {T('Zaokrąglij')}</button>
+            {/if}
           {/if}
           <button title={T('Usuń zaznaczone obiekty z warstwy (Ctrl+Z przywraca)')} onclick={() => deleteFeatures(layer, selected)}>
             <Icon name="trash" /> {T('Usuń {0}', selected.length > 1 ? `(${selected.length})` : '')}
@@ -317,6 +329,19 @@
         {/each}
       </ul>
     </section>
+
+    {#if pointClasses.length}
+      <section>
+        <h3>{T('Siatka trójkątów')}</h3>
+        <div class="actions start">
+          {#each pointClasses.slice(0, 6) as c (c)}
+            <button title={T('Model terenu (TIN) z punktów tej warstwy; możesz dołączyć linie nieciągłości, do których dopasują się trójkąty')} onclick={() => import('./tools.svelte').then((m) => m.openTin({ layer: layer.id, cls: c }))}>
+              <Icon name="mesh" /> {pointClasses.length > 1 ? className(c) : T('Utwórz siatkę (TIN)…')}
+            </button>
+          {/each}
+        </div>
+      </section>
+    {/if}
 
     {#if !layer.isGml}
       <section>

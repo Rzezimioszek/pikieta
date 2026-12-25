@@ -31,8 +31,9 @@ export function syncMap() {
   // Edycja geometrii GML albo rysowanie nowego obiektu (jedno narzędzie naraz).
   $effect(() => {
     const [start, draw] = [editing.start, editing.draw]
-    const shape = cad.shape
-    if (draw) workspace.map?.setDrawTool(draw, drawn, shape)
+    const [shape, op] = [cad.shape, cad.op]
+    if (draw && op) workspace.map?.setDrawTool(null, drawn)
+    else if (draw) workspace.map?.setDrawTool(draw, drawn, shape)
     else workspace.map?.setGeometryEdit(start || null, geometryChanged)
   })
   // Zgłoszenia kontroli działek na mapie.

@@ -2,8 +2,9 @@
 // na wzór zaznaczonego (ta sama klasa i atrybuty).
 import { T } from './i18n'
 import { heightsAt } from './raster.svelte'
+import type { CadShape } from './maptools'
 import { addFeature, copyFeature, deleteFeatures, editGeometry, featureGeometry, featureKey, featureOp, findLayer, geomKind, gmlHooks, gmlSelection, setFeatureGeometry, type DrawKind, type GmlLayer } from './gml.svelte'
-import { record } from './history.svelte'
+import { grouped, record } from './history.svelte'
 import { notify, project } from './project.svelte'
 import { epsgOf } from './crs'
 import { engine } from './gml-engine'
@@ -25,8 +26,45 @@ export const editing = $state<{
   cls: string
 }>({ layer: null, feature: -1, start: '', draw: null, cls: '' })
 
-/** Kształt rysowany w warstwie liniowej albo wielobokowej (narzędzia CAD). */
-export const cad = $state<{ shape: import('./maptools').CadShape }>({ shape: 'polyline' })
+/** Zmiana istniejących linii i wieloboków wskazaniem na mapie. */
+export type CadOp = 'offset' | 'trim' | 'extend' | 'fillet'
+/**
+ * Narzędzia CAD paska rysowania: rysowany kształt albo (`op`) zmiana obiektów warstwy. `distance` 0: odsunięcie
+ * przechodzi przez kliknięte miejsce. `first`: pierwsza wskazana linia zaokrąglenia.
+ */
+export const cad = $state<{ shape: CadShape; op: CadOp | null; distance: number; radius: number; base: DrawKind | null; first: { feature: number; at: number[] } | null; busy: boolean }>({
+  shape: 'polyline',
+  op: null,
+  distance: 0,
+  radius: 1,
+  /** Rodzaj geometrii, od którego zaczęło się rysowanie. */
+  base: null,
+  first: null,
+  busy: false,
+})
+/** Rodzaj geometrii, który daje kształt. */
+export const shapeKind = (s: CadShape): DrawKind => (['polygon', 'rectangle', 'disc'].includes(s) ? 'Polygon' : 'LineString')
+
+/** Wybiera rysowany kształt (kończy zmienianie obiektów). */
+export function pickShape(s: CadShape) {
+  Object.assign(cad, { shape: s, op: null, first: null })
+  editing.draw = shapeKind(s)
+}
+/** Wybiera zmianę obiektów; drugi raz ta sama wraca do rysowania. */
+export function pickOp(op: CadOp) {
+  Object.assign(cad, { op: cad.op === op ? null : op, first: null })
+}
+/** Zmiana obiektów warstwy z karty „Obiekt”: pasek rysowania z wybranym narzędziem. */
+export function startOp(layer: GmlLayer, i: number, op: CadOp) {
+  startNew(layer, layer.classOf(i), drawKindOf(layer, i))
+  Object.assign(cad, { op, first: null })
+}
+
+/** Czy warstwa przyjmie w jednym pliku linie i wieloboki: Shapefile ma jeden rodzaj geometrii. */
+export function takesMixed(layer: GmlLayer): boolean {
+  const format = layer.origin.made?.format ?? ('path' in layer.origin ? layer.origin.path : (layer.origin.file ?? layer.name)).split('.').pop()?.toLowerCase()
+  return !layer.isGml && format !== 'shp' && format !== 'zip'
+}
 
 /** Narzędzie paska edycji i przyciąganie. */
 export const editTools = $state<{ mode: 'vertex' | 'delete' | 'move'; snap: boolean }>({ mode: 'vertex', snap: true })
@@ -37,6 +75,7 @@ export const drawHeight = $state<{ from: 'raster' | 'value'; value: number }>({ 
 export function stopEditing() {
   editTools.mode = 'vertex'
   Object.assign(editing, { layer: null, feature: -1, start: '', draw: null, cls: '' })
+  Object.assign(cad, { op: null, first: null })
 }
 
 export async function startGeometryEdit(layer: GmlLayer, i: number) {
@@ -56,6 +95,7 @@ export function drawKindOf(layer: GmlLayer, i: number): 'Point' | 'LineString' |
 
 export function startDrawing(layer: GmlLayer, template: number) {
   Object.assign(editing, { layer: layer.id, feature: template, start: '', draw: drawKindOf(layer, template), cls: '' })
+  cad.base = editing.draw
 }
 
 /** Rodzaj obiektów warstwy: z opisu nowej warstwy albo z jej pierwszych obiektów. */
@@ -68,6 +108,7 @@ export const wantsZ = (layer: GmlLayer) => layer.origin.made?.z ?? !!layer.index
 /** Rysowanie nowego obiektu z pustymi atrybutami. */
 export function startNew(layer: GmlLayer, cls: string, draw = layerKind(layer, cls)) {
   Object.assign(editing, { layer: layer.id, feature: -1, start: '', draw, cls })
+  cad.base = draw
 }
 
 type Xy = number[]
@@ -128,11 +169,12 @@ export function geometryChanged(geojson: string) {
 export async function drawn(geojson: string) {
   const layer = editing.layer ? findLayer(editing.layer) : undefined
   if (!layer) return
-  const [template, cls, kind] = [editing.feature, editing.cls, editing.draw!]
+  const [template, cls] = [editing.feature, editing.cls]
   if (cls) {
     // Rysowanie trwa dalej: kolejne obiekty bez klikania przycisku, Esc kończy.
     if ((await addDrawn(layer, cls, geojson)) === null) stopEditing()
     else if (editing.layer === layer.id && editing.draw) {
+      const kind = editing.draw
       editing.draw = null
       queueMicrotask(() => editing.layer === layer.id && (editing.draw = kind))
     }
@@ -165,22 +207,31 @@ gmlHooks.geometry = (layer, i, geojson) => {
 
 // --- Narzędzia CAD na zaznaczonych obiektach ---
 
+/** Obiekt dostaje pierwszą geometrię, a każda następna to jego kopia z tymi samymi atrybutami. Zwraca liczbę zapisanych. */
+export async function replaceWith(layer: GmlLayer, i: number, parts: object[]): Promise<number> {
+  if (!parts.length || !(await setFeatureGeometry(layer, i, JSON.stringify(parts[0])))) return 0
+  let made = 1
+  for (const p of parts.slice(1)) if ((await copyWith(layer, i, p)) !== null) made++
+  return made
+}
+/** Kopia obiektu (atrybuty) z inną geometrią. */
+export async function copyWith(layer: GmlLayer, i: number, geometry: object): Promise<number | null> {
+  const n = await copyFeature(layer, i)
+  return n !== null && (await setFeatureGeometry(layer, n, JSON.stringify(geometry))) ? n : null
+}
+
 /** Rozbija zaznaczone obiekty: polilinię na odcinki, wieloczęściowy na części (atrybuty zostają w każdej). */
 export async function explodeFeatures(layer: GmlLayer, list: number[]) {
   const { explode } = await import('./cad')
   const epsg = epsgOf(project.crs)
   let made = 0
-  for (const i of list) {
-    const parts = explode(JSON.parse(await engine.geometry(layer.doc, i, epsg, true)))
-    if (!parts) continue
-    if (!(await setFeatureGeometry(layer, i, JSON.stringify(parts[0])))) continue
-    for (const p of parts.slice(1)) {
-      const n = await copyFeature(layer, i)
-      if (n !== null && (await setFeatureGeometry(layer, n, JSON.stringify(p)))) made++
+  await grouped(T('rozbicie ({0})', layer.name), async () => {
+    for (const i of list) {
+      const parts = explode(JSON.parse(await engine.geometry(layer.doc, i, epsg, true)))
+      if (parts) made += await replaceWith(layer, i, parts)
     }
-    made++
-  }
-  notify(made ? T('Rozbito na {0} obiektów (każdy krok cofasz Ctrl+Z).', made) : T('Zaznaczone obiekty nie mają czego rozbić: potrzebna polilinia z co najmniej trzema wierzchołkami albo obiekt wieloczęściowy.'), made ? 'info' : 'error')
+  })
+  notify(made ? T('Rozbito na {0} obiektów (Ctrl+Z cofa).', made) : T('Zaznaczone obiekty nie mają czego rozbić: potrzebna polilinia z co najmniej trzema wierzchołkami albo obiekt wieloczęściowy.'), made ? 'info' : 'error')
 }
 
 /** Łączy zaznaczone linie stykające się końcami w jedną (pierwsza zostaje z atrybutami, pozostałe znikają). */
@@ -196,8 +247,12 @@ export async function joinFeatures(layer: GmlLayer, list: number[]) {
   const line = join(lines)
   if (!line) return notify(T('Zaznaczone linie nie tworzą ciągu: końce muszą się stykać (do 1 mm).'), 'error')
   const [first, ...rest] = list
-  if (!(await setFeatureGeometry(layer, first, JSON.stringify({ type: 'LineString', coordinates: line })))) return
-  await deleteFeatures(layer, rest)
+  const ok = await grouped(T('połączenie ({0})', layer.name), async () => {
+    if (!(await setFeatureGeometry(layer, first, JSON.stringify({ type: 'LineString', coordinates: line })))) return false
+    await deleteFeatures(layer, rest, true)
+    return true
+  })
+  if (!ok) return
   gmlSelection.clear()
   gmlSelection.add(featureKey(layer.id, first))
   notify(T('Połączono {0} linie w jedną.', list.length))

@@ -741,7 +741,7 @@ pomijają maskę; maski z obiektów nakładek WFS jeszcze nie.
 treści mogą gubić klatki; zamykanie dialogów bez animacji; View Transitions API nie użyte (WebKitGTK na Linuksie). Naprawione przy okazji:
 Esc, a zaraz Ctrl+K zamykało świeżo otwarte okno wyboru zadania.
 
-### Etap 28. Uwagi z testów: EVR, DWG w 3D, właściwości obiektów (w toku, 25.12.2026)
+### Etap 28. Uwagi z testów: EVR, DWG w 3D, właściwości obiektów (zrobiony 25.12.2026)
 
 | Krok | Stan |
 |---|---|
@@ -751,3 +751,5 @@ Esc, a zaraz Ctrl+K zamykało świeżo otwarte okno wyboru zadania.
 | Dodaj plik | panel warstw: **Dodaj plik** (format rozpoznawany po rozszerzeniu: warstwa, raster, chmura, model; kilka różnych naraz), **Utwórz plik**, **Usługa**, **Nowa grupa** zamiast siedmiu przycisków; „Wczytaj warstwę” na wstążce przyjmuje to samo |
 | Cięcie rastra | siatka kwadratów o zadanym boku jako warstwa na mapie (do 5000), usuwanie kafli, zmniejszanie zaznaczonych (dalej kwadraty), zapis każdego jako GeoTIFF (folder na komputerze, ZIP w przeglądarce) |
 | Narzędzia CAD | pasek rysowania: polilinia, linia (2 punkty), łuk przez 3 punkty, okrąg; w wielobokach prostokąt i okrąg; karta „Obiekt”: rozbij (odcinki, części) i połącz (linie stykające się końcami) |
+| CAD, część 2 | odsuń (linia, wielobok z otworami; pętle na ciasnych załamaniach wycinane), przytnij, wydłuż, zaokrąglij (narożnik albo dwie linie, promień 0: ostry); wielobok i prostokąt w warstwie linii; cała operacja to jeden krok cofania (`grouped`); geometria w `cad.ts`, klikanie w `cadops.ts` |
+| Siatka TIN | narzędzie „Siatka trójkątów (TIN)” z przyciskiem przy warstwach punktowych i na wstążce; opcjonalne linie nieciągłości także bez wysokości (z punktów) i przecinające się (podział), najdłuższy bok trójkąta; punkty projektu z wysokością H |

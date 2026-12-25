@@ -155,6 +155,14 @@ Wyrównanie jest poziome: z GNSS nie powstają wysokości.
 - Narzędzia jak w CAD na pasku rysowania: w warstwie liniowej **Polilinia**, **Linia** (dwa punkty), **Łuk** (przez trzy punkty) i
   **Okrąg**, w wielobokowej **Wielobok**, **Prostokąt** i **Okrąg**. Zaznaczone obiekty w karcie **Obiekt**: **Rozbij** (polilinię na
   odcinki, wieloczęściowy na części, atrybuty w każdej) i **Połącz** (linie stykające się końcami w jedną).
+- W warstwie linii (rysunek DXF, DWG, GeoPackage…) narysujesz też **Wielobok** i **Prostokąt**. Wyjątkiem jest Shapefile, bo ma jeden
+  rodzaj geometrii.
+- Zmiana obiektów na tym samym pasku (i w karcie **Obiekt**), każda cofa się jednym Ctrl+Z:
+  - **Odsuń**: kliknij linię albo wielobok, potem stronę. Odległość 0 prowadzi kopię przez kliknięte miejsce.
+  - **Przytnij**: kliknięta część linii znika do najbliższych krawędzi.
+  - **Wydłuż**: koniec linii bliższy kliknięciu sięga do najbliższej krawędzi.
+  - **Zaokrąglij**: kliknij narożnik polilinii albo wieloboku, albo po kolei dwie linie. Promień 0 daje ostry narożnik z dwóch linii.
+  - Krawędzią jest każda linia i wielobok z widocznych warstw z plików.
 - Rysowanie trwa po każdym obiekcie, Esc je kończy. Do warstwy z pliku też można dorysować obiekty: **Rysuj obiekty**.
 - Warstwa **z wysokościami** ma H w każdym wierzchołku: z rastra (NMT) albo stałe.
 - **Zapisz** używa wybranego formatu. Do tego czasu warstwa jest w programie i w pliku projektu.
@@ -226,7 +234,9 @@ liniowo. Urządzenie z rzędną góry i dołu, np. studnia, jest pionowym odcink
 
 Obraz na terenie nie zmienia danych. Żeby warstwa 2D naprawdę dostała wysokości, użyj narzędzia **Wysokości wierzchołków**: rzutuje ją na raster albo na warstwę 3D (TIN, bryły).
 
-Wczytasz bryły i powierzchnie z CityGML, CityJSON, OBJ, DXF, DWG i LandXML, a zapiszesz do OBJ, DXF, LandXML (powierzchnie TIN), GeoPackage i innych formatów z wysokościami. Pozostałe narzędzia są w grupie „Wysokości i 3D”: model TIN z liniami nieciągłości, bryły z obrysów, pomiary przestrzenne i objętość mas ziemnych.
+Wczytasz bryły i powierzchnie z CityGML, CityJSON, OBJ, DXF, DWG i LandXML, a zapiszesz do OBJ, DXF, LandXML (powierzchnie TIN), GeoPackage i innych formatów z wysokościami. Pozostałe narzędzia są w grupie „Wysokości i 3D”: siatka trójkątów (TIN), bryły z obrysów, pomiary przestrzenne i objętość mas ziemnych.
+
+**Siatka trójkątów (TIN)** z punktów: przycisk **Utwórz siatkę (TIN)…** we właściwościach warstwy punktowej (karta **Warstwa**) albo **Analiza → Siatka TIN**, także dla punktów projektu. Wysokość bierze z geometrii albo z pola. **Linie nieciągłości** (skarpy, krawędzie, osie rowów) są opcjonalne: krawędzie trójkątów idą po nich i żaden trójkąt ich nie przecina. Linie bez wysokości dostają ją z sąsiednich punktów, a przecinające się są dzielone w miejscu przecięcia. **Najdłuższy bok trójkąta** usuwa długie trójkąty na brzegu.
 
 ## Wydruki
 

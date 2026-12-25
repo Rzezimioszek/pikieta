@@ -6,7 +6,7 @@
   import type { IconName } from './icons'
   import type { MapHandle } from './mapapi'
   import { deleteFeatures, findLayer, gmlSelection } from './gml.svelte'
-  import { cad, drawHeight, editTools, editing, stopEditing, wantsZ } from './geomedit.svelte'
+  import { cad, drawHeight, editTools, editing, pickOp, pickShape, shapeKind, stopEditing, takesMixed, wantsZ, type CadOp } from './geomedit.svelte'
   import type { CadShape } from './maptools'
   import { history } from './history.svelte'
   import { env, notify, stepHistory, ui } from './project.svelte'
@@ -21,27 +21,53 @@
     ['move', 'pan', T('Przesuń obiekt'), T('Przeciągnij obiekt w nowe miejsce')],
   ]
 
-  /** Kształty CAD dla rodzaju geometrii warstwy. */
-  const SHAPES = $derived.by((): [CadShape, IconName, string, string][] =>
-    editing.draw === 'LineString'
-      ? [
-          ['polyline', 'pencil', T('Polilinia'), T('Kolejne wierzchołki; dwuklik albo Enter kończy')],
-          ['line', 'ruler', T('Linia'), T('Odcinek z dwóch punktów: kończy się sam')],
-          ['arc', 'arc', T('Łuk'), T('Łuk przez trzy punkty: początek, punkt na łuku, koniec')],
-          ['circle', 'circle', T('Okrąg'), T('Środek, a potem punkt na okręgu')],
-        ]
-      : editing.draw === 'Polygon'
-        ? [
-            ['polyline', 'pencil', T('Wielobok'), T('Kolejne wierzchołki; dwuklik albo Enter kończy')],
-            ['rectangle', 'fit', T('Prostokąt'), T('Dwa przeciwległe narożniki')],
-            ['circle', 'circle', T('Okrąg'), T('Środek, a potem punkt na okręgu')],
-          ]
-        : [],
-  )
-  // Kształt spoza listy (np. łuk po przejściu do warstwy wieloboków) wraca do zwykłego.
+  /** Kształty CAD: w warstwie linii (rysunku) także wieloboki, chyba że format pliku ich nie łączy. */
+  const LINES: [CadShape, IconName, string, string][] = [
+    ['polyline', 'pencil', T('Polilinia'), T('Kolejne wierzchołki; dwuklik albo Enter kończy')],
+    ['line', 'ruler', T('Linia'), T('Odcinek z dwóch punktów: kończy się sam')],
+    ['arc', 'arc', T('Łuk'), T('Łuk przez trzy punkty: początek, punkt na łuku, koniec')],
+    ['circle', 'circle', T('Okrąg'), T('Środek, a potem punkt na okręgu')],
+  ]
+  const AREAS: [CadShape, IconName, string, string][] = [
+    ['polygon', 'area', T('Wielobok'), T('Kolejne wierzchołki; dwuklik albo Enter kończy')],
+    ['rectangle', 'rectangle', T('Prostokąt'), T('Dwa przeciwległe narożniki')],
+    ['disc', 'circle', T('Koło'), T('Środek, a potem punkt na okręgu')],
+  ]
+  const OPS: [CadOp, IconName, string, string][] = [
+    ['offset', 'parallel', T('Odsuń'), T('Równoległa kopia: kliknij obiekt, potem stronę')],
+    ['trim', 'cut', T('Przytnij'), T('Kliknięta część linii znika do najbliższych krawędzi')],
+    ['extend', 'extend', T('Wydłuż'), T('Koniec linii bliższy kliknięciu sięga do najbliższej krawędzi')],
+    ['fillet', 'fillet', T('Zaokrąglij'), T('Kliknij narożnik albo dwie linie, które mają się w nim spotkać')],
+  ]
+  /** Rodzaj warstwy z chwili rozpoczęcia rysowania: sam wybór wieloboku nie zabiera linii z listy. */
+  const base = $derived(cad.base === 'Point' ? null : cad.base)
+  const SHAPES = $derived(!base || !layer ? [] : base === 'Polygon' ? AREAS : editing.cls && takesMixed(layer) ? [...LINES, ...AREAS.slice(0, 2)] : LINES)
+  const ops = $derived(!!base && !!editing.cls && !!layer && !layer.isGml)
+  // Kształt innego rodzaju niż rysowana geometria (po przejściu do innej warstwy) wraca do zwykłego.
   $effect(() => {
-    if (SHAPES.length && !SHAPES.some(([k]) => k === cad.shape)) cad.shape = 'polyline'
+    if (!editing.draw || editing.draw === 'Point') return
+    if (shapeKind(cad.shape) !== editing.draw || !SHAPES.some(([k]) => k === cad.shape)) cad.shape = editing.draw === 'Polygon' ? 'polygon' : 'polyline'
   })
+
+  /** Co teraz kliknąć przy zmianie obiektów. */
+  const chosen = $derived(!!layer && [...gmlSelection].filter((k) => k.startsWith(`${layer.id}:`)).length === 1)
+  const hint = $derived(
+    cad.op === 'offset'
+      ? chosen
+        ? cad.distance > 0
+          ? T('Kliknij stronę, po której ma powstać kopia, albo inny obiekt')
+          : T('Kliknij miejsce, przez które ma przejść kopia, albo inny obiekt')
+        : T('Kliknij linię albo wielobok do odsunięcia')
+      : cad.op === 'trim'
+        ? T('Kliknij część linii, która ma zniknąć')
+        : cad.op === 'extend'
+          ? T('Kliknij linię bliżej końca, który ma się wydłużyć')
+          : cad.op === 'fillet'
+            ? cad.first
+              ? T('Kliknij drugą linię, po stronie, która ma zostać')
+              : T('Kliknij narożnik albo pierwszą z dwóch linii')
+            : '',
+  )
 
   function finish() {
     if (map && !map.finishDrawing()) notify(T('Za mało wierzchołków: linia potrzebuje dwóch, wielobok trzech.'), 'error')
@@ -57,18 +83,31 @@
 
 {#if layer}
   <div class="editbar" class:touch={env.touch || env.phone} role="toolbar" aria-label={drawing ? T('Rysowanie obiektu') : T('Edycja geometrii')}>
-    <span class="name" title={layer.name}><Icon name="pencil" size={15} /> {drawing ? T('Nowy obiekt') : T('Edycja')}: {layer.name}</span>
+    <span class="name" title={layer.name}><Icon name="pencil" size={15} /> {drawing ? (cad.op ? T('Edycja') : T('Nowy obiekt')) : T('Edycja')}: {layer.name}</span>
     {#if drawing}
       {#if SHAPES.length}
         <div class="seg" role="group" aria-label={T('Kształt')}>
           {#each SHAPES as [k, icon, label, title] (k)}
-            <button aria-pressed={cad.shape === k} class:on={cad.shape === k} {title} onclick={() => (cad.shape = k)}><Icon name={icon} size={16} /> {label}</button>
+            <button aria-pressed={!cad.op && cad.shape === k} class:on={!cad.op && cad.shape === k} {title} onclick={() => pickShape(k)}><Icon name={icon} size={16} /> {label}</button>
           {/each}
         </div>
       {/if}
-      {#if editing.draw !== 'Point' && (cad.shape === 'polyline' || cad.shape === 'arc')}
+      {#if ops}
+        <span class="sep" aria-hidden="true"></span>
+        <div class="seg" role="group" aria-label={T('Zmiana obiektów')}>
+          {#each OPS as [k, icon, label, title] (k)}
+            <button aria-pressed={cad.op === k} class:on={cad.op === k} {title} onclick={() => pickOp(k)}><Icon name={icon} size={16} /> {label}</button>
+          {/each}
+        </div>
+      {/if}
+      {#if cad.op === 'offset'}
+        <label class="pick" title={T('0: kopia przechodzi przez kliknięte miejsce')}>{T('Odległość [m]')}<input type="number" min="0" step="any" bind:value={cad.distance} /></label>
+      {:else if cad.op === 'fillet'}
+        <label class="pick" title={T('0: dwie linie spotykają się w ostrym narożniku')}>{T('Promień [m]')}<input type="number" min="0" step="any" bind:value={cad.radius} /></label>
+      {/if}
+      {#if !cad.op && ['polyline', 'polygon', 'arc'].includes(cad.shape) && base}
         <button title={T('Usuń ostatni wierzchołek (Backspace)')} onclick={() => map?.undoVertex()}><Icon name="undo" size={16} /> {T('Cofnij wierzchołek')}</button>
-        <button class="primary" title={T('Zakończ obiekt (dwuklik albo Enter)')} onclick={finish}><Icon name="check" size={16} /> {T('Zakończ obiekt')}</button>
+        {#if cad.shape !== 'arc'}<button class="primary" title={T('Zakończ obiekt (dwuklik albo Enter)')} onclick={finish}><Icon name="check" size={16} /> {T('Zakończ obiekt')}</button>{/if}
       {/if}
     {:else}
       <div class="seg" role="group" aria-label={T('Narzędzie edycji')}>
@@ -88,7 +127,7 @@
           <option value="off">{T('bez zmian u sąsiadów')}</option>
         </select>
       </label>
-    {:else if wantsZ(layer)}
+    {:else if wantsZ(layer) && !cad.op}
       <label class="pick">
         H
         <select bind:value={drawHeight.from}>
@@ -105,6 +144,7 @@
       <button class="danger" title={T('Usuń cały obiekt z warstwy (Ctrl+Z przywraca)')} onclick={remove}><Icon name="trash" size={16} /> {T('Usuń obiekt')}</button>
     {/if}
     <button class="primary" title="Esc" onclick={stopEditing}>{drawing ? T('Koniec rysowania') : T('Zakończ edycję')}</button>
+    {#if drawing && hint}<p class="hint" role="status">{hint}</p>{/if}
   </div>
 {/if}
 
@@ -113,14 +153,15 @@
     position: absolute;
     z-index: 4;
     top: 10px;
-    left: 50%;
-    transform: translateX(-50%);
+    left: 75px;
+    right: 75px;
+    width: fit-content;
+    margin: 0 auto;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
     gap: 6px;
-    max-width: calc(100% - 150px);
     padding: 5px 8px;
     border-radius: 14px;
     border: 1px solid var(--accent);
@@ -159,6 +200,12 @@
   }
   .danger {
     color: var(--danger);
+  }
+  .hint {
+    flex-basis: 100%;
+    margin: 0;
+    text-align: center;
+    color: var(--ink-soft);
   }
   .seg {
     display: inline-flex;

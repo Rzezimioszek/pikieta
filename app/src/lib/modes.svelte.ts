@@ -1,7 +1,7 @@
 // Tryby pracy na mapie (wskazywanie, rysowanie, pomiar, edycja): jeden opis dla podpowiedzi na mapie
 // i dla telefonu, na którym na czas trybu panel się chowa, a klawisze zastępują przyciski.
 import { T } from './i18n'
-import { editing, stopEditing } from './geomedit.svelte'
+import { cad, editing, stopEditing } from './geomedit.svelte'
 import { gugik } from './pl/gugik.svelte'
 import { eziudp } from './pl/eziudp.svelte'
 import { shapeTool } from './layers.svelte'
@@ -27,6 +27,7 @@ export function currentMode(): Mode | null {
   if (placing.pair) return { text: T('{0} punkt warstwy {1}, który odpowiada punktowi {2}', tap ? T('Dotknij') : T('Kliknij'), placing.layer?.name ?? '', placing.pair.id || '?'), done: T('Anuluj') }
   if (picker.fill) return { text: T('{0} na mapie: {1}', tap ? T('Dotknij punktu') : T('Kliknij punkt'), picker.label), done: T('Gotowe') }
   if (ui.addByClick) return { text: T('{0}, żeby dodać punkt {1}', tap ? T('Dotknij mapy') : T('Kliknij na mapie'), nextId()), done: T('Gotowe') }
+  if (editing.draw && cad.op) return { text: T('Kliknij obiekt do zmiany'), done: T('Anuluj') }
   if (editing.draw) {
     const point = editing.draw === 'Point'
     return {

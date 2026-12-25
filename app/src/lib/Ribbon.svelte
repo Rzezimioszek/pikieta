@@ -484,6 +484,7 @@
           [T('Warstwy'), [['polar', T('Bufor'), 'bufor'], ['intersect', T('Część wspólna'), 'czesc_wspolna'], ['division', T('Przycięcie'), 'przytnij']]],
           [T('Tabela i położenie'), [['link', T('Złączenie'), 'zlacz_przestrzennie'], ['filter', T('Wybór'), 'wybierz'], ['table', 'SQL', 'sql']]],
           [T('Geometria'), [['point', T('Punkty na linię'), 'punkty_na_linie'], ['layers', T('Połączenie'), 'polacz_warstwy'], ['check', T('Topologia'), 'topologia']]],
+          [T('Wysokości'), [['mesh', T('Siatka TIN'), 'tin'], ['mountain', T('Nadaj'), 'wysokosci']]],
           [T('Rastry'), [['sigma', T('Statystyki'), 'statystyki_strefowe'], ['point', T('Wartości'), 'probkuj'], ['mountain', T('Teren'), 'teren']]],
         ] as [string, [IconName, string, string][]][] as [cap, list] (cap)}
           <div class="group">

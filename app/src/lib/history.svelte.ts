@@ -31,9 +31,36 @@ function sync() {
   history.redo = undone.at(-1)?.label ?? ''
 }
 
+/** Kroki zbierane w jeden (`grouped`). */
+let group: Step[] | null = null
+
+/** Zmiany z `work` cofają się i ponawiają razem, jako jeden krok. */
+export async function grouped<R>(label: string, work: () => Promise<R>): Promise<R> {
+  if (group) return work()
+  const steps: Step[] = (group = [])
+  try {
+    return await work()
+  } finally {
+    group = null
+    if (steps.length)
+      record({
+        label,
+        layer: steps[0].layer,
+        size: steps.reduce((s, x) => s + x.size, 0),
+        undo: async () => {
+          for (const s of [...steps].reverse()) await s.undo()
+        },
+        redo: async () => {
+          for (const s of steps) await s.redo()
+        },
+      })
+  }
+}
+
 /** Nowa zmiana: trafia na stos cofania i kasuje możliwość ponowienia. Podczas cofania nic nie zapisuje. */
 export function record(step: Step) {
   if (history.busy) return
+  if (group) return void group.push(step)
   done.push(step)
   undone.length = 0
   let size = done.reduce((s, x) => s + x.size, 0)

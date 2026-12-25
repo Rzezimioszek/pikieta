@@ -152,6 +152,14 @@ The adjustment is horizontal: no heights come from GNSS.
 - CAD-like tools on the drawing bar: in a line layer **Polyline**, **Line** (two points), **Arc** (through three points) and **Circle**,
   in a polygon layer **Polygon**, **Rectangle** and **Circle**. Selected objects in the **Object** tab: **Explode** (a polyline into
   segments, a multi-part object into parts, attributes in each) and **Join** (lines touching at their ends into one).
+- In a line layer (DXF, DWG, GeoPackage… drawing) you can also draw a **Polygon** and a **Rectangle**. Shapefile is the exception, as it
+  holds one geometry type.
+- Modifying objects on the same bar (and in the **Object** tab), each undone with one Ctrl+Z:
+  - **Offset**: click a line or polygon, then the side. Distance 0 makes the copy pass through the clicked place.
+  - **Trim**: the clicked part of the line disappears up to the nearest edges.
+  - **Extend**: the line end nearer the click reaches the nearest edge.
+  - **Fillet**: click a corner of a polyline or polygon, or two lines in turn. Radius 0 makes a sharp corner from two lines.
+  - Every line and polygon in the visible file layers counts as an edge.
 - Drawing continues after each feature; Esc ends it. You can also add features to a layer loaded from a file: **Draw features**.
 - A layer **with heights** has H at every vertex: from a raster (DEM) or constant.
 - **Save** uses the chosen format. Until then the layer is kept in the program and in the project file.
@@ -224,6 +232,8 @@ between them. A device with a top and a bottom height, e.g. a manhole, is a vert
 The image on the terrain does not change the data. To give a 2D layer real heights, use the **Vertex heights** tool: it drapes the layer onto a raster or a 3D layer (TIN, solids).
 
 Solids are read from CityGML, CityJSON, OBJ, DXF, DWG and LandXML, and saved to OBJ, DXF, GeoPackage and other formats with heights. The other tools are in the “Heights and 3D” group: TIN model with breaklines, solids from footprints, 3D measurements and earthwork volume.
+
+**Triangle mesh (TIN)** from points: the **Create mesh (TIN)…** button in the properties of a point layer (**Layer** tab) or **Analysis → TIN mesh**, also for project points. Heights come from the geometry or from a field. **Breaklines** (slopes, edges, ditch axes) are optional: triangle edges follow them and no triangle crosses them. Lines without heights take them from nearby points, and crossing lines are split where they cross. **Longest triangle side** removes long triangles at the border.
 
 ## Layouts
 

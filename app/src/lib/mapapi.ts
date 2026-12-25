@@ -173,6 +173,10 @@ export interface MapHandle {
   identify(p: GeoPoint, onItem: (item: IdentifyItem) => void, only?: string[] | null): number
   /** Klucze wszystkich obiektów GML pod punktem; `layers`: tylko te warstwy, `hidden`: także wyłączone. */
   pickGml(p: GeoPoint, touch: boolean, layers: string[] | null, hidden: boolean): string[]
+  /** Klucze widocznych obiektów warstw z plików, których prostokąt przecina `extent` [zachód, południe, wschód, północ]. */
+  gmlIn(extent: number[]): string[]
+  /** Zasięg widoku i metry na piksel. */
+  viewNow(): { extent: number[]; res: number }
   clearIdentify(): void
   /** Czeka, aż wszystkie warstwy usług powstaną, a etykiety zostaną rozmieszczone (obrazy doczytują się dalej). */
   layersReady(): Promise<void>

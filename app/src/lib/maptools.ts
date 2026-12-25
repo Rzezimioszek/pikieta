@@ -26,8 +26,8 @@ import type { MapStack } from './mapstack'
 import { touches } from './shapehit'
 import { arc3, circle, type Pt } from './cad'
 
-/** Kształt rysowany narzędziem CAD: linia z dwóch punktów, polilinia, łuk przez trzy punkty, okrąg, prostokąt. */
-export type CadShape = 'polyline' | 'line' | 'arc' | 'circle' | 'rectangle'
+/** Kształt rysowany narzędziem CAD: polilinia, linia z dwóch punktów, łuk przez trzy punkty, okrąg; wielobok, prostokąt, koło. */
+export type CadShape = 'polyline' | 'line' | 'arc' | 'circle' | 'polygon' | 'rectangle' | 'disc'
 
 /** Ustawienia rysowania dla rodzaju geometrii warstwy i kształtu. */
 function drawOptions(source: VectorSource, kind: 'Point' | 'LineString' | 'Polygon', shape: CadShape): DrawOptions {
@@ -45,7 +45,7 @@ function drawOptions(source: VectorSource, kind: 'Point' | 'LineString' | 'Polyg
     }
     return { source, type: kind, maxPoints: 3, geometryFunction }
   }
-  if ((kind === 'LineString' || kind === 'Polygon') && shape === 'circle') {
+  if ((kind === 'LineString' && shape === 'circle') || (kind === 'Polygon' && shape === 'disc')) {
     const geometryFunction: GeometryFunction = (c, geom) => {
       const [o, q] = c as Pt[]
       const ring = circle(o, Math.hypot(q[0] - o[0], q[1] - o[1]))
