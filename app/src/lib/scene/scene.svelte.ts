@@ -100,6 +100,7 @@ export class Builder {
       for (const k of [...this.keys.keys()]) if (!(k in want)) (this.keys.delete(k), this.bodies.delete(k.slice(2)))
       const first = !this.grid
       if (changed('teren')) {
+        view3d.busy = T('Buduję scenę: teren…')
         await this.terrain()
         if (this.closed) return
         this.keys.set('teren', want.teren)
@@ -113,6 +114,8 @@ export class Builder {
       for (const k of Object.keys(want)) {
         if (k === 'teren' || k === 'obraz' || !changed(k)) continue
         try {
+          const name = k.startsWith('g:') ? findLayer(k.slice(2))?.name : rasters.layers.find((r) => r.id === k.slice(2))?.name
+          view3d.busy = T('Buduję scenę: {0}…', name ?? '')
           if (k.startsWith('g:')) await this.layer(findLayer(k.slice(2)))
           else await this.cloud(k.slice(2))
         } catch (e) {

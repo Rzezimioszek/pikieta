@@ -167,6 +167,13 @@ impl GmlDocument {
         if grid.is_empty() {
             return out;
         }
+        // Obiekt → rzędna, która wskazuje go wprost (pierwsza na liście).
+        let mut linked: HashMap<usize, usize> = HashMap::new();
+        for (k, (_, m)) in marks.iter().enumerate() {
+            for &i in &m.of {
+                linked.entry(i).or_insert(k);
+            }
+        }
         // Rzędna → możliwe przewody: obiekt, część, miara bieżąca, czy przy wierzchołku.
         let mut found: Vec<Vec<(usize, usize, f64, bool)>> = vec![Vec::new(); marks.len()];
         for (i, f) in self.features.iter().enumerate() {
@@ -181,8 +188,9 @@ impl GmlDocument {
                         m.of.contains(&i)
                             || m.of.is_empty() && (m.at[0] - p[0]).hypot(m.at[1] - p[1]) <= ON_LINE
                     });
-                    let linked = || marks.iter().find(|m| m.1.of.contains(&i)).map(|m| &m.1);
-                    let m = near.map(|k| &marks[k].1).or_else(linked);
+                    let m = near
+                        .or_else(|| linked.get(&i).copied())
+                        .map(|k| &marks[k].1);
                     if let Some(h) = m.and_then(Mark::heights) {
                         out.insert(i, h);
                     }
@@ -254,6 +262,8 @@ impl GmlDocument {
         let (mut xyz, mut ops): (Vec<f64>, Vec<u32>) = Default::default();
         let (mut nums, mut cls): (Vec<u32>, Vec<u32>) = Default::default();
         let mut re: Option<(Option<u32>, Option<Reproject>)> = None;
+        // Układ całego pliku liczy się ze wszystkich obiektów, więc raz, a nie dla każdego.
+        let fallback = self.epsg();
         for (i, f) in self.features.iter().enumerate() {
             let n = names.len() as u32;
             let class = *names.entry(f.class.as_str()).or_insert(n);
@@ -263,7 +273,7 @@ impl GmlDocument {
             if hides(i) {
                 continue;
             }
-            let src = f.srs.as_deref().and_then(epsg_from_srs).or(self.epsg());
+            let src = f.srs.as_deref().and_then(epsg_from_srs).or(fallback);
             if re.as_ref().is_none_or(|r| r.0 != src) {
                 re = Some((src, Reproject::new(src, target)));
             }
