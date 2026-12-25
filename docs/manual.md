@@ -42,6 +42,10 @@ accuracy and shows them in the 3D view. In the browser such solids are skipped w
 
 Rasters (GeoTIFF, ASCII grid, EWMAPA `.evr` orthophotos) and point clouds (LAS, LAZ, E57, PLY) are loaded with the **Add file** button in the **Layers** panel: the same one for layers, rasters, clouds and 3D models, since the program recognises the format (several files of different kinds at once are fine). GeoTIFF and COPC can also be opened from a URL. An EVR orthophoto can be saved as GeoTIFF (the same tiles, no quality loss, with the coordinate system and transparency mask), and a GeoTIFF photo as EVR: in the raster properties, section **Save in another format**. Operations (clip, reproject) work on GeoTIFF.
 
+**Cutting into tiles** (in the raster properties): enter the tile side in metres and click **Show grid**. The squares appear on the map as a
+layer: select unneeded ones (on the map or in the table) and delete them; selected ones can be made smaller and stay squares from the top-left
+corner. **Cut** saves every tile as a separate GeoTIFF: on the desktop into a chosen folder, in the browser in a ZIP archive.
+
 In the raster properties, **Transparent colours** lists colours that are not drawn, for example the white or black background
 of a scan. **Pick a colour on the map** takes the colour under the click. The tolerance (0–255) is how much each component may
 differ. For JPEG photos keep a few units, because compression changes the colours.
@@ -145,6 +149,9 @@ The adjustment is horizontal: no heights come from GNSS.
 
 **Map → New**, or **Create file** in the layer panel. Choose the name, geometry type, fields and file format, then draw.
 
+- CAD-like tools on the drawing bar: in a line layer **Polyline**, **Line** (two points), **Arc** (through three points) and **Circle**,
+  in a polygon layer **Polygon**, **Rectangle** and **Circle**. Selected objects in the **Object** tab: **Explode** (a polyline into
+  segments, a multi-part object into parts, attributes in each) and **Join** (lines touching at their ends into one).
 - Drawing continues after each feature; Esc ends it. You can also add features to a layer loaded from a file: **Draw features**.
 - A layer **with heights** has H at every vertex: from a raster (DEM) or constant.
 - **Save** uses the chosen format. Until then the layer is kept in the program and in the project file.

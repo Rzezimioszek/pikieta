@@ -42,6 +42,10 @@ czyta: wyeksportuj ją w Civil 3D do LandXML i wczytaj plik XML.
 
 Rastry (GeoTIFF, siatka ASCII, ortofotomapa EWMAPY `.evr`) i chmury punktów (LAS, LAZ, E57, PLY) wczytuje przycisk **Dodaj plik** w panelu **Warstwy**: ten sam dla warstw, rastrów, chmur i modeli 3D, bo program sam rozpoznaje format (można wskazać kilka plików różnych rodzajów naraz). GeoTIFF i COPC można też otworzyć spod adresu. Ortofotomapę EVR zapiszesz jako GeoTIFF (te same kafle, bez utraty jakości, z układem i maską przezroczystości), a zdjęcie GeoTIFF jako EVR: we właściwościach rastra, część **Zapis w innym formacie**. Operacje (przycięcie, przeliczenie układu) działają na GeoTIFF.
 
+**Cięcie na kafle** (we właściwościach rastra): podaj bok kafla w metrach i kliknij **Pokaż siatkę**. Kwadraty pojawią się na mapie jako
+warstwa: zbędne zaznacz (na mapie albo w tabeli) i usuń, a zaznaczone możesz zmniejszyć, zostają kwadratami od lewego górnego rogu.
+**Tnij** zapisuje każdy kafel jako osobny GeoTIFF: na komputerze do wybranego folderu, w przeglądarce w archiwum ZIP.
+
 We właściwościach rastra, w części **Kolory przezroczyste**, wybierzesz kolory, których nie widać, np. białe albo czarne
 tło skanu. **Wskaż kolor na mapie** bierze kolor spod kliknięcia. Tolerancja (0–255) mówi, o ile każda składowa może się
 różnić. Dla zdjęć JPEG zostaw kilka jednostek, bo kompresja zmienia barwy.
@@ -148,6 +152,9 @@ Wyrównanie jest poziome: z GNSS nie powstają wysokości.
 
 **Mapa → Nowa** albo **Utwórz plik** w panelu warstw. Wybierz nazwę, rodzaj geometrii, pola i format zapisu, a potem rysuj.
 
+- Narzędzia jak w CAD na pasku rysowania: w warstwie liniowej **Polilinia**, **Linia** (dwa punkty), **Łuk** (przez trzy punkty) i
+  **Okrąg**, w wielobokowej **Wielobok**, **Prostokąt** i **Okrąg**. Zaznaczone obiekty w karcie **Obiekt**: **Rozbij** (polilinię na
+  odcinki, wieloczęściowy na części, atrybuty w każdej) i **Połącz** (linie stykające się końcami w jedną).
 - Rysowanie trwa po każdym obiekcie, Esc je kończy. Do warstwy z pliku też można dorysować obiekty: **Rysuj obiekty**.
 - Warstwa **z wysokościami** ma H w każdym wierzchołku: z rastra (NMT) albo stałe.
 - **Zapisz** używa wybranego formatu. Do tego czasu warstwa jest w programie i w pliku projektu.

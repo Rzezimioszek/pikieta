@@ -9,7 +9,7 @@ import { LineString, MultiPoint, Point, Polygon, type Geometry } from 'ol/geom'
 import type Circle_ from 'ol/geom/Circle'
 import { fromCircle } from 'ol/geom/Polygon'
 import type SimpleGeometry from 'ol/geom/SimpleGeometry'
-import Draw, { createBox } from 'ol/interaction/Draw'
+import Draw, { createBox, type GeometryFunction, type Options as DrawOptions } from 'ol/interaction/Draw'
 import type Interaction from 'ol/interaction/Interaction'
 import Modify from 'ol/interaction/Modify'
 import PointerInteraction from 'ol/interaction/Pointer'
@@ -24,6 +24,38 @@ import type { GmlMapLayers } from './gmlmap'
 import type { MapHandle } from './mapapi'
 import type { MapStack } from './mapstack'
 import { touches } from './shapehit'
+import { arc3, circle, type Pt } from './cad'
+
+/** Kształt rysowany narzędziem CAD: linia z dwóch punktów, polilinia, łuk przez trzy punkty, okrąg, prostokąt. */
+export type CadShape = 'polyline' | 'line' | 'arc' | 'circle' | 'rectangle'
+
+/** Ustawienia rysowania dla rodzaju geometrii warstwy i kształtu. */
+function drawOptions(source: VectorSource, kind: 'Point' | 'LineString' | 'Polygon', shape: CadShape): DrawOptions {
+  const put = (geom: SimpleGeometry | undefined, make: () => SimpleGeometry, coords: Pt[] | Pt[][]) => {
+    if (!geom) return make()
+    geom.setCoordinates(coords as never)
+    return geom
+  }
+  if (kind === 'LineString' && shape === 'line') return { source, type: kind, maxPoints: 2 }
+  if (kind === 'LineString' && shape === 'arc') {
+    const geometryFunction: GeometryFunction = (c, geom) => {
+      const p = c as Pt[]
+      const pts = p.length >= 3 ? arc3(p[0], p[1], p[2]) : p
+      return put(geom, () => new LineString(pts), pts)
+    }
+    return { source, type: kind, maxPoints: 3, geometryFunction }
+  }
+  if ((kind === 'LineString' || kind === 'Polygon') && shape === 'circle') {
+    const geometryFunction: GeometryFunction = (c, geom) => {
+      const [o, q] = c as Pt[]
+      const ring = circle(o, Math.hypot(q[0] - o[0], q[1] - o[1]))
+      return kind === 'LineString' ? put(geom, () => new LineString(ring), ring) : put(geom, () => new Polygon([ring]), [ring])
+    }
+    return { source, type: 'Circle', geometryFunction }
+  }
+  if (kind === 'Polygon' && shape === 'rectangle') return { source, type: 'Circle', geometryFunction: createBox() }
+  return { source, type: kind }
+}
 
 type Methods =
   | 'setGeometryEdit'
@@ -198,11 +230,11 @@ export function createTools(map: Map, pointSource: VectorSource, gmlLayers: GmlM
         addEditTools()
       }
     },
-    setDrawTool(kind, onDone) {
+    setDrawTool(kind, onDone, shape = 'polyline') {
       dropEditTools()
       if (!kind) return
       fillSnap()
-      const draw = new Draw({ source: editSource, type: kind })
+      const draw = new Draw(drawOptions(editSource, kind, shape))
       track(draw)
       draw.on('drawend', (e) => {
         const g = e.feature.getGeometry()

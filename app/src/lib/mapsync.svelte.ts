@@ -2,7 +2,7 @@
 import { T } from './i18n'
 import { untrack } from 'svelte'
 import { eziudp } from './pl/eziudp.svelte'
-import { drawn, editTools, editing, geometryChanged } from './geomedit.svelte'
+import { cad, drawn, editTools, editing, geometryChanged } from './geomedit.svelte'
 import { gml, gmlHooks, gmlSelection, render as renderGml, viewChanged } from './gml.svelte'
 import { bboxExtent, gugik, viewBbox } from './pl/gugik.svelte'
 import { maskDrawn, onColorPick, rasterTools } from './rastertools.svelte'
@@ -31,7 +31,8 @@ export function syncMap() {
   // Edycja geometrii GML albo rysowanie nowego obiektu (jedno narzędzie naraz).
   $effect(() => {
     const [start, draw] = [editing.start, editing.draw]
-    if (draw) workspace.map?.setDrawTool(draw, drawn)
+    const shape = cad.shape
+    if (draw) workspace.map?.setDrawTool(draw, drawn, shape)
     else workspace.map?.setGeometryEdit(start || null, geometryChanged)
   })
   // Zgłoszenia kontroli działek na mapie.

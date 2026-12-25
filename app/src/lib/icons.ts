@@ -88,6 +88,10 @@ export const ICONS = {
   calculator: 'M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   ruler: 'M3 17 17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2',
+  circle: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18z',
+  arc: 'M4 18a9 9 0 0 1 16 0M4 18h.01M20 18h.01',
+  explode: 'M12 3v5M12 16v5M3 12h5M16 12h5M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3',
+  join: 'M4 7h6l4 10h6M4 7v.01M20 17v.01',
   link: 'M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1',
   /** Zaznaczanie obszarem: prostokąt, wielobok, okrąg (przerywane). */
   selBox: 'M4 6V4h2M10 4h4M18 4h2v2M20 10v4M20 18v2h-2M14 20h-4M6 20H4v-2M4 14v-4',

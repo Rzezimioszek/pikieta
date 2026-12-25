@@ -2,9 +2,11 @@
 // na wzór zaznaczonego (ta sama klasa i atrybuty).
 import { T } from './i18n'
 import { heightsAt } from './raster.svelte'
-import { addFeature, copyFeature, editGeometry, featureGeometry, featureKey, featureOp, findLayer, geomKind, gmlHooks, gmlSelection, setFeatureGeometry, type DrawKind, type GmlLayer } from './gml.svelte'
+import { addFeature, copyFeature, deleteFeatures, editGeometry, featureGeometry, featureKey, featureOp, findLayer, geomKind, gmlHooks, gmlSelection, setFeatureGeometry, type DrawKind, type GmlLayer } from './gml.svelte'
 import { record } from './history.svelte'
-import { notify } from './project.svelte'
+import { notify, project } from './project.svelte'
+import { epsgOf } from './crs'
+import { engine } from './gml-engine'
 
 /**
  * Obiekt zaznaczony, bo właśnie go narysowano: właściwości nie przełączają się na niego. `at`: chwila
@@ -22,6 +24,9 @@ export const editing = $state<{
   /** Klasa nowego obiektu; pusta: na wzór `feature`. */
   cls: string
 }>({ layer: null, feature: -1, start: '', draw: null, cls: '' })
+
+/** Kształt rysowany w warstwie liniowej albo wielobokowej (narzędzia CAD). */
+export const cad = $state<{ shape: import('./maptools').CadShape }>({ shape: 'polyline' })
 
 /** Narzędzie paska edycji i przyciąganie. */
 export const editTools = $state<{ mode: 'vertex' | 'delete' | 'move'; snap: boolean }>({ mode: 'vertex', snap: true })
@@ -156,4 +161,44 @@ gmlHooks.geometry = (layer, i, geojson) => {
   // Ta sama geometria co na początku (nieudana zmiana): narzędzie i tak trzeba założyć od nowa.
   if (editing.start === geojson) editing.start = ''
   queueMicrotask(() => editing.layer === layer && editing.feature === i && (editing.start = geojson))
+}
+
+// --- Narzędzia CAD na zaznaczonych obiektach ---
+
+/** Rozbija zaznaczone obiekty: polilinię na odcinki, wieloczęściowy na części (atrybuty zostają w każdej). */
+export async function explodeFeatures(layer: GmlLayer, list: number[]) {
+  const { explode } = await import('./cad')
+  const epsg = epsgOf(project.crs)
+  let made = 0
+  for (const i of list) {
+    const parts = explode(JSON.parse(await engine.geometry(layer.doc, i, epsg, true)))
+    if (!parts) continue
+    if (!(await setFeatureGeometry(layer, i, JSON.stringify(parts[0])))) continue
+    for (const p of parts.slice(1)) {
+      const n = await copyFeature(layer, i)
+      if (n !== null && (await setFeatureGeometry(layer, n, JSON.stringify(p)))) made++
+    }
+    made++
+  }
+  notify(made ? T('Rozbito na {0} obiektów (każdy krok cofasz Ctrl+Z).', made) : T('Zaznaczone obiekty nie mają czego rozbić: potrzebna polilinia z co najmniej trzema wierzchołkami albo obiekt wieloczęściowy.'), made ? 'info' : 'error')
+}
+
+/** Łączy zaznaczone linie stykające się końcami w jedną (pierwsza zostaje z atrybutami, pozostałe znikają). */
+export async function joinFeatures(layer: GmlLayer, list: number[]) {
+  const { join } = await import('./cad')
+  const epsg = epsgOf(project.crs)
+  const lines: number[][][] = []
+  for (const i of list) {
+    const g = JSON.parse(await engine.geometry(layer.doc, i, epsg, true)) as { type: string; coordinates: number[][] }
+    if (g.type !== 'LineString') return notify(T('Połączyć można tylko linie (bez wieloczęściowych).'), 'error')
+    lines.push(g.coordinates)
+  }
+  const line = join(lines)
+  if (!line) return notify(T('Zaznaczone linie nie tworzą ciągu: końce muszą się stykać (do 1 mm).'), 'error')
+  const [first, ...rest] = list
+  if (!(await setFeatureGeometry(layer, first, JSON.stringify({ type: 'LineString', coordinates: line })))) return
+  await deleteFeatures(layer, rest)
+  gmlSelection.clear()
+  gmlSelection.add(featureKey(layer.id, first))
+  notify(T('Połączono {0} linie w jedną.', list.length))
 }

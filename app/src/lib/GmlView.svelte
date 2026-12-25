@@ -36,7 +36,7 @@
   import QualityCheck from './QualityCheck.svelte'
   import StylePanel from './StylePanel.svelte'
   import { rovingKeys } from './a11y'
-  import { drawHeight, drawnKey, editing, startDrawing, startGeometryEdit, startNew, stopEditing, wantsZ } from './geomedit.svelte'
+  import { drawHeight, drawnKey, editing, explodeFeatures, joinFeatures, startDrawing, startGeometryEdit, startNew, stopEditing, wantsZ } from './geomedit.svelte'
 
   interface Props {
     layer: GmlLayer
@@ -169,6 +169,14 @@
           >
             <Icon name="plus" /> {T('Nowy jak ten')}
           </button>
+          {#if !layer.isGml}
+            <button title={T('Polilinię na odcinki, obiekt wieloczęściowy na części; atrybuty zostają w każdej części')} onclick={() => explodeFeatures(layer, selected)}>
+              <Icon name="explode" /> {T('Rozbij')}
+            </button>
+            <button disabled={selected.length < 2} title={T('Linie stykające się końcami w jedną; zostaje pierwsza z atrybutami')} onclick={() => joinFeatures(layer, selected)}>
+              <Icon name="join" /> {T('Połącz')}
+            </button>
+          {/if}
           <button title={T('Usuń zaznaczone obiekty z warstwy (Ctrl+Z przywraca)')} onclick={() => deleteFeatures(layer, selected)}>
             <Icon name="trash" /> {T('Usuń {0}', selected.length > 1 ? `(${selected.length})` : '')}
           </button>

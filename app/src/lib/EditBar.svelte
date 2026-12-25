@@ -6,7 +6,8 @@
   import type { IconName } from './icons'
   import type { MapHandle } from './mapapi'
   import { deleteFeatures, findLayer, gmlSelection } from './gml.svelte'
-  import { drawHeight, editTools, editing, stopEditing, wantsZ } from './geomedit.svelte'
+  import { cad, drawHeight, editTools, editing, stopEditing, wantsZ } from './geomedit.svelte'
+  import type { CadShape } from './maptools'
   import { history } from './history.svelte'
   import { env, notify, stepHistory, ui } from './project.svelte'
 
@@ -19,6 +20,28 @@
     ['delete', 'trash', T('Usuwanie'), T('Kliknięty wierzchołek znika')],
     ['move', 'pan', T('Przesuń obiekt'), T('Przeciągnij obiekt w nowe miejsce')],
   ]
+
+  /** Kształty CAD dla rodzaju geometrii warstwy. */
+  const SHAPES = $derived.by((): [CadShape, IconName, string, string][] =>
+    editing.draw === 'LineString'
+      ? [
+          ['polyline', 'pencil', T('Polilinia'), T('Kolejne wierzchołki; dwuklik albo Enter kończy')],
+          ['line', 'ruler', T('Linia'), T('Odcinek z dwóch punktów: kończy się sam')],
+          ['arc', 'arc', T('Łuk'), T('Łuk przez trzy punkty: początek, punkt na łuku, koniec')],
+          ['circle', 'circle', T('Okrąg'), T('Środek, a potem punkt na okręgu')],
+        ]
+      : editing.draw === 'Polygon'
+        ? [
+            ['polyline', 'pencil', T('Wielobok'), T('Kolejne wierzchołki; dwuklik albo Enter kończy')],
+            ['rectangle', 'fit', T('Prostokąt'), T('Dwa przeciwległe narożniki')],
+            ['circle', 'circle', T('Okrąg'), T('Środek, a potem punkt na okręgu')],
+          ]
+        : [],
+  )
+  // Kształt spoza listy (np. łuk po przejściu do warstwy wieloboków) wraca do zwykłego.
+  $effect(() => {
+    if (SHAPES.length && !SHAPES.some(([k]) => k === cad.shape)) cad.shape = 'polyline'
+  })
 
   function finish() {
     if (map && !map.finishDrawing()) notify(T('Za mało wierzchołków: linia potrzebuje dwóch, wielobok trzech.'), 'error')
@@ -36,7 +59,14 @@
   <div class="editbar" class:touch={env.touch || env.phone} role="toolbar" aria-label={drawing ? T('Rysowanie obiektu') : T('Edycja geometrii')}>
     <span class="name" title={layer.name}><Icon name="pencil" size={15} /> {drawing ? T('Nowy obiekt') : T('Edycja')}: {layer.name}</span>
     {#if drawing}
-      {#if editing.draw !== 'Point'}
+      {#if SHAPES.length}
+        <div class="seg" role="group" aria-label={T('Kształt')}>
+          {#each SHAPES as [k, icon, label, title] (k)}
+            <button aria-pressed={cad.shape === k} class:on={cad.shape === k} {title} onclick={() => (cad.shape = k)}><Icon name={icon} size={16} /> {label}</button>
+          {/each}
+        </div>
+      {/if}
+      {#if editing.draw !== 'Point' && (cad.shape === 'polyline' || cad.shape === 'arc')}
         <button title={T('Usuń ostatni wierzchołek (Backspace)')} onclick={() => map?.undoVertex()}><Icon name="undo" size={16} /> {T('Cofnij wierzchołek')}</button>
         <button class="primary" title={T('Zakończ obiekt (dwuklik albo Enter)')} onclick={finish}><Icon name="check" size={16} /> {T('Zakończ obiekt')}</button>
       {/if}
