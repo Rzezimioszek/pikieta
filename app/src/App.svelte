@@ -7,13 +7,12 @@
   import CalcList from './lib/CalcList.svelte'
   import { coreReady, epsgOf } from './lib/core'
   import { crsLabel as labelOf } from './lib/crs'
-  import { addLayer, gml, restoreLayers } from './lib/gml.svelte'
-  import GpkgDialog from './lib/GpkgDialog.svelte'
+  import { addLayer, gml, gpkgDraft, restoreLayers } from './lib/gml.svelte'
   import { postgis } from './lib/postgis.svelte'
   import Icon from './lib/Icon.svelte'
   import IdentifyPanel from './lib/IdentifyPanel.svelte'
   import { newLayer } from './lib/newlayer.svelte'
-  import ImportPreview from './lib/ImportPreview.svelte'
+  import { importDraft } from './lib/files.svelte'
   import { catalog, identify, restored } from './lib/layers.svelte'
   import LayerDoc from './lib/LayerDoc.svelte'
   import LayersPanel from './lib/LayersPanel.svelte'
@@ -62,8 +61,12 @@
   let coreVersion = $state('')
   /** Okno usług pobiera się przy pierwszym otwarciu i zostaje (pamięta wpisany adres). */
   let catalogUsed = $state(false)
+  let importUsed = $state(false)
+  let gpkgUsed = $state(false)
   $effect(() => {
     if (catalog.tab) catalogUsed = true
+    if (importDraft.draft) importUsed = true
+    if (gpkgDraft.draft) gpkgUsed = true
   })
   const crsLabel = $derived(labelOf(project.crs))
   const epsg = $derived(epsgOf(project.crs))
@@ -219,11 +222,15 @@
 <a class="skip-link" href="#workspace">{T('Przejdź do obszaru roboczego')}</a>
 
 <TaskPicker />
-<ImportPreview {crsLabel} />
+{#if importUsed}
+  {#await import('./lib/ImportPreview.svelte') then { default: ImportPreview }}<ImportPreview {crsLabel} />{/await}
+{/if}
 {#if catalogUsed}
   {#await import('./lib/LayerCatalog.svelte') then { default: LayerCatalog }}<LayerCatalog />{/await}
 {/if}
-<GpkgDialog />
+{#if gpkgUsed}
+  {#await import('./lib/GpkgDialog.svelte') then { default: GpkgDialog }}<GpkgDialog />{/await}
+{/if}
 {#if newLayer.open}
   {#await import('./lib/NewLayerDialog.svelte') then { default: NewLayerDialog }}<NewLayerDialog />{/await}
 {/if}

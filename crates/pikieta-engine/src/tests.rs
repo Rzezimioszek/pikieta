@@ -441,6 +441,67 @@ fn look_works_for_gml() {
     assert_eq!(r["hidden"], 0);
 }
 
+/// Zaznaczanie: warunek na polach i położenie względem drugiej warstwy dają numery obiektów, z pominięciem
+/// usuniętych i odrzuconych przez filtr.
+#[cfg(feature = "rasters")]
+#[test]
+fn selection_gives_feature_numbers() {
+    let e = Engine::default();
+    let ints = |r: Reply| -> Vec<u32> {
+        let Reply::Bytes(b) = r else { panic!() };
+        b.as_chunks::<4>()
+            .0
+            .iter()
+            .map(|c| u32::from_le_bytes(*c))
+            .collect()
+    };
+    let gml = e.open_text(EGIB).unwrap();
+    let doc = open(&e, "kwadraty.geojson", &squares());
+    for (id, class) in [
+        (&gml, "EGB_DzialkaEwidencyjna".to_string()),
+        (&doc, {
+            let i = json_of(e.call(&doc, "index", &json!({}), &Job::NONE).unwrap());
+            i["classes"][0].as_str().unwrap().to_string()
+        }),
+    ] {
+        let call = |op: &str, a: Value| ints(e.call(id, op, &a, &Job::NONE).unwrap());
+        let all = call("numbers", json!({ "class": class }));
+        assert!(all.len() > 1);
+        assert_eq!(
+            call(
+                "matching",
+                json!({ "class": class, "expr": "$area > 0", "epsg": 2178 })
+            ),
+            all
+        );
+        assert_eq!(
+            call("numbers", json!({ "class": class, "list": [all[1]] })),
+            [all[1]]
+        );
+        let bad = json!({ "class": class, "expr": "brak = 1", "epsg": 2178 });
+        assert!(e.call(id, "matching", &bad, &Job::NONE).is_err());
+        // Każdy obiekt leży wewnątrz siebie: po usunięciu pierwszego pozycje wskazują pozostałe.
+        e.call(
+            id,
+            "feature",
+            &json!({ "feature": all[0], "op": "delete" }),
+            &Job::NONE,
+        )
+        .unwrap();
+        let left = call("numbers", json!({ "class": class }));
+        assert_eq!(left, all[1..]);
+        let one =
+            json!({ "param": "druga", "name": "b", "doc": id, "class": class, "list": [left[0]] });
+        let a = json!({ "epsg": 2178, "pick": true, "params": { "relacja": "wewnatrz" }, "rasters": [],
+            "layers": [{ "param": "warstwa", "name": "a", "doc": id, "class": class }, one] });
+        let (bytes, head) = file_of(e.tool("wybierz", &a, Vec::new(), &Job::NONE).unwrap());
+        assert_eq!(
+            (ints(Reply::Bytes(bytes)), &head["count"]),
+            (vec![0], &json!(1))
+        );
+    }
+}
+
 /// Narzędzia dostają warstwę ze zmianami, filtrem i wyborem obiektów, z dokumentu albo z bajtów.
 #[cfg(feature = "rasters")]
 #[test]

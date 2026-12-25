@@ -6,7 +6,7 @@ import { addLayer, className, findLayer, geomKind, gml, gmlSelection, type GmlLa
 import { grids, type ToolCall } from './grid-engine'
 import { coreText, T } from './i18n'
 import { modelTool, models, type Model } from './models.svelte'
-import { openLayerDoc, project, ui } from './project.svelte'
+import { openLayerDoc, project, selection, ui } from './project.svelte'
 import { addRaster, baseOf, rasters, showTerrain } from './raster.svelte'
 import { openTool } from './toolpick.svelte'
 import registry from './tools.json'
@@ -138,14 +138,70 @@ export function sqlNames(names: string[]): string[] {
   return out
 }
 
+/** Punkty ze współrzędnymi, w kolejności numerów w dokumencie `openPoints`. */
+export const placedPoints = () => project.points.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y))
+function pointsSelected(): number[] {
+  const list = placedPoints().flatMap((p, i) => (selection.has(p.id) ? [i] : []))
+  if (!list.length) throw new Error(T('{0}: nic nie jest zaznaczone.', T('Punkty projektu')))
+  return list
+}
 /** Punkty projektu jako dokument silnika; po użyciu trzeba go zamknąć. */
-async function openPoints(epsg: number): Promise<{ doc: string; cls: string }> {
-  const features = project.points
-    .filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y))
+export async function openPoints(epsg: number): Promise<{ doc: string; cls: string }> {
+  const features = placedPoints()
     .map((p) => ({ type: 'Feature', properties: { numer: p.id, kod: p.code, h: p.h }, geometry: { type: 'Point', coordinates: p.h !== null && Number.isFinite(p.h) ? [p.y, p.x, p.h] : [p.y, p.x] } }))
   const text = JSON.stringify({ type: 'FeatureCollection', crs: { type: 'name', properties: { name: `EPSG:${epsg}` } }, features })
   const r = await engine.open({ files: [{ name: 'punkty.geojson', file: new Blob([text]) }] }, { epsg })
   return { doc: r.id, cls: r.index.classes[0] }
+}
+
+interface DocRef {
+  doc: string
+  cls: string
+  list?: number[]
+}
+/** Dokument silnika dla warstwy wejściowej; otwarte na chwilę trafiają do `opened`. */
+async function sourceOf(r: LayerRef, label: string, epsg: number, opened: string[]): Promise<DocRef> {
+  if (r.layer === POINTS) {
+    const from = await openPoints(epsg)
+    opened.push(from.doc)
+    return r.selected ? { ...from, list: pointsSelected() } : from
+  }
+  const l = findLayer(r.layer)
+  if (!l) throw new Error(T('Warstwy {0} nie ma już w projekcie.', label))
+  if (l.status === 'loading') throw new Error(T('Warstwa {0} jeszcze się wczytuje.', l.name))
+  if (!ready(l)) throw new Error(T('Warstwa {0} nie jest wczytana do pamięci.', l.name))
+  const list = r.selected ? selectedOf(l.id) : undefined
+  if (list && !list.length) throw new Error(T('{0}: nic nie jest zaznaczone.', l.name))
+  return { doc: l.doc, cls: r.cls, list }
+}
+/** Dokłada warstwę do wywołania narzędzia. */
+async function give(call: ToolCall, files: Uint8Array[], param: string, name: string, from: DocRef) {
+  // Na komputerze warstwa zostaje w silniku; w przeglądarce przechodzi między modułami jako plik.
+  if (grids.native && engine.native) call.layers.push({ param, name, doc: from.doc, class: from.cls, list: from.list })
+  else {
+    files.push(await engine.features(from.doc, from.cls, call.epsg, from.list))
+    call.layers.push({ param, name })
+  }
+}
+
+/**
+ * Numery obiektów klasy `cls` dokumentu `doc`, które leżą względem warstwy `other` tak, jak mówi `relacja`
+ * (wartości narzędzia „Wybór po położeniu”). Niczego nie dodaje do projektu ani do historii.
+ */
+export async function matchPlace(doc: string, cls: string, other: LayerRef, params: { relacja: string; odleglosc?: number; odwroc?: boolean }): Promise<Uint32Array> {
+  const epsg = epsgOf(project.crs)
+  const call: ToolCall = { params, epsg, layers: [], rasters: [], pick: true }
+  const files: Uint8Array[] = []
+  const opened: string[] = []
+  try {
+    const numbers = await engine.numbers(doc, cls)
+    await give(call, files, 'warstwa', cls, { doc, cls })
+    await give(call, files, 'druga', nameOf(other), await sourceOf(other, nameOf(other), epsg, opened))
+    const { bytes } = await grids.tool('wybierz', call, files)
+    return new Uint32Array(bytes.slice().buffer).map((i) => numbers[i])
+  } finally {
+    opened.forEach((d) => engine.close(d))
+  }
 }
 
 // --- Historia ---
@@ -225,26 +281,8 @@ export async function runTool(tool: Tool, values: Values, folder?: string): Prom
         const names = p.kind.type === 'layers' ? sqlNames(refs.map(nameOf)) : refs.map(nameOf)
         for (const [i, r] of refs.entries()) {
           entry.inputs.push(names[i])
-          let [doc, cls] = ['', r.cls]
-          let list: number[] | undefined
-          if (r.layer === POINTS) {
-            ;({ doc, cls } = await openPoints(epsg))
-            opened.push(doc)
-          } else {
-            const l = findLayer(r.layer)
-            if (!l) throw new Error(T('Warstwy {0} nie ma już w projekcie.', names[i] || p.label))
-            if (l.status === 'loading') throw new Error(T('Warstwa {0} jeszcze się wczytuje.', l.name))
-            if (!ready(l)) throw new Error(T('Warstwa {0} nie jest wczytana do pamięci.', l.name))
-            doc = l.doc
-            if (r.selected) list = selectedOf(l.id)
-            if (list && !list.length) throw new Error(T('{0}: nic nie jest zaznaczone.', l.name))
-          }
-          // Na komputerze warstwa zostaje w silniku; w przeglądarce przechodzi między modułami jako plik.
-          if (grids.native && engine.native) call.layers.push({ param: p.name, name: names[i], doc, class: cls, list })
-          else {
-            files.push(await engine.features(doc, cls, epsg, list))
-            call.layers.push({ param: p.name, name: names[i] })
-          }
+          const from = await sourceOf(r, names[i] || p.label, epsg, opened)
+          await give(call, files, p.name, names[i], from)
         }
       } else if (p.kind.type === 'raster' || p.kind.type === 'rasters') {
         for (const id of (Array.isArray(v) ? v : v ? [v] : []) as string[]) {

@@ -114,6 +114,17 @@ Saving changes needs a primary key made of one integer. Fields added in the laye
   **Project → Appearance → Animations** has three settings: **smooth**, **smooth, without background blur** (when panning
   the map stutters, for example on weaker graphics) and **off**. The system "reduce motion" setting also turns animations off.
 
+## Selecting
+
+Every table has the same buttons: points, file layers and service features loaded in the view.
+
+- **Select all visible**, **Invert selection** (among features matching the search) and **Deselect all**.
+- **Select by attributes**: one or more conditions (field, comparison, value with suggestions), also on area, length and coordinates. **Custom expression** lets you type the condition, e.g. `"field" > 1000 AND $area < 500`.
+- **Select by location**: features that intersect another layer, lie within it, contain it or are no farther than a given distance. You can compare only with its selected features or invert the condition.
+- The rectangle, polygon and circle on the map select features of all visible layers and project points.
+
+**Result** decides whether the selection is new, added to, removed from or narrowed within the current one. The window stays open, so conditions can be combined step by step.
+
 ## Analysis
 
 The **Analysis** tab has tools for layers and rasters. The result is always a new layer.
@@ -199,6 +210,12 @@ The adjustment is horizontal: no heights come from GNSS.
   - **Close gap**: click between the ends of two lines. The end in the edited layer reaches the other end (also from another visible layer).
   - **Array**: select features, enter the spacing and click a line or polygon edge in any layer. Copies stand on the line from the nearer end, or beside it at the original's distance; they can turn with the line (on the line: a feature drawn horizontally aligns with it). Works for points too. One Ctrl+Z undoes the whole array.
   - Every line and polygon in the visible file layers counts as an edge.
+- Exact dimensions go into the **Next vertex** bar at the bottom of the map (on a phone: in the drawing bar):
+  - **length and angle** (azimuth, or the clockwise angle from the previous point; 200 g is straight ahead), **coordinates** or **offsets**;
+  - Enter adds the vertex. An empty field takes the value under the cursor, so after typing only a length you click the direction;
+  - a digit typed on the map goes straight to the first field, and the grey numbers show the current values;
+  - **Direction every 100 g** draws at right angles to the previous segment (the first one: from north), **every 50 g** also diagonally.
+- Enter with no values typed finishes the feature, Backspace removes the last vertex.
 - Drawing continues after each feature; Esc ends it. You can also add features to a layer loaded from a file: **Draw features**.
 - A layer **with heights** has H at every vertex: from a raster (DEM) or constant.
 - **Save** uses the chosen format. Until then the layer is kept in the program and in the project file.
@@ -233,7 +250,7 @@ Select an object and choose **Edit geometry**. An editing bar appears at the top
 - **Vertices**: drag a vertex or an edge (new vertex); Alt and click removes a vertex;
 - **Delete**: the clicked vertex is removed;
 - **Move object**: drag the whole object;
-- **Snapping** to project points and object vertices, on or off;
+- **Snapping**, on or off; the arrow next to it chooses the targets: vertices and points, intersections, segment midpoints, perpendicular to edge, edges. A pink mark shows what the cursor caught;
 - undo and redo, **Delete object** and **Finish editing** (or Esc).
 
 The same bar appears when drawing a new object: it undoes a vertex, finishes the object and sets vertex heights of a 3D layer.

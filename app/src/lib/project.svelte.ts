@@ -1,4 +1,5 @@
 // Stan projektu (punkty, obliczenia, raport) i interfejsu, zapisywany w pamięci przeglądarki.
+import type { SnapKind } from './precise'
 import { cleanNotes, type MapNote } from './notes'
 import { coreText, LOCALE, T } from './i18n'
 import { timed } from './perf'
@@ -153,6 +154,8 @@ interface Ui {
   wide: Record<string, boolean>
   /** Które obiekty zmieniają się razem z edytowanym, gdy mają wspólne wierzchołki. */
   shared: 'off' | 'layer' | 'all'
+  /** Do czego przyciąga rysowanie i edycja. */
+  snaps: SnapKind[]
 }
 
 const PROJECT_KEY = 'pikieta.project.v1'
@@ -370,6 +373,7 @@ const UI_DEFAULTS: Ui = {
   motion: 'full',
   wide: {},
   shared: 'layer',
+  snaps: ['vertex', 'cross', 'edge'],
 }
 const savedUi = read<Ui & { overlays?: unknown }>(UI_KEY)
 // Starsza wersja zapisywała same identyfikatory włączonych nakładek.
@@ -404,6 +408,7 @@ if (!['full', 'lite', 'off'].includes(ui.motion)) ui.motion = 'full'
 if (typeof document !== 'undefined') document.documentElement.dataset.motion = ui.motion
 if (!ui.wide || typeof ui.wide !== 'object') ui.wide = {}
 if (!['off', 'layer', 'all'].includes(ui.shared)) ui.shared = UI_DEFAULTS.shared
+if (!Array.isArray(ui.snaps)) ui.snaps = [...UI_DEFAULTS.snaps]
 if (!['hidden', 'half', 'full'].includes(ui.tableMode)) ui.tableMode = UI_DEFAULTS.tableMode
 if (!(ui.mapShare >= 0.15 && ui.mapShare <= 0.85)) ui.mapShare = UI_DEFAULTS.mapShare
 if (!['pan', 'select', 'info'].includes(ui.mapTool)) ui.mapTool = UI_DEFAULTS.mapTool

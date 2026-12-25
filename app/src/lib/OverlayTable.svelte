@@ -8,7 +8,10 @@
   import Icon from './Icon.svelte'
   import { gmlTableClass, addLayer } from './gml.svelte'
   import { layerStatus, overlaySelection, serviceOf, shapeTool, statusText } from './layers.svelte'
-  import type { MapHandle, OverlayRow, ShapeKind } from './mapapi'
+  import { engine } from './gml-engine'
+  import type { MapHandle, OverlayRow } from './mapapi'
+  import SelectButtons from './SelectButtons.svelte'
+  import type { SelectSource } from './SelectDialog.svelte'
   import { epsgOf, isPolish } from './crs'
   import { notify, project, type OverlayEntry } from './project.svelte'
   import { saveText } from './files.svelte'
@@ -54,14 +57,11 @@
     return [...out]
   })
 
-  const rows = $derived.by(() => {
+  const searched = $derived.by(() => {
     const q = filter.trim().toLowerCase()
-    return all.filter(
-      (r) =>
-        (!onlySelected || selection.has(r.id)) &&
-        (q === '' || Object.values(r.props).some((v) => v.toLowerCase().includes(q))),
-    )
+    return q === '' ? all : all.filter((r) => Object.values(r.props).some((v) => v.toLowerCase().includes(q)))
   })
+  const rows = $derived(onlySelected ? searched.filter((r) => selection.has(r.id)) : searched)
 
   /** Kompletność pola: ile wczytanych obiektów ma wartość. */
   const filled = $derived.by(() => {
@@ -105,7 +105,21 @@
   const opLabel = (op: Condition['op']) => OPS.find((o) => o.op === op)?.label ?? op
 
   // --- Zaznaczanie ---
-  const setShape = (k: ShapeKind) => (shapeTool.kind = shapeTool.kind === k ? null : k)
+  function invert() {
+    for (const r of searched) if (!selection.delete(r.id)) selection.add(r.id)
+  }
+  const source = $derived.by((): SelectSource => ({
+    name: service?.label ?? entry.id,
+    // Kopia obiektów z widoku w silniku: warunki i położenie liczy się tak samo jak w warstwach z plików.
+    async open() {
+      const ids = all.map((r) => r.id)
+      const file = new Blob([map!.overlayExport(entry.id, null).geojson])
+      const o = await engine.open({ files: [{ name: 'usluga.geojson', file }] }, { epsg: epsgOf(project.crs) })
+      return { doc: o.id, classes: o.index.classes, temp: true, key: (n) => ids[n] }
+    },
+    selection,
+    own: () => true,
+  }))
   const selectedIds = () => all.filter((r) => selection.has(r.id)).map((r) => r.id)
   /** Do zapisu: zaznaczone, a bez zaznaczenia wszystkie widoczne w tabeli. */
   const targetIds = () => (selection.size ? selectedIds() : rows.map((r) => r.id))
@@ -158,22 +172,8 @@
 
 <TableFrame icon="globe" name={service?.label ?? entry.id} placeholder={T('Szukaj w atrybutach')} searchLabel={T('Szukaj obiektu')} bind:filter {onclose}>
   {#snippet tools()}
-    <button class="ib" class:on={shapeTool.kind === 'box'} title={T('Zaznacz prostokątem (Shift dokłada)')} aria-pressed={shapeTool.kind === 'box'} onclick={() => setShape('box')}>
-      <Icon name="selBox" />
-    </button>
-    <button class="ib" class:on={shapeTool.kind === 'polygon'} title={T('Zaznacz wielobokiem (dwuklik kończy, Shift dokłada)')} aria-pressed={shapeTool.kind === 'polygon'} onclick={() => setShape('polygon')}>
-      <Icon name="selPolygon" />
-    </button>
-    <button class="ib" class:on={shapeTool.kind === 'circle'} title={T('Zaznacz okręgiem (Shift dokłada)')} aria-pressed={shapeTool.kind === 'circle'} onclick={() => setShape('circle')}>
-      <Icon name="selCircle" />
-    </button>
+    <SelectButtons {source} onall={() => rows.forEach((r) => selection.add(r.id))} oninvert={invert} />
     <span class="sep"></span>
-    <button class="ib" title={T('Zaznacz wszystkie widoczne')} onclick={() => rows.forEach((r) => selection.add(r.id))}>
-      <Icon name="selectAll" />
-    </button>
-    <button class="ib" title={T('Odznacz wszystkie')} disabled={selection.size === 0} onclick={() => selection.clear()}>
-      <Icon name="deselect" />
-    </button>
     <button class="ib" title={T('Przybliż do zaznaczonych')} disabled={selection.size === 0} onclick={() => map?.zoomToOverlay(entry.id, selectedIds())}>
       <Icon name="fit" />
     </button>
@@ -236,8 +236,6 @@
     {#if shapeTool.kind}<span class="edit">{T('rysuj obszar na mapie; Esc kończy')}</span>{/if}
   {/snippet}
 </TableFrame>
-
-<svelte:window onkeydown={(e) => e.key === 'Escape' && shapeTool.kind && (shapeTool.kind = null)} />
 
 <style>
   .tb {

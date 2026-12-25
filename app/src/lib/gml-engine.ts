@@ -305,6 +305,10 @@ export const engine = {
   lookOf: (id: string, epsg: number, list: number[]) => call<LookReply | null>(id, 'look', { epsg, list }),
   /** Sprawdza wyrażenie: pola, których warstwa nie ma, i wynik dla pierwszego obiektu. */
   check: (id: string, cls: string, expr: string, epsg: number) => call<{ missing: string[]; sample: string | null }>(id, 'check', { class: cls, expr, epsg }),
+  /** Numery obiektów klasy, które spełniają warunek. */
+  matching: (id: string, cls: string, expr: string, epsg: number) => numbers(call<ArrayBuffer>(id, 'matching', { class: cls, expr, epsg })),
+  /** Numery obiektów w kolejności, w jakiej daje je `features`. */
+  numbers: (id: string, cls: string) => numbers(call<ArrayBuffer>(id, 'numbers', { class: cls })),
   distinct: (id: string, cls: string, expr: string, epsg: number) => call<{ values: [string, number][]; total: number }>(id, 'distinct', { class: cls, expr, epsg }),
   /** Suma wyrażenia `sum` dla każdej wartości `expr`: wartość, liczba obiektów, suma. */
   totals: (id: string, cls: string, expr: string, sum: string, epsg: number) => call<{ values: [string, number, number][]; total: number }>(id, 'distinct', { class: cls, expr, sum, epsg }),

@@ -7,7 +7,7 @@
   import { project } from './project.svelte'
 
   interface Props {
-    layer: GmlLayer
+    layer: Pick<GmlLayer, 'doc' | 'status' | 'attrRev'>
     cls: string
     value: string
     label: string

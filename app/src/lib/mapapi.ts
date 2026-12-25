@@ -155,7 +155,13 @@ export interface MapHandle {
   /** Edycja geometrii: dotknięcie wierzchołka usuwa go (zamiast Alt+klik). */
   setVertexRemoval(on: boolean): void
   /** Narzędzie edycji (wierzchołki, usuwanie wierzchołków, przesuwanie obiektu) i przyciąganie. */
-  setEditOptions(o: { mode: 'vertex' | 'delete' | 'move'; snap: boolean }): void
+  setEditOptions(o: { mode: 'vertex' | 'delete' | 'move'; snap: import('./precise').SnapKind[] }): void
+  /** Wymuszona długość, kąt albo współrzędne następnego wierzchołka; obowiązują do jego dodania. */
+  setGuide(g: import('./precise').Guide): void
+  /** Dodaje wierzchołek w miejscu z `setGuide` (bez kliknięcia). */
+  placeVertex(): boolean
+  /** `live`: położenie następnego wierzchołka po każdym ruchu; `used`: wierzchołek dodano. */
+  watchDrawing(w: { live: (v: import('./precise').Live | null) => void; used: () => void } | null): void
   /** Zasięg widoku `[minE, minN, maxE, maxN]` i układ mapy. */
   viewExtent(): { extent: number[]; crs: string }
   /** Dopasowuje mapę do nowego rozmiaru kontenera i czeka na narysowanie (najwyżej `timeout` ms). */

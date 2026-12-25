@@ -182,6 +182,39 @@ impl Run<'_, '_> {
     }
 }
 
+/// Pozycje obiektów pierwszej warstwy (od 0), które wybrałoby narzędzie `name`, i uwagi. Tylko „wybierz”:
+/// zaznaczanie na warstwie nie potrzebuje kopii obiektów.
+pub fn pick(
+    name: &str,
+    args: &Value,
+    epsg: u32,
+    sources: Vec<Source>,
+    stop: &dyn Fn() -> bool,
+) -> Result<(Vec<u32>, Vec<String>), String> {
+    let tool = registry::find(name)?;
+    if name != "wybierz" {
+        return Err(format!("Narzędzie {name} nie służy do zaznaczania."));
+    }
+    let args = registry::check(tool, args)?;
+    let mut notes = Vec::new();
+    let mut layers = Vec::new();
+    for s in sources {
+        layers.push((s.param.clone(), decode(tool, s, epsg, &mut notes)?));
+    }
+    let mut r = Run {
+        args,
+        epsg,
+        layers,
+        grids: Vec::new(),
+        notes,
+        out: None,
+        stop,
+    };
+    let keep = join::chosen(&mut r)?.1;
+    let list = keep.iter().zip(0u32..).filter(|(k, _)| **k);
+    Ok((list.map(|(_, i)| i).collect(), r.notes))
+}
+
 /// Liczy narzędzie `name`. `epsg` to układ warstw wejściowych, `out` ścieżka wyniku rastrowego, `stop`
 /// mówi, czy przerwać.
 pub fn run(

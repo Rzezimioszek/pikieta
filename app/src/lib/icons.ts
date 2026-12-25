@@ -104,6 +104,9 @@ export const ICONS = {
   join: 'M4 7h6l4 10h6M4 7v.01M20 17v.01',
   link: 'M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1',
   /** Zaznaczanie obszarem: prostokąt, wielobok, okrąg (przerywane). */
+  /** Zaznaczanie po atrybutach (lista z lupą) i po położeniu (obiekt w obiekcie). */
+  selFields: 'M4 6h16M4 11h8M4 16h6M14 15a3 3 0 1 0 6 0a3 3 0 1 0-6 0M19.2 17.2 21.5 19.5',
+  selPlace: 'M4 4h11v11H4zM10 10h10v10H10z',
   selBox: 'M4 6V4h2M10 4h4M18 4h2v2M20 10v4M20 18v2h-2M14 20h-4M6 20H4v-2M4 14v-4',
   selPolygon: 'M5 19 3 9M4 7l5-4M11 3l5 2M18 6l3 6M20 14l-3 6M15 20H7',
   selCircle: 'M12 3a9 9 0 0 1 4 1M19 6a9 9 0 0 1 2 5M21 14a9 9 0 0 1-3 5M15 20.5a9 9 0 0 1-5 0M7 19a9 9 0 0 1-3-4M3 11a9 9 0 0 1 2-5M8 4a9 9 0 0 1 2-.8',

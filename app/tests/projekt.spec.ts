@@ -10,7 +10,7 @@ const POINTS = [
 test('usunięcie punktu, cofnięcie, ponowienie, przeładowanie', async ({ app, page }) => {
   await app.open({ points: POINTS })
   await app.saved()
-  await page.getByTitle('Zaznacz wszystkie').click()
+  await page.getByTitle('Zaznacz wszystkie widoczne').click()
   page.on('dialog', (d) => d.accept())
   await page.getByTitle('Usuń zaznaczone', { exact: true }).click()
   expect((await app.project()).points).toHaveLength(0)

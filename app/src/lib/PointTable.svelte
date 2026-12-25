@@ -19,6 +19,9 @@
     renamePoint,
     selection,
   } from './project.svelte'
+  import { epsgOf } from './crs'
+  import SelectButtons from './SelectButtons.svelte'
+  import type { SelectSource } from './SelectDialog.svelte'
   import type { Column } from './table'
   import { currentPortal, openPointInPortal } from './portals.svelte'
   import { hasHeights, heightsAt, rasters } from './raster.svelte'
@@ -36,14 +39,11 @@
   let onlySelected = $state(false)
   let draft = $state({ id: '', x: '', y: '', h: '', code: '' })
 
-  const rows = $derived.by(() => {
+  const searched = $derived.by(() => {
     const q = filter.trim().toLowerCase()
-    return project.points.filter(
-      (p) =>
-        (!onlySelected || selection.has(p.id)) &&
-        (q === '' || p.id.toLowerCase().includes(q) || p.code.toLowerCase().includes(q)),
-    )
+    return project.points.filter((p) => q === '' || p.id.toLowerCase().includes(q) || p.code.toLowerCase().includes(q))
   })
+  const rows = $derived(onlySelected ? searched.filter((p) => selection.has(p.id)) : searched)
 
   function setNumber(label: string, apply: (v: number | null) => void, optional = false) {
     return (raw: string) => {
@@ -154,7 +154,18 @@
   }
 
   function invert() {
-    for (const p of project.points) if (!selection.delete(p.id)) selection.add(p.id)
+    for (const p of searched) if (!selection.delete(p.id)) selection.add(p.id)
+  }
+  const source: SelectSource = {
+    name: T('Punkty'),
+    async open() {
+      const { openPoints, placedPoints } = await import('./tools.svelte')
+      const ids = placedPoints().map((p) => p.id)
+      const o = await openPoints(epsgOf(project.crs))
+      return { doc: o.doc, classes: [o.cls], temp: true, key: (n) => ids[n] }
+    },
+    selection,
+    own: () => true,
   }
 
   export function reveal(id: string) {
@@ -180,13 +191,7 @@
       <Icon name="trash" />
     </button>
     <span class="sep"></span>
-    <button class="ib" title={T('Zaznacz wszystkie')} onclick={() => project.points.forEach((p) => selection.add(p.id))}>
-      <Icon name="selectAll" />
-    </button>
-    <button class="ib" title={T('Odwróć zaznaczenie')} onclick={invert}><Icon name="invert" /></button>
-    <button class="ib" title={T('Odznacz wszystkie')} disabled={selection.size === 0} onclick={() => selection.clear()}>
-      <Icon name="deselect" />
-    </button>
+    <SelectButtons {source} onall={() => rows.forEach((p) => selection.add(p.id))} oninvert={invert} />
     <span class="sep"></span>
     <button
       class="ib"

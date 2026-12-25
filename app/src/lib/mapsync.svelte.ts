@@ -25,6 +25,9 @@ import { groupOn, POINTS } from './tree.svelte'
 import { locate } from './pl/locate.svelte'
 import { onLocatePick, onPinPick, onUnitPick, tableOverlays, workspace, zoomToGml } from './workspace.svelte'
 
+const inRing = ([x, y]: number[], ring: number[][]) =>
+  ring.slice(1).reduce((s, b, i) => (ring[i][1] > y !== b[1] > y && x < ((b[0] - ring[i][0]) * (y - ring[i][1])) / (b[1] - ring[i][1]) + ring[i][0] ? !s : s), false)
+
 /** Zakłada efekty; wołane raz, przy tworzeniu komponentu mapy. */
 export function syncMap() {
   // Zaznaczenie obiektów nakładek wyróżnione na mapie.
@@ -32,7 +35,7 @@ export function syncMap() {
     for (const l of tableOverlays()) workspace.map?.setOverlaySelection(l.id, [...overlaySelection(l.id)])
   })
   $effect(() => workspace.map?.setMeasureTool(measure.kind, measureLabel))
-  $effect(() => workspace.map?.setEditOptions({ mode: editTools.mode, snap: editTools.snap }))
+  $effect(() => workspace.map?.setEditOptions({ mode: editTools.mode, snap: editTools.snap ? [...ui.snaps] : [] }))
   // Edycja geometrii GML albo rysowanie nowego obiektu (jedno narzędzie naraz).
   $effect(() => {
     const [start, draw] = [editing.start, editing.draw]
@@ -71,10 +74,13 @@ export function syncMap() {
       }
       if (!additive) gmlSelection.clear()
       for (const k of hits.gml) gmlSelection.add(k)
+      if (!additive) selection.clear()
+      const inside = !(ui.pointsVisible && groupOn(POINTS)) ? [] : project.points.filter((p) => inRing([p.y, p.x], hits.shape))
+      for (const p of inside) selection.add(p.id)
       const n = Object.values(hits.overlays).reduce((a, v) => a + v.length, 0)
       // Bez Esc: narzędzie kończy się po zaznaczeniu, a panel z tabelą wraca.
       if (env.touch || env.phone) shapeTool.kind = null
-      notify(T('Zaznaczono obszarem: {0} obiektów nakładek{1}.', n, hits.gml.length ? T(', {0} obiektów warstw', hits.gml.length) : ''))
+      notify(T('Zaznaczono obszarem: {0} obiektów nakładek{1}.', n, (hits.gml.length ? T(', {0} obiektów warstw', hits.gml.length) : '') + (inside.length ? T(', {0} punktów', inside.length) : '')))
     })
   })
 

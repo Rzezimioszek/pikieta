@@ -290,6 +290,29 @@ pub(crate) fn check(d: &mut dyn Rows, class: &str, text: &str, epsg: u32) -> Res
 /// Najwięcej wartości na liście kategorii.
 const MAX_VALUES: usize = 1000;
 
+/// Numery obiektów, dla których warunek jest prawdą; bez odrzuconych przez filtr warstwy.
+pub(crate) fn matching(
+    d: &mut dyn Rows,
+    class: &str,
+    text: &str,
+    epsg: u32,
+    look: Option<&Look>,
+) -> Result<Vec<u32>, String> {
+    let e = Ready::new(text, &d.columns(class)?)?;
+    if let [f, ..] = e.missing().as_slice() {
+        return Err(format!("Warstwa nie ma pola {f}."));
+    }
+    let m = e.expr.uses_geometry().then_some(epsg);
+    let mut out = Vec::new();
+    d.each(class, m, None, &mut |r| {
+        if !look.is_some_and(|l| l.hides(r.n)) && e.eval(r).truth() == Some(true) {
+            out.push(r.n as u32);
+        }
+        Ok(())
+    })?;
+    Ok(out)
+}
+
 /// Unikalne wartości wyrażenia i ile razy występują.
 pub(crate) fn distinct(
     d: &mut dyn Rows,

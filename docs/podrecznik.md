@@ -117,6 +117,17 @@ Bez polskich usług działa po odznaczeniu **Polska** na dole wstążki.
   **Projekt → Wygląd → Animacje** ma trzy ustawienia: **płynne**, **płynne, bez rozmycia tła** (gdy przesuwanie mapy się
   zacina, np. na słabszej grafice) i **wyłączone**. Systemowe „ogranicz ruch” też wyłącza animacje.
 
+## Zaznaczanie
+
+Te same przyciski są w każdej tabeli: punktów, warstw z plików i obiektów z usług wczytanych w widoku.
+
+- **Zaznacz wszystkie widoczne**, **Odwróć zaznaczenie** (obiekty pasujące do szukania: zaznaczone odznacza, resztę zaznacza) i **Odznacz wszystkie**.
+- **Zaznacz po atrybutach**: jeden albo kilka warunków z listy (pole, porównanie, wartość z podpowiedzią), także na powierzchni, długości i współrzędnych. **Własne wyrażenie** pozwala wpisać warunek ręcznie, np. `"pole" > 1000 AND $area < 500`.
+- **Zaznacz po położeniu**: obiekty, które przecinają inną warstwę, leżą w niej, zawierają ją albo są nie dalej niż podana odległość. Można porównywać tylko z jej zaznaczonymi obiektami albo odwrócić warunek.
+- Prostokąt, wielobok i okrąg na mapie zaznaczają obiekty ze wszystkich widocznych warstw i punkty projektu.
+
+Pole **Wynik** mówi, czy powstaje nowe zaznaczenie, czy obiekty są dodawane, odejmowane albo wybierane spośród już zaznaczonych. Okno zostaje otwarte, więc warunki można łączyć krokami.
+
 ## Analiza
 
 Karta **Analiza** ma narzędzia na warstwach i rastrach. Wynik jest zawsze nową warstwą.
@@ -202,6 +213,12 @@ Wyrównanie jest poziome: z GNSS nie powstają wysokości.
   - **Domknij lukę**: kliknij między końcami dwóch linii. Koniec w edytowanej warstwie dochodzi do drugiego końca (także z innej widocznej warstwy).
   - **Szyk**: zaznacz obiekty, podaj odstęp i kliknij linię albo brzeg wieloboku w dowolnej warstwie. Kopie stają na linii od bliższego końca albo obok niej w tej samej odległości co pierwowzór; mogą obracać się razem z linią (na linii: obiekt narysowany poziomo ustawia się wzdłuż niej). Działa też dla punktów. Cały szyk cofa jeden Ctrl+Z.
   - Krawędzią jest każda linia i wielobok z widocznych warstw z plików.
+- Dokładne wymiary wpisujesz na pasku **Następny wierzchołek** na dole mapy (na telefonie: na pasku rysowania):
+  - **długość i kąt** (azymut albo kąt w prawo od poprzedniego punktu; 200 g to na wprost), **współrzędne** albo **przyrosty**;
+  - Enter dodaje wierzchołek. Puste pole bierze wartość spod kursora, więc po wpisaniu samej długości kierunek wskazujesz kliknięciem;
+  - cyfra wpisana na mapie trafia od razu do pierwszego pola, a szare liczby pokazują bieżące wartości;
+  - **Kierunek co 100 g** rysuje pod kątem prostym do poprzedniego odcinka (pierwszy: od północy), **co 50 g** także po skosie.
+- Enter bez wpisanych wartości kończy obiekt, Backspace cofa wierzchołek.
 - Rysowanie trwa po każdym obiekcie, Esc je kończy. Do warstwy z pliku też można dorysować obiekty: **Rysuj obiekty**.
 - Warstwa **z wysokościami** ma H w każdym wierzchołku: z rastra (NMT) albo stałe.
 - **Zapisz** używa wybranego formatu. Do tego czasu warstwa jest w programie i w pliku projektu.
@@ -236,7 +253,7 @@ Zaznacz obiekt i wybierz **Edytuj geometrię**. Na górze mapy pojawia się pase
 - **Wierzchołki**: przeciągnij wierzchołek albo krawędź (nowy wierzchołek); Alt i kliknięcie usuwa wierzchołek;
 - **Usuwanie**: kliknięty wierzchołek znika;
 - **Przesuń obiekt**: przeciągasz cały obiekt;
-- **Przyciąganie** do punktów projektu i wierzchołków obiektów, włączane i wyłączane;
+- **Przyciąganie**, włączane i wyłączane; strzałka obok wybiera do czego: wierzchołki i punkty, przecięcia, środki odcinków, prostopadle do krawędzi, krawędzie. Różowy znak pokazuje, co złapał kursor;
 - cofnij i ponów, **Usuń obiekt** i **Zakończ edycję** (albo Esc).
 
 Ten sam pasek pojawia się przy rysowaniu nowego obiektu: cofa wierzchołek, kończy obiekt i ustawia wysokość wierzchołków warstwy 3D.

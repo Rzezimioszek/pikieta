@@ -9,6 +9,8 @@
   import { cad, drawHeight, editTools, editing, pickOp, pickShape, shapeKind, stopEditing, takesMixed, wantsZ, type CadOp } from './geomedit.svelte'
   import type { CadShape } from './maptools'
   import { history } from './history.svelte'
+  import PreciseBar from './PreciseBar.svelte'
+  import type { SnapKind } from './precise'
   import { env, notify, stepHistory, ui } from './project.svelte'
 
   let { map }: { map: MapHandle | undefined } = $props()
@@ -79,6 +81,15 @@
             : '',
   )
 
+  const SNAPS: [SnapKind, string][] = [
+    ['vertex', T('wierzchołki i punkty')],
+    ['cross', T('przecięcia')],
+    ['middle', T('środki odcinków')],
+    ['perp', T('prostopadle do krawędzi')],
+    ['edge', T('krawędzie')],
+  ]
+  let choosing = $state(false)
+
   function finish() {
     if (map && !map.finishDrawing()) notify(T('Za mało wierzchołków: linia potrzebuje dwóch, wielobok trzech.'), 'error')
   }
@@ -140,6 +151,7 @@
     {/if}
     <span class="sep" aria-hidden="true"></span>
     <button aria-pressed={editTools.snap} class:on={editTools.snap} title={T('Przyciąganie do punktów projektu i wierzchołków obiektów')} onclick={() => (editTools.snap = !editTools.snap)}><Icon name="pin" size={16} /> {T('Przyciąganie')}</button>
+    <button class="ib" aria-expanded={choosing} title={T('Do czego przyciągać')} aria-label={T('Do czego przyciągać')} onclick={() => (choosing = !choosing)}><Icon name={choosing ? 'chevronUp' : 'chevronDown'} size={16} /></button>
     {#if !drawing}
       <label class="pick" title={T('Przesunięcie, dodanie albo usunięcie wierzchołka zmienia też obiekty, które mają go wspólnego')}>
         {T('Wspólne')}
@@ -166,8 +178,19 @@
       <button class="danger" title={T('Usuń cały obiekt z warstwy (Ctrl+Z przywraca)')} onclick={remove}><Icon name="trash" size={16} /> {T('Usuń obiekt')}</button>
     {/if}
     <button class="primary" title="Esc" onclick={stopEditing}>{drawing ? T('Koniec rysowania') : T('Zakończ edycję')}</button>
+    {#if choosing}
+      <div class="line" role="group" aria-label={T('Do czego przyciągać')}>
+        {#each SNAPS as [k, label] (k)}
+          <label class="pick"><input type="checkbox" value={k} bind:group={ui.snaps} disabled={!editTools.snap} /> {label}</label>
+        {/each}
+      </div>
+    {/if}
+    {#if env.phone && drawing && !cad.op}<PreciseBar {map} point={editing.draw === 'Point'} corners={cad.shape === 'rectangle' && editing.draw === 'Polygon'} onfinish={finish} />{/if}
     {#if drawing && hint}<p class="hint" role="status">{hint}</p>{/if}
   </div>
+  {#if !env.phone && drawing && !cad.op}
+    <div class="next"><PreciseBar {map} point={editing.draw === 'Point'} corners={cad.shape === 'rectangle' && editing.draw === 'Polygon'} onfinish={finish} /></div>
+  {/if}
 {/if}
 
 <style>
@@ -185,6 +208,22 @@
     justify-content: center;
     gap: 6px;
     padding: 5px 8px;
+    border-radius: 14px;
+    border: 1px solid var(--accent);
+    background: var(--menu-bg);
+    box-shadow: 0 6px 18px var(--glass-shadow);
+    font-size: 0.78rem;
+  }
+  /* Wartości następnego wierzchołka na dole mapy, nad współrzędnymi kursora: góra zostaje dla narzędzi. */
+  .next {
+    position: absolute;
+    z-index: 4;
+    bottom: 52px;
+    left: 10px;
+    right: 10px;
+    width: fit-content;
+    margin: 0 auto;
+    padding: 5px 10px;
     border-radius: 14px;
     border: 1px solid var(--accent);
     background: var(--menu-bg);
@@ -228,6 +267,13 @@
     margin: 0;
     text-align: center;
     color: var(--ink-soft);
+  }
+  .line {
+    flex-basis: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 12px;
   }
   .seg {
     display: inline-flex;

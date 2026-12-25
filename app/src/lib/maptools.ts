@@ -13,7 +13,6 @@ import Draw, { createBox, type GeometryFunction, type Options as DrawOptions } f
 import type Interaction from 'ol/interaction/Interaction'
 import Modify from 'ol/interaction/Modify'
 import PointerInteraction from 'ol/interaction/Pointer'
-import Snap from 'ol/interaction/Snap'
 import Translate from 'ol/interaction/Translate'
 import Collection from 'ol/Collection'
 import VectorLayer from 'ol/layer/Vector'
@@ -25,6 +24,8 @@ import type { MapHandle } from './mapapi'
 import type { MapStack } from './mapstack'
 import { touches } from './shapehit'
 import { arc3, circle, type Pt } from './cad'
+import type { Guide, Live, SnapKind } from './precise'
+import { Precise } from './snapping'
 
 /** Kształt rysowany narzędziem CAD: polilinia, linia z dwóch punktów, łuk przez trzy punkty, okrąg; wielobok, prostokąt, koło. */
 export type CadShape = 'polyline' | 'line' | 'arc' | 'circle' | 'polygon' | 'rectangle' | 'disc'
@@ -70,6 +71,9 @@ type Methods =
   | 'refreshSnap'
   | 'setVertexRemoval'
   | 'setEditOptions'
+  | 'setGuide'
+  | 'placeVertex'
+  | 'watchDrawing'
 
 export interface MapToolset {
   methods: Pick<MapHandle, Methods>
@@ -112,7 +116,7 @@ export function createTools(map: Map, pointSource: VectorSource, gmlLayers: GmlM
   }
   let removeVertex = false
   /** Narzędzie edycji i przyciąganie (pasek edycji). */
-  let edit: { mode: 'vertex' | 'delete' | 'move'; snap: boolean } = { mode: 'vertex', snap: true }
+  let edit: { mode: 'vertex' | 'delete' | 'move'; snap: SnapKind[] } = { mode: 'vertex', snap: ['vertex', 'cross', 'edge'] }
   /** Trwająca edycja geometrii: obiekt i odbiorca zmian, do przełączania narzędzi bez utraty obiektu. */
   let editing: { feature: Feature; onChange: (geojson: string) => void } | null = null
   let shapeTool: Draw | null = null
@@ -143,10 +147,29 @@ export function createTools(map: Map, pointSource: VectorSource, gmlLayers: GmlM
   })
   map.addLayer(editLayer)
   const snapSource = new VectorSource()
+  /** Przyciąganie i wymuszenia bieżącego narzędzia; ustawienia przechodzą na następne. */
+  let precise: Precise | null = null
+  let guide: Guide = {}
+  let watch: { live: (v: Live | null) => void; used: () => void } | null = null
+  const makePrecise = (draw: Draw | null) => {
+    precise = new Precise(snapSource)
+    precise.kinds = new Set(edit.snap)
+    if (draw) {
+      precise.guide = guide
+      precise.onlive = (v) => watch?.live(v)
+      precise.onvertex = () => {
+        guide = precise?.guide ?? {}
+        watch?.used()
+      }
+      precise.follow(draw)
+    }
+    return precise
+  }
   let editTools: Interaction[] = []
   const dropEditTools = () => {
     for (const t of editTools) map.removeInteraction(t)
     editTools = []
+    precise = null
     editSource.clear()
     snapSource.clear()
   }
@@ -173,7 +196,7 @@ export function createTools(map: Map, pointSource: VectorSource, gmlLayers: GmlM
       modify.on('modifyend', changed)
       tools.push(modify)
     }
-    if (edit.snap) tools.push(new Snap({ source: snapSource, pixelTolerance: 10 }))
+    tools.push(makePrecise(null))
     editTools = tools
     editTools.forEach((t) => map.addInteraction(t))
   }
@@ -208,6 +231,14 @@ export function createTools(map: Map, pointSource: VectorSource, gmlLayers: GmlM
     undoVertex() {
       drawing?.tool.removeLastPoint()
     },
+    setGuide(g) {
+      guide = g
+      precise?.setGuide(g)
+    },
+    placeVertex: () => precise?.place() ?? false,
+    watchDrawing(w) {
+      watch = w
+    },
     setVertexRemoval(on) {
       removeVertex = on
     },
@@ -222,7 +253,10 @@ export function createTools(map: Map, pointSource: VectorSource, gmlLayers: GmlM
       addEditTools()
     },
     setEditOptions(o) {
+      const same = edit.mode === o.mode
       edit = o
+      if (precise) precise.kinds = new Set(o.snap)
+      if (same) return
       removeVertex = o.mode === 'delete'
       if (editing) {
         for (const t of editTools) map.removeInteraction(t)
@@ -241,8 +275,7 @@ export function createTools(map: Map, pointSource: VectorSource, gmlLayers: GmlM
         if (g) onDone(geojson.writeGeometry(g, { decimals: 4 }))
         setTimeout(() => editSource.clear())
       })
-      const snap = new Snap({ source: snapSource, pixelTolerance: 10 })
-      editTools = edit.snap ? [draw, snap] : [draw]
+      editTools = [draw, makePrecise(draw)]
       editTools.forEach((t) => map.addInteraction(t))
     },
     setMeasureTool(kind, label) {

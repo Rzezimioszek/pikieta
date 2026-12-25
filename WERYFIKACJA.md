@@ -691,6 +691,14 @@ krycie działa.
 - [ ] **[P]** Zapis ZIP ze zdjęciami na Androidzie.
 - [ ] **[P]** Kalibracja na telefonie: dodawanie punktów palcem, wskazywanie na mapie przyciskiem pinezki.
 
+## Etap 30: zaznaczanie, dokładne rysowanie, redakcja mapy
+
+- [ ] **[D]** Zaznaczanie po atrybutach i po położeniu na Twoich warstwach EGiB i GESUT (np. działki przecięte przez gazociąg): wynik i czas.
+- [ ] **[D]** Zaznaczanie po atrybutach w tabeli usługi WFS (obiekty wczytane w widoku). Sprawdzone tylko dla punktów i warstw z plików.
+- [ ] **[D]** Rysowanie z wpisywaną długością i kątem, współrzędnymi i przyrostami: wygoda w porównaniu z Twoim CAD, pasek na dole mapy.
+- [ ] **[D]** Przyciąganie do przecięć, środków i prostopadle na gęstej mapie zasadniczej: czy łapie to, co trzeba, i czy kursor się nie zacina.
+- [ ] **[P]** Wpisywanie wymiarów na telefonie.
+
 ## Błędy znalezione przez testy
 
 - 24.12.2026: po usunięciu ostatniego obiektu warstwy tabela dalej pokazywała jego wiersz. Naprawione.

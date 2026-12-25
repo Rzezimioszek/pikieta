@@ -775,3 +775,12 @@ dane, style, formularze, adnotacje, zapis do PostGIS, CAD (fazowanie, szyk), map
 | CAD, część 3 | ścięcie narożnika, domknięcie luki między końcami linii, szyk zaznaczonych obiektów (także punktów) wzdłuż linii albo obok niej, z obrotem |
 | Mapa offline | okno „Mapa offline”: usługi rysowane poza ekranem blokami, kafle JPEG z piramidą zapisywane do GeoTIFF we własnym zapisie (`offline.ts`), do 400 mln pikseli; w przeglądarce i na telefonie mapa zostaje w IndexedDB i wraca po uruchomieniu; blokada dla serwera OSM |
 | Wydruk, część 2 | obrót mapy na arkuszu (treść, siatka z opisami, strzałka północy, serie), element „Wykres” (słupki albo koło: liczba, powierzchnia, długość, suma pola; suma liczona w silniku), element „Przekrój” w skali |
+
+### Etap 30. Zaznaczanie, dokładne rysowanie, redakcja, widoki, złączenia (rozpoczęty 25.12.2026)
+
+Kolejność uzgodniona 25.12.2026 po porównaniu z QGIS i ArcGIS; doszło zaznaczanie w tabelach.
+
+| Krok | Stan |
+|---|---|
+| Zaznaczanie | wspólne przyciski tabel (`SelectButtons.svelte`): odwrócenie, warunki albo wyrażenie (`selection.ts`, polecenie silnika `matching`), położenie względem warstwy (narzędzie „wybierz” z `pick`, numery z polecenia `numbers`), obszar na mapie także dla punktów |
+| Dokładne rysowanie | `precise.ts` (geometria) i `snapping.ts` (zamiast `Snap` z OpenLayers): przecięcia, środki, prostopadłe, krawędzie; wymuszona długość, kąt, krok kierunku, współrzędne i przyrosty; pasek „Następny wierzchołek” |

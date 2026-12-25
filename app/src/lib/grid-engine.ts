@@ -107,6 +107,8 @@ export interface ToolCall {
   out?: string
   /** Gdy plik `out` istnieje, silnik dobiera wolną nazwę i podaje ją w `path`. */
   fresh?: boolean
+  /** Zamiast warstwy: pozycje wybranych obiektów wejścia (u32), tylko narzędzie „wybierz”. */
+  pick?: boolean
   /** Model użytkownika zamiast narzędzia z rejestru. */
   model?: object
 }

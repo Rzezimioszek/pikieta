@@ -74,6 +74,9 @@ export function takesMixed(layer: GmlLayer): boolean {
 /** Narzędzie paska edycji i przyciąganie. */
 export const editTools = $state<{ mode: 'vertex' | 'delete' | 'move'; snap: boolean }>({ mode: 'vertex', snap: true })
 
+/** Pasek wartości następnego wierzchołka: sposób podawania, kąt od poprzedniego punktu zamiast azymutu, stały krok kierunku [g]. */
+export const precise = $state<{ mode: 'polar' | 'xy' | 'delta'; relative: boolean; step: number }>({ mode: 'polar', relative: false, step: 0 })
+
 /** Wysokości wierzchołków rysowanych na mapie 2D: z rastra wysokościowego albo stała. */
 export const drawHeight = $state<{ from: 'raster' | 'value'; value: number }>({ from: 'raster', value: 0 })
 

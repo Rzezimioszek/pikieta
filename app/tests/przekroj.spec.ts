@@ -57,7 +57,7 @@ test('przekrój z punktów: teren, wodociąg z rzędną, działki, PDF w skali',
   await load(app, 'dzialki.geojson', geojson([plot('12/1', 637010), plot('12/2', 637040)]))
   await app.tab('Mapa')
   await page.getByRole('tab', { name: 'Punkty', exact: true }).click()
-  await page.getByTitle('Zaznacz wszystkie').first().click()
+  await page.getByTitle('Zaznacz wszystkie widoczne').first().click()
   await page.locator('#ribbon-panel').getByRole('button', { name: 'Przekrój' }).click()
   const s = page.locator('.section')
   await s.getByRole('button', { name: 'Z zaznaczonych punktów' }).click()

@@ -2,6 +2,7 @@
   import { LOCALE, T } from './i18n'
   import DataTable from './DataTable.svelte'
   import TableFrame from './TableFrame.svelte'
+  import SelectButtons from './SelectButtons.svelte'
   import FieldCalc from './FieldCalc.svelte'
   import { broken } from './forms'
   import Icon from './Icon.svelte'
@@ -16,6 +17,7 @@
     type GmlLayer,
   } from './gml.svelte'
   import { notify } from './project.svelte'
+  import type { SelectSource } from './SelectDialog.svelte'
   import type { Column } from './table'
 
   interface Props {
@@ -172,6 +174,27 @@
     for (let k = 0; k < rows.length; k++) gmlSelection.add(featureKey(layer.id, rows[k]))
   }
 
+  /** Obiekty tej klasy (pasujące do szukania): zaznaczone odznacza, pozostałe zaznacza. */
+  function invert() {
+    const list = found ?? new Uint32Array()
+    if (list.length - selectedHere.size > MAX_SELECT) return notify(T('Najwyżej {0} obiektów naraz: zawęź tabelę szukaniem.', MAX_SELECT.toLocaleString(LOCALE)), 'error')
+    const was = selectedHere
+    for (const i of list) {
+      const k = featureKey(layer.id, i)
+      if (was.has(i)) gmlSelection.delete(k)
+      else gmlSelection.add(k)
+    }
+  }
+  const source = $derived.by((): SelectSource => {
+    const [id, doc, c] = [layer.id, layer.doc, cls]
+    return {
+      name: layer.classes.length > 1 ? `${layer.name}: ${className(c)}` : layer.name,
+      open: async () => ({ doc, classes: [c], temp: false, key: (n) => featureKey(id, n) }),
+      selection: gmlSelection,
+      own: (k) => k.startsWith(`${id}:`) && layer.classOf(Number(k.slice(id.length + 1))) === c,
+    }
+  })
+
   export function reveal(key: string) {
     const i = Number(key.split(':')[1])
     for (let k = 0; k < rows.length; k++) if (rows[k] === i) return table?.revealAt(k)
@@ -194,12 +217,8 @@
       <Icon name="sigma" />
     </button>
     <span class="sep"></span>
-    <button class="ib" title={T('Zaznacz wszystkie widoczne')} onclick={selectAll}>
-      <Icon name="selectAll" />
-    </button>
-    <button class="ib" title={T('Odznacz wszystkie')} disabled={gmlSelection.size === 0} onclick={() => gmlSelection.clear()}>
-      <Icon name="deselect" />
-    </button>
+    <SelectButtons {source} onall={selectAll} oninvert={invert} />
+    <span class="sep"></span>
     <button class="ib" title={T('Przybliż do zaznaczonych')} disabled={gmlSelection.size === 0} onclick={() => onzoom(selectedKeys())}>
       <Icon name="fit" />
     </button>

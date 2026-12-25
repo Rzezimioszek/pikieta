@@ -317,8 +317,9 @@ pub fn by_place(r: &mut Run) -> Result<Layer, String> {
     Ok(a)
 }
 
-pub fn select(r: &mut Run) -> Result<Layer, String> {
-    let (mut a, b) = (r.valid("warstwa")?, r.valid("druga")?);
+/// Warstwa i dla każdego jej obiektu odpowiedź, czy spełnia warunek położenia.
+pub fn chosen(r: &mut Run) -> Result<(Layer, Vec<bool>), String> {
+    let (a, b) = (r.valid("warstwa")?, r.valid("druga")?);
     let found = pairs(
         &Placed::new(&a),
         &Placed::new(&b),
@@ -327,14 +328,13 @@ pub fn select(r: &mut Run) -> Result<Layer, String> {
         r.stop,
     )?;
     let other = r.flag("odwroc");
+    Ok((a, found.iter().map(|v| v.is_empty() == other).collect()))
+}
+
+pub fn select(r: &mut Run) -> Result<Layer, String> {
+    let (mut a, keep) = chosen(r)?;
     let all = a.features.len();
-    retain(
-        &mut a,
-        &found
-            .iter()
-            .map(|v| v.is_empty() == other)
-            .collect::<Vec<_>>(),
-    );
+    retain(&mut a, &keep);
     r.note(format!("Wybrano obiektów: {} z {all}", a.features.len()));
     Ok(a)
 }

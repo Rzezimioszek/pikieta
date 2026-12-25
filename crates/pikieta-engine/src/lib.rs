@@ -127,6 +127,14 @@ pub const COMMANDS: &[Command] = &[
         "check",
         "sprawdzenie wyrażenia i wynik dla pierwszego obiektu",
     ),
+    read(
+        "matching",
+        "numery obiektów klasy, które spełniają warunek expr",
+    ),
+    read(
+        "numbers",
+        "numery obiektów, które daje features, w tej samej kolejności",
+    ),
     read("distinct", "unikalne wartości wyrażenia"),
     read("breaks", "granice przedziałów wartości wyrażenia"),
     read("calculate", "podgląd nowych wartości pola z wyrażenia"),
@@ -196,6 +204,18 @@ impl Open {
                 a.text("expr")?,
                 epsg,
             )?),
+            "matching" => look::matching(
+                self.doc.rows(),
+                a.text("class")?,
+                a.text("expr")?,
+                epsg,
+                self.look.as_ref(),
+            )
+            .map(|l| numbers(&l)),
+            "numbers" => {
+                let list = a.0["list"].is_array().then(|| a.nums("list"));
+                self.numbers(a.text("class")?, list).map(|l| numbers(&l))
+            }
             "distinct" => Reply::json(look::distinct(
                 self.doc.rows(),
                 a.text("class")?,
@@ -289,6 +309,25 @@ impl Open {
                 pikieta_data::export::features(t, class, epsg, list.as_deref(), &hides)
             }
         }
+    }
+
+    /// Numery obiektów w kolejności, w jakiej daje je `features`.
+    fn numbers(&mut self, class: &str, list: Option<Vec<usize>>) -> Result<Vec<u32>, String> {
+        let list = list.map(|mut l| {
+            l.sort_unstable();
+            l
+        });
+        let look = self.look.as_ref();
+        let mut out = Vec::new();
+        self.doc
+            .rows()
+            .each(class, None, list.as_deref(), &mut |r| {
+                if !look.is_some_and(|l| l.hides(r.n)) {
+                    out.push(r.n as u32);
+                }
+                Ok(())
+            })?;
+        Ok(out)
     }
 
     /// Przenosi zmianę geometrii (`before` na `after`) na widoczne obiekty z tymi samymi wierzchołkami.
@@ -757,7 +796,7 @@ impl Engine {
     /// Narzędzie analizy (`pikieta-tools`). `args`: `params` parametry, `epsg` układ obliczeń, `out` ścieżka
     /// wyniku rastrowego, `layers` warstwy (`param`, `name` i `doc` z `class` i `list` albo kolejna pozycja
     /// `files`), `rasters` rastry (`param`, `name`, `id`), `model` treść modelu zamiast narzędzia z rejestru,
-    /// `fresh` każe znaleźć wolną nazwę zamiast zastąpić plik `out`. Odpowiedź: opis wyniku w JSON i plik.
+    /// `pick` zamiast warstwy oddaje pozycje wybranych obiektów wejścia (u32, od 0), `fresh` każe znaleźć wolną nazwę zamiast zastąpić plik `out`. Odpowiedź: opis wyniku w JSON i plik.
     pub fn tool(
         &self,
         name: &str,
@@ -824,6 +863,14 @@ impl Engine {
             }
         });
         let (p, to) = (&args["params"], out.as_deref());
+        if args["pick"] == true {
+            let (list, notes) = pikieta_tools::pick(name, p, epsg, sources, &stop)?;
+            let head = serde_json::json!({
+                "ext": "", "name": name, "count": list.len(), "notes": notes, "path": null
+            });
+            let bytes = list.iter().flat_map(|n| n.to_le_bytes()).collect();
+            return Ok(Reply::Bytes(gml::with_head(bytes, &head)));
+        }
         let d = match &model {
             Some(m) => pikieta_tools::model::run(m, p, epsg, sources, grids, to, &stop)?,
             None => pikieta_tools::run(name, p, epsg, sources, grids, to, &stop)?,
