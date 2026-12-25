@@ -15,6 +15,7 @@ pub mod place;
 pub mod process;
 pub mod raster;
 pub mod scan;
+pub mod tables;
 
 pub use cloud::Cloud;
 pub use evr::Evr;

@@ -764,7 +764,11 @@ impl Engine {
     }
 
     pub fn sparse_insert(&self, key: &str, offset: u64, bytes: &[u8]) -> Result<(), String> {
-        self.sparse_file(key)?.insert(offset, bytes);
+        let f = self.sparse_file(key)?;
+        f.insert(offset, bytes);
+        // Dociągany zakres bywa szerszy niż brakujący i mógł nadpisać poprawkę nagłówka. Plik niesprawdzalny, bo jeszcze
+        // niepełny, sprawdzi otwarcie.
+        let _ = pikieta_grid::tables::fix_sparse(&f.quiet());
         Ok(())
     }
 

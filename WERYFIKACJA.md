@@ -704,6 +704,10 @@ krycie działa.
 
 ## Błędy znalezione przez testy
 
+- 25.12.2026 (Twój zrzut): zapis ortofotomapy z Geoportalu do EVR kończył się błędem „TIFF: JPEG: no JPEG frame header”.
+  Plik ma trzy sklejone komplety tablic JPEG w pełnej rozdzielczości, a biblioteka spodziewa się jednego. Ten sam błąd
+  dotyczył mapy z bliska i operacji na rastrze. Naprawione, sprawdzone na sztucznym pliku o takiej budowie.
+- [ ] **[P]** `64969_439682_7.174.22.13.tif`: mapa z bliska i „Zapisz jako EVR” na telefonie; gotowy plik otwiera się w EWMAPIE.
 - 25.12.2026: styl QML z jednym symbolem wczytywał się, ale mapa zostawała przy wyglądzie automatycznym. Naprawione.
 - 24.12.2026: po usunięciu ostatniego obiektu warstwy tabela dalej pokazywała jego wiersz. Naprawione.
 - 24.12.2026 (Twoje zrzuty): okno aplikacji na komputerze działa; EGiB 126 991 i GESUT 187 163 obiektów się wczytują.

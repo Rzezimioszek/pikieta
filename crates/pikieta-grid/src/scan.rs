@@ -248,10 +248,14 @@ impl Raster {
 impl Scan {
     #[cfg(not(target_family = "wasm"))]
     pub fn open_path(path: &str) -> Result<Self, String> {
+        if let Some(b) = crate::tables::fixed_file(path) {
+            return Self::open_bytes(b, path);
+        }
         Self::new(terrio::open_raster_lazy(path).map_err(err)?)
     }
 
-    pub fn open_bytes(bytes: Vec<u8>, name: &str) -> Result<Self, String> {
+    pub fn open_bytes(mut bytes: Vec<u8>, name: &str) -> Result<Self, String> {
+        crate::tables::fix_bytes(&mut bytes);
         Self::new(terrio::memory::open_raster_lazy_bytes(bytes, name).map_err(err)?)
     }
 

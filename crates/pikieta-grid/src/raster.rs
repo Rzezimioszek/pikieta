@@ -43,10 +43,18 @@ impl Raster {
     /// Otwiera plik z dysku albo (z cechą `remote`) z adresu.
     #[cfg(not(target_family = "wasm"))]
     pub fn open_path(path: &str, fallback: Option<u32>) -> Result<Self, String> {
+        if let Some(b) = crate::tables::fixed_file(path) {
+            return Self::open_bytes(b, path, fallback);
+        }
         Self::new(terrio::open_raster_lazy(path).map_err(err)?, fallback, None)
     }
 
-    pub fn open_bytes(bytes: Vec<u8>, name: &str, fallback: Option<u32>) -> Result<Self, String> {
+    pub fn open_bytes(
+        mut bytes: Vec<u8>,
+        name: &str,
+        fallback: Option<u32>,
+    ) -> Result<Self, String> {
+        crate::tables::fix_bytes(&mut bytes);
         let r = terrio::memory::open_raster_lazy_bytes(bytes, name).map_err(err)?;
         Self::new(r, fallback, None)
     }
@@ -77,6 +85,7 @@ impl Raster {
 
     /// Plik czytany kawałkami, które dostarcza wołający.
     pub fn open_sparse(file: SparseFile, fallback: Option<u32>) -> Result<Self, String> {
+        crate::tables::fix_sparse(&file)?;
         let r = LazyRaster::from_sparse(file.clone())
             .map_err(err)?
             .ok_or("Tylko GeoTIFF da się czytać po kawałku.")?;
