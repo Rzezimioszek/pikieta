@@ -30,6 +30,7 @@
   } from './raster.svelte'
   import { DEFAULT_TOL, maskFromSelection, rasterTools, startMaskDrawing } from './rastertools.svelte'
   import { crsName, KNOWN_CRS } from './services'
+  import { cutTiles, gridOf, makeGrid, selectedTiles, shrinkTiles, tileCount, tiling, MAX_TILES } from './rastertiles.svelte'
   import { RAMPS } from './style'
 
   let { layer }: { layer: RasterLayer } = $props()
@@ -314,6 +315,17 @@
       converting = false
     }
   }
+  // --- Cięcie na kafle ---
+  // svelte-ignore state_referenced_locally
+  let tileSide = $state(niceTile(Math.max(layer.extent[2] - layer.extent[0], layer.extent[3] - layer.extent[1]) / 4))
+  let shrinkSide = $state(0)
+  function niceTile(v: number) {
+    return [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000].find((c) => c >= v) ?? 10000
+  }
+  const grid = $derived(gridOf(layer))
+  const tilesNow = $derived(tileCount(layer, Number(tileSide)))
+  const pickedTiles = $derived(grid ? selectedTiles(grid) : [])
+
   /** Zdjęcie w kolorach albo obraz w stylu, który da się zapisać jako ortofotomapę. */
   const toEvr = $derived(info.kind === 'raster' && info.format !== 'EVR')
 
@@ -471,6 +483,33 @@
     </section>
   {/if}
 
+  {#if info.kind === 'raster'}
+    <section>
+      <h3>{T('Cięcie na kafle')}</h3>
+      {#if info.format === 'EVR'}
+        <p class="hint">{T('Ortofotomapę EVR zapisz najpierw jako GeoTIFF; ten da się pociąć.')}</p>
+      {:else}
+        <div class="opts">
+          <label>{T('Bok kafla [m]')}<input type="number" min="0.01" step="any" bind:value={tileSide} /></label>
+          <span class="muted" class:error={tilesNow > MAX_TILES}>{T('{0} kafli', tilesNow.toLocaleString(LOCALE))}</span>
+          <button onclick={() => makeGrid(layer, Number(tileSide))}>{grid ? T('Nowa siatka') : T('Pokaż siatkę')}</button>
+        </div>
+        {#if grid}
+          <p class="hint">{T('Siatka jest warstwą {0}: zbędne kafle zaznacz na mapie albo w tabeli i usuń; zaznaczone możesz zmniejszyć (zostają kwadratami, od lewego górnego rogu).', grid.name)}</p>
+          <div class="opts">
+            <label>{T('Nowy bok zaznaczonych [m]')}<input type="number" min="0.01" step="any" bind:value={shrinkSide} /></label>
+            <button disabled={!pickedTiles.length || !(shrinkSide > 0)} onclick={() => shrinkTiles(grid, Number(shrinkSide))}>{T('Zmniejsz ({0})', pickedTiles.length)}</button>
+          </div>
+          <div class="actions start">
+            <button class="primary" disabled={!!tiling.busy} onclick={() => cutTiles(layer, grid)}>
+              <Icon name="download" /> {tiling.busy ? `${tiling.busy} ${tiling.done}/${tiling.total}` : T('Tnij ({0} kafli)', grid.classes.reduce((s, [, n]) => s + n, 0))}
+            </button>
+          </div>
+        {/if}
+      {/if}
+    </section>
+  {/if}
+
   {#if info.kind === 'raster' && info.format === 'EVR'}
     <p class="hint">{T('Ortofotomapa EWMAPY (EVR): do oglądania i wysokości kolorów w punktach. Układu plik nie zapisuje; program rozpoznał go po współrzędnych, a zmienisz go wyżej. Do operacji zapisz ją jako GeoTIFF.')}</p>
   {:else}
@@ -622,6 +661,12 @@
     height: 15px;
     margin: 0;
     accent-color: var(--accent);
+  }
+  .muted {
+    color: var(--ink-soft);
+  }
+  .muted.error {
+    color: var(--danger);
   }
   .n {
     color: var(--ink-soft);

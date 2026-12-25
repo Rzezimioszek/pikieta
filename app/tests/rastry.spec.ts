@@ -242,3 +242,30 @@ test('Dodaj plik: warstwa i raster naraz, każdy właściwą drogą', async ({ a
   await expect(panel.getByRole('checkbox', { name: 'Widoczny: zdjecie.tif' })).toBeChecked()
   await expect(page.locator('.tree .name')).toContainText(['dzialki.dwg'], { timeout: 15_000 })
 })
+
+test('cięcie rastra na kafle: siatka, usunięcie kafla, zmniejszenie i zapis w ZIP', async ({ app, page }) => {
+  await app.open({ crs: 'EPSG:2180' }, App.view(637300, 486850, 0.5, 2180))
+  await add(app, 'zdjecie.tif')
+  const raster = page.locator('.raster')
+  await raster.getByLabel('Bok kafla [m]').fill('100')
+  const count = Number((await raster.getByText(/^\d+ kafli$/).textContent())!.split(' ')[0])
+  expect(count).toBeGreaterThan(1)
+  await raster.getByRole('button', { name: 'Pokaż siatkę' }).click()
+  await expect.poll(async () => Object.values(await app.classes()).reduce((a, b) => a + b, 0)).toBe(count)
+
+  // Pierwszy kafel zaznaczony w tabeli: usunięty; drugi zmniejszony do kwadratu 40 m.
+  const rows = page.locator('.tframe tbody tr:not(.spacer)')
+  await rows.first().locator('td').nth(1).click()
+  await page.getByRole('button', { name: /^Usuń/ }).first().click()
+  await expect.poll(async () => Object.values(await app.classes()).reduce((a, b) => a + b, 0)).toBe(count - 1)
+  await rows.first().locator('td').nth(1).click()
+  await (await app.layers()).getByTitle('Pokaż styl i operacje').filter({ hasText: 'zdjecie.tif' }).click()
+  await raster.getByLabel('Nowy bok zaznaczonych [m]').fill('40')
+  await raster.getByRole('button', { name: 'Zmniejsz (1)' }).click()
+  await app.toast(/Zmniejszono 1 kafli/)
+
+  const zip = await app.save(() => raster.getByRole('button', { name: `Tnij (${count - 1} kafli)` }).click())
+  expect(zip.name).toBe('zdjecie_kafle.zip')
+  const names = [...zip.bytes.toString('latin1').matchAll(/PK\x01\x02[\s\S]{42}(zdjecie_\d+\.tif)/g)].map((m) => m[1])
+  expect(names.length).toBe(count - 1)
+})
