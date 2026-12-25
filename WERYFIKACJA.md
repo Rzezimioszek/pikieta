@@ -660,6 +660,7 @@ krycie działa.
 - [ ] **[D]** Cięcie rastra na kafle na dużym GeoTIFF (np. z EVR): siatka, usuwanie i zmniejszanie kafli, zapis do folderu. Czy tak
   ma działać zmniejszanie (od lewego górnego rogu)?
 - [ ] **[D]** Narzędzia CAD w warstwie DXF/DWG i nowej warstwie: łuk, linia, okrąg, wielobok, prostokąt; rozbij i połącz.
+- [ ] **[D]** Zetnij, domknij lukę i szyk (słupy wzdłuż drogi, drzewa wzdłuż krawężnika) na prawdziwym rysunku: czy obrót i strona są takie, jakich oczekujesz.
 - [ ] **[D]** Odsuń, przytnij, wydłuż, zaokrąglij na prawdziwym rysunku DXF/DWG: czy kolejność kliknięć jest taka jak w Twoim CAD.
 - [ ] **[D]** Siatka TIN z Twoich pikiet z liniami skarp i bez: przebieg trójkątów, widok 3D (**Ustawienia → Teren**), zapis do LandXML i DXF.
 - [ ] **[D]** **Usługa → Wykaz GUGiK**: szukanie, dodanie warstw kilku usług, **Odśwież wykaz**. 25.12.2026 przez formularz programu

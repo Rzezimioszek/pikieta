@@ -332,8 +332,11 @@ export function extend(line: Pt[], click: Pt, edges: Edge[]): Pt[] | null {
   return lastEnd(line, click) ? [...line.slice(0, -1), p] : [p, ...line.slice(1)]
 }
 
-/** Łuk o promieniu `r` styczny do ramion narożnika `p`; `null`, gdy ramiona są za krótkie albo leżą na prostej. */
-function round(a: Pt, p: Pt, b: Pt, r: number): Pt[] | null {
+/**
+ * Łuk o promieniu `r` styczny do ramion narożnika `p` albo (`flat`) ścięcie odcinkiem w odległości `r` od narożnika;
+ * `null`, gdy ramiona są za krótkie albo leżą na prostej.
+ */
+function round(a: Pt, p: Pt, b: Pt, r: number, flat = false): Pt[] | null {
   const [la, lb] = [dist(a, p), dist(b, p)]
   const [u, v] = [
     [(a[0] - p[0]) / la, (a[1] - p[1]) / la],
@@ -341,8 +344,9 @@ function round(a: Pt, p: Pt, b: Pt, r: number): Pt[] | null {
   ]
   const half = Math.acos(Math.max(-1, Math.min(1, u[0] * v[0] + u[1] * v[1]))) / 2
   if (!(half > 1e-6) || half > Math.PI / 2 - 1e-6) return null
-  const cut = r / Math.tan(half)
+  const cut = flat ? r : r / Math.tan(half)
   if (cut > Math.min(la, lb) + EPS) return null
+  if (flat) return [mix(p, a, Math.min(1, cut / la)), mix(p, b, Math.min(1, cut / lb))]
   const bis = [u[0] + v[0], u[1] + v[1]]
   const l = Math.hypot(bis[0], bis[1])
   // Punkt łuku najbliższy narożnikowi.
@@ -351,13 +355,13 @@ function round(a: Pt, p: Pt, b: Pt, r: number): Pt[] | null {
   return arc3(mix(p, a, Math.min(1, cut / la)), mid, mix(p, b, Math.min(1, cut / lb)))
 }
 
-/** Zaokrągla wierzchołek `k` linii albo pierścienia; `null`, gdy promień się nie mieści. */
-export function filletCorner(line: Pt[], k: number, r: number): Pt[] | null {
+/** Zaokrągla (`flat`: ścina) wierzchołek `k` linii albo pierścienia; `null`, gdy promień się nie mieści. */
+export function filletCorner(line: Pt[], k: number, r: number, flat = false): Pt[] | null {
   const n = line.length - 1
   const closed = isClosed(line)
   const wrap = closed && (k === 0 || k === n)
   if (!wrap && (k <= 0 || k >= n)) return null
-  const arc = round(line[wrap ? n - 1 : k - 1], line[k], line[wrap ? 1 : k + 1], r)
+  const arc = round(line[wrap ? n - 1 : k - 1], line[k], line[wrap ? 1 : k + 1], r, flat)
   if (!arc) return null
   const out = wrap ? [...arc, ...line.slice(1, n), arc[0]] : [...line.slice(0, k), ...arc, ...line.slice(k + 1)]
   return out.filter((p, i) => !i || dist(p, out[i - 1]) > EPS)
@@ -365,10 +369,10 @@ export function filletCorner(line: Pt[], k: number, r: number): Pt[] | null {
 
 export type FilletError = 'middle' | 'parallel' | 'radius'
 /**
- * Łączy dwie linie w narożniku łukiem o promieniu `r` (0: ostry narożnik). Każda zostaje po stronie, po której ją
+ * Łączy dwie linie w narożniku łukiem o promieniu `r` (0: ostry narożnik) albo ścięciem (`flat`). Każda zostaje po stronie, po której ją
  * kliknięto, i jest przycięta albo wydłużona do punktu styczności.
  */
-export function filletLines(a: Pt[], ca: Pt, b: Pt[], cb: Pt, r: number): { a: Pt[]; b: Pt[]; arc: Pt[] | null } | FilletError {
+export function filletLines(a: Pt[], ca: Pt, b: Pt[], cb: Pt, r: number, flat = false): { a: Pt[]; b: Pt[]; arc: Pt[] | null } | FilletError {
   const [sa, sb] = [nearest(a, ca), nearest(b, cb)]
   const x = meet(a[sa.i], a[sa.i + 1], b[sb.i], b[sb.i + 1])
   if (!x) return 'parallel'
@@ -380,9 +384,79 @@ export function filletLines(a: Pt[], ca: Pt, b: Pt[], cb: Pt, r: number): { a: P
   const keep = (l: Pt[], s: Spot, e: string) => (e === 'last' ? l[s.i] : l[s.i + 1])
   const put = (l: Pt[], e: string, p: Pt) => (e === 'last' ? [...l.slice(0, -1), p] : [p, ...l.slice(1)])
   if (!r) return { a: put(a, ea, corner), b: put(b, eb, mix(b[sb.i], b[sb.i + 1], x[1])), arc: null }
-  const arc = round(keep(a, sa, ea), corner, keep(b, sb, eb), r)
+  const arc = round(keep(a, sa, ea), corner, keep(b, sb, eb), r, flat)
   if (!arc) return 'radius'
   return { a: put(a, ea, arc[0]), b: put(b, eb, arc[arc.length - 1]), arc }
+}
+
+/** Długość na linii, położenie i kierunek (kąt w radianach od wschodu). */
+export interface Station {
+  s: number
+  p: Pt
+  angle: number
+}
+/** Miejsce linii w odległości `s` od jej początku. */
+export function stationAt(line: Pt[], s: number): Station {
+  let left = s
+  for (let i = 0; i + 1 < line.length; i++) {
+    const [a, b] = [line[i], line[i + 1]]
+    const l = dist(a, b)
+    if (l && (left <= l + EPS || i + 2 === line.length)) return { s, p: mix(a, b, Math.min(1, left / l)), angle: Math.atan2(b[1] - a[1], b[0] - a[0]) }
+    left -= l
+  }
+  return { s, p: line[0], angle: 0 }
+}
+export const lengthOf = (line: Pt[]) => line.slice(1).reduce((s, p, i) => s + dist(line[i], p), 0)
+
+/** Przesunięcie i obrót kopii: punkt `from` trafia w `to`, a całość obraca się o `turn` radianów. */
+export interface Placing {
+  from: Pt
+  to: Pt
+  turn: number
+}
+/**
+ * Szyk wzdłuż linii co `step`. `beside`: obiekt o środku `at` zostaje na miejscu, a kopie idą w obie strony w tej samej
+ * odległości od linii. Bez tego kopie stają na linii od końca bliższego `click`.
+ */
+export function arrayAlong(line: Pt[], at: Pt, click: Pt, step: number, beside: boolean, turned: boolean): Placing[] {
+  if (!(step > EPS)) return []
+  const total = lengthOf(line)
+  // Ten sam skok na łuku z krótkich odcinków i na prostej: kierunek z miejsca kopii.
+  if (!beside) {
+    const path = lastEnd(line, click) ? [...line].reverse() : line
+    const n = Math.floor((total + EPS) / step) + (isClosed(line) && Math.abs(total / step - Math.round(total / step)) < 1e-6 ? 0 : 1)
+    return Array.from({ length: n }, (_, k) => {
+      const q = stationAt(path, k * step)
+      return { from: at, to: q.p, turn: turned ? q.angle : 0 }
+    })
+  }
+  const near = nearest(line, at)
+  const s0 = lengthOf(line.slice(0, near.i + 1)) + dist(line[near.i], line[near.i + 1]) * near.t
+  const start = stationAt(line, s0)
+  const angle0 = Math.atan2(line[near.i + 1][1] - line[near.i][1], line[near.i + 1][0] - line[near.i][0])
+  // Odsunięcie od linii w jej układzie: wzdłuż i w bok.
+  const [dx, dy] = [at[0] - start.p[0], at[1] - start.p[1]]
+  const [along, side] = [dx * Math.cos(angle0) + dy * Math.sin(angle0), dy * Math.cos(angle0) - dx * Math.sin(angle0)]
+  const out: Placing[] = []
+  const first = Math.ceil((-s0 - EPS) / step)
+  for (let k = first; s0 + k * step <= total + EPS; k++) {
+    if (!k) continue
+    const q = stationAt(line, Math.max(0, s0 + k * step))
+    const [c, s] = [Math.cos(q.angle), Math.sin(q.angle)]
+    out.push({ from: at, to: [q.p[0] + along * c - side * s, q.p[1] + along * s + side * c], turn: turned ? q.angle - angle0 : 0 })
+  }
+  return out
+}
+/** Geometria po przesunięciu i obrocie; wysokości zostają. */
+export function placed(g: Geo, { from, to, turn }: Placing): Geo {
+  const [c, s] = [Math.cos(turn), Math.sin(turn)]
+  const walk = (x: unknown): unknown => {
+    const v = x as unknown[]
+    if (typeof v[0] !== 'number') return v.map(walk)
+    const [dx, dy] = [(v[0] as number) - from[0], (v[1] as number) - from[1]]
+    return [to[0] + dx * c - dy * s, to[1] + dx * s + dy * c, ...v.slice(2)]
+  }
+  return { type: g.type, coordinates: walk(g.coordinates) }
 }
 
 /** Odcinki linii i wieloboków, np. krawędzie tnące. */

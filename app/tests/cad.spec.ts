@@ -1,6 +1,6 @@
 // Narzędzia CAD w warstwie do rysowania: linia, łuk przez trzy punkty, okrąg, rozbijanie i łączenie.
 import { App, expect, test } from './app'
-import { arc3, circle, explode, extend, filletCorner, filletLines, join, nearest, offset, offsetPolygon, sideOf, trim, type Edge, type Pt } from '../src/lib/cad'
+import { arc3, arrayAlong, circle, explode, extend, filletCorner, filletLines, join, nearest, offset, offsetPolygon, placed, sideOf, trim, type Edge, type Pt } from '../src/lib/cad'
 
 const [E, N] = [637240, 486760]
 const VIEW = App.view(E, N, 0.5, 2180)
@@ -94,6 +94,81 @@ test('geometria: przycięcie, wydłużenie i zaokrąglenie', () => {
   const sharp = filletLines(a, [2, 0], b, [10, 8], 0)
   expect(typeof sharp !== 'string' && [sharp.a, sharp.b, sharp.arc]).toEqual([[[0, 0], [10, 0]], [[10, 0], [10, 10]], null])
   expect(filletLines(a, [2, 0], [[0, 5], [10, 5]], [1, 5], 1)).toBe('parallel')
+})
+
+test('geometria: ścięcie narożnika i szyk wzdłuż linii', () => {
+  const round = (l: Pt[]) => l.map((p) => p.map((v) => Math.round(v * 1000) / 1000 + 0))
+  expect(round(filletCorner([[0, 0], [10, 0], [10, 10]], 1, 2, true)!)).toEqual([[0, 0], [8, 0], [10, 2], [10, 10]])
+  expect(filletCorner([[0, 0], [10, 0], [10, 10]], 1, 11, true)).toBeNull()
+  const two = filletLines([[0, 0], [6, 0]], [2, 0], [[10, 4], [10, 10]], [10, 8], 1, true)
+  expect(typeof two !== 'string' && round([...two.a, ...two.arc!, ...two.b])).toEqual([[0, 0], [9, 0], [9, 0], [10, 1], [10, 1], [10, 10]])
+  // Załamana linia o długości 20: na linii co 5 m od początku, kierunek zgodny z odcinkiem.
+  const path = [[0, 0], [10, 0], [10, 10]]
+  const on = arrayAlong(path, [50, 50], [1, 0], 5, false, true)
+  expect(round(on.map((x) => x.to))).toEqual([[0, 0], [5, 0], [10, 0], [10, 5], [10, 10]])
+  expect(on[4].turn).toBeCloseTo(Math.PI / 2)
+  // Od drugiego końca, gdy tam kliknięto.
+  expect(round([arrayAlong(path, [50, 50], [10, 9], 6, false, false)[0].to])).toEqual([[10, 10]])
+  // Obok linii: 2 m w bok od miejsca na 5. metrze, bez miejsca samego pierwowzoru.
+  const by = arrayAlong(path, [5, 2], [0, 0], 5, true, true)
+  expect(round(by.map((x) => x.to))).toEqual([[0, 2], [10, 2], [8, 5], [8, 10]])
+  // Obiekt obraca się razem z linią, wysokość zostaje.
+  expect(round((placed({ type: 'LineString', coordinates: [[4, 2, 7], [6, 2, 7]] }, by[2]) as { coordinates: Pt[] }).coordinates)).toEqual([[8, 4, 7], [8, 6, 7]])
+  // Zamknięty pierścień: pierwsza i ostatnia kopia nie nakładają się.
+  expect(arrayAlong([[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]], [5, 5], [0, 0], 10, false, false)).toHaveLength(4)
+  expect(arrayAlong(path, [0, 0], [0, 0], 0, false, false)).toEqual([])
+})
+
+test('ścięcie, domknięcie luki i szyk na mapie', async ({ app, page }) => {
+  const f = (id: string, ...c: number[][]) => ({ type: 'Feature', properties: { id }, geometry: { type: 'LineString', coordinates: c.map(([x, y]) => [E + x, N + y]) } })
+  const fc = {
+    type: 'FeatureCollection',
+    crs: { type: 'name', properties: { name: 'EPSG:2180' } },
+    features: [f('kat', [-60, 0], [-20, 0], [-20, 40]), f('lewa', [0, -40], [30, -40]), f('prawa', [36, -40], [70, -40]), f('slup', [0, 20], [0, 22])],
+  }
+  await app.open({ crs: 'EPSG:2180' }, VIEW)
+  await app.tab('Projekt')
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Wczytaj warstwę', exact: true }).click()
+  await (await chooser).setFiles({ name: 'osie.geojson', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(fc)) })
+  const count = async () => (await app.classes()).osie ?? 0
+  expect(await count()).toBe(4)
+  const box = page.getByPlaceholder(/Działka, adres/)
+  await box.fill(App.view(E, N, 0.5, 2180))
+  await box.press('Enter')
+  await page.waitForTimeout(700)
+  const click = async (x: number, y: number) => {
+    await page.mouse.click(...(await app.at([E, N], [E + x, N + y], 0.5)))
+    await page.waitForTimeout(500)
+  }
+  const shapes = async () => {
+    await app.layerTab('Warstwa')
+    const { bytes } = await app.save(() => page.getByLabel('Zapisz jako').selectOption('csv'))
+    const rows = bytes.toString().split(/\r?\n/).filter((r) => r.includes('LINESTRING'))
+    const r1 = (v: number) => Math.round(v * 10) / 10 + 0
+    return (id: string) => rows.filter((r) => r.includes(id)).map((r) => [...r.matchAll(/([\d.]+) ([\d.]+)/g)].map((m) => [r1(+m[1] - E), r1(+m[2] - N)]))
+  }
+  await click(0, 21)
+  await app.layerTab('Obiekt')
+  await page.getByRole('button', { name: 'Szyk', exact: true }).click()
+  const bar = page.getByRole('toolbar', { name: 'Rysowanie obiektu' })
+  await bar.getByLabel('Odstęp [m]').fill('12')
+  await click(10, -40)
+  await expect.poll(count).toBe(7)
+  await bar.getByRole('button', { name: 'Domknij lukę' }).click()
+  await click(33, -40)
+  await bar.getByRole('button', { name: 'Zetnij' }).click()
+  await bar.getByLabel('Ścięcie [m]').fill('10')
+  await click(-20, 0)
+  if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/cad3.png` })
+  const of = await shapes()
+  expect(of('slup')).toHaveLength(4)
+  expect(of('slup')[2]).toEqual([[12, -41], [12, -39]])
+  expect([of('lewa')[0], of('prawa')[0]].map((l) => l.length).sort()).toEqual([2, 3])
+  expect(of('kat')[0]).toEqual([[-60, 0], [-30, 0], [-20, 10], [-20, 40]])
+  // Szyk to jeden krok cofania.
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Control+z')
+  await expect.poll(count).toBe(4)
 })
 
 test('rysowanie łuku, linii i polilinii, rozbicie polilinii i połączenie z powrotem', async ({ app, page }) => {

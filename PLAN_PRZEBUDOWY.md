@@ -772,3 +772,4 @@ dane, style, formularze, adnotacje, zapis do PostGIS, CAD (fazowanie, szyk), map
 | Formularze | atrybuty obiektu do edycji na karcie „Obiekt”; zasady pól (`forms.ts`): lista z opisami, wymagane, zakres, podpis, wartość początkowa; kontrola obiektów, odczyt z QML; zapis w projekcie |
 | Adnotacje | `notes.ts`, `mapnotes.ts`: opis ze strzałką, strzałka, linia, obszar, wymiar z długością; przeciąganie na mapie, cofanie razem z projektem, wydruk; wspólne rysowanie dla okien (`mapdraw.svelte.ts`) |
 | Zapis do PostGIS | kopia tabeli pamięta stan z chwili wczytania (`pikieta-data/origin.rs`); do bazy idą same różnice jednym blokiem `DO` (wszystko albo nic) z kontrolą, czy ktoś nie zmienił tych samych wartości; nowa tabela z dowolnej warstwy; test na prawdziwej bazie (lokalnie i w CI) |
+| CAD, część 3 | ścięcie narożnika, domknięcie luki między końcami linii, szyk zaznaczonych obiektów (także punktów) wzdłuż linii albo obok niej, z obrotem |

@@ -198,6 +198,9 @@ Wyrównanie jest poziome: z GNSS nie powstają wysokości.
   - **Przytnij**: kliknięta część linii znika do najbliższych krawędzi.
   - **Wydłuż**: koniec linii bliższy kliknięciu sięga do najbliższej krawędzi.
   - **Zaokrąglij**: kliknij narożnik polilinii albo wieloboku, albo po kolei dwie linie. Promień 0 daje ostry narożnik z dwóch linii.
+  - **Zetnij**: to samo, ale narożnik ścina prosty odcinek w podanej odległości od wierzchołka.
+  - **Domknij lukę**: kliknij między końcami dwóch linii. Koniec w edytowanej warstwie dochodzi do drugiego końca (także z innej widocznej warstwy).
+  - **Szyk**: zaznacz obiekty, podaj odstęp i kliknij linię albo brzeg wieloboku w dowolnej warstwie. Kopie stają na linii od bliższego końca albo obok niej w tej samej odległości co pierwowzór; mogą obracać się razem z linią (na linii: obiekt narysowany poziomo ustawia się wzdłuż niej). Działa też dla punktów. Cały szyk cofa jeden Ctrl+Z.
   - Krawędzią jest każda linia i wielobok z widocznych warstw z plików.
 - Rysowanie trwa po każdym obiekcie, Esc je kończy. Do warstwy z pliku też można dorysować obiekty: **Rysuj obiekty**.
 - Warstwa **z wysokościami** ma H w każdym wierzchołku: z rastra (NMT) albo stałe.

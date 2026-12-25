@@ -1,7 +1,8 @@
-// Narzędzia CAD wskazywane na mapie: odsunięcie, przycięcie, wydłużenie i zaokrąglenie obiektów warstwy.
+// Narzędzia CAD wskazywane na mapie: odsunięcie, przycięcie, wydłużenie, zaokrąglenie,
+// ścięcie, domknięcie luki i szyk wzdłuż linii.
 // Krawędzie tnące i cele wydłużania to linie i wieloboki wszystkich widocznych warstw z plików.
 import { T } from './i18n'
-import { edgesOf, extend, filletCorner, filletLines, freeEnd, nearest, offset, offsetPolygon, sideOf, trim, type Edge, type Pt } from './cad'
+import { arrayAlong, edgesOf, extend, filletCorner, filletLines, freeEnd, nearest, offset, offsetPolygon, placed, sideOf, trim, type Edge, type Pt } from './cad'
 import type { XY } from './core'
 import { epsgOf } from './crs'
 import { cad, copyWith, editing, replaceWith } from './geomedit.svelte'
@@ -56,10 +57,12 @@ export async function cadClick(p: XY, touch: boolean) {
       .map((k) => Number(k.split(':')[1]))
       .find((i) => [2, 3].includes(layer.index?.geom[i] ?? 0))
     if (cad.op === 'offset') await offsetAt(layer, hit, at, near)
+    else if (cad.op === 'array') await arrayAt(layer, p, at, touch)
+    else if (cad.op === 'close') await closeAt(layer, at, 6 * near)
     else if (hit === undefined) fail(T('Kliknij linię warstwy {0}.', layer.name))
     else if (cad.op === 'trim') await trimAt(layer, hit, at)
     else if (cad.op === 'extend') await extendAt(layer, hit, at)
-    else if (cad.op === 'fillet') await filletAt(layer, hit, at, near)
+    else if (cad.op === 'fillet' || cad.op === 'chamfer') await filletAt(layer, hit, at, near)
   } catch (e) {
     fail(e instanceof Error ? e.message : String(e))
   } finally {
@@ -124,9 +127,10 @@ async function extendAt(layer: GmlLayer, i: number, at: Pt) {
 }
 
 async function filletAt(layer: GmlLayer, i: number, at: Pt, near: number) {
+  const flat = cad.op === 'chamfer'
   const g = await read(layer, i)
   const radius = Math.max(0, cad.radius || 0)
-  const small = () => fail(T('Promień {0} m się tu nie mieści: ramiona narożnika są za krótkie.', radius))
+  const small = () => fail(flat ? T('Ścięcie {0} m się tu nie mieści: ramiona narożnika są za krótkie.', radius) : T('Promień {0} m się tu nie mieści: ramiona narożnika są za krótkie.', radius))
   const rings = g.type === 'LineString' ? [g.coordinates as Pt[]] : g.type === 'Polygon' ? (g.coordinates as Pt[][]) : null
   if (!rings) return multi()
   if (!cad.first) {
@@ -140,8 +144,8 @@ async function filletAt(layer: GmlLayer, i: number, at: Pt, near: number) {
       }),
     )
     if (best.k >= 0) {
-      if (!radius) return fail(T('Podaj promień większy od zera.'))
-      const r = filletCorner(rings[best.ring], best.k, radius)
+      if (!radius) return fail(flat ? T('Podaj długość ścięcia większą od zera.') : T('Podaj promień większy od zera.'))
+      const r = filletCorner(rings[best.ring], best.k, radius, flat)
       if (!r) return small()
       const coordinates = g.type === 'Polygon' ? rings.map((x, n) => (n === best.ring ? r : x)) : r
       select(layer, i)
@@ -155,15 +159,88 @@ async function filletAt(layer: GmlLayer, i: number, at: Pt, near: number) {
   cad.first = null
   if (a === i) return fail(T('Wskaż dwie różne linie albo kliknij narożnik polilinii.'))
   const other = lineOf(await read(layer, a))
-  if (!other || g.type !== 'LineString') return fail(T('Zaokrąglić można narożnik wieloboku, narożnik polilinii albo dwie linie.'))
-  const r = filletLines(other, from, rings[0], at, radius)
+  if (!other || g.type !== 'LineString') return fail(T('Zaokrąglić albo ściąć można narożnik wieloboku, narożnik polilinii albo dwie linie.'))
+  const r = filletLines(other, from, rings[0], at, radius, flat)
   if (r === 'radius') return small()
   if (r === 'parallel') return fail(T('Te linie są równoległe i nie mają wspólnego narożnika.'))
   if (r === 'middle') return fail(T('Te linie spotykają się na swoim środku. Rozbij je albo przytnij.'))
-  await grouped(T('zaokrąglenie ({0})', layer.name), async () => {
+  await grouped(flat ? T('ścięcie narożnika ({0})', layer.name) : T('zaokrąglenie ({0})', layer.name), async () => {
     if (!(await setFeatureGeometry(layer, a, JSON.stringify(line(r.a))))) return
     if (!(await setFeatureGeometry(layer, i, JSON.stringify(line(r.b))))) return
     if (r.arc) await copyWith(layer, a, line(r.arc))
   })
   gmlSelection.clear()
+}
+
+/** Najwięcej kopii w jednym szyku. */
+const MAX_COPIES = 2000
+
+/** Kopie zaznaczonych obiektów warstwy wzdłuż klikniętej linii dowolnej widocznej warstwy (także brzegu wieloboku). */
+async function arrayAt(layer: GmlLayer, p: XY, at: Pt, touch: boolean) {
+  const chosen = [...gmlSelection].filter((k) => k.startsWith(`${layer.id}:`)).map((k) => Number(k.split(':')[1]))
+  if (!chosen.length) {
+    const own = workspace.map!.pickGml(p, touch, [layer.id], false)[0]
+    return own ? select(layer, Number(own.split(':')[1])) : fail(T('Kliknij najpierw obiekt do powielenia.'))
+  }
+  const step = Number(cad.step)
+  if (!(step > 0)) return fail(T('Podaj odstęp większy od zera.'))
+  let path: Pt[] | null = null
+  for (const k of workspace.map!.pickGml(p, touch, null, false)) {
+    const [id, i] = k.split(':')
+    const l = findLayer(id)
+    if (!l || gmlSelection.has(k) || ![2, 3].includes(l.index?.geom[Number(i)] ?? 0)) continue
+    const g = await read(l, Number(i), false)
+    const rings = (g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiPolygon' ? (g.coordinates as Pt[][][]).flat() : g.coordinates) as Pt[][]
+    path = rings.reduce((a, b) => (nearest(b, at).d < nearest(a, at).d ? b : a))
+    break
+  }
+  if (!path) return fail(T('Kliknij linię albo brzeg wieloboku, wzdłuż których mają stanąć kopie.'))
+  const shapes = await Promise.all(chosen.map((i) => read(layer, i)))
+  const all: Pt[] = []
+  const walk = (c: unknown): unknown => (typeof (c as Pt)[0] === 'number' ? all.push(c as Pt) : (c as unknown[]).forEach(walk))
+  shapes.forEach((g) => walk(g.coordinates))
+  const e = extentOf(all)
+  // Środek całego zaznaczenia: kilka obiektów powiela się razem, w tym samym układzie.
+  const places = arrayAlong(path, [(e[0] + e[2]) / 2, (e[1] + e[3]) / 2], at, step, cad.beside, cad.turn)
+  if (!places.length) return fail(T('Przy tym odstępie nie mieści się żadna kopia.'))
+  const total = places.length * chosen.length
+  if (total > MAX_COPIES) return fail(T('To byłoby {0} kopii, a najwięcej może być {1}. Zwiększ odstęp.', total, MAX_COPIES))
+  let made = 0
+  await grouped(T('szyk wzdłuż linii ({0})', layer.name), async () => {
+    for (const where of places) for (const [n, i] of chosen.entries()) if ((await copyWith(layer, i, placed(shapes[n], where))) !== null) made++
+  })
+  gmlSelection.clear()
+  for (const i of chosen) gmlSelection.add(featureKey(layer.id, i))
+  notify(T('Dodano kopii: {0} (Ctrl+Z cofa wszystkie).', made))
+}
+
+/** Domyka lukę: koniec linii warstwy najbliższy kliknięciu dochodzi do najbliższego innego końca linii. */
+async function closeAt(layer: GmlLayer, at: Pt, reach: number) {
+  const box = [at[0] - reach, at[1] - reach, at[0] + reach, at[1] + reach]
+  type End = { layer: GmlLayer; i: number; line: Pt[]; last: boolean; p: Pt; d: number }
+  const ends: End[] = []
+  for (const k of workspace.map!.gmlIn(box).slice(0, MAX_EDGES_FROM)) {
+    const [id, n] = k.split(':')
+    const [l, i] = [findLayer(id), Number(n)]
+    if (!l || l.index?.geom[i] !== 2) continue
+    const c = lineOf(await read(l, i))
+    if (!c || Math.hypot(c[0][0] - c[c.length - 1][0], c[0][1] - c[c.length - 1][1]) < 1e-6) continue
+    for (const last of [false, true]) {
+      const p = last ? c[c.length - 1] : c[0]
+      const d = Math.hypot(p[0] - at[0], p[1] - at[1])
+      if (d <= reach) ends.push({ layer: l, i, line: c, last, p, d })
+    }
+  }
+  ends.sort((a, b) => a.d - b.d)
+  const gap = (a: End, b: End) => Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1])
+  // Koniec, który już z czymś się styka, nie ma luki.
+  const free = ends.filter((a) => !ends.some((b) => b !== a && gap(a, b) < 1e-6))
+  const from = free.find((x) => x.layer === layer)
+  const to = from && free.find((x) => x !== from && !(x.layer === from.layer && x.i === from.i && x.line.length < 3))
+  if (!from || !to) return fail(T('Obok kliknięcia nie ma dwóch wolnych końców linii. Kliknij bliżej luki albo przybliż mapę.'))
+  // Wysokość zostaje taka jak w drugiej linii, a gdy jej nie ma, jak na domykanym końcu.
+  const p = from.p.length > 2 ? [to.p[0], to.p[1], to.p[2] ?? from.p[2]] : to.p.slice(0, 2)
+  if (!(await setFeatureGeometry(layer, from.i, JSON.stringify(line(from.last ? [...from.line, p] : [p, ...from.line]))))) return
+  select(layer, from.i)
+  notify(T('Domknięto lukę {0} m.', gap(from, to).toFixed(2)))
 }

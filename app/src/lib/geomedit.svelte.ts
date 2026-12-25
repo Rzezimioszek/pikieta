@@ -28,12 +28,12 @@ export const editing = $state<{
 }>({ layer: null, feature: -1, start: '', draw: null, cls: '' })
 
 /** Zmiana istniejących linii i wieloboków wskazaniem na mapie. */
-export type CadOp = 'offset' | 'trim' | 'extend' | 'fillet'
+export type CadOp = 'offset' | 'trim' | 'extend' | 'fillet' | 'chamfer' | 'close' | 'array'
 /**
  * Narzędzia CAD paska rysowania: rysowany kształt albo (`op`) zmiana obiektów warstwy. `distance` 0: odsunięcie
  * przechodzi przez kliknięte miejsce. `first`: pierwsza wskazana linia zaokrąglenia.
  */
-export const cad = $state<{ shape: CadShape; op: CadOp | null; distance: number; radius: number; base: DrawKind | null; first: { feature: number; at: number[] } | null; busy: boolean }>({
+export const cad = $state<{ shape: CadShape; op: CadOp | null; distance: number; radius: number; base: DrawKind | null; first: { feature: number; at: number[] } | null; busy: boolean; step: number; beside: boolean; turn: boolean }>({
   shape: 'polyline',
   op: null,
   distance: 0,
@@ -42,6 +42,10 @@ export const cad = $state<{ shape: CadShape; op: CadOp | null; distance: number;
   base: null,
   first: null,
   busy: false,
+  /** Szyk wzdłuż linii: odstęp, kopie obok linii jak pierwowzór, obrót zgodnie z linią. */
+  step: 5,
+  beside: false,
+  turn: true,
 })
 /** Rodzaj geometrii, który daje kształt. */
 export const shapeKind = (s: CadShape): DrawKind => (['polygon', 'rectangle', 'disc'].includes(s) ? 'Polygon' : 'LineString')

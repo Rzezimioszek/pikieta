@@ -190,7 +190,9 @@
                 <button title={T('Przedłuż linię do najbliższej krawędzi')} onclick={() => startOp(layer, selected[0], 'extend')}><Icon name="extend" /> {T('Wydłuż')}</button>
               {/if}
               <button title={T('Łuk w narożniku albo między dwiema liniami')} onclick={() => startOp(layer, selected[0], 'fillet')}><Icon name="fillet" /> {T('Zaokrąglij')}</button>
+              <button title={T('Ścięcie narożnika odcinkiem: kliknij narożnik albo dwie linie')} onclick={() => startOp(layer, selected[0], 'chamfer')}><Icon name="chamfer" /> {T('Zetnij')}</button>
             {/if}
+            <button title={T('Kopie zaznaczonych obiektów co podany odstęp wzdłuż klikniętej linii')} onclick={() => startOp(layer, selected[0], 'array')}><Icon name="array" /> {T('Szyk')}</button>
           {/if}
           <button title={T('Usuń zaznaczone obiekty z warstwy (Ctrl+Z przywraca)')} onclick={() => deleteFeatures(layer, selected)}>
             <Icon name="trash" /> {T('Usuń {0}', selected.length > 1 ? `(${selected.length})` : '')}

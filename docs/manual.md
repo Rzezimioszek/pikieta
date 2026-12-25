@@ -195,6 +195,9 @@ The adjustment is horizontal: no heights come from GNSS.
   - **Trim**: the clicked part of the line disappears up to the nearest edges.
   - **Extend**: the line end nearer the click reaches the nearest edge.
   - **Fillet**: click a corner of a polyline or polygon, or two lines in turn. Radius 0 makes a sharp corner from two lines.
+  - **Chamfer**: the same, but a straight segment cuts the corner at the given distance from the vertex.
+  - **Close gap**: click between the ends of two lines. The end in the edited layer reaches the other end (also from another visible layer).
+  - **Array**: select features, enter the spacing and click a line or polygon edge in any layer. Copies stand on the line from the nearer end, or beside it at the original's distance; they can turn with the line (on the line: a feature drawn horizontally aligns with it). Works for points too. One Ctrl+Z undoes the whole array.
   - Every line and polygon in the visible file layers counts as an edge.
 - Drawing continues after each feature; Esc ends it. You can also add features to a layer loaded from a file: **Draw features**.
 - A layer **with heights** has H at every vertex: from a raster (DEM) or constant.

@@ -38,11 +38,14 @@
     ['trim', 'cut', T('Przytnij'), T('Kliknięta część linii znika do najbliższych krawędzi')],
     ['extend', 'extend', T('Wydłuż'), T('Koniec linii bliższy kliknięciu sięga do najbliższej krawędzi')],
     ['fillet', 'fillet', T('Zaokrąglij'), T('Kliknij narożnik albo dwie linie, które mają się w nim spotkać')],
+    ['chamfer', 'chamfer', T('Zetnij'), T('Ścięcie narożnika odcinkiem: kliknij narożnik albo dwie linie')],
+    ['close', 'close', T('Domknij lukę'), T('Kliknij między końcami dwóch linii: jedna dojdzie do końca drugiej')],
+    ['array', 'array', T('Szyk'), T('Kopie zaznaczonych obiektów co podany odstęp wzdłuż klikniętej linii')],
   ]
   /** Rodzaj warstwy z chwili rozpoczęcia rysowania: sam wybór wieloboku nie zabiera linii z listy. */
   const base = $derived(cad.base === 'Point' ? null : cad.base)
   const SHAPES = $derived(!base || !layer ? [] : base === 'Polygon' ? AREAS : editing.cls && takesMixed(layer) ? [...LINES, ...AREAS.slice(0, 2)] : LINES)
-  const ops = $derived(!!base && !!editing.cls && !!layer && !layer.isGml)
+  const OPS_HERE = $derived(!editing.cls || !layer || layer.isGml ? [] : base ? OPS : OPS.filter(([k]) => k === 'array'))
   // Kształt innego rodzaju niż rysowana geometria (po przejściu do innej warstwy) wraca do zwykłego.
   $effect(() => {
     if (!editing.draw || editing.draw === 'Point') return
@@ -50,7 +53,8 @@
   })
 
   /** Co teraz kliknąć przy zmianie obiektów. */
-  const chosen = $derived(!!layer && [...gmlSelection].filter((k) => k.startsWith(`${layer.id}:`)).length === 1)
+  const count = $derived(layer ? [...gmlSelection].filter((k) => k.startsWith(`${layer.id}:`)).length : 0)
+  const chosen = $derived(count === 1)
   const hint = $derived(
     cad.op === 'offset'
       ? chosen
@@ -62,7 +66,13 @@
         ? T('Kliknij część linii, która ma zniknąć')
         : cad.op === 'extend'
           ? T('Kliknij linię bliżej końca, który ma się wydłużyć')
-          : cad.op === 'fillet'
+          : cad.op === 'close'
+            ? T('Kliknij lukę między końcami dwóch linii')
+          : cad.op === 'array'
+            ? count
+              ? T('Kliknij linię albo brzeg wieloboku, wzdłuż których mają stanąć kopie ({0} zaznaczonych)', count)
+              : T('Kliknij obiekt do powielenia')
+          : cad.op === 'fillet' || cad.op === 'chamfer'
             ? cad.first
               ? T('Kliknij drugą linię, po stronie, która ma zostać')
               : T('Kliknij narożnik albo pierwszą z dwóch linii')
@@ -92,10 +102,10 @@
           {/each}
         </div>
       {/if}
-      {#if ops}
+      {#if OPS_HERE.length}
         <span class="sep" aria-hidden="true"></span>
         <div class="seg" role="group" aria-label={T('Zmiana obiektów')}>
-          {#each OPS as [k, icon, label, title] (k)}
+          {#each OPS_HERE as [k, icon, label, title] (k)}
             <button aria-pressed={cad.op === k} class:on={cad.op === k} {title} onclick={() => pickOp(k)}><Icon name={icon} size={16} /> {label}</button>
           {/each}
         </div>
@@ -104,6 +114,18 @@
         <label class="pick" title={T('0: kopia przechodzi przez kliknięte miejsce')}>{T('Odległość [m]')}<input type="number" min="0" step="any" bind:value={cad.distance} /></label>
       {:else if cad.op === 'fillet'}
         <label class="pick" title={T('0: dwie linie spotykają się w ostrym narożniku')}>{T('Promień [m]')}<input type="number" min="0" step="any" bind:value={cad.radius} /></label>
+      {:else if cad.op === 'chamfer'}
+        <label class="pick" title={T('Odległość od narożnika na obu ramionach; 0: ostry narożnik z dwóch linii')}>{T('Ścięcie [m]')}<input type="number" min="0" step="any" bind:value={cad.radius} /></label>
+      {:else if cad.op === 'array'}
+        <label class="pick">{T('Odstęp [m]')}<input type="number" min="0" step="any" bind:value={cad.step} /></label>
+        <label class="pick">
+          {T('Kopie')}
+          <select bind:value={cad.beside}>
+            <option value={false}>{T('na linii, od bliższego końca')}</option>
+            <option value={true}>{T('obok linii, jak zaznaczony obiekt')}</option>
+          </select>
+        </label>
+        <label class="pick"><input type="checkbox" bind:checked={cad.turn} /> {T('obracaj z linią')}</label>
       {/if}
       {#if !cad.op && ['polyline', 'polygon', 'arc'].includes(cad.shape) && base}
         <button title={T('Usuń ostatni wierzchołek (Backspace)')} onclick={() => map?.undoVertex()}><Icon name="undo" size={16} /> {T('Cofnij wierzchołek')}</button>
@@ -229,6 +251,9 @@
   }
   .pick input {
     width: 80px;
+  }
+  .pick input[type='checkbox'] {
+    width: auto;
   }
   .touch button {
     min-height: 40px;
