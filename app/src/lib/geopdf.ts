@@ -17,7 +17,8 @@ export interface PdfMap {
 
 class Ref {
   readonly ref: number
-  private readonly kind = 'ref'
+  // Odróżnia odwołanie od słownika z polem `ref`.
+  protected readonly kind = 'ref'
   constructor(ref: number) {
     this.ref = ref
   }
