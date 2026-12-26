@@ -14,10 +14,12 @@ import { currentPortal, openPointInPortal } from './portals.svelte'
 import { sheetPlace } from './pl/sheetplace.svelte'
 import { notify, project, removePoints, selection, showSheets } from './project.svelte'
 import { copyText } from './copy'
+import { canvas } from './view3d.svelte'
 import { addPointAt, chooseFeature, chooseOverlay, onLocatePick, pickOnly, workspace, zoomTo, zoomToGml } from './workspace.svelte'
 
 export function finishShape() {
-  if (workspace.map && !workspace.map.finishDrawing()) notify(T('Za mało wierzchołków: linia potrzebuje dwóch, wielobok trzech.'), 'error')
+  const on = canvas()
+  if (on && !on.finishDrawing()) notify(T('Za mało wierzchołków: linia potrzebuje dwóch, wielobok trzech.'), 'error')
 }
 
 const coords = (p: XY) => `${p.x.toFixed(2)} ${p.y.toFixed(2)}`

@@ -6,7 +6,7 @@
   import { cad, editing, stopEditing } from './geomedit.svelte'
   import type { GmlLayer } from './gml.svelte'
   import { finishShape } from './mapmenu'
-  import { workspace } from './workspace.svelte'
+  import { canvas } from './view3d.svelte'
 
   let { layer }: { layer: GmlLayer } = $props()
 
@@ -17,7 +17,7 @@
 <div class="now" role="toolbar" aria-label={drawing ? T('Rysowanie obiektu') : T('Edycja geometrii')}>
   <p role="status">{editHint(layer)}</p>
   {#if vertices}
-    <button title={T('Usuń ostatni wierzchołek (Backspace)')} onclick={() => workspace.map?.undoVertex()}><Icon name="undo" size={16} /> {T('Cofnij wierzchołek')}</button>
+    <button title={T('Usuń ostatni wierzchołek (Backspace)')} onclick={() => canvas()?.undoVertex()}><Icon name="undo" size={16} /> {T('Cofnij wierzchołek')}</button>
     {#if cad.shape !== 'arc'}<button class="primary" title={T('Zakończ obiekt (dwuklik albo Enter)')} onclick={finishShape}><Icon name="check" size={16} /> {T('Zakończ obiekt')}</button>{/if}
   {/if}
   <button class:primary={!vertices} title="Esc" onclick={stopEditing}><Icon name="x" size={16} /> {drawing ? T('Koniec rysowania') : T('Zakończ edycję')}</button>

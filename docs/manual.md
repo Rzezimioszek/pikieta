@@ -532,8 +532,11 @@ A scanned map, sketch or a photo of a document (PNG, JPEG, TIFF, PDF) can be pla
 - Gestures work as on the map: dragging moves, the right button (two fingers on a tablet) rotates and tilts, the wheel or a pinch zooms to the cursor. A click selects a feature.
 - The north button turns the view north up; held or right-clicked, it locks rotation. Keys: arrows move, with Shift they rotate, plus and minus change the distance.
 - Terrain, light and layer settings are on the **3D view** ribbon tab. **2D map** returns to the place you are looking at.
-- **Draw features** works here too: vertices land on the terrain, a roof or another solid. Enter finishes a feature.
-- **Measure** gives the length in space, the horizontal length and the height difference.
+- **Drawing** is on the **Edit** tab, with the same shapes and typed values as on the map. Vertices land on the terrain, a roof or another solid.
+  The cursor shows the length, azimuth and height difference, and the marker turns orange when it snaps to a vertex, edge, midpoint, project point or cloud point.
+  In a layer with heights, the **Draw** list chooses **on the surface** (with an offset above it), **on a level** of constant height, or **vertically** above the last vertex.
+  On a tablet, move the scene under the crosshair and tap **Place vertex here**, or just tap the place.
+- **Measure** gives the length in space, the horizontal length and the height difference; it snaps like drawing does.
 - **Settings → Sun and shadows** lights the scene for a chosen date and time (device time), so you can see when a building shades its neighbour. Terrain, solids and models cast shadows; point clouds do not.
   Keep exaggeration at 1× for analysis. It is a preview, not a formal sunlight calculation.
 - **PNG** saves an image, **GLB** the terrain and solids for 3D software.

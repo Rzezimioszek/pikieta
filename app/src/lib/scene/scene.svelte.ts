@@ -2,13 +2,14 @@
 import { epsgOf } from '../crs'
 import { engine } from '../gml-engine'
 import { findLayer, gml, gmlSelection, type GmlLayer } from '../gml.svelte'
-import { parts } from '../gmlbuf'
+import { parts, type Decoded } from '../gmlbuf'
 import { styleOf, type ClassStyle } from '../gmlstyle'
 import { grids } from '../grid-engine'
 import { T } from '../i18n'
 import { mapView } from '../gml.svelte'
 import { shootMap } from '../print/shot.svelte'
-import { notify, project } from '../project.svelte'
+import type { Seg } from '../precise'
+import { notify, project, ui } from '../project.svelte'
 import { hasHeights, rasters, type CloudStyle } from '../raster.svelte'
 import { styler } from '../style'
 import { view3d } from '../view3d.svelte'
@@ -318,6 +319,40 @@ export class Builder {
     this.stage.setMarks(seg)
   }
 
+  /** Wysokość terenu w miejscu mapy. */
+  height = (x: number, y: number) => (this.grid ? heightAt(this.grid, x, y) : NaN)
+
+  /** Odcinki stojących obiektów (po 6 liczb) do przyciągania na ekranie; powstają przy pierwszym pytaniu. */
+  edges(): Float64Array[] {
+    return [...this.bodies].filter(([id]) => this.keys.has(`g:${id}`)).map(([, bodies]) => {
+      let e = lines.get(bodies)
+      if (!e) {
+        const seg: number[] = []
+        for (const b of bodies)
+          for (const s of b.shapes)
+            for (const p of s.t === 'point' ? [[s.p, s.p]] : s.t === 'line' ? [s.p] : s.rings) for (let i = 0; i + 1 < p.length; i++) seg.push(...p[i], ...p[i + 1])
+        lines.set(bodies, (e = Float64Array.from(seg)))
+      }
+      return e
+    })
+  }
+  /** Linie i punkty leżące na terenie przy miejscu `at` (w rzucie): warstwy z obrazu mapy i punkty projektu. */
+  near(at: P3, tol: number): { segs: Seg[]; points: number[][] } {
+    const segs: Seg[] = []
+    const points: number[][] = []
+    const box = [at[0] - tol, at[1] - tol, at[0] + tol, at[1] + tol]
+    for (const l of gml.layers) {
+      if (!usable(l) || !draped(l) || !l.decoded) continue
+      for (const b of flatBodies(l, box))
+        for (const s of b.shapes) {
+          if (s.t === 'point') points.push(s.p)
+          else for (const p of s.t === 'line' ? [s.p] : s.rings) for (let i = 0; i + 1 < p.length; i++) segs.push([p[i], p[i + 1]])
+        }
+    }
+    if (ui.pointsVisible) for (const p of project.points) if (Math.abs(p.y - at[0]) <= tol && Math.abs(p.x - at[1]) <= tol) points.push([p.y, p.x, p.h ?? NaN])
+    return { segs, points }
+  }
+
   /** Obiekt płaskiej warstwy w miejscu trafionym na terenie. */
   under(at: P3): { layer: GmlLayer; feature: number } | null {
     for (const l of [...gml.layers].reverse()) {
@@ -330,6 +365,8 @@ export class Builder {
     return null
   }
 }
+
+const lines = new WeakMap<Body[], Float64Array>()
 
 const cross = (p: P3, r: number): P3[] => [
   [p[0] - r, p[1], p[2]],
@@ -347,28 +384,48 @@ function moved(s: Shape, up: number): Shape {
   return s.t === 'point' ? { t: 'point', p: m(s.p) } : s.t === 'line' ? { t: 'line', p: s.p.map(m) } : { t: 'polygon', rings: s.rings.map((r) => r.map(m)) }
 }
 
+/** Prostokąty obiektów bufora (po 4 liczby): pytanie o miejsce nie rozpakowuje całej warstwy. */
+const boxes = new WeakMap<Decoded, Float64Array>()
+function boxesOf(d: Decoded): Float64Array {
+  let out = boxes.get(d)
+  if (out) return out
+  out = new Float64Array(4 * d.count)
+  for (let i = 0; i < d.count; i++) {
+    let [a, b, c, e] = [Infinity, Infinity, -Infinity, -Infinity]
+    for (const p of parts(d, i))
+      for (const [s, k] of p.t === 'point' ? [[p.c, 1]] : p.t === 'line' ? [[p.c, p.n]] : p.rings)
+        for (let j = s; j < s + k; j++) {
+          const [x, y] = [d.coords[2 * j], d.coords[2 * j + 1]]
+          if (x < a) a = x
+          if (y < b) b = y
+          if (x > c) c = x
+          if (y > e) e = y
+        }
+    out.set([a, b, c, e], 4 * i)
+  }
+  boxes.set(d, out)
+  return out
+}
+
 /** Obiekty z bufora mapy 2D, bez wysokości, przecinające prostokąt. */
 export function flatBodies(l: GmlLayer, bbox: number[], only?: Set<number>): Body[] {
   const d = l.decoded
   if (!d || !l.index) return []
   const out: Body[] = []
   const skip = new Set(l.hidden)
+  const box = boxesOf(d)
   for (let i = 0; i < d.count; i++) {
+    const k = 4 * i
+    if (!(box[k] <= bbox[2] && box[k + 2] >= bbox[0] && box[k + 1] <= bbox[3] && box[k + 3] >= bbox[1])) continue
     const n = d.nums ? d.nums[i] : i
     if (only && !only.has(n)) continue
     const cls = d.info ? d.info.cls[i] : l.index.cls[i]
     if (skip.has(l.index.classes[cls])) continue
-    let [a, b, c, e] = [Infinity, Infinity, -Infinity, -Infinity]
-    const span = (s: number, k: number): P3[] =>
-      Array.from({ length: k }, (_, j): P3 => {
-        const [x, y] = [d.coords[2 * (s + j)], d.coords[2 * (s + j) + 1]]
-        ;[a, b, c, e] = [Math.min(a, x), Math.min(b, y), Math.max(c, x), Math.max(e, y)]
-        return [x, y, NaN]
-      })
+    const span = (s: number, k: number): P3[] => Array.from({ length: k }, (_, j): P3 => [d.coords[2 * (s + j)], d.coords[2 * (s + j) + 1], NaN])
     const shapes = parts(d, i).map((p): Shape =>
       p.t === 'point' ? { t: 'point', p: span(p.c, 1)[0] } : p.t === 'line' ? { t: 'line', p: span(p.c, p.n) } : { t: 'polygon', rings: p.rings.map(([s, k]) => span(s, k)) },
     )
-    if (a <= bbox[2] && c >= bbox[0] && b <= bbox[3] && e >= bbox[1]) out.push({ n, cls, shapes })
+    out.push({ n, cls, shapes })
   }
   return out
 }

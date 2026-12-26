@@ -545,8 +545,11 @@ Ustawienia terenu, światła i warstw są na karcie **Widok 3D** wstążki, a na
 - Dla każdej warstwy wybierasz sposób pokazania: na terenie, z własnymi wysokościami albo jako bryły z obrysów o stałej wysokości lub z pola.
 - Gesty są jak na mapie: przeciąganie przesuwa, prawy przycisk (na tablecie dwa palce) obraca i pochyla, kółko albo szczypanie przybliża do kursora. Kliknięcie zaznacza obiekt.
 - Przycisk północy obraca widok północą do góry, a przytrzymany albo kliknięty prawym przyciskiem blokuje obracanie. Klawisze: strzałki przesuwają, z Shift obracają, plus i minus zmieniają odległość.
-- **Rysuj obiekty** działa też tutaj: wierzchołki trafiają na teren, dach albo inną bryłę. Enter kończy obiekt.
-- **Pomiar** podaje długość w przestrzeni, w poziomie i różnicę wysokości.
+- **Rysowanie** jest na karcie **Edycja**, z tymi samymi kształtami i wpisywaniem wartości co na mapie. Wierzchołki trafiają na teren, dach albo inną bryłę.
+  Przy kursorze widać długość, azymut i różnicę wysokości, a znacznik robi się pomarańczowy, gdy punkt przyciągnął się do wierzchołka, krawędzi, środka, punktu projektu albo punktu chmury.
+  W warstwie z wysokościami lista **Rysuj** wybiera: **na powierzchni** (z podanym odstępem nad nią), **na poziomie** o stałej wysokości albo **w pionie** nad ostatnim wierzchołkiem.
+  Na tablecie przesuń scenę pod celownik i dotknij **Postaw tu wierzchołek** albo po prostu dotknij miejsca.
+- **Pomiar** podaje długość w przestrzeni, w poziomie i różnicę wysokości; przyciąga się tak samo jak rysowanie.
 - **Ustawienia → Słońce i cienie** oświetla scenę jak o wybranej dacie i godzinie (czas urządzenia). Przesuwając suwak godziny, zobaczysz, kiedy budynek zacienia sąsiednią działkę.
   Cień rzucają teren, bryły i modele, a chmury punktów nie. Do analizy ustaw przewyższenie 1×. To podgląd, a nie obliczenie nasłonecznienia według przepisów.
 - **PNG** zapisuje obraz, a **GLB** teren i bryły dla programów 3D.

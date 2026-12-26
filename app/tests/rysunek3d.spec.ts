@@ -1,0 +1,198 @@
+// Rysowanie w widoku 3D: trafianie promieniem, przyciąganie na ekranie, płaszczyzny pracy i wpisane wartości.
+import { App, expect, test } from './app'
+import { Dots, Triangles, type Ray } from '../src/lib/scene/hits'
+import { onLevel, onScreen, onVertical, outline, spotsAt, type Eye } from '../src/lib/scene/snap3'
+import type { P3 } from '../src/lib/scene/terrain'
+import { project } from '../src/lib/tmerc'
+
+const PL92 = { lon: 19, scale: 0.9993, east: 500000, north: -5300000 }
+test.slow()
+
+/** Powtarzalne liczby losowe. */
+function random(seed: number) {
+  return () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648)
+}
+const unit = (v: number[]): [number, number, number] => {
+  const l = Math.hypot(...v)
+  return [v[0] / l, v[1] / l, v[2] / l]
+}
+
+test('siatka trafień daje to samo co sprawdzenie wszystkich trójkątów i punktów', () => {
+  const r = random(7)
+  const tri: number[] = []
+  for (let i = 0; i < 3000; i++) {
+    const c = [r() * 400 - 200, r() * 300 - 150, r() * 30]
+    for (let k = 0; k < 3; k++) tri.push(c[0] + r() * 12, c[1] + r() * 12, c[2] + r() * 8)
+  }
+  const fast = new Triangles(Float32Array.from(tri))
+  // Każdy trójkąt osobno: ta sama arytmetyka, ale bez siatki.
+  const each = Array.from({ length: 3000 }, (_, i) => new Triangles(Float32Array.from(tri.slice(9 * i, 9 * i + 9))))
+  const dots = new Dots(Float32Array.from(tri))
+  let [hits, near] = [0, 0]
+  for (let n = 0; n < 300; n++) {
+    const down = n % 5 === 0
+    const o: [number, number, number] = [r() * 500 - 250, r() * 400 - 200, 60 + r() * 80]
+    const ray: Ray = { o, d: down ? [0, 0, -1] : unit([r() * 200 - 100 - o[0], r() * 160 - 80 - o[1], -o[2]]) }
+    const all = Math.min(...each.map((e) => e.hit(ray)?.t ?? Infinity))
+    const got = fast.hit(ray)?.t ?? Infinity
+    if (all === Infinity) expect(got).toBe(Infinity)
+    else {
+      hits++
+      expect(got).toBeCloseTo(all, 5)
+    }
+    const cone = 0.02
+    let best = Infinity
+    for (let i = 0; i < tri.length; i += 3) {
+      const a = [0, 1, 2].map((k) => Math.fround(tri[i + k]) - o[k])
+      const t = a[0] * ray.d[0] + a[1] * ray.d[1] + a[2] * ray.d[2]
+      const miss = Math.hypot(...a.map((v, k) => v - t * ray.d[k]))
+      if (t > 0 && miss <= cone * t) best = Math.min(best, t + 8 * miss)
+    }
+    const p = dots.hit(ray, cone, 1)
+    expect(!!p).toBe(best < Infinity)
+    if (p) {
+      near++
+      const a = [0, 1, 2].map((k) => Math.fround(tri[3 * p.index + k]) - o[k])
+      expect(p.t + 8 * Math.hypot(...a.map((v, k) => v - p.t * ray.d[k]))).toBeCloseTo(best, 6)
+    }
+  }
+  expect(hits).toBeGreaterThan(80)
+  expect(near).toBeGreaterThan(80)
+})
+
+test('przyciąganie na ekranie: wierzchołek bliżej kamery, środek, krawędź; poziom, pion i kształty', () => {
+  // Rzut równoległy z góry: 1 m to 1 px, środek ekranu w początku; głębokość rośnie w dół.
+  const eye: Eye = { m: [0.01, 0, 0, 0, 0, 0.01, 0, 0, 0, 0, 0, -0.001, 0, 0, 0, 1], origin: [1000, 2000, 100], w: 200, h: 200 }
+  onScreen(eye, 1010, 2020, 100)!.forEach((v, i) => expect(v).toBeCloseTo([110, 80, 1][i], 9))
+  const wall = [1000, 2000, 100, 1040, 2000, 100, 1000, 2000, 105, 1040, 2000, 105]
+  const ray: Ray = { o: [0, 0, 50], d: [0, 0, -1] }
+  const all = new Set(['vertex', 'cross', 'middle', 'perp', 'edge'] as const)
+  const at = (x: number, y: number, from: P3 | null = null) => spotsAt(eye, [100 + x, 100 - y], 6, { ...ray, o: [x, y, 50] }, 1, [wall], all, from)[0]
+  expect(at(2, 1)).toEqual({ at: [1000, 2000, 105], kind: 'vertex' })
+  expect(at(21, 1).kind).toBe('middle')
+  const e = at(30, 3)
+  expect(e.kind).toBe('edge')
+  expect(e.at[0]).toBeCloseTo(1030, 6)
+  expect(at(30, 3, [1031, 2050, 105])).toEqual({ at: [1031, 2000, 105], kind: 'perp' })
+  expect(at(60, 40)).toBeUndefined()
+
+  const slant: Ray = { o: [0, -10, 10], d: unit([0, 1, -1]) }
+  const level = onLevel(slant, [1000, 2000, 100], 105)!
+  expect([level[0], level[2]]).toEqual([1000, 105])
+  expect(level[1]).toBeCloseTo(1995, 9)
+  expect(onLevel(slant, [1000, 2000, 100], 120)).toBeNull()
+  expect(onVertical(slant, [1000, 2000, 100], [1000, 1996, 0])![2]).toBeCloseTo(104, 9)
+  expect(onVertical(ray, [0, 0, 0], [1, 1, 0])).toBeNull()
+
+  const g = (x: number, y: number) => x + y
+  expect(outline('rectangle', [[0, 0, 5], [4, 2, 6]], g)).toEqual([[0, 0, 5], [4, 0, 4], [4, 2, 6], [0, 2, 2]])
+  expect(outline('disc', [[0, 0, 5], [4, 0, 6]], (_x, _y, z) => z).every((p) => p[2] === 5 && Math.abs(Math.hypot(p[0], p[1]) - 4) < 1e-9)).toBe(true)
+  expect(outline('arc', [[-1, 0, 0], [0, 1, 9], [1, 0, 10]], (_x, _y, z) => z).at(-1)).toEqual([1, 0, 10])
+})
+
+const scene = (app: App) => app.page.locator('.scene')
+async function open3d(app: App) {
+  await app.tab('Mapa')
+  await app.page.locator('#ribbon-panel').getByRole('button', { name: 'Widok 3D', exact: true }).click()
+  await expect(scene(app)).toHaveAttribute('data-built', /[1-9]/, { timeout: 40_000 })
+  await app.settled()
+  await app.page.getByRole('button', { name: 'Z góry' }).click()
+  await app.settled()
+  await app.page.waitForTimeout(300)
+}
+async function newLayer(app: App, name: string, geometry: string, z: boolean) {
+  const panel = await app.layers()
+  await panel.getByRole('button', { name: 'Utwórz plik' }).click()
+  const d = app.page.getByRole('dialog')
+  await d.getByRole('textbox', { name: 'Nazwa', exact: true }).fill(name)
+  await d.getByLabel('Geometria').selectOption({ label: geometry })
+  await d.getByLabel('Format zapisu').selectOption('csv')
+  if (z) await d.getByLabel(/Z wysokościami/).check()
+  await d.getByRole('button', { name: 'Utwórz i rysuj' }).click()
+  await expect(app.page.locator('strong.title')).toHaveText(name)
+}
+async function go(app: App, view: string) {
+  const box = app.page.getByPlaceholder(/Działka, adres/)
+  await box.fill(view)
+  await box.press('Enter')
+  await app.page.waitForTimeout(600)
+}
+/** Miejsce sceny widzianej z góry; `up` metrów nad środkiem widoku wychodzi z perspektywy. */
+async function place(app: App, center: [number, number], p: [number, number], res: number) {
+  const b = (await app.page.locator('.scene canvas').boundingBox())!
+  return [b.x + b.width / 2 + (p[0] - center[0]) / res, b.y + b.height / 2 - (p[1] - center[1]) / res] as const
+}
+const saved = async (app: App) => (await app.save(() => app.page.getByRole('button', { name: 'Zapisz CSV' }).click())).bytes.toString()
+
+test('rysowanie 3D po bryle: narożnik dachu, zejście w pionie, poziom i wpisana długość', async ({ app, page }) => {
+  await app.open({ crs: 'EPSG:2180' }, App.view(637205, 486704, 0.1, 2180))
+  await app.loadLayer('budynek.gml')
+  await app.classes()
+  await newLayer(app, 'Krawedzie', 'linie', true)
+  await go(app, App.view(637205, 486704, 0.1, 2180))
+  await open3d(app)
+  const c: [number, number] = [637205, 486704]
+  const click = async (e: number, n: number) => {
+    const [x, y] = await place(app, c, [e, n], 0.1)
+    await page.mouse.move(x, y)
+    await page.waitForTimeout(150)
+    await page.mouse.click(x, y)
+    await page.waitForTimeout(150)
+  }
+  // Górny narożnik ściany (budynek próbny nie ma dachu): perspektywa odsuwa go od środka widoku.
+  const far = ((await page.locator('.scene canvas').boundingBox())!.height * 0.1) / 2 / Math.tan((25 * Math.PI) / 180)
+  const k = far / (far - 5)
+  await click(c[0] - 5 * k, c[1] - 4 * k)
+  await expect(page.locator('.scene .live')).toContainText('wierzchołek')
+  // W pionie o wpisaną wartość.
+  await page.getByRole('combobox', { name: 'Rysuj', exact: true }).selectOption('vertical')
+  await page.getByLabel('ΔH [m]').fill('-5')
+  await page.getByLabel('ΔH [m]').press('Enter')
+  // Na poziomie 100 m, na wschód o 12,5 m.
+  await page.getByRole('combobox', { name: 'Rysuj', exact: true }).selectOption('level')
+  await page.getByLabel('Długość [m]').fill('12,5')
+  await page.getByLabel(/Azymut/).fill('100')
+  await page.getByLabel(/Azymut/).press('Enter')
+  await expect(page.locator('.scene .status')).toContainText('wierzchołki 3')
+  if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/rysunek3d.png` })
+  await page.locator('.scene').getByRole('button', { name: 'Zakończ obiekt' }).click()
+  await expect.poll(async () => (await app.classes()).Krawedzie).toBe(1)
+  await page.keyboard.press('Escape')
+  const wkt = await saved(app)
+  const got = /LINESTRING Z ?\(([^)]*)\)/.exec(wkt)![1].split(',').map((p) => p.trim().split(' ').map(Number))
+  expect(got).toEqual([
+    [637200, 486700, 105],
+    [637200, 486700, 100],
+    [637212.5, 486700, 100],
+  ])
+})
+
+test('rysowanie 3D na płaskiej warstwie: wierzchołki działki dokładnie, prostokąt z dwóch narożników, cofanie', async ({ app, page }) => {
+  const [a, b] = [[21.01170935, 52.229192365], [21.013173019, 52.229192211]].map((p) => project(p as [number, number], PL92))
+  const c: [number, number] = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+  const view = App.view(c[0], c[1], 0.25, 2180)
+  await app.open({ crs: 'EPSG:2180' }, view)
+  await app.loadLayer('dzialki.geojson')
+  await app.classes()
+  await newLayer(app, 'Obrys', 'wieloboki', false)
+  await go(app, view)
+  await open3d(app)
+  // Warstwa bez wysokości nie ma płaszczyzn pracy.
+  await expect(page.getByRole('combobox', { name: 'Rysuj', exact: true })).toHaveCount(0)
+  await page.locator('#ribbon-panel').getByRole('button', { name: 'Prostokąt', exact: true }).click()
+  for (const p of [a, b]) {
+    const [x, y] = await place(app, c, [p[0] + 1, p[1] - 1], 0.25)
+    await page.mouse.move(x, y)
+    await page.waitForTimeout(150)
+    await page.mouse.click(x, y)
+    await page.waitForTimeout(150)
+  }
+  await expect.poll(async () => (await app.classes()).Obrys).toBe(1)
+  await page.keyboard.press('Escape')
+  const wkt = await saved(app)
+  const got = /POLYGON ?\(\(([^)]*)\)/.exec(wkt)![1].split(',').map((p) => p.trim().split(' ').map(Number))
+  expect(got.length).toBe(5)
+  for (const p of [a, b]) expect(Math.min(...got.map((q) => Math.hypot(q[0] - p[0], q[1] - p[1])))).toBeLessThan(0.002)
+  await page.keyboard.press('Control+z')
+  await expect.poll(async () => (await app.classes()).Obrys ?? 0).toBe(0)
+})

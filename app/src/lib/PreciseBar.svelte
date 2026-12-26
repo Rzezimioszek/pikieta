@@ -6,12 +6,12 @@
   import { precise } from './geomedit.svelte'
   import { T } from './i18n'
   import Icon from './Icon.svelte'
-  import type { MapHandle } from './mapapi'
+  import type { Drawing } from './view3d.svelte'
   import type { Live } from './precise'
   import { project } from './project.svelte'
 
   interface Props {
-    map: MapHandle | undefined
+    map: Drawing | undefined
     /** Warstwa punktów: tylko współrzędne. */
     point: boolean
     /** Prostokąt: dwa narożniki, więc przyrosty zamiast kąta. */

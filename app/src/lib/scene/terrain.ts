@@ -21,6 +21,9 @@ export function newGrid(bbox: number[], side: number): HeightGrid {
 export const stepX = (g: HeightGrid) => (g.bbox[2] - g.bbox[0]) / (g.cols - 1)
 export const stepY = (g: HeightGrid) => (g.bbox[3] - g.bbox[1]) / (g.rows - 1)
 
+/** Zakres wysokości gotowej siatki: liczony raz, bo pyta o niego każdy ruch myszy. */
+const spans = new WeakMap<HeightGrid, [number, number] | null>()
+
 export function range(g: HeightGrid): [number, number] | null {
   let [lo, hi] = [Infinity, -Infinity]
   for (const v of g.z) {
@@ -51,7 +54,8 @@ export function heightAt(g: HeightGrid, e: number, n: number): number {
 
 /** Pierwsze miejsce, w którym promień schodzi pod teren. */
 export function hitTerrain(g: HeightGrid, from: P3, dir: P3): P3 | null {
-  const r = range(g)
+  if (!spans.has(g)) spans.set(g, range(g))
+  const r = spans.get(g)
   if (!r) return null
   // Część promienia w prostokącie siatki i w zakresie wysokości.
   let [t0, t1] = [0, Infinity]

@@ -1,5 +1,8 @@
 // Ustawienia widoku 3D. Osobno od sceny, żeby strona startowa nie pobierała biblioteki 3D.
 
+import type { Guide, Live } from './precise'
+import { workspace } from './workspace.svelte'
+
 /** `drape`: obraz na terenie, `own`: wysokości z danych, `block`: bryły z obrysów, `hide`: bez warstwy. */
 export type Mode3d = 'auto' | 'drape' | 'own' | 'block' | 'hide'
 export interface Look3d {
@@ -39,6 +42,10 @@ export const view3d = $state({
   tool: 'nav' as 'nav' | 'measure',
   /** Wysokość rysowanych wierzchołków nad trafioną powierzchnią [m]. */
   above: 0,
+  /** Gdzie rysuje kursor: na powierzchni, na stałym poziomie albo w pionie nad ostatnim wierzchołkiem. */
+  plane: 'surface' as 'surface' | 'level' | 'vertical',
+  /** Wpisany poziom [m] albo wysokość ponad ostatnim wierzchołkiem; pusty: według kursora. */
+  level: null as number | null,
   /** Stan budowania: etap, liczba ukończonych i żądanych przebiegów. */
   busy: '',
   built: 0,
@@ -72,6 +79,15 @@ export function setLook(id: string, change: Partial<Look3d>) {
   keepView3d()
 }
 
+/** Rysowanie na mapie albo w widoku 3D: to samo dla karty „Edycja” i menu. */
+export interface Drawing {
+  setGuide(g: Guide): void
+  placeVertex(): boolean
+  undoVertex(): void
+  finishDrawing(): boolean
+  watchDrawing(w: { live: (v: Live | null) => void; used: () => void } | null): void
+}
+
 /** Uchwyt otwartej sceny: ustawienia we wstążce i rysowanie nie pobierają przez to biblioteki 3D. */
 export interface SceneHandle {
   takeView(): void
@@ -79,6 +95,7 @@ export interface SceneHandle {
   glb(): Promise<void>
   turnNorth(): void
   lockTurn(on: boolean): void
+  draw: Drawing
   /** Przelot do mapy 2D; po nim scenę można zamknąć. */
   leave(): Promise<void>
 }
@@ -86,6 +103,9 @@ class Now {
   v = $state.raw<SceneHandle | null>(null)
 }
 export const scene3d = new Now()
+
+/** Na czym się teraz rysuje. */
+export const canvas = (): Drawing | undefined => (view3d.open ? scene3d.v?.draw : workspace.map)
 
 /** Zamyka widok 3D przelotem do mapy 2D w to samo miejsce. */
 export async function close3d() {

@@ -791,6 +791,10 @@ krycie działa.
 - [ ] **[P]** Tablet: jeden palec przesuwa, dwa obracają i pochylają, szczypanie przybliża; ruch jest płynny.
 - [ ] **[P]** Wejście w 3D z włączoną ortofotomapą i kilkoma usługami: mapa nie znika, a po chwili robi się ostra.
 
+- [x] **(automat)** Rysowanie w 3D: przyciąganie do narożnika ściany i wierzchołka działki, pion i poziom, wpisana długość, prostokąt, cofanie.
+- [ ] **[P]** Tablet: celownik na środku i **Postaw tu wierzchołek**; opis nad celownikiem jest czytelny.
+- [ ] **[P]** Rysowanie po prawdziwej chmurze punktów: wierzchołek trafia w punkt chmury, a ruch kursora nie zacina się.
+
 ## Znane braki
 
 - ULDK nie ma zapytania o jednostkę ewidencyjną: dla kodu `120907_4` zwraca całą gminę (`120907_3`), więc

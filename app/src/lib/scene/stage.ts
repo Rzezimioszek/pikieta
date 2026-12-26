@@ -10,6 +10,7 @@ import {
   DoubleSide,
   Group,
   Material,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
@@ -18,14 +19,12 @@ import {
   PerspectiveCamera,
   Points,
   PointsMaterial,
-  Raycaster,
   RepeatWrapping,
   Scene,
   Sphere,
   SRGBColorSpace,
   Texture,
   TextureLoader,
-  Vector2,
   Vector3,
   WebGLRenderer,
 } from 'three'
@@ -34,6 +33,8 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
 import type { ModelScene } from '../grid-engine'
+import { Dots, Triangles, type Ray } from './hits'
+import type { Eye } from './snap3'
 import { heightAt, hitTerrain, range, type HeightGrid, type P3 } from './terrain'
 import { dur, MOTION } from '../motion'
 
@@ -550,19 +551,25 @@ export class Stage {
     this.render()
   }
 
-  /** Rysowana łamana; `closed` pokazuje odcinek zamykający. */
-  setSketch(line: P3[], closed = false) {
+  /** Szkic: obrys (`closed`: z odcinkiem zamykającym), postawione wierzchołki i miejsce następnego. */
+  setSketch(s: { line: P3[]; dots: P3[]; closed?: boolean; next?: P3 | null; snapped?: boolean; drop?: number | null } | null) {
     for (const o of [...this.sketch.children]) Stage.drop(o)
+    if (!s) return this.render()
     const seg: number[] = []
-    for (let i = 0; i + 1 < line.length; i++) seg.push(...line[i], ...line[i + 1])
-    if (closed && line.length > 2) seg.push(...line[line.length - 1], ...line[0])
+    for (let i = 0; i + 1 < s.line.length; i++) seg.push(...s.line[i], ...s.line[i + 1])
+    if (s.closed && s.line.length > 2) seg.push(...s.line[s.line.length - 1], ...s.line[0])
     if (seg.length) this.sketch.add(this.fat(seg, null, 3, 0xdc2626, true))
-    if (line.length) {
-      const p = this.dots(line.flat(), line.flatMap(() => [0.86, 0.15, 0.15]), 9, {})
+    // Pion do powierzchni pokazuje, nad którym miejscem jest wierzchołek.
+    if (s.next && s.drop !== null && s.drop !== undefined && Number.isFinite(s.drop)) this.sketch.add(this.fat([...s.next, s.next[0], s.next[1], s.drop], null, 1.5, 0x475569, true))
+    const dot = (list: P3[], rgb: Rgb, size: number) => {
+      if (!list.length) return
+      const p = this.dots(list.flat(), list.flatMap(() => rgb), size, {})
       ;(p.material as PointsMaterial).depthTest = false
       p.renderOrder = 11
       this.sketch.add(p)
     }
+    dot(s.dots, [0.86, 0.15, 0.15], 9)
+    if (s.next) dot([s.next], s.snapped ? [0.98, 0.45, 0.09] : [0.86, 0.15, 0.15], s.snapped ? 13 : 6)
     this.render()
   }
 
@@ -701,45 +708,104 @@ export class Stage {
     this.landed = null
   }
 
-  private ray(x: number, y: number): Raycaster {
+  /** Promień z kamery przez miejsce okna, we współrzędnych lokalnych sceny bez przewyższenia. */
+  ray(x: number, y: number): Ray {
     const b = this.renderer.domElement.getBoundingClientRect()
-    const r = new Raycaster()
+    const v = new Vector3(((x - b.left) / b.width) * 2 - 1, 1 - ((y - b.top) / b.height) * 2, 0.5)
     // Kliknięcie może przyjść przed następną klatką, która odświeżyłaby położenie kamery.
     this.camera.updateMatrixWorld()
-    r.setFromCamera(new Vector2(((x - b.left) / b.width) * 2 - 1, 1 - ((y - b.top) / b.height) * 2), this.camera)
-    return r
+    v.unproject(this.camera).sub(this.camera.position).normalize()
+    const k = this.world.scale.z
+    const o = this.camera.position
+    return { o: [o.x, o.y, o.z / k], d: [v.x, v.y, v.z / k] }
+  }
+  /** Kamera do przyciągania na ekranie; miejsca na ekranie liczy się od rogu sceny. */
+  eye(): Eye {
+    this.camera.updateMatrixWorld()
+    this.world.updateMatrixWorld()
+    const m = new Matrix4().multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse).multiply(this.world.matrixWorld)
+    return { m: m.elements, origin: this.origin, w: this.el.clientWidth, h: this.el.clientHeight }
+  }
+  get canvas(): HTMLCanvasElement {
+    return this.renderer.domElement
+  }
+  /** Początek układu sceny na mapie. */
+  get zero(): P3 {
+    return this.origin
+  }
+  /** Przewyższenie, z jakim scena jest narysowana. */
+  get steep(): number {
+    return this.world.scale.z
+  }
+  /** Ile metrów ma piksel ekranu w odległości `t` od kamery. */
+  pixel(t: number): number {
+    return (t * 2 * Math.tan((this.camera.fov * Math.PI) / 360)) / Math.max(1, this.el.clientHeight)
   }
 
-  /** Co jest pod kursorem (współrzędne okna). `solids: false` pomija warstwy: szybkie przy ruchu myszy. */
-  pick(x: number, y: number, solids = true): Hit | null {
-    const r = this.ray(x, y)
+  private readonly index = new WeakMap<Object3D, Triangles | Dots>()
+  /** Siatka trafień powstaje przy pierwszym pytaniu o daną treść. */
+  private indexed(o: Mesh | Points): Triangles | Dots {
+    let i = this.index.get(o)
+    if (!i) {
+      const pos = o.geometry.getAttribute('position').array
+      i = o instanceof Points ? new Dots(pos) : new Triangles(pos, o.geometry.index?.array ?? null, o.position.toArray())
+      this.index.set(o, i)
+    }
+    return i
+  }
+  private *things(): Generator<Mesh | Points> {
+    for (const g of this.layers.values()) {
+      if (g instanceof Points) yield g
+      else for (const c of g.children) if (c instanceof Points || (c instanceof Mesh && !(c instanceof LineSegments2))) yield c
+    }
+  }
+
+  /** Co trafia promień (teren przezroczysty niczego nie zasłania). `solids: false` pomija warstwy. */
+  along(r: Ray, solids = true, points = true): (Hit & { t: number; dot?: boolean }) | null {
     const k = this.world.scale.z
-    const map = (v: Vector3): P3 => [v.x + this.origin[0], v.y + this.origin[1], v.z / k + this.origin[2]]
-    const from = map(r.ray.origin)
-    const dir: P3 = [r.ray.direction.x, r.ray.direction.y, r.ray.direction.z / k]
-    const ground = this.grid && hitTerrain(this.grid, from, dir)
-    const far = (p: P3) => Math.hypot(p[0] - from[0], p[1] - from[1], (p[2] - from[2]) * k)
-    let best: Hit | null = ground ? { at: ground } : null
-    // Teren przezroczysty niczego nie zasłania.
-    let d = ground && this.ground === 1 ? far(ground) : Infinity
-    if (solids) {
-      this.world.updateMatrixWorld()
-      const dist = this.camera.position.distanceTo(this.controls.target)
-      r.params.Points = { threshold: (dist * Math.tan((this.camera.fov * Math.PI) / 360) * 12) / this.el.clientHeight }
-      const list = [...this.layers.values()].flatMap((o) => (o instanceof Points ? [o] : o.children.filter((c) => (c instanceof Mesh && !(c instanceof LineSegments2)) || c instanceof Points)))
-      for (const h of r.intersectObjects(list, false)) {
-        const point = h.object instanceof Points
-        // Symbol punktu jest większy niż punkt, więc wygrywa z terenem, na którym stoi.
-        if (h.distance > d + (point ? r.params.Points.threshold * 2 : 1e-6)) continue
-        const data = h.object.userData as { layer?: string; of?: number[] }
-        const at = data.of?.[point ? (h.index ?? 0) : (h.faceIndex ?? 0)]
-        const p = h.object instanceof Points ? new Vector3().fromBufferAttribute(h.object.geometry.getAttribute('position'), h.index ?? 0).applyMatrix4(h.object.matrixWorld) : h.point
-        best = { at: map(p), layer: data.layer, feature: at }
-        d = h.distance
-        break
+    const [ox, oy, oz] = this.origin
+    const at = (t: number): P3 => [r.o[0] + t * r.d[0] + ox, r.o[1] + t * r.d[1] + oy, r.o[2] + t * r.d[2] + oz]
+    const ground = this.grid && hitTerrain(this.grid, at(0), r.d)
+    const from = at(0)
+    const gt = ground ? Math.hypot(ground[0] - from[0], ground[1] - from[1], (ground[2] - from[2]) * k) : Infinity
+    let best: (Hit & { t: number; dot?: boolean }) | null = ground ? { at: ground, t: gt } : null
+    if (!solids) return best
+    let d = ground && this.ground === 1 ? gt : Infinity
+    const cone = this.pixel(1) * 6
+    for (const o of this.things()) {
+      const i = this.indexed(o)
+      const data = o.userData as { layer?: string; of?: number[] }
+      if (i instanceof Triangles) {
+        const h = i.hit(r, d)
+        if (h) best = { at: at((d = h.t)), t: d, layer: data.layer, feature: data.of?.[h.tri] }
+      } else if (points) {
+        // Symbol punktu jest większy niż punkt, więc wygrywa z powierzchnią, na której stoi.
+        const h = i.hit(r, cone, k, d < Infinity ? d * (1 + cone * 2) : Infinity)
+        if (!h) continue
+        const p = o.geometry.getAttribute('position')
+        d = Math.min(d, h.t)
+        best = { at: [p.getX(h.index) + ox, p.getY(h.index) + oy, p.getZ(h.index) + oz], t: h.t, layer: data.layer, feature: data.of?.[h.index], dot: true }
       }
     }
     return best
+  }
+  /** Co jest pod kursorem (współrzędne okna). */
+  pick(x: number, y: number, solids = true) {
+    return this.along(this.ray(x, y), solids)
+  }
+  /** Najwyższa powierzchnia w miejscu mapy: teren albo dach; `NaN` poza sceną. */
+  surface(x: number, y: number): number {
+    const top = 1e5
+    return this.along({ o: [x - this.origin[0], y - this.origin[1], top], d: [0, 0, -1] }, true, false)?.at[2] ?? NaN
+  }
+  /** Czy nic nie zasłania miejsca (z zapasem na przybliżony teren i krawędź, na której ono leży). */
+  sees(p: P3): boolean {
+    const k = this.world.scale.z
+    const c = this.camera.position
+    const v = [p[0] - this.origin[0] - c.x, p[1] - this.origin[1] - c.y, (p[2] - this.origin[2]) * k - c.z]
+    const far = Math.hypot(v[0], v[1], v[2])
+    const h = this.along({ o: [c.x, c.y, c.z / k], d: [v[0] / far, v[1] / far, v[2] / far / k] }, true, false)
+    return !h || h.t > far - Math.max(0.05, far * 0.01)
   }
 
   png(): Promise<Blob | null> {

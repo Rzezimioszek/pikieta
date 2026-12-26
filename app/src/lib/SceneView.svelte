@@ -4,7 +4,7 @@
   import { onMount, tick, untrack } from 'svelte'
   import { LOCALE, T } from './i18n'
   import { featureKey, findLayer, gmlSelection, type GmlLayer } from './gml.svelte'
-  import { drawn, editing, stopEditing, wantsZ } from './geomedit.svelte'
+  import { cad, drawn, editing, editTools, pickShape, stopEditing, wantsZ } from './geomedit.svelte'
   import Icon from './Icon.svelte'
   import { env, notify, project, ui } from './project.svelte'
   import { saveBytes } from './files.svelte'
@@ -14,8 +14,11 @@
   import { close3d, scene3d, view3d } from './view3d.svelte'
   import { showGmlFeature, workspace } from './workspace.svelte'
   import { onScenePick, placing, stopPlacing } from './placing.svelte'
+  import { shapesOf, SNAP_NAMES } from './editlists'
+  import { finishShape } from './mapmenu'
+  import { Pen } from './scene/pen.svelte'
   import { Builder } from './scene/scene.svelte'
-  import { Stage, type Hit } from './scene/stage'
+  import { Stage } from './scene/stage'
   import { sunDirection } from './scene/sun'
   import type { P3 } from './scene/terrain'
 
@@ -27,8 +30,9 @@
   /** Telefon: ustawienia w panelu; poza nim są na karcie wstążki. */
   let panel = $state(false)
   let cursor = $state.raw<P3 | null>(null)
+  let pen = $state.raw<Pen>()
   /** Wierzchołki rysowanego obiektu albo pomiaru. */
-  let line = $state.raw<P3[]>([])
+  const line = $derived(pen?.line ?? [])
 
   const target = $derived(editing.layer && editing.draw ? findLayer(editing.layer) : undefined)
   const drawing = $derived(!!target)
@@ -48,8 +52,20 @@
       return
     }
     const st = stage
+    pen = new Pen(st, builder, env.touch || env.phone, (kind, c) => {
+      const coordinates = kind === 'Point' ? c[0] : kind === 'LineString' ? c : [[...c, c[0]]]
+      void drawn(JSON.stringify({ type: kind, coordinates }))
+    })
+    // Zmiany wskazywane na płaskiej mapie nie mają odpowiednika w 3D.
+    cad.op = null
     st.controls.listenToKeyEvents(host!)
-    st.onrender = () => (view3d.turn = -st.heading())
+    st.onrender = () => {
+      view3d.turn = -st.heading()
+      // Szkic też rysuje klatkę: celownik pyta tylko po ruchu kamery.
+      const now = [...st.camera.position.toArray(), ...st.camera.quaternion.toArray()].join()
+      if (now !== seen && centred && taking) aim()
+      seen = now
+    }
     // Kamera zaczyna tam, gdzie mapa 2D: ten sam środek, skala i kierunek. Teren narasta dopiero w przelocie.
     const now = workspace.map!.viewState()
     const turn = workspace.map!.turnNow()
@@ -81,6 +97,7 @@
       },
       turnNorth: () => st.turnNorth(),
       lockTurn: (on) => st.lockTurn(on),
+      draw: pen,
       async leave() {
         // Mapa pod sceną dostaje widok od razu, żeby kafle wczytały się w czasie przelotu.
         if (context.open === 'scene') context.open = tab
@@ -146,39 +163,70 @@
     void [...gmlSelection]
     if (ready) untrack(() => builder!.mark())
   })
+  // Początek i koniec rysowania albo pomiaru czyszczą szkic.
   $effect(() => {
-    const closed = drawing ? editing.draw === 'Polygon' : false
-    stage?.setSketch(line, closed)
+    const kind = drawing ? editing.draw : null
+    void taking
+    untrack(() => {
+      if (!pen) return
+      pen.kind = kind
+      pen.reset()
+      if (centred && taking) aim()
+    })
   })
-  // Koniec rysowania albo pomiaru czyści szkic.
   $effect(() => {
-    if (!taking) line = []
+    void [view3d.plane, view3d.level, view3d.above, cad.shape, editTools.snap, ui.snaps.length]
+    untrack(() => taking && pen?.next && pen.refresh())
+  })
+  // Płaszczyzny pracy mają sens tylko tam, gdzie zapisuje się wysokość.
+  $effect(() => {
+    if (!target || !wantsZ(target)) view3d.plane = 'surface'
   })
 
   // --- Kliknięcia ---
 
   let down: { x: number; y: number } | null = null
   let asked = false
-  const lifted = (h: Hit): P3 => [h.at[0], h.at[1], h.at[2] + (drawing ? view3d.above : 0)]
+  let held = false
+  let seen = ''
+  /** Ekran dotykowy nie ma kursora: wierzchołek celuje się środkiem ekranu, przesuwając pod nim scenę. */
+  const centred = env.touch || env.phone
+  function aim() {
+    if (asked) return
+    asked = true
+    requestAnimationFrame(() => {
+      asked = false
+      if (taking) pen?.move(null)
+    })
+  }
 
   function move(e: PointerEvent) {
-    if (asked || env.touch) return
+    // W czasie obracania i przesuwania szkic stoi: liczyłby się od nowa w każdej klatce ruchu kamery.
+    held = e.buttons !== 0
+    if (asked || centred || held) return
     asked = true
     // Najwyżej jedno pytanie na klatkę.
     requestAnimationFrame(() => {
       asked = false
-      cursor = stage?.pick(e.clientX, e.clientY, false)?.at ?? null
+      if (held) return
+      if (taking) {
+        pen?.move([e.clientX, e.clientY])
+        cursor = pen?.next?.at ?? null
+      } else cursor = stage?.pick(e.clientX, e.clientY)?.at ?? null
     })
   }
   function up(e: PointerEvent) {
     const d = down
     down = null
     if (!d || e.button !== 0 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5) return
+    if (!placing.pair && taking && pen) {
+      pen.move([e.clientX, e.clientY])
+      pen.add()
+      return
+    }
     const hit = stage?.pick(e.clientX, e.clientY)
     if (!hit) return
     if (placing.pair) return onScenePick(hit)
-    if (drawing) return add(lifted(hit))
-    if (view3d.tool === 'measure') return void (line = [...line, hit.at])
     if (ui.mapTool === 'pan') return
     let found: { layer: GmlLayer; feature: number } | null = null
     if (hit.layer?.startsWith('g:') && hit.feature !== undefined) {
@@ -192,34 +240,37 @@
     if (ui.mapTool === 'info') showGmlFeature(key, false)
   }
 
-  const same = (a: P3, b: P3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < Math.max(0.001, view3d.res / 20)
-  function add(p: P3) {
-    // Drugie kliknięcie dwukliku trafia w to samo miejsce.
-    if (line.length && same(line[line.length - 1], p)) return
-    line = [...line, p]
-    if (editing.draw === 'Point') finish()
-  }
-  const need = $derived(editing.draw === 'Polygon' ? 3 : editing.draw === 'Point' ? 1 : 2)
-  function finish() {
-    if (!target || !editing.draw) return
-    if (line.length < need) return notify(T('Za mało wierzchołków: linia potrzebuje dwóch, wielobok trzech.'), 'error')
-    const c = line.map((p) => p.map((v) => Number(v.toFixed(3))))
-    const kind = editing.draw
-    const coordinates = kind === 'Point' ? c[0] : kind === 'LineString' ? c : [[...c, c[0]]]
-    line = []
-    drawn(JSON.stringify({ type: kind, coordinates }))
-  }
   function key(e: KeyboardEvent) {
     if ('+=-_'.includes(e.key)) {
       stage?.zoom('+='.includes(e.key) ? 0.7 : 1.4)
       return e.preventDefault()
     }
     if (!taking) return
-    if (e.key === 'Enter' && drawing) finish()
-    else if (e.key === 'Backspace') line = line.slice(0, -1)
+    if (e.key === 'Enter' && drawing) finishShape()
+    else if (e.key === 'Backspace') pen?.undoVertex()
     else return
+    // Pasek wartości na karcie „Edycja” słucha tych samych klawiszy w całym oknie.
+    e.stopPropagation()
     e.preventDefault()
   }
+
+  // --- Opis przy kursorze ---
+
+  const shapes = $derived(target ? shapesOf(target, cad.base, !editing.cls) : [])
+  const label = $derived.by(() => {
+    const n = taking ? pen?.next : null
+    if (!n?.px) return null
+    const { distance: d, azimuth: az } = n.live
+    const dh = n.dh ?? 0
+    const parts = [
+      ...(d === null ? [] : [`${m(d, project.precision.length)} m`]),
+      ...(az === null || (d ?? 0) < 1e-3 ? [] : [`${m(az, project.precision.angle)} g`]),
+      ...(n.dh === null ? [`H ${m(n.at[2])}`] : [`ΔH ${dh > 0 ? '+' : ''}${m(dh)}`]),
+      ...(n.snap ? [SNAP_NAMES[n.snap]] : []),
+    ]
+    return { x: n.px[0], y: n.px[1], text: parts.join(' · ') }
+  })
+  const levelHint = $derived(!pen?.next ? '' : view3d.plane === 'level' ? pen.next.at[2].toFixed(2) : (pen.next.dh ?? 0).toFixed(2))
 
   // --- Pomiar ---
 
@@ -252,8 +303,8 @@
     onpointerdown={(e) => (down = { x: e.clientX, y: e.clientY })}
     onpointerup={up}
     onpointermove={move}
-    onpointerleave={() => (cursor = null)}
-    ondblclick={() => drawing && editing.draw !== 'Point' && finish()}
+    onpointerleave={() => ((cursor = null), !centred && taking && line.length === 0 && pen?.reset())}
+    ondblclick={() => drawing && pen?.open && line.length >= pen.need && pen.finishDrawing()}
     onkeydown={key}
   ></div>
 
@@ -263,18 +314,42 @@
     <button onclick={() => close3d()}><Icon name="map" size={18} /> {T('Mapa 2D')}</button>
     <button title={T('Widok z góry, północ na górze')} onclick={() => stage?.view('top')}><Icon name="fit" size={18} /> {T('Z góry')}</button>
     <button title={T('Widok z południa')} onclick={() => stage?.view('side')}><Icon name="mountain" size={18} /> {T('Z boku')}</button>
-    <button aria-pressed={view3d.tool === 'measure'} class:on={view3d.tool === 'measure'} disabled={drawing} title={T('Długość w przestrzeni, w poziomie i różnica wysokości')} onclick={() => ((view3d.tool = view3d.tool === 'measure' ? 'nav' : 'measure'), (line = []))}><Icon name="ruler" size={18} /> {T('Pomiar')}</button>
+    <button aria-pressed={view3d.tool === 'measure'} class:on={view3d.tool === 'measure'} disabled={drawing} title={T('Długość w przestrzeni, w poziomie i różnica wysokości')} onclick={() => (view3d.tool = view3d.tool === 'measure' ? 'nav' : 'measure')}><Icon name="ruler" size={18} /> {T('Pomiar')}</button>
     <button aria-expanded={env.phone ? panel : context.open === 'scene' && !ui.ribbonCollapsed} class:on={env.phone && panel} onclick={() => (env.phone ? (panel = !panel) : openContext('scene'))}><Icon name="sliders" size={18} /> {T('Ustawienia')}</button>
   </div>
 
   {#if panel && env.phone && view3d.shown}<div class="panel"><SceneSettings /></div>{/if}
   {#if view3d.shown && !env.phone}<NorthButton map={scene3d.v} turn={view3d.turn} />{/if}
 
+  {#if taking && centred && !placing.pair}<div class="cross" class:snapped={!!pen?.next?.snap} aria-hidden="true"></div>{/if}
+  {#if label}<div class="live" class:above={centred} style:left="{label.x}px" style:top="{label.y}px" aria-hidden="true">{label.text}</div>{/if}
+
   {#if drawing && target}
     <div class="status" role="status">
-      <span>{editing.draw === 'Point' ? T('{0}: kliknij miejsce na powierzchni', target.name) : T('{0}: klikaj wierzchołki na powierzchni ({1}), Enter albo dwuklik kończy, Backspace cofa', target.name, line.length)}</span>
-      {#if wantsZ(target)}<label>{T('nad powierzchnią [m]')} <input type="number" step="any" bind:value={view3d.above} /></label>{/if}
-      {#if editing.draw !== 'Point'}<button class="primary" disabled={line.length < need} onclick={finish}>{T('Zakończ obiekt')}</button>{/if}
+      <span>{editing.draw === 'Point' ? T('{0}: kliknij miejsce', target.name) : T('{0}: wierzchołki {1}', target.name, line.length)}</span>
+      {#if env.phone && shapes.length}
+        <label>{T('Kształt')} <select value={cad.shape} onchange={(e) => pickShape(e.currentTarget.value as typeof cad.shape)}>{#each shapes as [k, , n] (k)}<option value={k}>{n}</option>{/each}</select></label>
+      {/if}
+      {#if wantsZ(target)}
+        <label title={T('Na powierzchni: teren i bryły pod kursorem. Na poziomie: stała wysokość. W pionie: nad ostatnim wierzchołkiem.')}>
+          {T('Rysuj')}
+          <select bind:value={view3d.plane} onchange={() => (view3d.level = null)}>
+            <option value="surface">{T('na powierzchni')}</option>
+            <option value="level">{T('na poziomie')}</option>
+            {#if editing.draw !== 'Point'}<option value="vertical">{T('w pionie')}</option>{/if}
+          </select>
+        </label>
+        {#if view3d.plane === 'surface'}
+          <label>{T('nad powierzchnią [m]')} <input type="number" step="any" bind:value={view3d.above} /></label>
+        {:else}
+          <label>{view3d.plane === 'level' ? 'H [m]' : 'ΔH [m]'} <input type="number" step="any" placeholder={levelHint} bind:value={view3d.level} onkeydown={(e) => e.key === 'Enter' && pen?.placeVertex() && e.stopPropagation()} /></label>
+        {/if}
+      {/if}
+      {#if centred}
+        <button class="primary" onclick={() => pen?.placeVertex()}><Icon name="plus" size={16} /> {T('Postaw tu wierzchołek')}</button>
+        {#if editing.draw !== 'Point'}<button disabled={!line.length} onclick={() => pen?.undoVertex()}><Icon name="undo" size={16} /> {T('Cofnij wierzchołek')}</button>{/if}
+      {/if}
+      {#if pen?.open}<button class:primary={!centred} disabled={line.length < pen.need} onclick={finishShape}>{T('Zakończ obiekt')}</button>{/if}
       <button onclick={stopEditing}>{T('Koniec rysowania')}</button>
     </div>
   {:else if placing.pair}
@@ -290,12 +365,13 @@
         <span>ΔH {m(measured.dh)} m</span>
         <span>{T('spadek {0}%', m(measured.slope, 1))}</span>
       {:else}<span>{T('Klikaj punkty na terenie i bryłach')}</span>{/if}
-      <button onclick={() => (line = [])} disabled={!line.length}>{T('Wyczyść')}</button>
+      {#if centred}<button class="primary" onclick={() => pen?.placeVertex()}><Icon name="plus" size={16} /> {T('Postaw tu punkt')}</button>{/if}
+      <button onclick={() => pen?.reset()} disabled={!line.length}>{T('Wyczyść')}</button>
     </div>
   {/if}
 
   {#if view3d.busy}<div class="pill busy" role="status">{view3d.busy}</div>
-  {:else if cursor && !env.touch}
+  {:else if cursor && !centred}
     <div class="pill" aria-hidden="true"><span>X {cursor[1].toFixed(2)}</span><span>Y {cursor[0].toFixed(2)}</span><span>H {cursor[2].toFixed(2)}</span></div>
   {/if}
 </div>
@@ -407,6 +483,52 @@
     font-size: 0.78rem;
     font-variant-numeric: tabular-nums;
     pointer-events: none;
+  }
+  /* Opis następnego wierzchołka: obok kursora, a na dotyku nad palcem. */
+  .live {
+    position: absolute;
+    z-index: 1;
+    padding: 3px 9px;
+    transform: translate(16px, 14px);
+    border: 1px solid var(--glass-edge);
+    border-radius: 9px;
+    background: var(--menu-bg);
+    font-size: 0.78rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .live.above {
+    transform: translate(-50%, -52px);
+  }
+  .cross {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 34px;
+    height: 34px;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    background: linear-gradient(var(--accent), var(--accent)) 50% / 1px 60% no-repeat, linear-gradient(var(--accent), var(--accent)) 50% / 60% 1px no-repeat;
+    pointer-events: none;
+  }
+  .cross.snapped {
+    border-color: #f97316;
+  }
+  .status label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .status select {
+    width: auto;
+    padding: 3px 6px;
+  }
+  .status button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
   }
   .note {
     position: absolute;

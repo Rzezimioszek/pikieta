@@ -41,6 +41,9 @@ export const SNAPS: [SnapKind, string][] = [
   ['edge', T('krawędzie')],
 ]
 
+/** Do czego przyciągnął się kursor. */
+export const SNAP_NAMES: Record<SnapKind, string> = { vertex: T('wierzchołek'), cross: T('przecięcie'), middle: T('środek'), perp: T('prostopadle'), edge: T('krawędź') }
+
 /**
  * Kształty do rysowania. W warstwie linii (rysunku) także wieloboki, chyba że format pliku ich nie łączy
  * albo nowy obiekt powstaje na wzór innego (`template`).

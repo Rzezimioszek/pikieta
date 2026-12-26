@@ -7,7 +7,7 @@
   import EditNow from './EditNow.svelte'
   import { finishShape } from './mapmenu'
   import PreciseBar from './PreciseBar.svelte'
-  import { workspace } from './workspace.svelte'
+  import { canvas, view3d } from './view3d.svelte'
   import { MODES, opsOf, shapesOf, SNAPS } from './editlists'
   import { className, deleteFeatures, gmlSelection, type GmlLayer } from './gml.svelte'
   import { cad, drawHeight, editing, editTools, explodeFeatures, joinFeatures, layerKind, pickOp, pickShape, startDrawing, startGeometryEdit, startNew, startOp, stopEditing, wantsZ, type CadOp } from './geomedit.svelte'
@@ -33,7 +33,8 @@
   const template = $derived(drawing && !editing.cls)
   const base = $derived(drawing ? cad.base : layerKind(layer, cls))
   const shapes = $derived(shapesOf(layer, base, template))
-  const ops = $derived(template ? [] : opsOf(layer, base))
+  /** W widoku 3D zmiany wskazywane na mapie płaskiej nie mają odpowiednika. */
+  const ops = $derived(template || view3d.open ? [] : opsOf(layer, base))
 
   function pickClass(c: string) {
     picked = c
@@ -79,7 +80,7 @@
           <select value={cls} onchange={(e) => pickClass(e.currentTarget.value)}>{#each layer.classes as [c] (c)}<option value={c}>{className(c)}</option>{/each}</select>
         </label>
       {/if}
-      {#if wantsZ(layer)}
+      {#if wantsZ(layer) && !view3d.open}
         <label class="field">
           {T('Wysokość wierzchołków')}
           <select bind:value={drawHeight.from}>
@@ -94,7 +95,7 @@
   {/if}
 
   {#if drawing && !cad.op}
-    {#snippet next()}<div class="next"><PreciseBar map={workspace.map} point={editing.draw === 'Point'} corners={cad.shape === 'rectangle' && editing.draw === 'Polygon'} onfinish={finishShape} /></div>{/snippet}
+    {#snippet next()}<div class="next"><PreciseBar map={canvas()} point={editing.draw === 'Point'} corners={cad.shape === 'rectangle' && editing.draw === 'Polygon'} onfinish={finishShape} /></div>{/snippet}
     {@render group(T('Następny wierzchołek'), next)}
   {/if}
 
