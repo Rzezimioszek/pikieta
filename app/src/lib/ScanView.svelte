@@ -20,7 +20,7 @@
   import Icon from './Icon.svelte'
   import { env, project } from './project.svelte'
   import { crsName, KNOWN_CRS } from './services'
-  import { addScanPoint, calibrate, closePdf, currentPdf, kindName, KINDS, loadPoints, pickOnMap, pickScan, remember, run, savePoints, saveWorld, scan, scanMarks, setScanCrs, takePage, targetOf, usable, type Calibration, type GeorefKind } from './scan.svelte'
+  import { addScanPoint, calibrate, closePdf, currentPdf, kindName, KINDS, loadPoints, pickOnMap, pickScan, remember, run, savePoints, saveWorld, scan, scanMarks, setScanCrs, takeMap, takePage, targetOf, usable, type Calibration, type GeorefKind } from './scan.svelte'
   import { scanMap, type ScanPoint } from './scanmap.svelte'
 
   const f = (v: number, d = 2) => v.toLocaleString(LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d })
@@ -62,6 +62,8 @@
 
   const pdf = $derived(currentPdf())
   let page = $state(1)
+  const pageNow = $derived(pdf ? Math.min(Math.max(1, page || 1), pdf.doc.numPages) : 1)
+  const pdfMaps = $derived(pdf?.maps[pageNow - 1] ?? [])
   let dpi = $state(300)
   let sheet = $state.raw<{ dpi: number; mm: [number, number] } | null>(null)
   $effect(() => {
@@ -184,8 +186,12 @@
         <label>{T('Rozdzielczość [DPI]')}<select bind:value={dpi}>{#each [150, 200, 300, 400, 600] as d (d)}<option value={d}>{d}</option>{/each}</select></label>
       </div>
       {#if sheet}<p class="hint">{T('Strona {0} × {1} mm', f(sheet.mm[0], 0), f(sheet.mm[1], 0))}{sheet.dpi < dpi ? T('; tak duża zmieści się w pamięci przy najwyżej {0} DPI', sheet.dpi) : ''}</p>{/if}
+      {#each pdfMaps as m, i (i)}
+        <p class="hint">{T('Ta strona ma zapisane położenie mapy{0}.', m.name ? ` „${m.name}”` : '')}{m.datum ? ' ' + T('Układ odniesienia: {0}. Położenie może być przesunięte nawet o ponad 100 m.', m.datum) : ''}</p>
+        <div class="actions start"><button class="primary" disabled={!sheet || !!scan.busy} onclick={() => sheet && takeMap(pageNow, sheet.dpi, m)}>{T('Wczytaj na mapę')}</button></div>
+      {/each}
       <div class="actions start">
-        <button class="primary" disabled={!sheet || !!scan.busy} onclick={() => sheet && takePage(Math.min(Math.max(1, page || 1), pdf.doc.numPages), sheet.dpi)}>{T('Otwórz stronę')}</button>
+        <button class:primary={!pdfMaps.length} disabled={!sheet || !!scan.busy} onclick={() => sheet && takePage(Math.min(Math.max(1, page || 1), pdf.doc.numPages), sheet.dpi)}>{T('Otwórz stronę')}</button>
         <button onclick={closePdf}>{T('Anuluj')}</button>
       </div>
     </section>

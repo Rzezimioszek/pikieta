@@ -1,5 +1,7 @@
 // Kalibracja skanu: obraz bez georeferencji, punkty dostosowania i zapis w układzie mapy jako GeoTIFF.
 // Przekształcenie liczy rdzeń (`pikieta_calc::georef`), a obraz przelicza silnik rastrów.
+import { transform } from 'ol/proj'
+import type { PdfMap } from './geopdf'
 import { coreText, LOCALE, T } from './i18n'
 import { epsgOf, transformXY } from './core'
 import { crsLabel, ensureCrs, geoNow, loadGeo } from './crs'
@@ -70,7 +72,12 @@ export const scan = $state<{
 }>({ doc: '', name: '', info: null, points: [], kind: 'affine', crs: project.crs, cell: '', sharp: false, busy: '', result: '' })
 
 /** PDF, w którym trzeba wybrać stronę i rozdzielczość. */
-type OpenPdf = { name: string; doc: Awaited<ReturnType<(typeof import('./pdf'))['openPdf']>> }
+type OpenPdf = {
+  name: string
+  doc: Awaited<ReturnType<(typeof import('./pdf'))['openPdf']>>
+  /** Mapy z zapisanym położeniem na kolejnych stronach. */
+  maps: PdfMap[][]
+}
 class PdfNow {
   v = $state.raw<OpenPdf | null>(null)
 }
@@ -108,7 +115,9 @@ export async function openPdfScan(name: string, source: { path: string } | { blo
     let data: Uint8Array
     if ('path' in source) data = await (await import('@tauri-apps/plugin-fs')).readFile(source.path)
     else data = new Uint8Array(await source.blob.arrayBuffer())
-    pdfNow.v = { name, doc: await (await import('./pdf')).openPdf(data) }
+    // PDF.js przejmuje bufor, więc położenie map czytamy przed nim.
+    const maps = await (await import('./geopdf')).readMaps(data).catch(() => [])
+    pdfNow.v = { name, doc: await (await import('./pdf')).openPdf(data), maps }
   } catch (e) {
     notify(T('Nie udało się wczytać {0}: {1}', name, message(e)), 'error')
   } finally {
@@ -123,6 +132,32 @@ export async function takePage(page: number, dpi: number) {
     const blob = await (await import('./pdf')).pageImage(now.doc, page, dpi)
     await openScan(now.doc.numPages > 1 ? `${stem(now.name)}_${page}.png` : `${stem(now.name)}.png`, { blob })
     void now.doc.loadingTask.destroy()
+  } catch (e) {
+    notify(message(e), 'error')
+  } finally {
+    scan.busy = ''
+  }
+}
+/** Mapa ze strony PDF z zapisanym położeniem: od razu warstwa, bez wskazywania punktów. */
+export async function takeMap(page: number, dpi: number, m: PdfMap) {
+  const now = pdfNow.v
+  if (!now) return
+  scan.busy = T('Zamiana strony na obraz…')
+  try {
+    const crs = m.epsg ? `EPSG:${m.epsg}` : project.crs
+    const [[x0, y0, x1, y1], to] = [m.box, await ensureCrs(crs).then(() => crs, () => project.crs)]
+    const { blob, at } = await (await import('./pdf')).mapImage(now.doc, page, dpi, m.box, m.points.map((p) => [x0 + p.at[0] * (x1 - x0), y0 + p.at[1] * (y1 - y0)]))
+    await openScan(`${stem(now.name)}${now.doc.numPages > 1 ? `_${page}` : ''}.png`, { blob })
+    if (!scan.doc) return
+    scan.crs = to
+    scan.kind = 'affine'
+    scan.points = m.points.map((p, i) => {
+      const [e, n] = transform([p.geo[1], p.geo[0]], 'EPSG:4326', to)
+      return { col: at[i][0], row: at[i][1], target: `${f3(n)} ${f3(e)}`, use: true }
+    })
+    void now.doc.loadingTask.destroy()
+    const c = calibrate()
+    if (c) await run(c)
   } catch (e) {
     notify(message(e), 'error')
   } finally {

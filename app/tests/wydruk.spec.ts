@@ -52,7 +52,9 @@ function sizes(pdf: Buffer): number[][] {
     }
     if (at + 7 >= pdf.length) break
   }
-  return [...text.matchAll(/\/MediaBox ?\[ ?0 0 ([\d.]+) ([\d.]+) ?\]/g)].map((m) => [Number(m[1]), Number(m[2])])
+  // Strona z położeniem mapy jest w pliku dwa razy: liczy się ostatnia wersja obiektu.
+  const pages = new Map([...text.matchAll(/(\d+) 0 obj\s*<<[^>]*?\/MediaBox ?\[ ?0 0 ([\d.]+) ([\d.]+) ?\]/g)].map((m) => [m[1], [Number(m[2]), Number(m[3])]]))
+  return [...pages.values()]
 }
 
 test('mapa na arkuszu: skala, warstwy z plików, siatka i PDF', async ({ app, page }) => {

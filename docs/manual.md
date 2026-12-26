@@ -550,6 +550,13 @@ Solids are read from CityGML, CityJSON, OBJ, DXF, DWG and LandXML, and saved to 
 - **Cross-section**: draw a line in **Map → Cross-section**, then add the element. The scale is exact; a drawing that is too large is cut off
   and the editor says so.
 
+## PDF with a map position (GeoPDF)
+
+PDF files from **Layouts** store the position of every map, also rotated and on every sheet of a series, so QGIS opens them in the right place.
+
+The other way round: when you open a PDF that stores a position with **Add file**, the georeferencing window shows **Load onto the map**. The map is cut out of the page and placed without control points.
+The older LGIDict notation (old TerraGo and ArcGIS files) is not read; georeference such a file with points.
+
 ## Command line and AI agents
 
 The command-line tool is in Polish only.

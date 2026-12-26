@@ -1,4 +1,5 @@
 // Wydruki: dane arkuszy z projektu, serie arkuszy, zapis PDF i druk.
+import { transform } from 'ol/proj'
 import { tick } from 'svelte'
 import { SvelteMap } from 'svelte/reactivity'
 import type { Drawing } from '../section/draw'
@@ -9,6 +10,7 @@ import { projectFile, saveBytes } from '../files.svelte'
 import { engine } from '../gml-engine'
 import { className, findLayer, geomKind, type GmlLayer } from '../gml.svelte'
 import { styleOf, type ClassStyle, type Rgba } from '../gmlstyle'
+import { writeMaps, type PdfMap } from '../geopdf'
 import { LOCALE, T } from '../i18n'
 import { overlayOn, serviceOf } from '../layers.svelte'
 import { notify, project, reportData, selection, ui } from '../project.svelte'
@@ -358,7 +360,7 @@ export async function shotsFor(l: Layout, p: Page, dpi: number, cache: Map<strin
 }
 
 /** Rysuje po kolei wszystkie strony w rozdzielczości wydruku; zwraca usługi, których zabrakło. */
-async function eachPage(l: Layout, job: Job, use: (svg: string) => void | Promise<void>): Promise<string[]> {
+async function eachPage(l: Layout, job: Job, use: (svg: string, p: Page) => void | Promise<void>): Promise<string[]> {
   await loadFonts()
   settleMaps(l)
   legendsOf(l)
@@ -374,7 +376,7 @@ async function eachPage(l: Layout, job: Job, use: (svg: string) => void | Promis
     await tick()
     const r = await shotsFor(l, pages[i], l.dpi, cache, job.signal)
     r.missing.forEach((m) => missing.add(m))
-    await use(drawPage(l, pages, i, data, r.shots))
+    await use(drawPage(l, pages, i, data, r.shots), pages[i])
   }
   return [...missing]
 }
@@ -394,13 +396,31 @@ export async function onePage(svg: string, w: number, h: number, title: string):
   }
 }
 
+/** Położenie ramki mapy na stronie i w terenie. */
+function mapPlace(l: Layout, m: MapItem, s: Sheet): PdfMap {
+  const { center, scale } = placed(l, m, s)
+  const [k, a, pt] = [scale / 1000, turnOf(m), 72 / 25.4]
+  const points = ([[0, 0], [0, 1], [1, 1], [1, 0]] as [number, number][]).map((at) => {
+    // Od środka ramki, w milimetrach: w prawo i w górę; obrót jak w `drawMap`.
+    const [dx, dy] = [(at[0] - 0.5) * m.w * k, (at[1] - 0.5) * m.h * k]
+    const [lon, lat] = transform([center[0] + dx * Math.cos(a) - dy * Math.sin(a), center[1] + dx * Math.sin(a) + dy * Math.cos(a)], project.crs, 'EPSG:4326')
+    return { at, geo: [lat, lon] as [number, number] }
+  })
+  return { name: T('Mapa'), box: [m.x * pt, (l.height - m.y - m.h) * pt, (m.x + m.w) * pt, (l.height - m.y) * pt], points, epsg: epsgOf(project.crs) }
+}
+
 export async function savePdf(l: Layout, job: Job = {}): Promise<string | null> {
   const [{ default: init, PdfWriter }, files] = await Promise.all([import('../wasm-print/wydruk.js'), Promise.all(FONTS.map(async (f) => new Uint8Array(await (await fetch(f[2])).arrayBuffer())))])
   await init()
   const pdf = new PdfWriter(l.name, files)
   try {
-    const missing = await eachPage(l, job, (svg) => pdf.page(svg, l.width, l.height))
-    const bytes = pdf.finish()
+    const maps: PdfMap[][] = []
+    const missing = await eachPage(l, job, (svg, p) => {
+      pdf.page(svg, l.width, l.height)
+      maps.push(p.rest ? [] : l.items.flatMap((m) => (m.type === 'map' ? [mapPlace(l, m, p.sheet)] : [])))
+    })
+    // Położenie mapy w pliku: GIS i Acrobat otworzą go od razu we właściwym miejscu.
+    const bytes = await writeMaps(pdf.finish(), maps)
     const base = (projectFile.name.replace(/\.pikieta$/, '') || l.name).replace(/[\\/:*?"<>|]+/g, '_')
     const name = await saveBytes(`${base}.pdf`, bytes, { name: 'PDF', extensions: ['pdf'], mime: 'application/pdf' })
     if (name) notify(T('Zapisano {0}.', name))

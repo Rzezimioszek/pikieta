@@ -555,6 +555,13 @@ Wczytasz bryły i powierzchnie z CityGML, CityJSON, OBJ, DXF, DWG i LandXML, a z
 
 Wzory polskich map to punkt wyjścia. Pola tabelki sprawdź z wymaganiami ośrodka.
 
+### PDF z położeniem mapy (GeoPDF)
+
+PDF z **Wydruków** ma zapisane położenie każdej mapy, także obróconej i na arkuszach serii. QGIS otworzy go od razu we właściwym miejscu, a czytniki z obsługą GeoPDF pokażą współrzędne.
+
+W drugą stronę: gdy przez **Dodaj plik** otworzysz PDF z zapisanym położeniem, w oknie kalibracji pojawi się przycisk **Wczytaj na mapę**. Program wytnie samą mapę ze strony i ustawi ją bez wskazywania punktów.
+Starszy zapis położenia (LGIDict z dawnych plików TerraGo i ArcGIS) nie jest czytany; taki plik skalibrujesz na punkty.
+
 ## Wiersz poleceń i agenci AI
 
 ```bash

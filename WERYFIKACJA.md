@@ -746,6 +746,7 @@ krycie działa.
 - [ ] **[P]** Street View z menu mapy otwiera właściwe miejsce (na tablecie w aplikacji Map Google albo w karcie).
 - [ ] **[D]** Chmura punktów stąd: wycinek w programie na komputer (okno zapisu, postęp, przerwanie, chmura we właściwym miejscu). Pobieranie sprawdzone testem na serwerze GUGiK, ale nie w oknie programu.
 - [ ] **[P]** Cienie w 3D: suwak godziny na tablecie, cień znanego budynku zgodny ze zdjęciem albo z rzeczywistością.
+- [ ] **[P]** GeoPDF z wydruku w QGIS i w Adobe Acrobat (narzędzie położenia geograficznego). W GDAL sprawdzony; Acrobata nie mam.
 - [ ] **[P]** Porównanie z zapisanym widokiem, w którym warstwa z pliku ma inny styl.
 
 ## Błędy znalezione przez testy
