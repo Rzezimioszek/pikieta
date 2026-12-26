@@ -101,6 +101,7 @@ export type ActiveDoc =
   | { kind: 'scan' }
   | { kind: 'gps' }
   | { kind: 'section' }
+  | { kind: 'compare' }
   | { kind: 'notes' }
   | { kind: 'offline' }
   | { kind: 'scripts' }
@@ -136,6 +137,8 @@ interface Ui {
   basemap: BasemapId
   /** Nakładki w kolejności rysowania (od spodniej). */
   layers: OverlayEntry[]
+  /** Wybrane daty usług z wymiarem czasu, według identyfikatora usługi. */
+  times: Record<string, string>
   /** Usługi dodane po adresie (na tym urządzeniu). */
   services: WmsService[]
   pointsVisible: boolean
@@ -374,6 +377,7 @@ const UI_DEFAULTS: Ui = {
   yx: false,
   basemap: DEFAULT_BASEMAP,
   layers: [],
+  times: {},
   services: [],
   pointsVisible: true,
   tree: [],
@@ -414,6 +418,7 @@ export function toggleLayersSide() {
 export const ui = $state<Ui>({ ...UI_DEFAULTS, ...savedUi, addByClick: false })
 if (!Array.isArray(ui.services)) ui.services = []
 if (!Array.isArray(ui.layers)) ui.layers = []
+if (!ui.times || typeof ui.times !== 'object') ui.times = {}
 if (!Array.isArray(ui.rasters)) ui.rasters = []
 // Ustawienia zapisane przez starszą wersję mogą wskazywać kartę albo widok, których już nie ma.
 if (!['project', 'calc', 'map', 'tools', 'net'].includes(ui.ribbonTab)) ui.ribbonTab = UI_DEFAULTS.ribbonTab
@@ -787,6 +792,10 @@ export function showNotes() {
 
 export function showSection() {
   show({ kind: 'section' })
+}
+
+export function showCompare() {
+  show({ kind: 'compare' })
 }
 
 export function showScan() {

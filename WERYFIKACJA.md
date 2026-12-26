@@ -738,6 +738,12 @@ krycie działa.
 - [ ] **[D]** Adres w atrybutach otwiera przeglądarkę systemową (aplikacja na komputerze i Android).
 - [ ] **[D]** Instalator z CI: narzędzia terenu i wczytywanie dużych plików na Twoim komputerze.
 
+### Etap 33 i obliczenia (26.12.2026)
+
+- [ ] **[P]** Ortofotomapa archiwalna: suwak daty na tablecie, przeskok o rok, biała mapa tam, gdzie nie ma starszych zdjęć. (Na prawdziwej usłudze sprawdzone w Chrome na komputerze.)
+- [ ] **[P]** Porównanie map: przeciąganie linii palcem, płynność przesuwania dwóch map na tablecie, obrót dwoma palcami z włączonym porównaniem.
+- [ ] **[P]** Porównanie z zapisanym widokiem, w którym warstwa z pliku ma inny styl.
+
 ## Błędy znalezione przez testy
 
 - 26.12.2026 (Twoje zgłoszenie): w karcie otwartej podczas aktualizacji strony narzędzia (EZiUDP, Pobierz dane) otwierały się puste. Teraz program proponuje odświeżenie.

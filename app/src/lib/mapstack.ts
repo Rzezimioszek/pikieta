@@ -21,7 +21,7 @@ import { getUid } from 'ol/util'
 import type { GmlMapLayers, GmlRun } from './gmlmap'
 import type { IdentifyItem } from './identify'
 import { toOl, type Callbacks, type MapHandle, type OverlaySpec, type RasterSpec, type StackItem } from './mapapi'
-import { buildLayer, VECTOR_MAX_RES, type LayerStatus } from './maplayers'
+import { buildLayer, setTime, VECTOR_MAX_RES, type LayerStatus } from './maplayers'
 import type { WmsService } from './services'
 import { dur, MOTION } from './motion'
 
@@ -55,7 +55,7 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
   // Kolejność rysowania: podkład 0, warstwy z drzewa od 1 do 10 (bez względu na ich liczbę), etykiety
   // i zaznaczenia 20–24, szkic 30, punkty 31 (niżej, gdy w drzewie coś leży nad nimi).
   let stack: StackItem[] = []
-  let basemap: { layer: BaseLayer; service: WmsService } | null = null
+  let basemap: { layer: BaseLayer; service: WmsService; key: string } | null = null
   let wantedBase: WmsService | null = null
   let overlaySpecs: OverlaySpec[] = []
   interface Slot {
@@ -125,6 +125,9 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
       basemap = null
       return
     }
+    const key = `${s.id}|${keyOf(s)}`
+    // Ta sama mapa z inną datą: wystarczy nowe zapytanie o obraz.
+    if (basemap?.key === key && s.at) return setTime(basemap.layer, s.at)
     const layer = await track(buildLayer(s, crsNow(), true, status(s.id)))
     if (wantedBase !== s) return
     layer.setZIndex(0)
@@ -132,7 +135,7 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
     const old = basemap?.layer
     if (old) layer.setVisible(false)
     map.addLayer(layer)
-    basemap = { layer, service: s }
+    basemap = { layer, service: s, key }
     if (old) show(layer, true, 1, () => map.removeLayer(old))
   }
 
@@ -163,6 +166,7 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
             layer.setZIndex(zOf(`s:${id}`))
             layer.setVisible(spec.visible)
             layer.setOpacity(spec.opacity)
+            setTime(layer, spec.service.at)
             map.addLayer(layer)
             const attach = layer.get('attach') as ((m: Map) => () => void) | undefined
             fresh.detach = attach?.(map)
@@ -171,6 +175,7 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
         )
       }
       slot.layer?.setZIndex(zOf(`s:${id}`))
+      setTime(slot.layer, o.service.at)
       if (slot.layer) show(slot.layer, o.visible, o.opacity)
     })
   }
@@ -443,7 +448,7 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
       for (const spec of [...overlaySpecs].reverse()) {
         const slot = overlays.get(spec.service.id)
         const layer = slot?.layer
-        if (!spec.visible || !layer || (only && !only.includes(spec.service.id))) continue
+        if (!spec.visible || !layer || spec.service.noInfo || (only && !only.includes(spec.service.id))) continue
         const vector = !!layer.get('vector')
         const wms = layer instanceof ImageLayer && layer.getSource() instanceof ImageWMS
         if (!vector && !wms) continue

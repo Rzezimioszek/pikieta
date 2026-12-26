@@ -5,7 +5,7 @@ import { engine } from '../gml-engine'
 import { gml, looksOf, type GmlLayer } from '../gml.svelte'
 import { decode } from '../gmlbuf'
 import { T } from '../i18n'
-import { mapStack, serviceOf } from '../layers.svelte'
+import { mapStack, serviceOf, timedService } from '../layers.svelte'
 import { createMap } from '../map'
 import { layerData, overlaySpecs, rasterSpecs, shown } from '../mapdata.svelte'
 import type { LayerStatus } from '../maplayers'
@@ -87,7 +87,7 @@ export async function renderMap({ res, w, h, ratio, ...o }: Render): Promise<{ c
     const base = under === 'none' ? undefined : serviceOf(under)
     if (base) {
       states.set(base.id, { state: 'ok' })
-      map.setBasemap(printable($state.snapshot(base) as WmsService)).catch((e: Error) => states.set(base.id, { state: 'error', text: e.message }))
+      map.setBasemap(printable(timedService($state.snapshot(base) as WmsService, view?.times))).catch((e: Error) => states.set(base.id, { state: 'error', text: e.message }))
     }
     const overlays = overlaySpecs(view).filter((s) => s.visible)
     map.setOverlays(overlays.map((s) => ({ ...s, service: printable(s.service) })))

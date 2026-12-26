@@ -34,6 +34,8 @@ const VERSION = 2
 interface MapPart {
   basemap: string
   pointsVisible: boolean
+  /** Wybrane daty usług z wymiarem czasu. */
+  times?: Record<string, string>
   /** Nakładki od spodu; `id` z katalogu albo z `services`. */
   layers: OverlayEntry[]
   /** Definicje usług dodanych po adresie, których używa projekt. */
@@ -55,6 +57,7 @@ export async function saveProjectFile() {
   const map: MapPart = {
     basemap: ui.basemap,
     pointsVisible: ui.pointsVisible,
+    times: Object.fromEntries(Object.entries(ui.times).filter(([id]) => used.has(id))),
     layers: ui.layers,
     services: ui.services.filter((s) => used.has(s.id)),
     rasters: savedRasters(),
@@ -116,6 +119,7 @@ async function applyMap(map: Partial<MapPart>, files: Map<string, string>): Prom
   if (missing.length) notify(T('Projekt używa usług, których ta wersja nie zna: {0}.', missing.join(', ')), 'error')
   ui.layers = layers
   ui.pointsVisible = map.pointsVisible !== false
+  if (map.times && typeof map.times === 'object') for (const [id, at] of Object.entries(map.times)) if (typeof at === 'string') ui.times[user.get(id) ?? id] = at
   const base = typeof map.basemap === 'string' ? (user.get(map.basemap) ?? map.basemap) : ''
   if (base === 'none' || basemapChoices().some((s) => s.id === base)) ui.basemap = base
 

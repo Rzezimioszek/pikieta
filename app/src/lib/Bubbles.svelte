@@ -34,6 +34,7 @@
     if (key === 'scan') return { icon: 'map', label: T('Kalibracja skanu') }
     if (key === 'gps') return { icon: 'pin', label: T('Pozycja GPS') }
     if (key === 'section') return { icon: 'mountain', label: T('Przekrój') }
+    if (key === 'compare') return { icon: 'split', label: T('Porównanie map') }
     if (key === 'scripts') return { icon: 'code', label: T('Skrypty') }
     if (key === 'offline') return { icon: 'save', label: T('Mapa offline') }
     if (key === 'notes') return { icon: 'leader', label: T('Adnotacje') }

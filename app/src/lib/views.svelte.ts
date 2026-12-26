@@ -2,7 +2,7 @@
 import { gml, persistLayer, setLayerStyles } from './gml.svelte'
 import { record } from './history.svelte'
 import { T } from './i18n'
-import { addOverlay, basemapChoices, serviceOf } from './layers.svelte'
+import { addOverlay, basemapChoices, serviceOf, timeOf } from './layers.svelte'
 import { flushProjectSave, project, ui } from './project.svelte'
 import { persistRaster, rasters } from './raster.svelte'
 import type { TreeNode } from './tree.svelte'
@@ -23,11 +23,14 @@ export function layerState(): LayerState {
   }
   for (const l of ui.layers) [s.on[`s:${l.id}`], s.opacity[`s:${l.id}`]] = [l.visible, l.opacity]
   for (const l of rasters.layers) [s.on[`r:${l.id}`], s.opacity[`r:${l.id}`]] = [l.visible, l.opacity]
+  const timed = [ui.basemap, ...ui.layers.map((l) => l.id)].flatMap((id) => { const x = serviceOf(id); const at = x && timeOf(x); return at ? [[id, at]] : [] })
+  if (timed.length) s.times = Object.fromEntries(timed)
   return JSON.parse(JSON.stringify(s)) as LayerState
 }
 
 /** Ustawia warstwy na mapie jak w kompozycji; warstwy dodane później zostają wyłączone. */
 async function setLayers(s: LayerState) {
+  if (s.times) ui.times = { ...ui.times, ...s.times }
   if (s.basemap === 'none' || basemapChoices().some((b) => b.id === s.basemap)) ui.basemap = s.basemap
   ui.pointsVisible = s.on.p !== false
   walk(ui.tree, (n) => n.items && (n.visible = s.on[n.ref] !== false))

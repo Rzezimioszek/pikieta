@@ -4,10 +4,11 @@ import type { GmlLayer } from './gml.svelte'
 import type { Decoded } from './gmlbuf'
 import type { GmlLayerData } from './gmlmap'
 import { grids } from './grid-engine'
-import { overlayOn, serviceOf, serviceRev } from './layers.svelte'
+import { overlayOn, serviceOf, serviceRev, timedService } from './layers.svelte'
 import type { OverlaySpec, RasterSpec } from './mapapi'
 import { ui } from './project.svelte'
 import { rasters, type RasterLayer } from './raster.svelte'
+import type { WmsService } from './services'
 import type { LookReply } from './gml-engine'
 import { styler, type LayerStyle } from './style'
 import { groupsOf } from './tree.svelte'
@@ -77,7 +78,7 @@ export const overlaySpecs = (view?: LayerState): OverlaySpec[] =>
   ui.layers.flatMap((l) => {
     const service = serviceOf(l.id)
     const where = $state.snapshot(l.where)
-    return service ? [{ service: { ...$state.snapshot(service), ...(where?.length ? { where } : {}), ...(serviceRev[l.id] ? { rev: serviceRev[l.id] } : {}) }, visible: view ? shown(view, `s:${l.id}`) : overlayOn(l), opacity: view?.opacity[`s:${l.id}`] ?? l.opacity }] : []
+    return service ? [{ service: { ...timedService($state.snapshot(service) as WmsService, view?.times), ...(where?.length ? { where } : {}), ...(serviceRev[l.id] ? { rev: serviceRev[l.id] } : {}) }, visible: view ? shown(view, `s:${l.id}`) : overlayOn(l), opacity: view?.opacity[`s:${l.id}`] ?? l.opacity }] : []
   })
 
 export const rasterSpecs = (view?: LayerState): RasterSpec[] =>

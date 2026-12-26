@@ -15,6 +15,9 @@ export interface Offer {
   crs: string[]
   /** Zasięg w WGS 84 `[zachód, południe, wschód, północ]`, gdy usługa go podaje. */
   bbox?: number[]
+  /** WMS: daty, dla których są obrazy, i data domyślna. */
+  time?: string
+  timeDefault?: string
 }
 
 export interface Probe {
@@ -147,19 +150,27 @@ function wfsBbox(ft: Element): number[] | undefined {
   return undefined
 }
 
+/** Wymiar czasu warstwy: treść w `Dimension` (1.3.0) albo w `Extent` (1.1.1). */
+function wmsTime(layer: Element): Pick<Offer, 'time' | 'timeDefault'> | undefined {
+  const el = [...kids(layer, 'Dimension'), ...kids(layer, 'Extent')].find((d) => d.getAttribute('name')?.toLowerCase() === 'time' && d.textContent?.trim())
+  if (!el) return undefined
+  return { time: el.textContent!.replace(/\s+/g, ''), timeDefault: el.getAttribute('default') || undefined }
+}
+
 function parseWms(doc: Document, url: string): Probe {
   const root = doc.documentElement
   const service = kid(root, 'Service')
   const cap = kid(root, 'Capability')
   if (!cap) throw new ProbeError(T('To nie jest opis usługi WMS.'))
   const offers: Offer[] = []
-  const walk = (layer: Element, inherited: string[], parentBox: number[] | undefined) => {
+  const walk = (layer: Element, inherited: string[], parentBox: number[] | undefined, parentTime?: ReturnType<typeof wmsTime>) => {
     const own = [...kids(layer, 'CRS'), ...kids(layer, 'SRS')].flatMap((e) => (e.textContent ?? '').split(/\s+/))
     const crs = [...new Set([...inherited, ...known(own)])]
     const bbox = wmsBbox(layer) ?? parentBox
     const name = text(layer, 'Name')
-    if (name) offers.push({ name, title: text(layer, 'Title') || name, crs: sortCrs(crs), bbox })
-    for (const sub of kids(layer, 'Layer')) walk(sub, crs, bbox)
+    const time = wmsTime(layer) ?? parentTime
+    if (name) offers.push({ name, title: text(layer, 'Title') || name, crs: sortCrs(crs), bbox, ...time })
+    for (const sub of kids(layer, 'Layer')) walk(sub, crs, bbox, time)
   }
   for (const l of kids(cap, 'Layer')) walk(l, [], undefined)
   const getMap = kid(kid(cap, 'Request') ?? cap, 'GetMap')

@@ -140,6 +140,14 @@ Karta **Usługi sieciowe**:
 
 Bez polskich usług działa po odznaczeniu **Polska** na dole wstążki.
 
+### Ortofotomapa z dawnych lat i porównanie map
+
+- Podkład **Ortofotomapa archiwalna (wybór daty)** ma suwak od 1995 roku. Mapa pokazuje najnowsze zdjęcie zrobione do wybranej daty; biała oznacza, że starszego w tym miejscu nie ma.
+  Strzałki przy suwaku przeskakują o rok. Taki sam suwak dostaje każda usługa WMS z wymiarem czasu dodana z adresu (w jej ustawieniach w drzewie warstw).
+  Data trafia do projektu, zapisanych widoków, odnośnika i na wydruk.
+- **Mapa → Porównanie** dzieli mapę linią, którą przeciągasz. Po drugiej stronie wybierasz inny podkład, tę samą ortofotomapę z innego roku albo zapisany widok.
+  Linia może być pionowa albo pozioma, a obie mapy przesuwają się razem. Okno zwiń do bąbelka, żeby nie zasłaniało mapy; jego zamknięcie kończy porównanie.
+
 ## Układ okna
 
 - **Z lewej** są warstwy i historia obliczeń, a pod nimi **Właściwości**. Kliknięty na mapie obiekt pokazuje tam atrybuty. Szerokość panelu i podział zmienisz, przeciągając granice.

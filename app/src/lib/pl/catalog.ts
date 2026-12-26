@@ -54,6 +54,22 @@ export const BASEMAPS: WmsService[] = [
     attribution: T('Ortofotomapa prawdziwa {0}', GUGIK),
   },
   {
+    id: 'orto-czas',
+    group: T('Ortofotomapa'),
+    label: T('Ortofotomapa archiwalna (wybór daty)'),
+    url: `${GEO}/service/PZGIK/ORTO/WMS/StandardResolutionTime`,
+    layers: 'Raster',
+    format: 'image/jpeg',
+    crs: ['EPSG:2176', 'EPSG:2177', 'EPSG:2178', 'EPSG:2179', 'EPSG:2180'],
+    cors: true,
+    // Serwer oddaje najnowsze zdjęcie zrobione do podanej daty; bez daty bierze rok 2020 (sprawdzone 26.12.2026).
+    time: '1995-01-01/present/P1M',
+    timeNote: T('Najnowsze zdjęcie zrobione do tej daty. Biała mapa: starszego tu nie ma.'),
+    // Na pytanie o obiekt podaje zawsze to samo zdjęcie, bez względu na datę.
+    noInfo: true,
+    attribution: T('Ortofotomapa {0}', GUGIK),
+  },
+  {
     id: 'mapa',
     kind: 'wmts',
     group: T('Mapy'),

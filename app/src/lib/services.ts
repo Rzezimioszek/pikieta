@@ -42,6 +42,15 @@ export interface WmsService {
   outputFormat?: string
   /** WMS: formaty odpowiedzi GetFeatureInfo z opisu usługi. */
   infoFormats?: string[]
+  /** WMS z wymiarem czasu: daty z opisu usługi (`od/do/krok` albo lista) i data domyślna serwera. */
+  time?: string
+  timeDefault?: string
+  /** Co znaczy data w tej usłudze. */
+  timeNote?: string
+  /** Wybrana data (parametr TIME); ustawia ją program, nie jest częścią definicji. */
+  at?: string
+  /** Usługa nie odpowiada z sensem na pytanie o obiekt pod kursorem. */
+  noInfo?: boolean
   /** Kolor obiektów wektorowych. */
   color?: string
   /** Usługa dodana przez użytkownika (adres wpisany ręcznie). */

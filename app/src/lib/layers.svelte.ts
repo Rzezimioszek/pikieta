@@ -11,6 +11,7 @@ import { persistRaster, rasters } from './raster.svelte'
 import { groupsOf, byTree, groupOn, POINTS, syncTree, treeOrder } from './tree.svelte'
 import { onIn, type LayerState } from './views'
 import { countText } from './vectorshared'
+import { timeSteps } from './wmstime'
 import { probe, unionBbox, type AutoKind } from './ogc'
 import { BASEMAPS, DEFAULT_BASEMAP, OVERLAYS, isRaster, unavailable, type WmsService, type ServiceKind } from './services'
 
@@ -94,6 +95,12 @@ export const refreshService = (id: string) => void (serviceRev[id] = (serviceRev
 
 export const serviceOf = (id: string): WmsService | undefined =>
   ui.services.find((s) => s.id === id) ?? OVERLAYS.find((s) => s.id === id) ?? BASEMAPS.find((s) => s.id === id)
+
+/** Data obrazu usługi z wymiarem czasu: wybrana, domyślna serwera albo najnowsza. */
+export const timeOf = (s: WmsService, times: Record<string, string> = ui.times): string | undefined =>
+  s.time ? (times[s.id] ?? s.timeDefault ?? timeSteps(s.time).at(-1)) : undefined
+/** Usługa z wybraną datą. */
+export const timedService = (s: WmsService, times?: Record<string, string>): WmsService => (s.time ? { ...s, at: timeOf(s, times ? { ...ui.times, ...times } : undefined) } : s)
 
 /** Usługi, które mogą być podkładem: katalog podkładów i dodane usługi obrazowe. */
 export const basemapChoices = () => [...BASEMAPS, ...ui.services.filter((s) => isRaster(s.kind ?? 'wms'))]

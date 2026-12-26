@@ -63,6 +63,8 @@ export interface OverlayExport {
 export interface MapOptions {
   still?: boolean
   pixelRatio?: number
+  /** Wspólny widok z inną mapą tej samej wielkości: środek, skala, obrót i układ. */
+  follow?: MapHandle
 }
 
 export interface MapHandle {

@@ -26,6 +26,7 @@
     removeOverlay,
     serviceOf,
     statusText,
+    timeOf,
     whyUnavailable,
     zoomToService,
     fitTo,
@@ -309,6 +310,10 @@
   {/each}
 {/snippet}
 
+{#snippet dates(s: WmsService)}
+  {#await import('./TimeSlider.svelte') then { default: TimeSlider }}<TimeSlider service={s} value={timeOf(s)} onchange={(at) => (ui.times[s.id] = at)} />{/await}
+{/snippet}
+
 {#snippet serviceRow(o: OverlayEntry, s: WmsService, ref: string)}
   {@const st = statusText(o.id)}
   <div class="line">
@@ -346,7 +351,8 @@
         {@render ib('x', T('Usuń z mapy'), s.label, () => removeOverlay(o.id))}
       </span>
       {@render opacity(o.opacity, s.label, (v) => (o.opacity = v))}
-      {#if (s.kind ?? 'wms') === 'wms'}{#await import('./InfoFormat.svelte') then { default: InfoFormat }}<InfoFormat entry={o} service={s} />{/await}{/if}
+      {#if s.time}{@render dates(s)}{/if}
+      {#if (s.kind ?? 'wms') === 'wms' && !s.noInfo}{#await import('./InfoFormat.svelte') then { default: InfoFormat }}<InfoFormat entry={o} service={s} />{/await}{/if}
       {#if s.user && s.kind === 'wfs'}
         <label class="sub crs" title={T('Kolejność osi w zapytaniu i odpowiedzi WFS; zmień, gdy obiekty lądują w złym miejscu albo ich nie ma')}>
           {T('Osie')}
@@ -508,6 +514,7 @@
         {/if}
         <option value="none">{T('Bez podkładu')}</option>
       </select>
+      {#if serviceOf(ui.basemap)?.time}{@render dates(serviceOf(ui.basemap)!)}{/if}
       {#if baseStatus}<p class="sub" class:err={baseStatus.tone === 'error'}>{baseStatus.text}</p>{/if}
     </section>
   </div>

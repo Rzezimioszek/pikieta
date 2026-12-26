@@ -264,6 +264,7 @@
       version: r.version,
       outputFormat: r.outputFormat,
       infoFormats: r.infoFormats,
+      ...(({ time, timeDefault }) => (time ? { time, timeDefault } : {}))((list.find((o) => o.time) ?? {}) as Partial<Offer>),
       color: isRaster(r.kind) ? undefined : color,
       bbox: unionBbox(list.map((o) => o.bbox)),
     }

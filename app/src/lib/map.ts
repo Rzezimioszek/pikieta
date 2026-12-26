@@ -40,6 +40,9 @@ function labelled(radius: number, color: string, font: string): Style {
   })
 }
 
+/** Mapa OpenLayers za uchwytem, dla map o wspólnym widoku. */
+const inner = new WeakMap<MapHandle, Map>()
+
 export function createMap(target: HTMLElement, crs: string, cb: Callbacks, o: MapOptions = {}): MapHandle {
   // Jeden styl na warstwę, z podmienianą etykietą: tani nawet dla tysięcy punktów.
   const pointStyle = labelled(4.5, '#38bdf8', '12px sans-serif')
@@ -87,6 +90,7 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks, o: Ma
     ],
   })
 
+  const lead = o.follow && inner.get(o.follow)
   const map = new Map({
     target,
     // Domyślnie OpenLayers przesuwa mapę z `tabindex` dopiero, gdy ma fokus, więc po dotknięciu
@@ -96,12 +100,14 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks, o: Ma
     // Palec zawsze trochę drga: dopiero wyraźny ruch jest przesuwaniem, a nie dotknięciem.
     moveTolerance: navigator.maxTouchPoints > 0 ? 5 : 1,
     layers: [sketchLayer, pointLayer, searchLayer],
-    view: new View({
-      projection: crs,
-      center: transform([21.0122, 52.2297], 'EPSG:4326', crs),
-      resolution: 2,
-    }),
-    controls: o.still ? [] : defaultControls({ rotate: false }).extend([new ScaleLine({ units: 'metric', bar: true, steps: 4, text: false, minWidth: 110 })]),
+    view:
+      lead?.getView() ??
+      new View({
+        projection: crs,
+        center: transform([21.0122, 52.2297], 'EPSG:4326', crs),
+        resolution: 2,
+      }),
+    controls: lead ? defaultControls({ rotate: false, zoom: false }) : o.still ? [] : defaultControls({ rotate: false }).extend([new ScaleLine({ units: 'metric', bar: true, steps: 4, text: false, minWidth: 110 })]),
   })
 
   // Prawy przycisk otwiera menu: nie przesuwa mapy ani nie stawia wierzchołka.
@@ -142,8 +148,14 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks, o: Ma
     const area = getProjection(code)?.getExtent()
     if (area && !isPolish(code) && !containsCoordinate(area, map.getView().getCenter() ?? [])) map.getView().fit(area)
   }
-  showArea(crs)
+  if (!lead) showArea(crs)
   const stack = createStack(map, pointLayer, gmlLayers, cb)
+  const follow = () => {
+    const was = map.getView().getProjection().getCode()
+    map.setView(lead!.getView())
+    if (map.getView().getProjection().getCode() !== was) stack.rebuild()
+  }
+  lead?.on('change:view', follow)
   const tools = createTools(map, pointSource, gmlLayers, stack.hits)
   const crsNow = () => map.getView().getProjection().getCode()
 
@@ -190,7 +202,7 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks, o: Ma
   const resize = new ResizeObserver(() => map.updateSize())
   resize.observe(target)
 
-  return {
+  const handle: MapHandle = {
     ...stack.methods,
     ...tools.methods,
     async layersReady() {
@@ -429,7 +441,10 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks, o: Ma
     destroy() {
       stack.dispose()
       resize.disconnect()
+      lead?.un('change:view', follow)
       map.setTarget(undefined)
     },
   }
+  inner.set(handle, map)
+  return handle
 }

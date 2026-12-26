@@ -9,6 +9,7 @@
   import { history } from './history.svelte'
   import Icon from './Icon.svelte'
   import { layerStatus, overlaySelection, setFitTarget } from './layers.svelte'
+  import { comparing } from './compare.svelte'
   import { createMap } from './map'
   import { syncMap } from './mapsync.svelte'
   import MapTools from './MapTools.svelte'
@@ -151,6 +152,9 @@
     onpointercancelcapture={release}
     oncontextmenu={onMenuKey}
   ></div>
+  {#if comparing() && !view3d.open && workspace.map}
+    {#await import('./CompareMap.svelte') then { default: CompareMap }}<CompareMap main={workspace.map!} />{/await}
+  {/if}
   {#if printing.active}
     <header class="printhead">
       <strong>{printing.title}</strong>

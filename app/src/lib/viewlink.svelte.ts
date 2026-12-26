@@ -1,7 +1,7 @@
 // Odnośnik do widoku mapy: położenie, podkład i nakładki (także usługi dodane z adresu, z warunkami).
 // Projekt (punkty, warstwy GML) zostaje lokalny; odnośnik odtwarza tylko mapę.
 import { T } from './i18n'
-import { addOverlay, addService, basemapChoices, overlayOn, serviceOf } from './layers.svelte'
+import { addOverlay, addService, basemapChoices, overlayOn, serviceOf, timeOf } from './layers.svelte'
 import { notify, ui } from './project.svelte'
 import { OVERLAYS, type Condition, type WmsService } from './services'
 
@@ -12,6 +12,8 @@ export interface ViewLink {
   basemap?: string
   /** Nakładki z katalogu. */
   layers: string[]
+  /** Daty podkładu i nakładek z katalogu. */
+  times: Record<string, string>
   /** Usługi dodane z adresu (bez identyfikatora), z warunkami nakładki. */
   services: (Omit<WmsService, 'id' | 'user'> & { where?: Condition[] })[]
 }
@@ -34,6 +36,9 @@ export function buildViewLink(view: { center: number[]; resolution: number; crs:
   p.set('widok', [r(view.center[0]), r(view.center[1]), String(+view.resolution.toPrecision(4)), view.crs.replace('EPSG:', '')].join(','))
   p.set('podklad', ui.basemap)
   const catalog: string[] = []
+  const dates: string[] = []
+  const dated = (id: string) => { const s = serviceOf(id); const at = s && !s.user && timeOf(s); if (at) dates.push(`${id}~${at}`) }
+  dated(ui.basemap)
   const user: ViewLink['services'] = []
   for (const l of ui.layers) {
     if (!overlayOn(l)) continue
@@ -41,10 +46,14 @@ export function buildViewLink(view: { center: number[]; resolution: number; crs:
     if (!s) continue
     if (s.user) {
       const { id: _id, user: _u, ...rest } = $state.snapshot(s) as WmsService
-      user.push({ ...rest, ...(l.where?.length ? { where: $state.snapshot(l.where) } : {}) })
-    } else catalog.push(l.id)
+      user.push({ ...rest, ...(l.where?.length ? { where: $state.snapshot(l.where) } : {}), ...(s.time ? { at: timeOf(s) } : {}) })
+    } else {
+      catalog.push(l.id)
+      dated(l.id)
+    }
   }
   if (catalog.length) p.set('warstwy', catalog.join(','))
+  if (dates.length) p.set('daty', dates.join(','))
   if (user.length) p.set('uslugi', b64(JSON.stringify(user)))
   return `${base()}?${p.toString()}`
 }
@@ -67,6 +76,7 @@ export function parseViewLink(text: string): ViewLink | null {
     resolution: w[2],
     crs: `EPSG:${w[3] || 2180}`,
     basemap: p.get('podklad') ?? undefined,
+    times: Object.fromEntries((p.get('daty') ?? '').split(',').map((x) => x.split('~')).filter((x) => x.length === 2 && x.every(Boolean))),
     layers: (p.get('warstwy') ?? '').split(',').filter(Boolean),
     services: Array.isArray(services) ? services.filter((s) => s && typeof s.url === 'string' && /^https?:/.test(s.url)) : [],
   }
@@ -74,12 +84,14 @@ export function parseViewLink(text: string): ViewLink | null {
 
 /** Nakłada podkład i nakładki z odnośnika; widok ustawia wołający (`setViewState`). */
 export function applyViewLayers(link: ViewLink) {
+  if (Object.keys(link.times).length) ui.times = { ...ui.times, ...link.times }
   if (link.basemap && basemapChoices().some((b) => b.id === link.basemap)) ui.basemap = link.basemap
   for (const id of link.layers) if (OVERLAYS.some((o) => o.id === id)) addOverlay(id)
-  for (const { where, ...s } of link.services) {
+  for (const { where, at, ...s } of link.services) {
     // Ta sama usługa już dodana: użyj jej.
     const same = ui.services.find((x) => x.url === s.url && x.layers === s.layers && (x.kind ?? 'wms') === (s.kind ?? 'wms'))
     const id = same ? (addOverlay(same.id), same.id) : addService(s, 'overlay').id
+    if (typeof at === 'string') ui.times[id] = at
     const entry = ui.layers.find((l) => l.id === id)
     if (entry && where?.length) entry.where = where
   }

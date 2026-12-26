@@ -6,7 +6,7 @@ import { cad, drawn, editTools, editing, geometryChanged } from './geomedit.svel
 import { gml, gmlHooks, gmlSelection, render as renderGml, viewChanged } from './gml.svelte'
 import { bboxExtent, gugik, viewBbox } from './pl/gugik.svelte'
 import { maskDrawn, onColorPick, rasterTools } from './rastertools.svelte'
-import { arrangeLayers, mapStack, overlaySelection, serviceOf, shapeTool } from './layers.svelte'
+import { arrangeLayers, mapStack, overlaySelection, serviceOf, shapeTool, timedService } from './layers.svelte'
 import { layerData, overlaySpecs, rasterSpecs } from './mapdata.svelte'
 import { measure, measureLabel } from './measure.svelte'
 import { timed } from './perf'
@@ -154,7 +154,7 @@ export function syncMap() {
   $effect(() => {
     const id = ui.basemap
     const service = id === 'none' ? null : (serviceOf(id) ?? serviceOf(DEFAULT_BASEMAP)!)
-    workspace.map?.setBasemap(service).catch((e: Error) => {
+    workspace.map?.setBasemap(service && timedService(service)).catch((e: Error) => {
       if (ui.basemap !== id || !service) return
       notify(T('Nie udało się wczytać podkładu {0}. {1}', service.label, e.message), 'error')
       ui.basemap = id === DEFAULT_BASEMAP ? 'none' : DEFAULT_BASEMAP

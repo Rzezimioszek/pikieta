@@ -137,6 +137,14 @@ requests from other sites (CORS), in the app it need not.
   The register is built into the program; in the desktop app **Refresh register** updates it. In the browser some services do not work, as their servers do not allow reading from other sites.
 - **Download data**: parcels, buildings, transactions and boundaries from GUGiK services. The **Result** is a layer in the program with no file (fastest) or a GeoPackage, FlatGeobuf,
   GeoParquet, GeoJSON, Shapefile or original GML file. The **Packages** group downloads ready files of a whole county or voivodeship: BDOT10k, BDOO, EGiB and LoD1/LoD2 3D buildings.
+## Archival orthophoto and map comparison
+
+- The base map **Archival orthophoto (pick a date)** has a slider starting in 1995. It shows the newest photo taken up to the chosen date; a blank map means there is no older one there.
+  The arrows jump by a year. Every WMS service with a time dimension that you add by address gets the same slider (in its settings in the layer tree).
+  The date is kept in the project, saved views, view links and prints.
+- **Map → Compare** splits the map with a line you can drag. On the other side choose another base map, the same orthophoto from another year or a saved view.
+  The line can be vertical or horizontal, and both maps move together. Collapse the window to its bubble to uncover the map; closing it ends the comparison.
+
 ## Window layout
 
 - **On the left** are the layers and the calculation history, with **Properties** below them. A feature clicked on the map shows its attributes there. Drag the borders to change the panel width and split.

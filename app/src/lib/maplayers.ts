@@ -109,6 +109,7 @@ async function wmsLayer(s: WmsService, crs: string, mapCrs: string, base: boolea
       LAYERS: layers,
       FORMAT: format,
       TRANSPARENT: base ? 'FALSE' : 'TRUE',
+      ...(s.at ? { TIME: s.at } : {}),
       ...(base && format === 'image/png' ? { BGCOLOR: '0xFFFFFF' } : {}),
     },
     projection: crs === mapCrs ? undefined : crs,
@@ -246,6 +247,12 @@ function xyzLayer(s: WmsService, status: StatusFn) {
 
 const escapeHtml = (t: unknown) =>
   String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+
+/** Zmienia datę usługi WMS bez budowania warstwy od nowa: stary obraz zostaje do wczytania nowego. */
+export function setTime(layer: BaseLayer | null, at: string | undefined) {
+  const source = layer instanceof ImageLayer ? layer.getSource() : null
+  if (at && source instanceof ImageWMS && source.getParams().TIME !== at) source.updateParams({ TIME: at })
+}
 
 /** Buduje warstwę usługi dla układu mapy; rzuca błąd z wyjaśnieniem, gdy się nie da. */
 export async function buildLayer(service: WmsService, mapCrs: string, base: boolean, status: StatusFn): Promise<BaseLayer> {

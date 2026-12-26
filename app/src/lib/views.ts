@@ -9,6 +9,8 @@ export interface LayerState {
   /** Włączenie warstw i grup; warstwa, której tu nie ma, jest wyłączona, a grupa włączona. */
   on: Record<string, boolean>
   opacity: Record<string, number>
+  /** Daty usług z wymiarem czasu. */
+  times?: Record<string, string>
   /** Ukryte klasy i style warstw z plików. */
   hidden: Record<string, string[]>
   styles: Record<string, Record<string, LayerStyle>>
@@ -45,6 +47,7 @@ export function cleanViews(list: unknown, map: (ref: string) => string | undefin
         basemap: base === 'none' ? base : (map(`b:${base}`)?.replace(/^b:/, '') ?? 'none'),
         on: refs(l.on, (x): x is boolean => typeof x === 'boolean'),
         opacity: refs(l.opacity, (x): x is number => typeof x === 'number' && x >= 0 && x <= 1),
+        ...(l.times ? { times: Object.fromEntries(entries(l.times).flatMap(([k, x]) => { const to = map(`b:${k}`); return to && typeof x === 'string' ? [[to.slice(2), x]] : [] })) } : {}),
         hidden: ids(l.hidden, (x) => (Array.isArray(x) ? x.filter((c): c is string => typeof c === 'string') : null)),
         styles: ids(l.styles, (x) => Object.fromEntries(entries(x).flatMap(([c, s]) => { const r = readStyle(s); return r ? [[c, r]] : [] }))),
       }
