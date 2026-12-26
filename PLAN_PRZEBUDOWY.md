@@ -819,3 +819,19 @@ Kolejność uzgodniona 26.12.2026: odbiornik RTK, MBTiles i WFS-T, trasy i krigi
 | Format GetFeatureInfo | wybór z formatów usługi dla każdej warstwy WMS, odczyt XML GUGiK i ArcGIS (`infoformat.ts`) |
 | Ikony narzędzi analizy | `toolicons.ts`: wstążka, lista i bąbelki |
 | Wiersz poleceń i MCP | rodzaj wyniku w spływie, krigingu i zasięgu w sieci: `rodzaj_wyniku` (`wynik` to plik) |
+
+### Etap 33. Czas, godła i drobne dodatki (zaplanowany 26.12.2026)
+
+Wybrane po przeglądzie mojgeoportal.pl. Dane wyłącznie z usług GUGiK i z urządzenia, bez serwerów tamtego serwisu.
+
+| Krok | Zakres | Stan |
+|---|---|---|
+| 1. Ortofotomapa w czasie | wymiar `time` usług WMS (odczyt z GetCapabilities), suwak daty przy warstwie, `ORTO/WMS/StandardResolutionTime` w katalogu (1995–2026, CORS sprawdzony, trzy daty dały różne obrazy); data w projekcie, widokach, odnośniku i na wydruku | do zrobienia |
+| 2. Porównanie map | przesuwana linia między dwoma zestawami warstw albo dwiema datami, pionowo i poziomo, także palcem | do zrobienia |
+| 3. Godła arkuszy | sekcje 1992, 2000 i 1965 liczone w programie, bez sieci: wyszukanie po godle, także z wklejonej listy albo nazw plików; siatka sekcji w wybranej skali dla obszaru jako warstwa; godło klikniętego miejsca | do zrobienia |
+| 4. Chmura ze wskazanego miejsca | najpierw próba: pliki GUGiK to zwykły LAZ (sprawdzony arkusz 447 MB), serwer oddaje kawałki pliku, ale nie wysłał zgody CORS. Jeśli kawałków nie da się wybrać po położeniu: pobranie arkusza na komputerze, wycinek i pamięć podręczna | do zrobienia, tylko komputer |
+| 5. Cień w 3D | położenie słońca dla daty i godziny, cienie terenu, brył i modeli, suwak godziny | do zrobienia |
+| 6. GeoPDF | georeferencja mapy w PDF z wydruku; odczyt położenia z takiego pliku bez kalibracji | do zrobienia |
+| 7. Street View w menu mapy | osobna pozycja obok „Otwórz w…”, które otwiera tylko ostatnio wybrany portal | do zrobienia |
+
+Odnośnik do widoku mapy (miejsce, podkład, usługi) już jest: **Mapa → Odnośnik** (`viewlink.svelte.ts`).
