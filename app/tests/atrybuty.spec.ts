@@ -55,6 +55,8 @@ test('długa lista atrybutów przewija się palcem, a adres jest odnośnikiem', 
   await expect(link).toBeInViewport()
   if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/atrybuty.png` })
   await expect(link).toHaveAttribute('href', URL1)
+  // Nowa karta nie podlega blokadzie sieci strony: bez tego test zależałby od serwera Geoportalu.
+  await context.route(URL1, (r) => r.fulfill({ body: 'ok' }))
   // Dotknięcie w czasie rozpędu listy tylko ją zatrzymuje, dlatego z powtórzeniem.
   await expect(async () => {
     const tab = context.waitForEvent('page', { timeout: 3000 })
