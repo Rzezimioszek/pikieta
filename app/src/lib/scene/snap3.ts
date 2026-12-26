@@ -47,15 +47,31 @@ const NEAR = 400
 export function spotsAt(e: Eye, cursor: [number, number], tol: number, ray: Ray, k: number, segs: ArrayLike<number>[], kinds: ReadonlySet<SnapKind>, from: P3 | null): Spot[] {
   const near: [P3, P3][] = []
   const [cx, cy] = cursor
+  // Setki tysięcy odcinków przy każdym ruchu kursora: rachunek rozpisany, bez tworzenia tablic. Odcinek odpada, gdy oba
+  // końce leżą po tej samej stronie okienka celownika (w nim -1..1, porównania pomnożone przez głębokość).
+  const { m, origin: o } = e
+  const [fx, fy] = [e.w / 2 / tol, e.h / 2 / tol]
+  const [ox, oy] = [(e.w / 2 - cx) / tol, (e.h / 2 - cy) / tol]
+  const [x0, x1, x2, x3] = [0, 1, 2, 3].map((k) => m[4 * k] * fx + m[4 * k + 3] * ox)
+  const [y0, y1, y2, y3] = [0, 1, 2, 3].map((k) => -m[4 * k + 1] * fy + m[4 * k + 3] * oy)
+  const [w0, w1, w2, w3] = [m[3], m[7], m[11], m[15]]
   for (const s of segs) {
     for (let i = 0; i + 5 < s.length && near.length < NEAR; i += 6) {
-      const a = onScreen(e, s[i], s[i + 1], s[i + 2])
-      const b = onScreen(e, s[i + 3], s[i + 4], s[i + 5])
-      if (!a || !b) continue
-      if (Math.min(a[0], b[0]) > cx + tol || Math.max(a[0], b[0]) < cx - tol || Math.min(a[1], b[1]) > cy + tol || Math.max(a[1], b[1]) < cy - tol) continue
-      const [dx, dy] = [b[0] - a[0], b[1] - a[1]]
-      const t = Math.min(1, Math.max(0, ((cx - a[0]) * dx + (cy - a[1]) * dy) / (dx * dx + dy * dy || 1)))
-      if (Math.hypot(cx - a[0] - t * dx, cy - a[1] - t * dy) <= tol) near.push([[s[i], s[i + 1], s[i + 2]], [s[i + 3], s[i + 4], s[i + 5]]])
+      const [ax, ay, az] = [s[i] - o[0], s[i + 1] - o[1], s[i + 2] - o[2]]
+      const aw = w0 * ax + w1 * ay + w2 * az + w3
+      const au = x0 * ax + x1 * ay + x2 * az + x3
+      const av = y0 * ax + y1 * ay + y2 * az + y3
+      const [bx, by, bz] = [s[i + 3] - o[0], s[i + 4] - o[1], s[i + 5] - o[2]]
+      const bw = w0 * bx + w1 * by + w2 * bz + w3
+      if (aw <= 1e-6 || bw <= 1e-6) continue
+      const bu = x0 * bx + x1 * by + x2 * bz + x3
+      if ((au > aw && bu > bw) || (au < -aw && bu < -bw)) continue
+      const bv = y0 * bx + y1 * by + y2 * bz + y3
+      if ((av > aw && bv > bw) || (av < -aw && bv < -bw)) continue
+      const [pu, pv] = [au / aw, av / aw]
+      const [dx, dy] = [bu / bw - pu, bv / bw - pv]
+      const t = Math.min(1, Math.max(0, -(pu * dx + pv * dy) / (dx * dx + dy * dy || 1)))
+      if (Math.hypot(pu + t * dx, pv + t * dy) <= 1) near.push([[s[i], s[i + 1], s[i + 2]], [s[i + 3], s[i + 4], s[i + 5]]])
     }
   }
   const found: (Spot & { d: number; w: number })[] = []

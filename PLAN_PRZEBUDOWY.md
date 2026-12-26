@@ -873,7 +873,7 @@ Zaległości z PLAN.md („Obliczenia do uzupełnienia”). Rdzeń w `pikieta-ca
 | 4. Bryły (zrobiony 26.12.2026) | obrys, a potem wyciągnięcie wysokości myszą albo wpisaniem; wysokość trafia do pola warstwy; nowy obiekt od razu widoczny | budynek z obrysu i wysokości w trzech czynnościach, z cofaniem | M |
 | 5. Poprawianie (zrobiony 26.12.2026) | przeciąganie wierzchołków w planie i osobnym uchwytem w pionie, dodawanie i usuwanie, przesuwanie obiektu; te same polecenia silnika i historia co w 2D | zmiana wierzchołka dachu nie rusza pozostałych, Ctrl+Z ją cofa | M |
 | 6. Teren bez końca | kafle terenu i obrazu doczytywane przy ruchu, gęste blisko i rzadkie daleko | przejazd przez kilka kilometrów bez „Obszar z mapy”, pamięć bez wzrostu | XL |
-| 7. Tablet | pomiar na Twoim tablecie, rozdzielczość dobierana do szybkości, przebudowa samego zmienionego obiektu zamiast całej warstwy, szybkie trafianie w bryły (drzewo BVH) | 30 klatek/s na tablecie z 4000 budynków | M |
+| 7. Tablet (zrobiony 26.12.2026 bez pomiaru na tablecie; przy procesorze spowolnionym czterokrotnie i 4000 brył: obracanie 60 klatek/s, rysowanie z przyciąganiem 34–50, po zmianie obiektu przebudowa jednego kawałka warstwy) | pomiar na Twoim tablecie, rozdzielczość dobierana do szybkości, przebudowa samego zmienionego obiektu zamiast całej warstwy, szybkie trafianie w bryły (drzewo BVH) | 30 klatek/s na tablecie z 4000 budynków | M |
 
 **Zostaje three.js i dane z silnika.** Zmienia się sterowanie, rysowanie i sposób doczytywania, a nie biblioteka: pomiar nie wskazuje jej jako przyczyny.
 

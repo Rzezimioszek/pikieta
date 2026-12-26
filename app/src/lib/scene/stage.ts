@@ -300,6 +300,7 @@ export class Stage {
       const m = x as Mesh
       m.geometry?.dispose()
       for (const k of Array.isArray(m.material) ? m.material : m.material ? [m.material as Material] : []) {
+        if (k.userData.kept) continue
         ;(k as MeshLambertMaterial).map?.dispose()
         k.dispose()
       }
@@ -376,6 +377,21 @@ export class Stage {
     this.changed()
   }
 
+  /**
+   * Materiały szkicu, uchwytów i zaznaczenia: powstają raz. Usunięcie ostatniego użycia kasuje też program karty
+   * graficznej, więc nowy materiał przy każdym ruchu kursora kompilowałby go od nowa.
+   */
+  private readonly kept = new Map<string, Material>()
+  private keep<M extends Material>(key: string, make: () => M): M {
+    let m = this.kept.get(key) as M | undefined
+    if (!m) {
+      m = make()
+      m.userData.kept = true
+      this.kept.set(key, m)
+    }
+    return m
+  }
+
   private fat(seg: number[], colors: Rgb[] | null, width: number, color: number, over = false): LineSegments2 {
     const g = new LineSegmentsGeometry()
     g.setPositions(this.toLocal(seg))
@@ -388,41 +404,51 @@ export class Stage {
         }),
       )
     }
-    const m = new LineMaterial({ color: colors ? 0xffffff : color, linewidth: width, vertexColors: !!colors, depthTest: !over })
+    const make = () => new LineMaterial({ color: colors ? 0xffffff : color, linewidth: width, vertexColors: !!colors, depthTest: !over })
+    const m = over && !colors ? this.keep(`l${width}/${color}`, make) : make()
     const l = new LineSegments2(g, m)
     l.renderOrder = over ? 10 : 1
     return l
   }
 
-  setLayer(id: string, c: Content | null) {
-    const old = this.layers.get(id)
-    if (old) Stage.drop(old)
-    this.layers.delete(id)
-    if (c) {
-      const group = new Group()
+  /**
+   * Warstwa w kawałkach: `changed` to nowa treść kawałków, a pozostałe z `all` zostają na karcie graficznej bez zmian.
+   * Zmiana jednego obiektu nie przesyła więc całej warstwy.
+   */
+  setLayer(id: string, all: ReadonlySet<string>, changed: ReadonlyMap<string, Content>) {
+    let group = this.layers.get(id)
+    if (!group) {
+      group = new Group()
       group.name = id
-      if (c.tri.length) {
-        const g = new BufferGeometry()
-        g.setAttribute('position', new BufferAttribute(this.toLocal(c.tri), 3))
-        const color = new Float32Array(c.tri.length)
-        const k = new Color()
-        c.triColor.forEach((x, i) => {
-          k.setRGB(...x, SRGBColorSpace)
-          for (let v = 0; v < 3; v++) color.set([k.r, k.g, k.b], 9 * i + 3 * v)
-        })
-        g.setAttribute('color', new BufferAttribute(color, 3))
-        g.computeVertexNormals()
-        const m = new Mesh(g, new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }))
-        m.userData = { layer: id, of: c.triOf }
-        group.add(m)
-      }
-      if (c.edges.length) group.add(this.fat(c.edges, null, 1, 0x334155))
-      if (c.seg.length) group.add(this.fat(c.seg, c.segColor, 2.5, 0))
-      if (c.dots.length) group.add(this.dots(c.dots, c.dotColor.flat(), 7, { layer: id, of: c.dotOf }))
       this.layers.set(id, group)
       this.world.add(group)
     }
+    for (const part of [...group.children]) if (!all.has(part.name) || changed.has(part.name)) Stage.drop(part)
+    for (const [name, c] of changed) group.add(this.chunk(id, name, c))
     this.changed()
+  }
+  private chunk(id: string, name: string, c: Content): Group {
+    const group = new Group()
+    group.name = name
+    if (c.tri.length) {
+      const g = new BufferGeometry()
+      g.setAttribute('position', new BufferAttribute(this.toLocal(c.tri), 3))
+      const color = new Float32Array(c.tri.length)
+      const k = new Color()
+      c.triColor.forEach((x, i) => {
+        k.setRGB(...x, SRGBColorSpace)
+        for (let v = 0; v < 3; v++) color.set([k.r, k.g, k.b], 9 * i + 3 * v)
+      })
+      g.setAttribute('color', new BufferAttribute(color, 3))
+      g.computeVertexNormals()
+      const m = new Mesh(g, new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }))
+      m.userData = { layer: id, of: c.triOf }
+      group.add(m)
+    }
+    if (c.edges.length) group.add(this.fat(c.edges, null, 1, 0x334155))
+    if (c.seg.length) group.add(this.fat(c.seg, c.segColor, 2.5, 0))
+    if (c.dots.length) group.add(this.dots(c.dots, c.dotColor.flat(), 7, { layer: id, of: c.dotOf }))
+    return group
   }
 
   /** Krycie terenu 0–1. Przez przezroczysty teren widać obiekty pod nim i można je wskazać. */
@@ -521,7 +547,7 @@ export class Stage {
     this.changed()
   }
 
-  private dots(xyz: number[], rgb: number[], size: number, data: object): Points {
+  private dots(xyz: number[], rgb: number[], size: number, data: object, over = false): Points {
     const g = new BufferGeometry()
     g.setAttribute('position', new BufferAttribute(this.toLocal(xyz), 3))
     const color = new Float32Array(rgb.length)
@@ -531,7 +557,10 @@ export class Stage {
       color.set([c.r, c.g, c.b], i)
     }
     g.setAttribute('color', new BufferAttribute(color, 3))
-    const p = new Points(g, new PointsMaterial({ size: size * this.ratio, sizeAttenuation: false, vertexColors: true }))
+    const make = () => new PointsMaterial({ size: size * this.ratio, sizeAttenuation: false, vertexColors: true, depthTest: !over })
+    const material = over ? this.keep(`p${size}`, make) : make()
+    material.size = size * this.ratio
+    const p = new Points(g, material)
     p.userData = { ...data, size }
     return p
   }
@@ -564,8 +593,7 @@ export class Stage {
     if (s.next && s.drop !== null && s.drop !== undefined && Number.isFinite(s.drop)) this.sketch.add(this.fat([...s.next, s.next[0], s.next[1], s.drop], null, 1.5, 0x475569, true))
     const dot = (list: P3[], rgb: Rgb, size: number) => {
       if (!list.length) return
-      const p = this.dots(list.flat(), list.flatMap(() => rgb), size, {})
-      ;(p.material as PointsMaterial).depthTest = false
+      const p = this.dots(list.flat(), list.flatMap(() => rgb), size, {}, true)
       p.renderOrder = 11
       this.sketch.add(p)
     }
@@ -582,8 +610,7 @@ export class Stage {
       if (h.active && h.up) this.handles.add(this.fat([...h.active, ...h.up], null, 3, 0x2563eb, true))
       const dot = (list: P3[], rgb: Rgb, size: number) => {
         if (!list.length) return
-        const p = this.dots(list.flat(), list.flatMap(() => rgb), size, {})
-        ;(p.material as PointsMaterial).depthTest = false
+        const p = this.dots(list.flat(), list.flatMap(() => rgb), size, {}, true)
         p.renderOrder = 12
         this.handles.add(p)
       }
@@ -781,9 +808,10 @@ export class Stage {
     return i
   }
   private *things(): Generator<Mesh | Points> {
-    for (const g of this.layers.values()) {
-      if (g instanceof Points) yield g
-      else for (const c of g.children) if (c instanceof Points || (c instanceof Mesh && !(c instanceof LineSegments2))) yield c
+    const list = [...this.layers.values()]
+    for (let o = list.pop(); o; o = list.pop()) {
+      if (o instanceof Points || (o instanceof Mesh && !(o instanceof LineSegments2))) yield o
+      else if (o instanceof Group) list.push(...o.children)
     }
   }
 
@@ -852,7 +880,7 @@ export class Stage {
       out.add(c)
     }
     if (this.terrain) add(this.terrain)
-    for (const o of this.layers.values()) for (const c of o instanceof Points ? [o] : o.children) if (!(c instanceof LineSegments2)) add(c)
+    for (const o of this.things()) add(o)
     const root = new Group()
     root.add(out)
     return (await new GLTFExporter().parseAsync(root, { binary: true })) as ArrayBuffer
@@ -864,6 +892,7 @@ export class Stage {
     this.watch.disconnect()
     this.controls.dispose()
     Stage.drop(this.world)
+    for (const m of this.kept.values()) m.dispose()
     this.renderer.dispose()
     this.renderer.domElement.remove()
   }

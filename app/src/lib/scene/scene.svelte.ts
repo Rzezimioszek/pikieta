@@ -23,7 +23,7 @@ const MM_PX = 96 / 25.4
 const IMAGE = 4096
 const SIDES = { low: 192, mid: 384, high: 768 }
 const MAX_CLOUD = 1_500_000
-/** Powyżej tylu trójkątów krawędzie ścian tylko zasłaniałyby bryły. */
+/** Powyżej tylu trójkątów (szacowanych po cztery na ścianę) krawędzie ścian tylko zasłaniałyby bryły. */
 const MAX_EDGES = 300_000
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -37,6 +37,8 @@ export class Builder {
   private running = false
   private again = false
   private closed = false
+  /** Suma kontrolna każdego kawałka warstwy na karcie graficznej. */
+  private readonly sums = new Map<string, { place: string; sums: Map<string, number> }>()
   /** Obiekty z wysokościami do zaznaczania. */
   private readonly bodies = new Map<string, Body[]>()
 
@@ -95,7 +97,7 @@ export class Builder {
     try {
       const changed = (k: string) => this.keys.get(k) !== want[k]
       this.stage.keepLayers(new Set(Object.keys(want)))
-      for (const k of [...this.keys.keys()]) if (!(k in want)) (this.keys.delete(k), this.bodies.delete(k.slice(2)))
+      for (const k of [...this.keys.keys()]) if (!(k in want)) (this.keys.delete(k), this.bodies.delete(k.slice(2)), this.sums.delete(k))
       if (changed('teren')) {
         view3d.busy = T('Buduję scenę: teren…')
         await this.terrain()
@@ -277,9 +279,22 @@ export class Builder {
     each(bodies, (p) => {
       if (!Number.isFinite(p[2])) p[2] = heightAt(g, p[0], p[1])
     })
-    const c = content(bodies, colors(l))
     this.bodies.set(l.id, bodies)
-    this.stage.setLayer(`g:${l.id}`, c)
+    const id = `g:${l.id}`
+    const color = colors(l)
+    const edges = bodies.reduce((n, b) => n + b.shapes.length, 0) < MAX_EDGES / 4
+    const place = `${this.stage.zero}/${edges}`
+    const old = this.sums.get(id)
+    const [sums, changed] = [new Map<string, number>(), new Map<string, Content>()]
+    // Kawałki według numeru obiektu: zmiana, dodanie albo usunięcie jednego dotyka jednego kawałka.
+    for (const [name, list] of chunks(bodies)) {
+      const looks = list.map(color)
+      const sum = hash(list, looks)
+      sums.set(name, sum)
+      if (old?.place !== place || old.sums.get(name) !== sum) changed.set(name, content(list, looks, edges))
+    }
+    this.sums.set(id, { place, sums })
+    this.stage.setLayer(id, new Set(sums.keys()), changed)
     view3d.counts[`g:${l.id}`] = bodies.length
   }
 
@@ -493,10 +508,51 @@ export function colors(l: GmlLayer): (b: Body) => { fill: Rgb; line: Rgb; dot: R
   }
 }
 
-function content(bodies: Body[], color: ReturnType<typeof colors>): Content {
-  const c = emptyContent()
+/** Obiektów w kawałku warstwy. */
+const CHUNK = 256
+function chunks(bodies: Body[]): Map<string, Body[]> {
+  const out = new Map<string, Body[]>()
   for (const b of bodies) {
-    const k = color(b)
+    const k = String(Math.floor(b.n / CHUNK))
+    const list = out.get(k)
+    if (list) list.push(b)
+    else out.set(k, [b])
+  }
+  return out
+}
+type Colors = ReturnType<ReturnType<typeof colors>>
+const word = new Float64Array(1)
+const half = new Uint32Array(word.buffer)
+/** Suma kontrolna obiektów i ich barw: taka sama oznacza, że na karcie graficznej nic się nie zmienia. */
+function hash(bodies: Body[], looks: Colors[]): number {
+  let [h, g] = [0x811c9dc5, 0x1000193]
+  const add = (v: number) => {
+    word[0] = v
+    h = Math.imul(h ^ half[0], 0x01000193) ^ (h >>> 15)
+    g = Math.imul(g ^ half[1], 0x85ebca6b) ^ (g >>> 13)
+    h ^= g
+  }
+  bodies.forEach((b, i) => {
+    add(b.n)
+    add(b.shapes.length)
+    for (const c of [looks[i].fill, looks[i].line, looks[i].dot]) for (const v of c) add(v)
+    for (const s of b.shapes)
+      for (const line of s.t === 'point' ? [[s.p]] : s.t === 'line' ? [s.p] : s.rings) {
+        add(line.length)
+        for (const p of line) {
+          add(p[0])
+          add(p[1])
+          add(p[2])
+        }
+      }
+  })
+  return (h >>> 0) * 0x200000 + (g & 0x1fffff)
+}
+
+function content(bodies: Body[], looks: Colors[], edges: boolean): Content {
+  const c = emptyContent()
+  for (const [i, b] of bodies.entries()) {
+    const k = looks[i]
     for (const s of b.shapes) {
       if (s.t === 'point') {
         if (!Number.isFinite(s.p[2])) continue
@@ -517,11 +573,10 @@ function content(bodies: Body[], color: ReturnType<typeof colors>): Content {
           c.triOf.push(b.n)
           c.triColor.push(k.fill)
         }
-        for (const r of s.rings) for (let i = 0; i + 1 < r.length; i++) c.edges.push(...r[i], ...r[i + 1])
+        if (edges) for (const r of s.rings) for (let i = 0; i + 1 < r.length; i++) c.edges.push(...r[i], ...r[i + 1])
       }
     }
   }
-  if (c.triOf.length > MAX_EDGES) c.edges = []
   return c
 }
 
