@@ -68,6 +68,9 @@ export class Builder {
     return true
   }
 
+  /** Środek sceny (wschód, północ) w układzie projektu. */
+  middle = (): [number, number] | null => (this.bbox.length === 4 ? [(this.bbox[0] + this.bbox[2]) / 2, (this.bbox[1] + this.bbox[3]) / 2] : null)
+
   /** Składa klucze części sceny; wołane w efekcie, więc śledzi zmiany warstw. */
   wants(): Record<string, string> {
     const box = this.bbox.join()

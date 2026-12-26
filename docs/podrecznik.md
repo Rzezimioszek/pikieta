@@ -525,6 +525,8 @@ Skan mapy, szkic, wyrys albo zdjęcie dokumentu (PNG, JPEG, TIFF, PDF) ustawisz 
 - Przeciąganie obraca, prawy przycisk przesuwa, kółko przybliża. Kliknięcie zaznacza obiekt.
 - **Rysuj obiekty** działa też tutaj: wierzchołki trafiają na teren, dach albo inną bryłę. Enter kończy obiekt.
 - **Pomiar** podaje długość w przestrzeni, w poziomie i różnicę wysokości.
+- **Ustawienia → Słońce i cienie** oświetla scenę jak o wybranej dacie i godzinie (czas urządzenia). Przesuwając suwak godziny, zobaczysz, kiedy budynek zacienia sąsiednią działkę.
+  Cień rzucają teren, bryły i modele, a chmury punktów nie. Do analizy ustaw przewyższenie 1×. To podgląd, a nie obliczenie nasłonecznienia według przepisów.
 - **PNG** zapisuje obraz, a **GLB** teren i bryły dla programów 3D.
 
 **GML z wysokościami.** Jeśli geometria w pliku ma trzecią współrzędną, obiekty stoją w 3D na swojej wysokości, a edycja i eksport do innych formatów ją zachowują. W GESUT przewody są

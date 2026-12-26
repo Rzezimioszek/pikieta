@@ -1,8 +1,11 @@
 // Nowe warstwy i widok 3D: rysowanie z wysokościami, bryły, rzut warstw na teren i na warstwę 3D.
 import { App, expect, file, test } from './app'
 import { heightAt, hitTerrain, newGrid, rasterize, follow, type P3 } from '../src/lib/scene/terrain'
+import { sunAt, sunDirection } from '../src/lib/scene/sun'
+import { project, unproject } from '../src/lib/tmerc'
 import { block, triangulate } from '../src/lib/scene/solid'
 
+const PL92 = { lon: 19, scale: 0.9993, east: 500000, north: -5300000 }
 const [E, N] = [637240, 486760]
 const VIEW = App.view(E, N, 0.5, 2180)
 test.slow()
@@ -238,4 +241,79 @@ test('GESUT: przewody i studnie z wysokościami z rzędnych, przezroczysty teren
   const [x, y] = await middle(app)
   await page.mouse.click(x, y - 60)
   await expect(page.locator('.props')).toContainText('GES_PrzewodWodociagowy')
+})
+
+test('położenie słońca: wschód, zachód i górowanie w Warszawie, północ mapy', () => {
+  const [lat, lon] = [52.23, 21.01]
+  // Wschód i zachód (brzeg tarczy z refrakcją: środek 0,833° pod horyzontem) według tablic, czas UTC.
+  for (const t of ['2026-06-21T02:14Z', '2026-06-21T19:01Z', '2026-12-21T06:43Z', '2026-12-21T14:25Z']) expect(Math.abs(sunAt(new Date(t), lat, lon).altitude + 0.833), t).toBeLessThan(0.25)
+  const noon = sunAt(new Date('2026-06-21T10:37:45Z'), lat, lon)
+  expect(noon.altitude).toBeCloseTo(90 - lat + 23.44, 1)
+  expect(noon.azimuth).toBeCloseTo(180, 0)
+  expect(sunAt(new Date('2026-06-21T06:00Z'), lat, lon).azimuth).toBeLessThan(110)
+  // W PL-1992 w Warszawie północ mapy odchylona jest o ok. 1,6°: w południe słoneczne kierunek nie jest osią mapy.
+  const d = sunDirection(new Date('2026-06-21T10:37:45Z'), [E, N], { to: (c) => unproject(c, PL92), from: (c) => project(c, PL92) }).dir
+  expect((Math.atan2(d[0], d[1]) * 180) / Math.PI).toBeCloseTo(180 - 1.58, 0)
+  expect(Math.hypot(...d)).toBeCloseTo(1, 9)
+})
+
+test('cień budynku: pada na północ i znika po wyłączeniu słońca', async ({ app, page }) => {
+  await app.open({ crs: 'EPSG:2180' }, VIEW)
+  // Budynek 20 × 14 m i niższa przybudówka od wschodu.
+  const box = (e: number, n: number, w: number, h: number, height: number) => ({ type: 'Feature', properties: { wysokosc: height }, geometry: { type: 'Polygon', coordinates: [[[e, n], [e + w, n], [e + w, n + h], [e, n + h], [e, n]]] } })
+  const doc = { type: 'FeatureCollection', crs: { type: 'name', properties: { name: 'urn:ogc:def:crs:EPSG::2180' } }, features: [box(E - 10, N - 14, 20, 14, 12), box(E + 10, N - 10, 8, 8, 4)] }
+  await app.tab('Projekt')
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Wczytaj warstwę', exact: true }).click()
+  await (await chooser).setFiles({ name: 'budynki.geojson', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(doc)) })
+  await expect(page.locator('strong.title')).toHaveText('budynki.geojson')
+  await page.waitForTimeout(800)
+  await page.locator('.ol-zoom-out').click()
+  await page.waitForTimeout(600)
+  await open3d(app)
+  await page.getByLabel('Sposób pokazania: budynki.geojson').selectOption('block')
+  await page.getByLabel('Wysokość z pola').selectOption('wysokosc')
+  await built(app)
+  await page.getByRole('button', { name: 'Z góry' }).click()
+  await app.settled()
+  /** Jasność scen w słupku pikseli nad i pod środkiem. */
+  const light = async () => {
+    const [x, y] = await middle(app)
+    const shot = await page.screenshot({ clip: { x: x - 2, y: y - 160, width: 4, height: 320 } })
+    return page.evaluate(async (d) => {
+      const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${d}`)).blob())
+      const c = new OffscreenCanvas(img.width, img.height).getContext('2d')!
+      c.drawImage(img, 0, 0)
+      const px = c.getImageData(0, 0, img.width, img.height).data
+      const row = (y: number) => px[y * img.width * 4] + px[y * img.width * 4 + 1] + px[y * img.width * 4 + 2]
+      return Array.from({ length: img.height }, (_, y) => row(y))
+    }, shot.toString('base64'))
+  }
+  const plain = await light()
+  await page.getByLabel('Słońce i cienie').check()
+  await page.getByLabel('Data', { exact: true }).fill('2026-03-20')
+  await page.getByLabel(/^Godzina/).fill('700')
+  await expect(page.locator('.sun .hint').first()).toContainText('nad horyzontem')
+  await page.waitForTimeout(400)
+  const sunny = await light()
+  if (process.env.ZRZUT) {
+    await page.screenshot({ path: `${process.env.ZRZUT}/cien-gora.png` })
+    await page.getByRole('button', { name: 'Z boku' }).click()
+    await page.getByLabel(/^Godzina/).fill('960')
+    await app.settled()
+    await page.screenshot({ path: `${process.env.ZRZUT}/cien-bok.png` })
+    await page.getByLabel(/^Godzina/).fill('700')
+    await page.getByRole('button', { name: 'Z góry' }).click()
+    await app.settled()
+  }
+  // Teren jest jednobarwny: ciemne piksele to cień. Leży nad środkiem (północ), a pod nim go nie ma.
+  const ground = sunny[319]
+  const dark = (a: number[]) => a.filter((v) => v < ground * 0.8).length
+  expect(dark(sunny.slice(0, 160))).toBeGreaterThan(20)
+  expect(dark(sunny.slice(200))).toBe(0)
+  await page.getByLabel(/^Godzina/).fill('60')
+  await expect(page.locator('.sun .hint').first()).toHaveText('Słońce jest pod horyzontem.')
+  await page.getByLabel('Słońce i cienie').uncheck()
+  await page.waitForTimeout(300)
+  expect(await light()).toEqual(plain)
 })

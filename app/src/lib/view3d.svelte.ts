@@ -45,6 +45,11 @@ export const view3d = $state({
   /** Nie ma danych wysokościowych: teren jest płaszczyzną. */
   flat: false,
   counts: {} as Record<string, number>,
+  /** Słońce o podanej dacie i godzinie (czas urządzenia) z cieniami. */
+  sun: false,
+  date: '',
+  /** Minuty od północy. */
+  minutes: 720,
 })
 
 export function keepView3d() {

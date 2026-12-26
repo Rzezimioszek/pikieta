@@ -1,5 +1,6 @@
 <script lang="ts">
   // Widok 3D na miejscu mapy: teren z obrazem mapy, bryły, chmury, zaznaczanie, rysowanie i pomiar.
+  import { transform } from 'ol/proj'
   import { onMount, untrack } from 'svelte'
   import { fadeIn, MOTION } from './motion'
   import { LOCALE, T } from './i18n'
@@ -15,6 +16,7 @@
   import { openTool } from './toolpick.svelte'
   import { Builder, modeOf, surfaces } from './scene/scene.svelte'
   import { Stage, type Hit } from './scene/stage'
+  import { sunDirection } from './scene/sun'
   import type { P3 } from './scene/terrain'
 
   let host = $state<HTMLDivElement>()
@@ -73,6 +75,23 @@
     const [o] = [view3d.ground, view3d.built]
     if (ready) stage?.setGround(o)
   })
+  // Słońce: cienie dla daty i godziny w środku sceny.
+  const day = $derived.by(() => {
+    if (!view3d.sun || !ready) return null
+    void view3d.built
+    const [y, mo, d] = view3d.date.split('-').map(Number)
+    const at = builder?.middle()
+    return at && y ? sunDirection(new Date(y, mo - 1, d, 0, view3d.minutes), at, { to: (c) => transform(c, project.crs, 'EPSG:4326'), from: (c) => transform(c, 'EPSG:4326', project.crs) }) : null
+  })
+  $effect(() => stage?.setSun(ready && day ? day.dir : null))
+  const clock = $derived(`${Math.floor(view3d.minutes / 60)}:${String(view3d.minutes % 60).padStart(2, '0')}`)
+  function toggleSun(on: boolean) {
+    if (on && !view3d.date) {
+      const n = new Date()
+      view3d.date = [n.getFullYear(), String(n.getMonth() + 1).padStart(2, '0'), String(n.getDate()).padStart(2, '0')].join('-')
+    }
+    view3d.sun = on
+  }
   $effect(() => {
     void [...gmlSelection]
     if (ready) untrack(() => builder!.mark())
@@ -251,6 +270,20 @@
         <input type="range" min="0.1" max="1" step="0.1" bind:value={view3d.ground} />
       </label>
       <label class="check"><input type="checkbox" bind:checked={view3d.image} /> {T('Mapa na terenie')}</label>
+      <label class="check"><input type="checkbox" checked={view3d.sun} onchange={(e) => toggleSun(e.currentTarget.checked)} /> {T('Słońce i cienie')}</label>
+      {#if view3d.sun}
+        <div class="sun">
+          <input type="date" aria-label={T('Data')} bind:value={view3d.date} />
+          <label>
+            {T('Godzina: {0}', clock)}
+            <input type="range" min="0" max="1435" step="5" bind:value={view3d.minutes} />
+          </label>
+          {#if day}
+            <p class="hint">{day.altitude > 0 ? T('Słońce {0}° nad horyzontem, azymut {1}°. Czas tego urządzenia.', m(day.altitude, 1), m(day.azimuth, 0)) : T('Słońce jest pod horyzontem.')}</p>
+            {#if view3d.exaggeration !== 1}<p class="hint warn">{T('Przewyższenie zmienia długość cieni. Do analizy ustaw 1×.')}</p>{/if}
+          {/if}
+        </div>
+      {/if}
       <h3>{T('Warstwy')}</h3>
       {#each layers as l (l.id)}
         {@const look = view3d.looks[l.id]}
@@ -417,6 +450,10 @@
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .sun {
+    display: grid;
+    gap: 6px;
   }
   .row {
     display: flex;

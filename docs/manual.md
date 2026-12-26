@@ -521,6 +521,8 @@ A scanned map, sketch or a photo of a document (PNG, JPEG, TIFF, PDF) can be pla
 - Dragging rotates, the right button moves, the wheel zooms. A click selects a feature.
 - **Draw features** works here too: vertices land on the terrain, a roof or another solid. Enter finishes a feature.
 - **Measure** gives the length in space, the horizontal length and the height difference.
+- **Settings → Sun and shadows** lights the scene for a chosen date and time (device time), so you can see when a building shades its neighbour. Terrain, solids and models cast shadows; point clouds do not.
+  Keep exaggeration at 1× for analysis. It is a preview, not a formal sunlight calculation.
 - **PNG** saves an image, **GLB** the terrain and solids for 3D software.
 
 **GML with heights.** If the geometry in the file has a third coordinate, objects stand in 3D at their own height, and editing and export to other formats keep it. In GESUT, conduits are

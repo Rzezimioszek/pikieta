@@ -2,6 +2,7 @@
 // we współrzędnych mapy (wschód, północ, wysokość), a oddaje trafienia myszy w tych samych współrzędnych.
 import {
   AmbientLight,
+  Box3,
   BufferAttribute,
   BufferGeometry,
   Color,
@@ -12,6 +13,7 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
+  PCFShadowMap,
   Object3D,
   PerspectiveCamera,
   Points,
@@ -19,6 +21,7 @@ import {
   Raycaster,
   RepeatWrapping,
   Scene,
+  Sphere,
   SRGBColorSpace,
   Texture,
   TextureLoader,
@@ -80,6 +83,10 @@ export class Stage {
   private readonly watch: ResizeObserver
   private readonly el: HTMLElement
   onrender: (() => void) | null = null
+  private readonly sun = new DirectionalLight(0xffffff, 2)
+  private readonly sky = new AmbientLight(0xffffff, 2)
+  /** Kierunek do prawdziwego słońca; bez niego światło z północnego zachodu i bez cieni. */
+  private sunDir: P3 | null = null
 
   constructor(el: HTMLElement) {
     this.el = el
@@ -94,10 +101,11 @@ export class Stage {
     this.controls.addEventListener('change', () => this.render())
     // Własny ruch użytkownika przerywa przelot kamery.
     this.controls.addEventListener('start', () => this.land())
-    const sun = new DirectionalLight(0xffffff, 2)
-    // Oświetlenie z północnego zachodu, jak w cieniowaniu rzeźby.
-    sun.position.set(-1, 1, 1.6)
-    this.scene.add(new AmbientLight(0xffffff, 2), sun, this.world)
+    // Cienie zmieniają się tylko razem z treścią i światłem, a nie przy ruchu kamery.
+    this.renderer.shadowMap.type = PCFShadowMap
+    this.renderer.shadowMap.autoUpdate = false
+    this.scene.add(this.sky, this.sun, this.sun.target, this.world)
+    this.light()
     this.world.add(this.sketch, this.marks)
     this.watch = new ResizeObserver(() => this.resize())
     this.watch.observe(el)
@@ -120,6 +128,78 @@ export class Stage {
       this.renderer.render(this.scene, this.camera)
       this.onrender?.()
     })
+  }
+
+  /** Treść sceny się zmieniła: cienie do przeliczenia. */
+  private changed() {
+    if (this.sunDir) this.light()
+    this.render()
+  }
+
+  /** Światło i cienie według `sunDir`. */
+  private light() {
+    const { sun, sky } = this
+    const day = this.sunDir
+    const flip = this.renderer.shadowMap.enabled !== !!day
+    this.renderer.shadowMap.enabled = !!day
+    sun.castShadow = !!day && day[2] > 0
+    this.world.traverse((o) => {
+      const m = o as Mesh
+      if (!m.isMesh || o instanceof LineSegments2) return
+      m.castShadow = m.receiveShadow = !!day
+      // Zdjęcia na modelu mają własne światło i zwykle nie są cieniowane; ze słońcem muszą przyjąć cień.
+      const list = Array.isArray(m.material) ? m.material : [m.material]
+      const next = list.map((k) => {
+        const plain = k instanceof MeshBasicMaterial
+        if ((day && !plain) || (!day && !(k.userData.photo as boolean | undefined))) return k
+        const { map, side, vertexColors, transparent, opacity } = k as MeshBasicMaterial
+        const made = new (day ? MeshLambertMaterial : MeshBasicMaterial)({ map, side, vertexColors, transparent, opacity })
+        made.userData.photo = !!day
+        k.dispose()
+        return made
+      })
+      if (next.some((k, i) => k !== list[i])) m.material = Array.isArray(m.material) ? next : next[0]
+      if (flip) for (const k of next) k.needsUpdate = true
+    })
+    if (!day) {
+      // Oświetlenie z północnego zachodu, jak w cieniowaniu rzeźby.
+      sun.position.set(-1, 1, 1.6)
+      sun.target.position.set(0, 0, 0)
+      sun.intensity = sky.intensity = 2
+      return
+    }
+    const up = day[2]
+    sun.intensity = up > 0 ? 3 * Math.min(1, 0.35 + up * 1.6) : 0
+    sky.intensity = up > 0 ? 1.3 : 0.7
+    // Kula obejmująca całą treść: poza nią nic nie rzuca ani nie przyjmuje cienia.
+    const box = new Box3()
+    this.world.updateMatrixWorld()
+    for (const o of [this.terrain, ...this.layers.values()]) if (o && !(o instanceof Points)) box.expandByObject(o)
+    if (box.isEmpty()) return
+    const ball = box.getBoundingSphere(new Sphere())
+    const r = Math.max(1, ball.radius)
+    sun.target.position.copy(ball.center)
+    sun.position.set(day[0], day[1], day[2]).multiplyScalar(2 * r).add(ball.center)
+    const cam = sun.shadow.camera
+    Object.assign(cam, { left: -r, right: r, top: r, bottom: -r, near: 0.1 * r, far: 4 * r })
+    cam.updateProjectionMatrix()
+    const side = Math.min(4096, this.renderer.capabilities.maxTextureSize)
+    if (sun.shadow.mapSize.x !== side) {
+      sun.shadow.mapSize.set(side, side)
+      sun.shadow.map?.dispose()
+      sun.shadow.map = null
+    }
+    // Odsunięcie o półtora piksela mapy cienia: bez niego powierzchnie cieniują same siebie.
+    sun.shadow.normalBias = (3 * r) / side
+    sun.shadow.bias = -0.0002
+    this.renderer.shadowMap.needsUpdate = true
+  }
+
+  /** Kierunek do słońca `[wschód, północ, góra]`; `null` wraca do zwykłego światła bez cieni. */
+  setSun(dir: P3 | null) {
+    this.sunDir = dir
+    this.light()
+    this.render()
   }
 
   private local(p: ArrayLike<number>, k = 0): P3 {
@@ -196,7 +276,7 @@ export class Stage {
     this.terrain = new Mesh(geo, new MeshLambertMaterial({ side: DoubleSide, map: texture, vertexColors: !texture, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }))
     this.terrain.name = 'teren'
     this.world.add(this.terrain)
-    this.render()
+    this.changed()
   }
 
   /** Obraz mapy na terenie; `null` zostawia barwy wysokości. */
@@ -212,7 +292,7 @@ export class Stage {
     m.map = texture
     m.vertexColors = !texture
     m.needsUpdate = true
-    this.render()
+    this.changed()
   }
 
   private fat(seg: number[], colors: Rgb[] | null, width: number, color: number, over = false): LineSegments2 {
@@ -261,7 +341,7 @@ export class Stage {
       this.layers.set(id, group)
       this.world.add(group)
     }
-    this.render()
+    this.changed()
   }
 
   /** Krycie terenu 0–1. Przez przezroczysty teren widać obiekty pod nim i można je wskazać. */
@@ -273,7 +353,7 @@ export class Stage {
     m.transparent = opacity < 1
     m.depthWrite = opacity === 1
     m.needsUpdate = true
-    this.render()
+    this.changed()
   }
 
   /** Chmura punktów: kolory 0–255. */
@@ -291,7 +371,7 @@ export class Stage {
       this.layers.set(id, o)
       this.world.add(o)
     }
-    this.render()
+    this.changed()
   }
 
   /** Model z teksturami. Zdjęcia mają już światło, więc części z teksturą nie są cieniowane. */
@@ -357,7 +437,7 @@ export class Stage {
     group.add(mesh)
     this.layers.set(id, group)
     this.world.add(group)
-    this.render()
+    this.changed()
   }
 
   private dots(xyz: number[], rgb: number[], size: number, data: object): Points {
@@ -381,7 +461,7 @@ export class Stage {
       Stage.drop(o)
       this.layers.delete(id)
     }
-    this.render()
+    this.changed()
   }
 
   /** Wyróżnione obrysy zaznaczonych obiektów, zawsze na wierzchu. */
@@ -409,7 +489,7 @@ export class Stage {
 
   setExaggeration(k: number) {
     this.world.scale.z = k
-    this.render()
+    this.changed()
   }
 
   private flight = 0
