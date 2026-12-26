@@ -186,6 +186,30 @@ export interface Sheet {
   /** Rozmiar pliku w MB (z atrybutu usługi), gdy podany. */
   mb: number | null
   year: string
+  /** Gęstość, układ płaski, układ wysokości i data z atrybutów skorowidza. */
+  detail: string
+  epsg: number | null
+  heights: string
+}
+
+/** `PL-1992` albo `PL-2000:S7`. */
+const sheetEpsg = (s: string): number | null => (/1992/.test(s) ? 2180 : /2000/.test(s) && /S([5-8])/.test(s) ? 2171 + Number(/S([5-8])/.exec(s)![1]) : null)
+
+/** Arkusze chmur punktów w miejscu (EPSG:2180), od najnowszego, ze wszystkich lat obu skorowidzów. */
+export async function cloudsAt(e: number, n: number, signal?: AbortSignal): Promise<Sheet[]> {
+  const all = await Promise.all(
+    ['sk-lidar-evrf', 'sk-lidar-kron'].map(async (id) => {
+      const ds = DATASETS.find((d) => d.id === id)!
+      const years = await datasetYears(ds)
+      const res = await request(
+        withQuery(ds.url, { SERVICE: 'WFS', VERSION: '2.0.0', REQUEST: 'GetFeature', TYPENAMES: years.map((y) => layerFor(ds, y)).join(','), COUNT: '50', BBOX: `${r2(n - 1)},${r2(e - 1)},${r2(n + 1)},${r2(e + 1)},urn:ogc:def:crs:EPSG::2180` }),
+        { kind: 'features', service: `GUGiK: ${ds.label}`, signal },
+      )
+      if (!res.ok) throw new Error(`GUGiK: HTTP ${res.status}`)
+      return sheetsOf(res.text)
+    }),
+  )
+  return all.flat().sort((a, b) => b.year.localeCompare(a.year))
 }
 
 /** Arkusze z pobranego GML skorowidza (bez powtórzeń adresów). */
@@ -196,7 +220,7 @@ export function sheetsOf(gml: string): Sheet[] {
     const url = decodeAttr(v('url_do_pobrania'))
     if (!url || out.has(url)) continue
     const mb = Number(v('wlk_pliku_mb').replace(',', '.'))
-    out.set(url, { godlo: v('godlo'), url, mb: Number.isFinite(mb) && v('wlk_pliku_mb') ? mb : null, year: v('akt_rok') })
+    out.set(url, { godlo: v('godlo'), url, mb: Number.isFinite(mb) && v('wlk_pliku_mb') ? mb : null, year: v('akt_rok'), detail: v('char_przestrz'), epsg: sheetEpsg(v('uklad_xy')), heights: v('uklad_h') })
   }
   return [...out.values()].sort((a, b) => a.godlo.localeCompare(b.godlo))
 }

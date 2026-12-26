@@ -34,6 +34,7 @@
     if (key === 'scan') return { icon: 'map', label: T('Kalibracja skanu') }
     if (key === 'gps') return { icon: 'pin', label: T('Pozycja GPS') }
     if (key === 'section') return { icon: 'mountain', label: T('Przekrój') }
+    if (key === 'cloud') return { icon: 'dots', label: T('Chmura punktów GUGiK') }
     if (key === 'sheets') return { icon: 'grid', label: T('Godła arkuszy') }
     if (key === 'compare') return { icon: 'split', label: T('Porównanie map') }
     if (key === 'scripts') return { icon: 'code', label: T('Skrypty') }

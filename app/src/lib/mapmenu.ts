@@ -56,7 +56,8 @@ function placeItems(p: XY): MenuList {
       },
     },
     ...(POLAND ? [{ icon: 'search', label: T('Co tu jest?'), run: () => onLocatePick({ p0: [p.y, p.x], p1: [p.y, p.x], extent: [], resolution: 1, crs: project.crs }) } as MenuItem,
-          { icon: 'grid', label: T('Godła arkuszy'), run: () => ((sheetPlace.at = [p.y, p.x]), showSheets()) } as MenuItem] : []),
+          { icon: 'grid', label: T('Godła arkuszy'), run: () => ((sheetPlace.at = [p.y, p.x]), showSheets()) } as MenuItem,
+          { icon: 'dots', label: T('Chmura punktów stąd'), run: () => void import('./pl/cloudhere.svelte').then((m) => m.openCloudHere([p.y, p.x])) } as MenuItem] : []),
     {
       icon: 'pin',
       label: T('Otwórz w: {0}', portal.name),

@@ -147,6 +147,14 @@ requests from other sites (CORS), in the app it need not.
 
 The 1965 zone is guessed from the location. Check it near a zone border and choose it by hand if needed.
 
+## Point cloud of a chosen place
+
+Right-click the map (or hold a finger) and choose **Point cloud from here** to list the GUGiK airborne scans of that place, newest first.
+- The desktop version can **load a cut-out**: only a 50–500 m square is downloaded, saved as LAZ and opened.
+- In the browser the GUGiK server does not allow reading files, so download the **whole sheet** and open it with **Add file**.
+
+Sheets above 40 MB are read selectively. In tests 0.04% of points were missing on average and 3.5% in the worst place, so download the whole sheet for precise measurements such as volumes.
+
 ## Archival orthophoto and map comparison
 
 - The base map **Archival orthophoto (pick a date)** has a slider starting in 1995. It shows the newest photo taken up to the chosen date; a blank map means there is no older one there.

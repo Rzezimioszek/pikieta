@@ -744,6 +744,7 @@ krycie działa.
 - [ ] **[P]** Porównanie map: przeciąganie linii palcem, płynność przesuwania dwóch map na tablecie, obrót dwoma palcami z włączonym porównaniem.
 - [ ] **[P]** Godła: znany Ci arkusz 1965 (np. z ośrodka) ma na mapie właściwe miejsce. Podział sprawdzony z usługą GUGiK w 130 miejscach, ale nie z papierową mapą.
 - [ ] **[P]** Street View z menu mapy otwiera właściwe miejsce (na tablecie w aplikacji Map Google albo w karcie).
+- [ ] **[D]** Chmura punktów stąd: wycinek w programie na komputer (okno zapisu, postęp, przerwanie, chmura we właściwym miejscu). Pobieranie sprawdzone testem na serwerze GUGiK, ale nie w oknie programu.
 - [ ] **[P]** Porównanie z zapisanym widokiem, w którym warstwa z pliku ma inny styl.
 
 ## Błędy znalezione przez testy

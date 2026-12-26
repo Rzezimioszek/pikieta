@@ -150,6 +150,15 @@ Bez polskich usług działa po odznaczeniu **Polska** na dole wstążki.
 
 Strefa układu 1965 jest podpowiadana z położenia. Przy granicy stref sprawdź ją i w razie potrzeby wybierz ręcznie.
 
+### Chmura punktów ze wskazanego miejsca
+
+Kliknij mapę prawym przyciskiem (albo przytrzymaj palec) i wybierz **Chmura punktów stąd**. Program pokaże arkusze skaningu lotniczego GUGiK z tego miejsca, od najnowszego, z gęstością i układem wysokości.
+- W wersji na komputer **Wczytaj wycinek** pobiera tylko kwadrat 50–500 m wokół miejsca, zapisuje go jako LAZ i od razu wczytuje. Zamiast np. 447 MB pobiera się kilkanaście do kilkudziesięciu MB.
+- W przeglądarce serwer GUGiK nie pozwala czytać plików, więc możesz pobrać **cały arkusz** i wczytać go przez **Dodaj plik**.
+
+Arkusz powyżej 40 MB jest czytany wybiórczo: program ocenia położenie kawałków pliku po ich początkach. W próbach brakowało średnio 0,04% punktów, a w najgorszym miejscu 3,5%.
+Do dokładnych pomiarów, np. objętości, pobierz cały arkusz.
+
 ### Ortofotomapa z dawnych lat i porównanie map
 
 - Podkład **Ortofotomapa archiwalna (wybór daty)** ma suwak od 1995 roku. Mapa pokazuje najnowsze zdjęcie zrobione do wybranej daty; biała oznacza, że starszego w tym miejscu nie ma.

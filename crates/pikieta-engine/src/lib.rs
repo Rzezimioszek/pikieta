@@ -22,6 +22,9 @@ mod topology;
 #[cfg(feature = "wasm")]
 pub mod wasm;
 
+#[cfg(all(feature = "rasters", not(target_family = "wasm")))]
+pub use pikieta_grid::lazcut;
+
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};

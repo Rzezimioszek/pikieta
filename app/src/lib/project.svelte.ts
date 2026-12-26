@@ -103,6 +103,7 @@ export type ActiveDoc =
   | { kind: 'section' }
   | { kind: 'compare' }
   | { kind: 'sheets' }
+  | { kind: 'cloud' }
   | { kind: 'notes' }
   | { kind: 'offline' }
   | { kind: 'scripts' }
@@ -797,6 +798,10 @@ export function showSection() {
 
 export function showCompare() {
   show({ kind: 'compare' })
+}
+
+export function showCloudHere() {
+  show({ kind: 'cloud' })
 }
 
 export function showSheets() {

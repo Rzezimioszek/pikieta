@@ -1,4 +1,5 @@
 mod engine;
+mod lidar;
 mod postgis;
 mod raster;
 mod receiver;
@@ -75,6 +76,7 @@ pub fn run() {
             engine::sparse_missing,
             engine::sparse_insert,
             engine::sparse_close,
+            lidar::laz_cut,
             raster::raster_read,
             receiver::receiver_ports,
             receiver::receiver_open,

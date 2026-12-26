@@ -79,6 +79,8 @@
                     ? T('Pozycja GPS')
                     : ui.active?.kind === 'section'
                       ? T('Przekrój')
+                      : ui.active?.kind === 'cloud'
+                        ? T('Chmura punktów GUGiK')
                       : ui.active?.kind === 'sheets'
                         ? T('Godła arkuszy')
                       : ui.active?.kind === 'compare'
@@ -188,6 +190,12 @@
         <strong class="heading">{T('Przekrój')}</strong>
         <span class="sub">{T('Teren, chmury, przewody i bryły wzdłuż linii')}</span>
       </div>
+    {:else if ui.active?.kind === 'cloud'}
+      <span class="ic"><Icon name="dots" size={20} /></span>
+      <div class="titles">
+        <strong class="heading">{T('Chmura punktów GUGiK')}</strong>
+        <span class="sub">{T('Skaning lotniczy ze wskazanego miejsca')}</span>
+      </div>
     {:else if ui.active?.kind === 'sheets'}
       <span class="ic"><Icon name="grid" size={20} /></span>
       <div class="titles">
@@ -255,6 +263,8 @@
       {#await import('./NotesView.svelte') then { default: NotesView }}<NotesView />{/await}
     {:else if ui.active?.kind === 'section'}
       {#await import('./section/SectionView.svelte') then { default: SectionView }}<SectionView />{/await}
+    {:else if ui.active?.kind === 'cloud'}
+      {#await import('./pl/CloudHereView.svelte') then { default: CloudHereView }}<CloudHereView />{/await}
     {:else if ui.active?.kind === 'sheets'}
       {#await import('./pl/SheetsView.svelte') then { default: SheetsView }}<SheetsView />{/await}
     {:else if ui.active?.kind === 'compare'}
