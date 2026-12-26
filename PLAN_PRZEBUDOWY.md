@@ -813,6 +813,7 @@ Kolejność uzgodniona 26.12.2026: odbiornik RTK, MBTiles i WFS-T, trasy i krigi
 | Wybór pod kursorem | także obiekty usług wektorowych wczytane na mapie (`overlaysAt`) |
 | Karty zależne od kontekstu | `ribbontabs.svelte.ts`: karta „Edycja” (`EditTools.svelte`) pod stałymi, gdy jest warstwa do edycji; na mapie nic (podpowiedź, zakończenie i wymiary na karcie, `EditNow.svelte`); telefon i 3D bez zmian. Karta „Adnotacje” zamiast okna na mapie |
 | Menu podręczne | `menu.svelte.ts`, `ContextMenu.svelte`, `mapmenu.ts`: mapa, obiekty, rysowanie, drzewo warstw i tabele; prawy przycisk albo przytrzymanie palca |
+| Przycisk północy | zawsze widoczny (`NorthButton.svelte`), kłódka na obracanie zapamiętana w ustawieniach |
 | Podkłady WMTS | kafle GUGiK zamiast WMS (0,2–0,9 s zamiast 1–17 s na widok), WMS jako zapas, `span` i `beyond` dla pustych skal |
 | Format GetFeatureInfo | wybór z formatów usługi dla każdej warstwy WMS, odczyt XML GUGiK i ArcGIS (`infoformat.ts`) |
 | Ikony narzędzi analizy | `toolicons.ts`: wstążka, lista i bąbelki |

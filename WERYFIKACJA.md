@@ -730,6 +730,7 @@ krycie działa.
 - [ ] **[P]** Tablet: karta „Adnotacje” na wstążce; rysowanie, pisanie treści i przeciąganie na mapie.
 - [ ] **[P]** Tablet: przytrzymanie palca na mapie, warstwie i wierszu tabeli otwiera menu; zwykłe dotknięcie i przesuwanie działają jak dotąd.
 - [ ] **[D]** Prawy przycisk w aplikacji na komputerze: menu Pikiety zamiast systemowego.
+- [ ] **[P]** Przycisk północy: obrót dwoma palcami, powrót do północy, kłódka po przytrzymaniu.
 - [ ] **[P]** Podkłady z kafli WMTS: szybkość na telefonie i tablecie, ostrość opisów w PL-2000.
 - [ ] **[D]** Wydruk ortofotomapy i BDOT10k w skali 1:500 i 1:1000: czy kafle są dość ostre.
 - [ ] **[P]** Format GetFeatureInfo: KIEG, KIUT i usługi powiatów w różnych formatach.

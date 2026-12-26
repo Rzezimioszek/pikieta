@@ -7,6 +7,9 @@ import { defaults as defaultControls, ScaleLine } from 'ol/control'
 import View from 'ol/View'
 import { boundingExtent, containsCoordinate } from 'ol/extent'
 import { defaults as defaultInteractions } from 'ol/interaction/defaults'
+import { dur, MOTION } from './motion'
+import DragRotate from 'ol/interaction/DragRotate'
+import PinchRotate from 'ol/interaction/PinchRotate'
 import { Circle as CircleShape, LineString, Point, Polygon } from 'ol/geom'
 import VectorLayer from 'ol/layer/Vector'
 import { get as getProjection, transform, transformExtent } from 'ol/proj'
@@ -98,7 +101,7 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks, o: Ma
       center: transform([21.0122, 52.2297], 'EPSG:4326', crs),
       resolution: 2,
     }),
-    controls: o.still ? [] : defaultControls().extend([new ScaleLine({ units: 'metric', bar: true, steps: 4, text: false, minWidth: 110 })]),
+    controls: o.still ? [] : defaultControls({ rotate: false }).extend([new ScaleLine({ units: 'metric', bar: true, steps: 4, text: false, minWidth: 110 })]),
   })
 
   // Prawy przycisk otwiera menu: nie przesuwa mapy ani nie stawia wierzchołka.
@@ -127,6 +130,13 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks, o: Ma
   target.addEventListener('pointerleave', () => cb.onPointer(null))
   const gmlLayers = new GmlMapLayers(map)
   map.on('moveend', () => cb.onMoveEnd())
+  // Zmiana układu zakłada nowy widok, więc obrót śledzimy w każdym kolejnym.
+  const watchTurn = () => {
+    map.getView().on('change:rotation', () => cb.onTurn?.(map.getView().getRotation()))
+    cb.onTurn?.(map.getView().getRotation())
+  }
+  map.on('change:view', watchTurn)
+  watchTurn()
   /** Widok spoza obszaru układu (np. z Polski na układ brytyjski): pokazuje obszar, dla którego układ jest. */
   const showArea = (code: string) => {
     const area = getProjection(code)?.getExtent()
@@ -198,6 +208,7 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks, o: Ma
           projection: code,
           center: center.every(Number.isFinite) ? center : [0, 0],
           resolution: old.getResolution(),
+          rotation: old.getRotation(),
           padding: viewPadding,
         }),
       )
@@ -362,6 +373,17 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks, o: Ma
       v.setResolution(resolution)
     },
     setTurn: (turn) => map.getView().setRotation(turn),
+    turnNorth() {
+      const view = map.getView()
+      view.cancelAnimations()
+      // Najkrótszą drogą, także po kilku pełnych obrotach.
+      const now = Math.atan2(Math.sin(view.getRotation()), Math.cos(view.getRotation()))
+      view.setRotation(now)
+      if (now) view.animate({ rotation: 0, duration: dur(MOTION.slow) })
+    },
+    lockTurn(on) {
+      for (const i of map.getInteractions().getArray()) if (i instanceof PinchRotate || i instanceof DragRotate) i.setActive(!on)
+    },
     viewExtent() {
       return { extent: map.getView().calculateExtent(map.getSize()), crs: crsNow() }
     },

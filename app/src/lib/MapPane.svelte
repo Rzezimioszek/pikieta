@@ -14,6 +14,7 @@
   import MapTools from './MapTools.svelte'
   import { measure } from './measure.svelte'
   import ModeBar from './ModeBar.svelte'
+  import NorthButton from './NorthButton.svelte'
   import { mapBusy } from './modes.svelte'
   import { printing, setPrintMap } from './print.svelte'
   import { env, picker, project, selection, stepHistory, toggleLayersSide, ui } from './project.svelte'
@@ -25,6 +26,7 @@
 
   let mapEl = $state<HTMLDivElement>()
   let cursor = $state<XY | null>(null)
+  let turn = $state(0)
   const cursorGeo = $derived(env.core && cursor ? toGeodetic(epsgOf(project.crs), cursor) : null)
   /** Wysokość pod kursorem z rastra wysokościowego (gdy jest wczytany). */
   let cursorH = $state.raw<Height | null>(null)
@@ -93,6 +95,7 @@
       onPointer: (p) => (cursor = p),
       onClick: (...a) => (held ? (held = false) : onMapClick(...a)),
       onMoveEnd: viewChanged,
+      onTurn: (t) => (turn = t),
       onLayerStatus: (id, st) => (layerStatus[id] = st),
     })
     workspace.map = h
@@ -180,6 +183,7 @@
   {:else}
     <MapTools selected={selectedCount} onclear={clearSelection} />
     <ModeBar map={workspace.map} />
+    <NorthButton map={workspace.map} {turn} />
   {/if}
 
   {#if cursor && !env.phone && !view3d.open}

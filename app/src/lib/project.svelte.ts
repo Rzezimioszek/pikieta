@@ -146,6 +146,8 @@ interface Ui {
   addByClick: boolean
   /** Co robi kliknięcie na mapie, gdy nie trwa rysowanie ani wskazywanie. */
   mapTool: MapTool
+  /** Kłódka na przycisku północy: mapy nie da się obrócić. */
+  northLock: boolean
   /** Co pokazuje kliknięcie narzędziem „Atrybuty”: wierzchni obiekt, wszystkie obiekty widocznych warstw, wszystkich warstw albo bieżącej. */
   identify: 'top' | 'visible' | 'all' | 'current'
   /** Karta dolnej tabeli: `points` albo identyfikator warstwy GML. */
@@ -378,6 +380,7 @@ const UI_DEFAULTS: Ui = {
   side: 'layers',
   addByClick: false,
   mapTool: 'info',
+  northLock: false,
   identify: 'top',
   tableTab: 'points',
   rasters: [],

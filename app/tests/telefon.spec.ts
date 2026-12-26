@@ -150,3 +150,18 @@ test('karty menu nie nachodzą na siebie przy szerokiej czcionce', async ({ app,
     await expect(tabs.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true')
   }
 })
+
+test('przycisk północy na telefonie: palec blokuje obracanie, nic go nie zasłania', async ({ app, page, context }) => {
+  await app.open({ points: POINTS }, App.view(...C))
+  const north = page.getByRole('button', { name: 'Północ do góry' })
+  await expect(north).toBeVisible()
+  const b = (await north.boundingBox())!
+  const [x, y] = [b.x + b.width / 2, b.y + b.height / 2]
+  expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.north'), [x, y])).toBe(true)
+  const cdp = await context.newCDPSession(page)
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+  await page.waitForTimeout(800)
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect(page.locator('.north .lock')).toBeVisible()
+  if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/polnoc-telefon.png` })
+})

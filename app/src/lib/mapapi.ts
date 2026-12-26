@@ -179,6 +179,10 @@ export interface MapHandle {
   /** Ustawia środek (w układzie `crs`) i rozdzielczość widoku. */
   /** Obrót mapy w prawo [rad] (wydruk). */
   setTurn(turn: number): void
+  /** Obraca mapę północą do góry. */
+  turnNorth(): void
+  /** Blokuje obracanie mapy palcami i myszą; bieżący obrót zostaje. */
+  lockTurn(on: boolean): void
   setViewState(center: number[], resolution: number, crs: string): void
   /**
    * Pomiar na mapie: łamana albo wielobok (dwuklik kończy, Esc przerywa). `label` dostaje wierzchołki
@@ -236,6 +240,8 @@ export interface Callbacks {
   onLayerStatus(id: string, status: LayerStatus): void
   /** Mapa zatrzymała się w nowym miejscu albo skali. */
   onMoveEnd(): void
+  /** Obrót mapy w prawo [rad], na początku i po każdej zmianie. */
+  onTurn?(turn: number): void
 }
 
 // OpenLayers trzyma współrzędne jako [wschód, północ].

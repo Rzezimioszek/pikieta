@@ -71,6 +71,7 @@ export const ICONS = {
   cube: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9',
   point: circle(12, 12, 3),
   /** Narzędzia analizy. */
+  lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
   /** Adnotacje. */
   leader: 'M3 4h12v8H3zM6 8h6M12 12l8 8M20 20v-5M20 20h-5',
   arrow: 'M5 19 19 5M19 5h-7M19 5v7',
