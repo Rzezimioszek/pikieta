@@ -146,7 +146,7 @@ requests from other sites (CORS), in the app it need not.
 - Drag a tool window by its header when it covers the place you need; a double click sends it back. The arrows button in the header widens the window
   over the whole map and table (EZiUDP and data download are wide from the start).
 - You can also change the project **coordinate system** by clicking its name at the bottom of the ribbon.
-- The bar on the left of the map chooses what a click does: **Pan**, **Select** or **Attributes**. With **Attributes** you choose the scope: objects under the cursor (when there are several, a list to choose from first; with one, its properties right away),
+- The bar on the left of the map chooses what a click does: **Pan**, **Select** or **Attributes**. With **Attributes** you choose the scope: objects under the cursor (when there are several, also from loaded services, a list to choose from first; with one, its properties right away),
   all visible layers, all loaded layers or the current layer. With a wider scope the **Information** window lists the objects at the clicked place,
   grouped by layer, with raster values. Expand any object; **Show** selects it and zooms the map. The **3D** button opens the 3D view.
 - Web addresses in attributes (e.g. the download file in an index sheet) are links in the information panel, in the table and on the **Object** tab. For a field you can edit, use **Open in browser** below it.
@@ -158,7 +158,9 @@ requests from other sites (CORS), in the app it need not.
 
 ## Selecting
 
-Every table has the same buttons: points, file layers and service features loaded in the view.
+Every table has the same buttons: points, file layers and service features loaded in the view. On a narrower screen they are in the **Selection** menu.
+
+The **bin** in the table toolbar deletes the selected objects of a file layer. Ctrl+Z or the undo arrow restores them.
 
 - **Select all visible**, **Invert selection** (among features matching the search) and **Deselect all**.
 - **Select by attributes**: one or more conditions (field, comparison, value with suggestions), also on area, length and coordinates. **Custom expression** lets you type the condition, e.g. `"field" > 1000 AND $area < 500`.

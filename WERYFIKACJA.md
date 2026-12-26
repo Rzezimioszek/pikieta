@@ -724,11 +724,14 @@ krycie działa.
 - [ ] **[P]** „Nadaj wysokości” z Twoich trzech arkuszy ASC: obiekt przechodzący przez styk nie ma uskoku ani braków.
 - [ ] **[P]** Strona po zmianach startu: obliczenia, raport i właściwości warstw otwierają się od razu także na słabszym zasięgu.
 - [ ] **[P]** Tablet: atrybuty skorowidza NMT przewijają się palcem do końca, a adres pliku otwiera się w nowej karcie.
+- [ ] **[P]** Tablet: kosz w tabeli usuwa zaznaczone punkty, strzałka cofania je przywraca; pasek tabeli i pasek na mapie nic nie ucinają.
+- [ ] **[P]** Kliknięcie działki pod skorowidzem z usługi: lista z obiema warstwami, wybór skorowidza pokazuje jego atrybuty.
 - [ ] **[D]** Adres w atrybutach otwiera przeglądarkę systemową (aplikacja na komputerze i Android).
 - [ ] **[D]** Instalator z CI: narzędzia terenu i wczytywanie dużych plików na Twoim komputerze.
 
 ## Błędy znalezione przez testy
 
+- 26.12.2026 (Twoje zdjęcia): lista „Który obiekt?” pomijała obiekty usług, gdy pod kursorem był też obiekt z pliku. Naprawione.
 - 26.12.2026 (Twoje zdjęcie): długa lista w „Informacjach o obiektach” w panelu bocznym była ucięta i nie dawała się przewinąć. Naprawione.
 - 26.12.2026: w wierszu poleceń i MCP spływ, kriging i zasięg w sieci liczyły tylko domyślny rodzaj wyniku, bo parametr
   `wynik` nazywał się jak plik wyniku. Naprawione: `--rodzaj_wyniku`.

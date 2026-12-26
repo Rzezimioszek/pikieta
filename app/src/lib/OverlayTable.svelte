@@ -179,8 +179,8 @@
 </script>
 
 <TableFrame icon="globe" name={service?.label ?? entry.id} placeholder={T('Szukaj w atrybutach')} searchLabel={T('Szukaj obiektu')} bind:filter {onclose}>
-  {#snippet tools()}
-    <SelectButtons {source} onall={() => rows.forEach((r) => selection.add(r.id))} oninvert={invert} />
+  {#snippet tools(narrow)}
+    <SelectButtons {source} {narrow} onall={() => rows.forEach((r) => selection.add(r.id))} oninvert={invert} />
     <span class="sep"></span>
     <button class="ib" title={T('Przybliż do zaznaczonych')} disabled={selection.size === 0} onclick={() => map?.zoomToOverlay(entry.id, selectedIds())}>
       <Icon name="fit" />

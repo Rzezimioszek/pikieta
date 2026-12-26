@@ -5,6 +5,7 @@
   import { T } from './i18n'
   import Icon from './Icon.svelte'
   import type { IconName } from './icons'
+  import { env } from './project.svelte'
 
   interface Props {
     icon: IconName
@@ -16,7 +17,8 @@
     onclose: () => void
     /** Między nazwą a narzędziami, np. wybór klasy. */
     pick?: Snippet
-    tools: Snippet
+    /** `narrow`: narzędzia nie mieszczą się w pasku, zaznaczanie idzie do menu. */
+    tools: Snippet<[boolean]>
     /** Druga grupa narzędzi. */
     more?: Snippet
     /** Pasek pod narzędziami. */
@@ -25,13 +27,18 @@
     footer: Snippet
   }
   let { icon, name, placeholder, searchLabel, filter = $bindable(), onclose, pick, tools, more, below, children, footer }: Props = $props()
+
+  /** Pole dotykowe narzędzia ma 40 px, zwykłe 30. */
+  const step = $derived(env.touch ? 42 : 32)
+  let width = $state(0)
+  const narrow = $derived(width > 0 && width < 14 * step + 150 + (pick ? 150 : 0) + (more ? 210 : 0))
 </script>
 
 <div class="tframe">
-  <div class="bar">
+  <div class="bar" bind:clientWidth={width}>
     <strong class="name" title={name}><Icon name={icon} /> <span>{name}</span></strong>
     {@render pick?.()}
-    <div class="tools">{@render tools()}</div>
+    <div class="tools">{@render tools(narrow)}</div>
     {#if more}<div class="tools">{@render more()}</div>{/if}
     <label class="search">
       <Icon name="search" size={16} />
@@ -126,11 +133,14 @@
   footer {
     display: flex;
     gap: 14px;
+    white-space: nowrap;
     font-size: 0.75rem;
     color: var(--ink-soft);
     font-variant-numeric: tabular-nums;
   }
   footer :global(.edit) {
+    overflow: hidden;
+    text-overflow: ellipsis;
     color: var(--accent);
   }
   footer :global(.err) {

@@ -155,7 +155,9 @@ export function onMapClick(p: XY, pointId: string | null, additive: boolean, gml
   if (ui.identify !== 'top' && !additive) return void runIdentify(p, touch)
   // Kilka obiektów pod kliknięciem: najpierw lista do wyboru, jeden od razu otwiera właściwości.
   const many = gmlKey && !additive ? (workspace.map?.pickGml(p, touch, null, false) ?? []) : []
-  if (many.length > 1) return chooseAt(p, many)
+  // Obiekt z pliku nie zasłania w wyborze obiektów usług, np. skorowidza pod działkami.
+  const over = many.length ? (workspace.map?.overlaysAt(p, touch) ?? []) : []
+  if (many.length > 1 || over.length) return chooseAt(p, many, over)
   if (gmlKey) {
     if (!gmlSelection.delete(gmlKey) || !additive) gmlSelection.add(gmlKey)
     showGmlFeature(gmlKey, false)
@@ -257,11 +259,11 @@ function runIdentify(p: XY, touch = false) {
   else if (!env.phone) showProps()
 }
 
-/** Lista obiektów z plików pod kliknięciem, według warstw (od wierzchniej); wybór otwiera właściwości obiektu. */
-function chooseAt(p: XY, keys: string[]) {
+/** Lista obiektów z plików i usług pod kliknięciem, według warstw (od wierzchniej); wybór otwiera właściwości obiektu. */
+function chooseAt(p: XY, keys: string[], over: ReturnType<MapHandle['overlaysAt']>) {
   closeIdentify()
   identify.at = p
-  ++asked
+  const now = ++asked
   const byLayer = new Map<string, number[]>()
   for (const k of keys) {
     const [id, i] = k.split(':')
@@ -274,11 +276,18 @@ function chooseAt(p: XY, keys: string[]) {
     const features = list.slice(0, MAX_IDENTIFY).map((i): InfoFeature => {
       const label = layer.index?.label[i]
       const cls = layer.classOf(i)
-      return { key: featureKey(id, i), title: label ? `${label} · ${cls}` : cls, props: [] }
+      return { key: featureKey(id, i), title: !label ? cls : layer.classes.length > 1 ? `${label} · ${cls}` : label, props: [] }
     })
     items.push({ id: `g:${id}`, label: layer.name, state: 'done', choose: true, features, ...(list.length > MAX_IDENTIFY ? { text: T('Pokazano {0} z {1} obiektów.', MAX_IDENTIFY, list.length) } : {}) })
   }
+  for (const o of over) items.push({ id: `s:${o.layer}`, label: o.label, state: 'loading', choose: true, features: [] })
+  items.sort((a, b) => (isAbove(a.id, b.id) ? -1 : isAbove(b.id, a.id) ? 1 : 0))
   identify.items = items
+  for (const o of over)
+    void workspace.map?.overlayInfo(o.layer, o.ids.slice(0, MAX_IDENTIFY)).then((features) => {
+      const item = now === asked && identify.items.find((x) => x.id === `s:${o.layer}`)
+      if (item) Object.assign(item, { state: 'done', features })
+    })
   gmlSelection.clear()
   if (!env.phone) showProps()
 }
@@ -289,6 +298,14 @@ export function chooseFeature(key: string) {
   gmlSelection.clear()
   gmlSelection.add(key)
   showGmlFeature(key, false)
+}
+
+/** Wybór obiektu usługi: jego atrybuty w tym samym oknie i wyróżnienie na mapie. */
+export function chooseOverlay(label: string, f: InfoFeature) {
+  ++asked
+  gmlSelection.clear()
+  identify.items = [{ id: f.over!.layer, label, state: 'done', features: [f], source: T('z mapy') }]
+  workspace.map?.markOverlay(f.over!)
 }
 
 /** Wartości kanałów rastrów w punkcie; zwraca liczbę pytanych rastrów. */

@@ -174,7 +174,7 @@
 </script>
 
 <TableFrame icon="table" name={T('Punkty')} placeholder={T('Szukaj numeru lub kodu')} searchLabel={T('Szukaj punktu')} bind:filter {onclose}>
-  {#snippet tools()}
+  {#snippet tools(narrow)}
     <button
       class="ib"
       class:on={editing}
@@ -191,7 +191,7 @@
       <Icon name="trash" />
     </button>
     <span class="sep"></span>
-    <SelectButtons {source} onall={() => rows.forEach((p) => selection.add(p.id))} oninvert={invert} />
+    <SelectButtons {source} {narrow} onall={() => rows.forEach((p) => selection.add(p.id))} oninvert={invert} />
     <span class="sep"></span>
     <button
       class="ib"

@@ -809,4 +809,6 @@ Kolejność uzgodniona 26.12.2026: odbiornik RTK, MBTiles i WFS-T, trasy i krigi
 | Profile kompilacji | aplikacja i program wiersza poleceń pod szybkość (`release`), moduły przeglądarki pod rozmiar (`wasm`, `scripts/wasm.mjs`) |
 | CI | moduły WASM buduje jedno zadanie, reszta bierze gotowe; instalatory do prób z lżejszą optymalizacją; strona wychodzi po testach w przeglądarce (`pages.yml` włączone do `ci.yml`) |
 | Atrybuty | przewijana lista w panelu bocznym, adresy stron jako odnośniki (`weblinks.ts`, `LinkText.svelte`) |
+| Tabela na tablecie | nazwa warstwy tylko na karcie, wybór klasy przy kilku klasach, kosz, menu „Zaznaczanie” w wąskim pasku; pasek mapy w dwóch kolumnach na niskiej mapie |
+| Wybór pod kursorem | także obiekty usług wektorowych wczytane na mapie (`overlaysAt`) |
 | Wiersz poleceń i MCP | rodzaj wyniku w spływie, krigingu i zasięgu w sieci: `rodzaj_wyniku` (`wynik` to plik) |

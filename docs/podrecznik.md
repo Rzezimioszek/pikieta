@@ -149,7 +149,7 @@ Bez polskich usług działa po odznaczeniu **Polska** na dole wstążki.
 - Okno narzędzia przesuniesz za nagłówek, gdy zasłania potrzebne miejsce; dwuklik odsyła je z powrotem. Przycisk ze strzałkami w nagłówku poszerza okno
   na całą mapę i tabelę (EZiUDP i pobieranie danych są szerokie od razu).
 - **Układ współrzędnych** projektu zmienisz też, klikając jego nazwę na dole wstążki.
-- Pasek z lewej strony mapy wybiera, co robi kliknięcie: **Przesuń**, **Zaznacz** albo **Atrybuty**. Przy **Atrybutach** wybierasz zakres: obiekty pod kursorem (gdy jest ich kilka, najpierw lista do wyboru, przy jednym od razu jego właściwości),
+- Pasek z lewej strony mapy wybiera, co robi kliknięcie: **Przesuń**, **Zaznacz** albo **Atrybuty**. Przy **Atrybutach** wybierasz zakres: obiekty pod kursorem (gdy jest ich kilka, także z wczytanych usług, najpierw lista do wyboru, przy jednym od razu jego właściwości),
   wszystkie widoczne warstwy, wszystkie wczytane albo bieżąca warstwa. Przy szerszym zakresie okno **Informacje** pokazuje listę obiektów w klikniętym miejscu,
   pogrupowaną według warstw, z wartościami rastrów. Każdy obiekt rozwiniesz, a **Pokaż** zaznacza go i przybliża mapę. Przycisk **3D** otwiera widok 3D.
 - Adresy stron w atrybutach (np. plik do pobrania w skorowidzu) są odnośnikami: w oknie informacji, w tabeli i na karcie **Obiekt**. W polu, które można zmieniać, adres otwiera przycisk **Otwórz w przeglądarce** pod nim.
@@ -161,7 +161,9 @@ Bez polskich usług działa po odznaczeniu **Polska** na dole wstążki.
 
 ## Zaznaczanie
 
-Te same przyciski są w każdej tabeli: punktów, warstw z plików i obiektów z usług wczytanych w widoku.
+Te same przyciski są w każdej tabeli: punktów, warstw z plików i obiektów z usług wczytanych w widoku. Na węższym ekranie zbiera je menu **Zaznaczanie**.
+
+Zaznaczone obiekty warstwy z pliku usuwa **kosz** w pasku tabeli. Ctrl+Z albo strzałka cofania je przywraca.
 
 - **Zaznacz wszystkie widoczne**, **Odwróć zaznaczenie** (obiekty pasujące do szukania: zaznaczone odznacza, resztę zaznacza) i **Odznacz wszystkie**.
 - **Zaznacz po atrybutach**: jeden albo kilka warunków z listy (pole, porównanie, wartość z podpowiedzią), także na powierzchni, długości i współrzędnych. **Własne wyrażenie** pozwala wpisać warunek ręcznie, np. `"pole" > 1000 AND $area < 500`.

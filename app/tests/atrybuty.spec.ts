@@ -20,10 +20,14 @@ test('adresy w tekście', () => {
   for (const s of ['a https://a.pl. b', 'www.', '', 'zwykły']) expect(webParts(s).map((p) => p.text).join('')).toBe(s)
 })
 
-test.use({ viewport: { width: 1280, height: 720 }, hasTouch: true })
+const WFS = 'https://wfs.example.pl/ows'
+const wfs = `<?xml version="1.0"?><wfs:FeatureCollection xmlns:wfs="http://www.opengis.net/wfs" xmlns:gml="http://www.opengis.net/gml" xmlns:e="urn:e" numberOfFeatures="1"><gml:featureMember><e:arkusz gml:id="a.1"><e:godlo>M-34-1</e:godlo><e:url>${URL1}</e:url><e:geom><gml:Polygon srsName="EPSG:2180"><gml:exterior><gml:LinearRing><gml:posList>600000 400000 700000 400000 700000 600000 600000 600000 600000 400000</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></e:geom></e:arkusz></gml:featureMember></wfs:FeatureCollection>`
+
+test.use({ answers: { 'wfs.example.pl': wfs }, viewport: { width: 1280, height: 720 }, hasTouch: true })
 
 test('długa lista atrybutów przewija się palcem, a adres jest odnośnikiem', async ({ app, page, context }) => {
-  await app.open({ ui: { identify: 'visible' } }, App.view(E, N, 0.05))
+  test.slow()
+  await app.open({ ui: { identify: 'visible', sideSplit: 0.3 } }, App.view(E, N, 0.05))
   await app.tab('Projekt')
   const chooser = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: 'Wczytaj warstwę', exact: true }).click()
@@ -42,21 +46,86 @@ test('długa lista atrybutów przewija się palcem, a adres jest odnośnikiem', 
   const cdp = await context.newCDPSession(page)
   const box = (await panel.locator('table').boundingBox())!
   const x = box.x + box.width / 2
-  const bottom = 700
-  for (let i = 0; i < 25; i++) {
+  const bottom = 690
+  for (let i = 0; i < 12 && !(await link.isVisible() && (await link.boundingBox())!.y < bottom); i++) {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: bottom }] })
-    for (let k = 1; k <= 8; k++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: bottom - 15 * k }] })
+    for (let k = 1; k <= 8; k++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: bottom - 35 * k }] })
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   }
   await expect(link).toBeInViewport()
   if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/atrybuty.png` })
   await expect(link).toHaveAttribute('href', URL1)
-  const tab = context.waitForEvent('page')
-  await link.tap()
-  await (await tab).close()
+  // Dotknięcie w czasie rozpędu listy tylko ją zatrzymuje, dlatego z powtórzeniem.
+  await expect(async () => {
+    const tab = context.waitForEvent('page', { timeout: 3000 })
+    await Promise.all([tab, link.tap()])
+    await (await tab).close()
+  }).toPass()
 
   await panel.getByRole('button', { name: 'Pokaż' }).click()
   await page.getByRole('button', { name: 'Zamknij informacje o obiektach' }).click()
   await app.layerTab('Obiekt')
   await expect(page.locator('.form').getByRole('link', { name: 'Otwórz w przeglądarce' })).toHaveAttribute('href', URL1)
+})
+
+test('tabela na tablecie: nazwa warstwy raz, zaznaczanie w menu, usuwanie zaznaczonych', async ({ app, page }) => {
+  test.slow()
+  const name = 'egib-dzialki_2026-12-26_wysokosci_wierzcholki.geojson'
+  await app.open({ ui: { mapShare: 0.5 } }, App.view(E, N, 0.05))
+  await app.tab('Projekt')
+  const points = Array.from({ length: 30 }, (_, i) => ({ type: 'Feature', properties: { nr: String(i + 1) }, geometry: { type: 'Point', coordinates: [E + i, N] } }))
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Wczytaj warstwę', exact: true }).click()
+  await (await chooser).setFiles({ name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...JSON.parse(layer), features: points })) })
+  await app.classes()
+
+  const dock = page.locator('.tabledock')
+  await expect(dock.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true')
+  await expect(dock.locator('.tframe .name')).toBeHidden()
+  await expect(dock.getByLabel('Klasa obiektów')).toHaveCount(0)
+  await expect(dock.locator('footer')).toContainText('obiekty: 30')
+  const trash = dock.getByTitle(/^Usuń zaznaczone obiekty/)
+  await expect(trash).toBeDisabled()
+  await dock.getByRole('button', { name: 'Zaznaczanie' }).tap()
+  if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/tabela-menu.png` })
+  await page.getByTitle('Zaznacz wszystkie widoczne').tap()
+  await expect(page.getByTitle('Zaznacz wszystkie widoczne')).toHaveCount(0)
+  await expect(dock.locator('footer')).toContainText('zaznaczone: 30')
+  // Dotknięcie wiersza odejmuje go z zaznaczenia.
+  await dock.locator('tbody tr').nth(1).getByText('2', { exact: true }).last().tap()
+  await expect(dock.locator('footer')).toContainText('zaznaczone: 29')
+  // Wszystkie narzędzia mieszczą się w pasku, a przyciski mapy na mapie.
+  expect(await dock.locator('.tools').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
+  await page.getByRole('group', { name: 'Działanie kliknięcia na mapie' }).getByRole('button', { name: 'Zaznacz', exact: true }).tap()
+  const map = (await page.locator('.mapcard').boundingBox())!
+  const bar = (await page.locator('.maptools').boundingBox())!
+  expect(bar.y + bar.height).toBeLessThanOrEqual(map.y + map.height)
+  if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/tabela.png` })
+  await trash.tap()
+  await expect(dock.locator('footer')).toContainText('obiekty: 1 ')
+  await expect(dock.locator('footer')).toContainText('zaznaczone: 0')
+  await page.keyboard.press('Control+z')
+  await expect(dock.locator('footer')).toContainText('obiekty: 30')
+})
+
+test('obiekt z pliku nad obiektem usługi: lista do wyboru z obiema warstwami', async ({ app, page }) => {
+  const service = { id: 'u-1', user: true, kind: 'wfs', label: 'Skorowidz', group: 'Moje', url: WFS, layers: 'e:arkusz', crs: ['EPSG:2180'], cors: true, attribution: '', version: '1.1.0' }
+  await app.open({ ui: { services: [service], layers: [{ id: 'u-1', visible: true, opacity: 1 }] } }, App.view(E, N, 0.05))
+  await app.tab('Projekt')
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Wczytaj warstwę', exact: true }).click()
+  await (await chooser).setFiles({ name: 'dzialki.geojson', mimeType: 'application/json', buffer: Buffer.from(layer) })
+  await app.classes()
+  const panel = page.locator('.identify')
+  await expect(async () => {
+    const b = (await page.locator('.map').boundingBox())!
+    await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2)
+    await expect(panel.locator('.choose button')).toHaveCount(2, { timeout: 1500 })
+  }).toPass()
+  await expect(panel).toContainText('dzialki.geojson')
+  if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/wybor.png` })
+  await panel.getByRole('button', { name: 'M-34-1' }).tap()
+  await expect(panel.locator('.choose')).toHaveCount(0)
+  await expect(panel).toContainText('godlo')
+  await expect(panel.getByRole('link', { name: URL1 })).toHaveAttribute('href', URL1)
 })

@@ -6,7 +6,8 @@
   import LinkText from './LinkText.svelte'
   import { ui } from './project.svelte'
   import { gmlSelection } from './gml.svelte'
-  import { chooseFeature, pointGml } from './workspace.svelte'
+  import type { InfoFeature } from './identify'
+  import { chooseFeature, chooseOverlay, pointGml, workspace } from './workspace.svelte'
 
   let { onclose }: { onclose: () => void } = $props()
 
@@ -24,9 +25,10 @@
   const count = $derived(found.reduce((s, i) => s + i.features.length, 0))
   const choosing = $derived(found.some((i) => i.choose))
   /** Obiekt z listy wyboru wyróżniony na mapie (bez przybliżania). */
-  function hover(key: string) {
+  function hover(f: InfoFeature) {
     gmlSelection.clear()
-    gmlSelection.add(key)
+    if (f.key) gmlSelection.add(f.key)
+    workspace.map?.markOverlay(f.over ?? null)
   }
 </script>
 
@@ -54,8 +56,8 @@
           <p class="err">{item.error}</p>
         {:else if item.choose}
           <ul class="choose">
-            {#each item.features as f (f.key)}
-              <li><button onclick={() => chooseFeature(f.key!)} onpointerenter={() => hover(f.key!)} onfocus={() => hover(f.key!)}><span>{f.title}</span><Icon name="chevronRight" size={14} /></button></li>
+            {#each item.features as f (f.key ?? f.over?.id)}
+              <li><button onclick={() => (f.key ? chooseFeature(f.key) : chooseOverlay(item.label, f))} onpointerenter={() => hover(f)} onfocus={() => hover(f)}><span>{f.title}</span><Icon name="chevronRight" size={14} /></button></li>
             {/each}
           </ul>
           {#if item.text}<p class="muted">{item.text}</p>{/if}
@@ -91,13 +93,15 @@
 
 <style>
   .identify {
-    /* Kolumna: liczba wierszy nad listą się zmienia, a resztę wysokości zajmuje i przewija lista. */
+    /* Przewija się całość, a nie sama lista: w niskim panelu na listę nie zostałoby miejsca. */
     display: flex;
     flex-direction: column;
     gap: 6px;
     width: min(360px, 100%);
     min-height: 0;
     max-height: 100%;
+    overflow: auto;
+    overscroll-behavior: contain;
     padding: 12px;
     border-radius: 16px;
     border: 1px solid var(--field-edge);
@@ -106,7 +110,14 @@
     color: var(--ink);
     font-size: 0.84rem;
   }
+  .identify > :global(*) {
+    flex: none;
+  }
   header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--surface);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -169,10 +180,6 @@
     display: grid;
     align-content: start;
     gap: 10px;
-    flex: 1;
-    min-height: 0;
-    overflow: auto;
-    overscroll-behavior: contain;
   }
   .layer {
     display: grid;

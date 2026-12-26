@@ -7,7 +7,7 @@
   import type { IconName } from './icons'
   import { mapBusy } from './modes.svelte'
   import { position } from './position.svelte'
-  import { showGps, ui, type MapTool } from './project.svelte'
+  import { env, showGps, ui, type MapTool } from './project.svelte'
   import { view3d } from './view3d.svelte'
 
   let { selected, onclear }: { selected: number; onclear: () => void } = $props()
@@ -24,10 +24,23 @@
     ['current', T('bieżąca'), T('bieżąca warstwa')],
   ]
   let scopes = $state(false)
+
+  /** Niska mapa: pasek obok przybliżania, w dwóch kolumnach, żeby żaden przycisk nie wypadł poza nią. */
+  let bar = $state<HTMLElement>()
+  let height = $state(Infinity)
+  $effect(() => {
+    const host = bar?.offsetParent
+    if (!host) return
+    const watch = new ResizeObserver(() => (height = host.clientHeight))
+    watch.observe(host)
+    return () => watch.disconnect()
+  })
+  const buttons = $derived(TOOLS.length + 2 + (ui.mapTool === 'info' ? 1 : 0) + (ui.mapTool === 'select' && selected ? 1 : 0))
+  const low = $derived(!env.phone && height < 140 + buttons * 48 + 20)
 </script>
 
 {#if !mapBusy()}
-  <div class="maptools" role="group" aria-label={T('Działanie kliknięcia na mapie')}>
+  <div class="maptools" class:low bind:this={bar} role="group" aria-label={T('Działanie kliknięcia na mapie')}>
     {#each TOOLS as t (t.id)}
       <button aria-pressed={ui.mapTool === t.id} title={t.title} onclick={() => (ui.mapTool = t.id)}>
         <Icon name={t.icon} size={20} /><span>{t.label}</span>
@@ -99,6 +112,15 @@
   button[aria-pressed='true'] {
     background: var(--accent);
     color: var(--on-accent);
+  }
+  .maptools.low {
+    top: 58px;
+    left: 62px;
+    display: grid;
+    grid-template-columns: auto auto;
+  }
+  .low .sep {
+    display: none;
   }
   .scopewrap {
     position: relative;

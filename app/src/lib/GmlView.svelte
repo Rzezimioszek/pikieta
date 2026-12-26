@@ -209,10 +209,11 @@
           </select>
         </label>
         <div class="props">
-        <dl class="card">
-          <dt>{T('Klasa')}</dt><dd>{className(layer.classOf(selected[0]))}</dd>
+        <!-- Jedyna klasa nazywa się zwykle jak warstwa, więc nic by nie dodała. -->
+        {#if layer.classes.length > 1 || layer.isGml || layer.index?.saves}<dl class="card">
+          {#if layer.classes.length > 1 || layer.isGml}<dt>{T('Klasa')}</dt><dd>{className(layer.classOf(selected[0]))}</dd>{/if}
           {#if layer.isGml || layer.index?.saves}<dt>{layer.isGml ? 'gml:id' : T('Klucz')}</dt><dd>{layer.index?.id[selected[0]]}</dd>{/if}
-        </dl>
+        </dl>{/if}
         {#key selected[0]}<FieldForm {layer} feature={selected[0]} cls={layer.classOf(selected[0])} {attrs} />{/key}
         </div>
         {#if gml.layers.some((l) => l.links.some((k) => l === layer || k.layer === layer.id))}

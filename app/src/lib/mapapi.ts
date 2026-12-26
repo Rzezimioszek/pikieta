@@ -1,7 +1,7 @@
 // Kontrakt mapy z resztą programu: typy i metody `MapHandle`. Rysuje ją `map.ts` (widok, punkty, szkic),
 // `mapstack.ts` (podkład, usługi, rastry i kolejność warstw) i `maptools.ts` (rysowanie, pomiar, edycja).
 import type { GmlLayerData } from './gmlmap'
-import type { IdentifyItem } from './identify'
+import type { IdentifyItem, InfoFeature } from './identify'
 import type { LayerStatus } from './maplayers'
 import type { PinPick } from './portals.svelte'
 import type { WmsService } from './services'
@@ -185,6 +185,12 @@ export interface MapHandle {
    * nakładki najpierw ze stanem „loading”, potem z wynikiem. Przerywa poprzednie zapytanie.
    */
   identify(p: GeoPoint, onItem: (item: IdentifyItem) => void, only?: string[] | null): number
+  /** Obiekty widocznych usług wektorowych wczytane na mapie pod punktem, od wierzchniej usługi. */
+  overlaysAt(p: GeoPoint, touch: boolean): { layer: string; label: string; ids: string[] }[]
+  /** Tytuły i atrybuty obiektów usługi wczytanych na mapie. */
+  overlayInfo(layer: string, ids: string[]): Promise<InfoFeature[]>
+  /** Wyróżnia na mapie jeden obiekt usługi; `null` zdejmuje wyróżnienie. */
+  markOverlay(at: { layer: string; id: string } | null): void
   /** Klucze wszystkich obiektów GML pod punktem; `layers`: tylko te warstwy, `hidden`: także wyłączone. */
   pickGml(p: GeoPoint, touch: boolean, layers: string[] | null, hidden: boolean): string[]
   /** Klucze widocznych obiektów warstw z plików, których prostokąt przecina `extent` [zachód, południe, wschód, północ]. */

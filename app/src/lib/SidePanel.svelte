@@ -65,11 +65,12 @@
   {#if ui.props}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
     <div class="grip h" role="separator" tabindex="0" aria-orientation="horizontal" aria-label={T('Granica między warstwami a właściwościami')} aria-valuemin={15} aria-valuemax={85} aria-valuenow={Math.round(ui.sideSplit * 100)} onpointerdown={(e) => drag(e, 'split')} onkeydown={(e) => keys(e, 'split')}></div>
-    <div class="lower surface" in:fadeIn>
-      <div class="head">
-        <h2><Icon name="info" size={15} /> {identify.items.length ? T('Informacje') : T('Właściwości')}</h2>
+    <div class="lower surface" class:bare={identify.items.length > 0} in:fadeIn>
+      <!-- Okno informacji ma własny nagłówek. -->
+      {#if !identify.items.length}<div class="head">
+        <h2><Icon name="info" size={15} /> {T('Właściwości')}</h2>
         <button class="ib" title={T('Zwiń właściwości')} aria-label={T('Zwiń właściwości')} onclick={() => (ui.props = false)}><Icon name="chevronDown" size={15} /></button>
-      </div>
+      </div>{/if}
       {#key identify.items.length ? 'info' : (layerDoc()?.id ?? '')}<div class="content" in:fadeIn>
         {#if identify.items.length}
           <IdentifyPanel onclose={closeIdentify} />
@@ -110,6 +111,9 @@
     min-width: 0;
     min-height: 0;
     padding: 10px 12px 12px;
+  }
+  .lower.bare {
+    grid-template-rows: minmax(0, 1fr);
   }
   .lower {
     padding-bottom: 4px;

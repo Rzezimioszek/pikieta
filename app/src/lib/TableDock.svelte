@@ -23,6 +23,12 @@
   const layer = $derived(ui.tableTab === 'points' ? undefined : findLayer(ui.tableTab))
   const overlays = $derived(tableOverlays())
   const overlay = $derived(ui.tableTab.startsWith('ov:') ? overlays.find((l) => `ov:${l.id}` === ui.tableTab) : undefined)
+  // Karta otwartej tabeli przewija się w całości na widok, także po otwarciu warstwy z drzewa.
+  let tabs = $state<HTMLElement>()
+  $effect(() => {
+    void ui.tableTab
+    tabs?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  })
   const closeTable = () => (env.phone ? openSheet(null) : (ui.tableMode = 'hidden'))
   const MODES: [TableMode, IconName, string][] = [
     ['hidden', 'chevronDown', T('Ukryj tabelę')],
@@ -35,6 +41,11 @@
   }
 </script>
 
+<!-- Długa nazwa skraca się w środku: wyniki narzędzi różnią się dopiero końcówką. -->
+{#snippet title(name: string)}
+  {#if name.length > 28}<span class="long"><span class="start">{name.slice(0, -14)}</span><span class="end">{name.slice(-14)}</span></span>{:else}{name}{/if}
+{/snippet}
+
 <div class="head">
 <!-- Z lewej, bo okno narzędzia może zasłonić prawą część tabeli. -->
 {#if !env.phone}
@@ -45,18 +56,18 @@
   </div>
 {/if}
 {#if gml.layers.length || overlays.length}
-  <div class="docktabs" role="tablist" aria-label={T('Tabele')} use:rovingKeys>
+  <div class="docktabs" role="tablist" aria-label={T('Tabele')} use:rovingKeys bind:this={tabs}>
     <button role="tab" aria-selected={!layer && !overlay} tabindex={layer || overlay ? -1 : 0} class:on={!layer && !overlay} onclick={() => (ui.tableTab = 'points')}>
       <Icon name="table" size={15} /> {T('Punkty')}
     </button>
     {#each gml.layers.filter((l) => !l.released) as l (l.id)}
-      <button role="tab" aria-selected={layer === l} tabindex={layer === l ? 0 : -1} class:on={layer === l} onclick={() => (ui.tableTab = l.id)}>
-        <Icon name="layers" size={15} /> {l.name}
+      <button role="tab" aria-selected={layer === l} tabindex={layer === l ? 0 : -1} class:on={layer === l} title={l.name} aria-label={l.name} onclick={() => (ui.tableTab = l.id)}>
+        <Icon name="layers" size={15} /> {@render title(l.name)}
       </button>
     {/each}
     {#each overlays as l (l.id)}
-      <button role="tab" aria-selected={overlay === l} tabindex={overlay === l ? 0 : -1} class:on={overlay === l} onclick={() => (ui.tableTab = `ov:${l.id}`)}>
-        <Icon name="globe" size={15} /> {serviceOf(l.id)?.label ?? l.id}
+      <button role="tab" aria-selected={overlay === l} tabindex={overlay === l ? 0 : -1} class:on={overlay === l} title={serviceOf(l.id)?.label ?? l.id} aria-label={serviceOf(l.id)?.label ?? l.id} onclick={() => (ui.tableTab = `ov:${l.id}`)}>
+        <Icon name="globe" size={15} /> {@render title(serviceOf(l.id)?.label ?? l.id)}
       </button>
     {/each}
   </div>
@@ -111,6 +122,22 @@
     font-weight: 550;
     color: var(--ink-soft);
     white-space: nowrap;
+  }
+  .long {
+    display: flex;
+    max-width: 230px;
+    white-space: pre;
+  }
+  .start {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .end {
+    flex: none;
+  }
+  /* Nazwę pokazuje już karta. */
+  .head:has(.docktabs) ~ :global(.tframe .name) {
+    display: none;
   }
   .docktabs button.on {
     background: var(--field-bg);

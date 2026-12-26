@@ -38,7 +38,7 @@ test('usunięcie, przeładowanie, projekt z warstwą i zmianami', async ({ app, 
   await app.classes()
   const row = page.locator('tbody tr').filter({ hasText: '12/2' })
   await row.locator('td').nth(1).click()
-  await page.getByTitle(/Usuń zaznaczone obiekty/).click()
+  await page.getByTitle(/Usuń zaznaczone obiekty/).first().click()
   await app.toast(/Usunięto 1 obiektów/)
   await expect(page.locator('.tframe footer', { hasText: 'widoczne: 1' })).toBeVisible()
   await app.tab('Projekt')

@@ -36,6 +36,9 @@ type Methods =
   | 'zoomToOverlay'
   | 'overlayExport'
   | 'identify'
+  | 'overlaysAt'
+  | 'overlayInfo'
+  | 'markOverlay'
   | 'clearIdentify'
   | 'layersReady'
 
@@ -404,6 +407,27 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
         return { props: propsOf(f), wkt: g ? wkt.writeGeometry(g, { decimals: 3 }) : '' }
       })
       return { geojson, rows }
+    },
+    overlaysAt(p, touch) {
+      const pixel = map.getPixelFromCoordinate(toOl(p))
+      return [...overlaySpecs].reverse().flatMap((spec) => {
+        const layer = overlays.get(spec.service.id)?.layer
+        if (!spec.visible || !layer?.get('vector')) return []
+        const hits = map.getFeaturesAtPixel(pixel, { layerFilter: (l) => l === layer, hitTolerance: touch ? 10 : 5 })
+        const ids = [...new Set(hits.map((f) => getUid(f)))]
+        return ids.length ? [{ layer: spec.service.id, label: spec.service.label, ids }] : []
+      })
+    },
+    async overlayInfo(layer, ids) {
+      const byId = new globalThis.Map((overlayFeatures(layer) ?? []).map((f) => [getUid(f), f]))
+      const found = ids.filter((id) => byId.has(id))
+      const { toInfo } = await import('./identify')
+      return toInfo(found.map((id) => byId.get(id)!)).map((f, i) => ({ ...f, over: { layer, id: found[i] } }))
+    },
+    markOverlay(at) {
+      highlightSource.clear()
+      const f = at && overlayFeatures(at.layer)?.find((x) => getUid(x) === at.id)
+      if (f) highlight([f])
     },
     identify(p, onItem, only) {
       identifyCtrl?.abort()

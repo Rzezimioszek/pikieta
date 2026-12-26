@@ -1636,12 +1636,13 @@ export async function addFeature(layer: GmlLayer, cls: string, geojson: string):
   return n
 }
 
-export async function featureOp(layer: GmlLayer, i: number, op: OpEdit['op']): Promise<number | null> {
+/** `refresh`: przy wielu obiektach naraz mapę odświeża wywołujący, raz na końcu. */
+export async function featureOp(layer: GmlLayer, i: number, op: OpEdit['op'], refresh = true): Promise<number | null> {
   try {
     const id = await idOf(layer, i)
     const n = await engine.featureOp(layer.doc, i, op)
     logEdit(layer, { op, f: i, id, n: op === 'copy' ? n : undefined })
-    await refreshGeometry(layer)
+    if (refresh) await refreshGeometry(layer)
     return n
   } catch (e) {
     notify(T('{0} obiektu nie powiodło się: {1}', op === 'copy' ? T('Powielenie') : op === 'delete' ? T('Usunięcie') : T('Przywrócenie'), e instanceof Error ? e.message : String(e)), 'error')
@@ -1652,13 +1653,17 @@ export async function featureOp(layer: GmlLayer, i: number, op: OpEdit['op']): P
 /** Usuwa obiekty warstwy (krok cofania przywraca je). */
 export async function deleteFeatures(layer: GmlLayer, list: number[], quiet = false) {
   const done: number[] = []
-  for (const i of list) if ((await featureOp(layer, i, 'delete')) !== null) done.push(i)
-  for (const i of done) gmlSelection.delete(featureKey(layer.id, i))
+  for (const i of list) if ((await featureOp(layer, i, 'delete', false)) !== null) done.push(i)
   if (!done.length) return
+  await refreshGeometry(layer)
+  for (const i of done) gmlSelection.delete(featureKey(layer.id, i))
   const id = layer.id
   const each = async (op: OpEdit['op']) => {
     const l = live(id, layer.name)
-    for (const i of done) if ((await featureOp(l, i, op)) === null) throw new Error(T('Nie udało się cofnąć zmiany obiektów.'))
+    let ok = true
+    for (const i of done) ok = (await featureOp(l, i, op, false)) !== null && ok
+    await refreshGeometry(l)
+    if (!ok) throw new Error(T('Nie udało się cofnąć zmiany obiektów.'))
   }
   record({ layer: id, label: T('usunięcie {0} obiektów ({1})', done.length, layer.name), size: 64 * done.length, undo: () => each('restore'), redo: () => each('delete') })
   if (!quiet) notify(T('Usunięto {0} obiektów z warstwy {1} (Ctrl+Z cofa).', done.length, layer.name))
@@ -1828,7 +1833,8 @@ export async function addFeatures(layer: GmlLayer, cls: string, list: string[]):
       const id = layer.id
       const each = (op: OpEdit['op']) => async () => {
         const l = live(id, layer.name)
-        for (const n of made) await featureOp(l, n, op)
+        for (const n of made) await featureOp(l, n, op, false)
+        await refreshGeometry(l)
       }
       record({ layer: id, label: T('nowe obiekty: {0} ({1})', made.length, layer.name), size: list.reduce((s, g) => s + g.length, 128), undo: each('delete'), redo: each('restore') })
     }

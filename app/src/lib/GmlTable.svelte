@@ -10,6 +10,7 @@
   import { note } from './perf'
   import {
     className,
+    deleteFeatures,
     featureKey,
     gmlSelection,
     gmlTableClass,
@@ -195,6 +196,12 @@
     }
   })
 
+  let deleting = $state(false)
+  async function remove() {
+    deleting = true
+    await deleteFeatures(layer, [...selectedHere]).finally(() => (deleting = false))
+  }
+
   export function reveal(key: string) {
     const i = Number(key.split(':')[1])
     for (let k = 0; k < rows.length; k++) if (rows[k] === i) return table?.revealAt(k)
@@ -203,21 +210,26 @@
 
 {#if calc && fields}<FieldCalc {layer} {cls} {fields} selected={[...selectedHere]} onclose={() => (calc = false)} />{/if}
 
-<TableFrame icon="layers" name={layer.name} placeholder={T('Szukaj w atrybutach')} searchLabel={T('Szukaj obiektu')} bind:filter {onclose}>
-  {#snippet pick()}
-    <select aria-label={T('Klasa obiektów')} value={cls} onchange={(e) => (gmlTableClass[layer.id] = e.currentTarget.value)}>
-      {#each classes as [c, n] (c)}<option value={c}>{className(c)} ({n})</option>{/each}
-    </select>
-  {/snippet}
-  {#snippet tools()}
+<!-- Jedyna klasa warstwy nazywa się zwykle jak plik: wybór byłby powtórzeniem. -->
+{#snippet classPick()}
+  <select aria-label={T('Klasa obiektów')} value={cls} onchange={(e) => (gmlTableClass[layer.id] = e.currentTarget.value)}>
+    {#each classes as [c, n] (c)}<option value={c}>{className(c)} ({n})</option>{/each}
+  </select>
+{/snippet}
+
+<TableFrame pick={classes.length > 1 ? classPick : undefined} icon="layers" name={layer.name} placeholder={T('Szukaj w atrybutach')} searchLabel={T('Szukaj obiektu')} bind:filter {onclose}>
+  {#snippet tools(narrow)}
     <button class="ib" class:on={editing} title={T('Tryb edycji atrybutów')} aria-pressed={editing} onclick={() => (editing = !editing)}>
       <Icon name="pencil" />
     </button>
     <button class="ib" title={T('Kalkulator pól')} disabled={!fields} onclick={() => (calc = true)}>
       <Icon name="sigma" />
     </button>
+    <button class="ib" title={T('Usuń zaznaczone obiekty z warstwy ({0}); Ctrl+Z przywraca', selectedHere.size)} disabled={selectedHere.size === 0 || deleting} onclick={remove}>
+      <Icon name="trash" />
+    </button>
     <span class="sep"></span>
-    <SelectButtons {source} onall={selectAll} oninvert={invert} />
+    <SelectButtons {source} {narrow} onall={selectAll} oninvert={invert} />
     <span class="sep"></span>
     <button class="ib" title={T('Przybliż do zaznaczonych')} disabled={gmlSelection.size === 0} onclick={() => onzoom(selectedKeys())}>
       <Icon name="fit" />
@@ -254,9 +266,9 @@
   {/if}
 
   {#snippet footer()}
-    <span>{className(cls)}: {(classes.find(([c]) => c === cls)?.[1] ?? 0).toLocaleString(LOCALE)}</span>
+    <span>{T('obiekty: {0}', (classes.find(([c]) => c === cls)?.[1] ?? 0).toLocaleString(LOCALE))}</span>
     <span>{T('widoczne: {0}{1}', rows.length.toLocaleString(LOCALE), loading ? '…' : '')}</span>
-    <span>{T('zaznaczone: {0}', gmlSelection.size)}</span>
+    <span>{T('zaznaczone: {0}', selectedHere.size)}</span>
     {#if editing}<span class="edit">{T('{0}zmiana trafia do pliku dopiero po zapisie', layer.isGml ? T('edytowalne są proste atrybuty tekstowe;') + ' ' : '')}</span>{/if}
   {/snippet}
 </TableFrame>

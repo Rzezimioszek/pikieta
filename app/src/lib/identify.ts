@@ -14,6 +14,8 @@ export interface InfoFeature {
   props: [string, string][]
   /** Obiekt warstwy z pliku (`warstwa:numer`): można go zaznaczyć i pokazać. */
   key?: string
+  /** Obiekt usługi wczytany na mapie: z listy wyboru pokazuje swoje atrybuty. */
+  over?: { layer: string; id: string }
 }
 
 export interface IdentifyItem {
@@ -33,7 +35,7 @@ export interface IdentifyItem {
 }
 
 const SKIP = new Set(['geometry', 'the_geom', 'geom', 'wkb_geometry', 'boundedBy', 'bbox', 'shape'])
-const TITLE_KEYS = ['nazwa', 'name', 'NAZWA', 'Name', 'label', 'title', 'numer', 'id', 'ID']
+const TITLE_KEYS = ['godlo', 'GODLO', 'nazwa', 'name', 'NAZWA', 'Name', 'label', 'title', 'numer', 'id', 'ID']
 
 function show(v: unknown): string {
   if (v === null || v === undefined) return ''
