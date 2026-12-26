@@ -805,3 +805,6 @@ Kolejność uzgodniona 26.12.2026: odbiornik RTK, MBTiles i WFS-T, trasy i krigi
 |---|---|
 | Wysokości z kilku rastrów | narzędzia „Wysokości wierzchołków”, „Bryły z obrysów”, „Objętość mas ziemnych” i „Wartości rastra w punktach” biorą listę rastrów (`Raster::values_across`): na styku interpolacja między arkuszami, na zakładce wygrywa zaznaczony wcześniej |
 | Strona startowa | 899 → 788 kB: własne odwzorowanie Gaussa-Krügera (`tmerc.ts`) zamiast proj4 (zgodne do 0,3 µm), formularze obliczeń (`calcs/views.ts`), raport i właściwości warstw pobierane przy otwarciu |
+| Moduł danych | jeden `pikieta-data-wasm` dla warstw, rastrów i analiz (7,3 MB po kompresji zamiast 5,5 + 6,1 MB); `pikieta-grid-wasm` usunięty; dwa wątki robocze zostają |
+| Profile kompilacji | aplikacja i program wiersza poleceń pod szybkość (`release`), moduły przeglądarki pod rozmiar (`wasm`, `scripts/wasm.mjs`) |
+| CI | moduły WASM buduje jedno zadanie, reszta bierze gotowe; instalatory do prób z lżejszą optymalizacją; strona wychodzi po testach w przeglądarce (`pages.yml` włączone do `ci.yml`) |

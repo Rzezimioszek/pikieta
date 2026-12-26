@@ -722,6 +722,8 @@ krycie działa.
 ### Etap 32
 
 - [ ] **[P]** „Nadaj wysokości” z Twoich trzech arkuszy ASC: obiekt przechodzący przez styk nie ma uskoku ani braków.
+- [ ] **[P]** Strona po zmianach startu: obliczenia, raport i właściwości warstw otwierają się od razu także na słabszym zasięgu.
+- [ ] **[D]** Instalator z CI: narzędzia terenu i wczytywanie dużych plików na Twoim komputerze.
 
 ## Błędy znalezione przez testy
 

@@ -95,7 +95,7 @@ impl LayerEngine {
     }
 }
 
-/// Rastry i chmury punktów w osobnym module. Pliki czyta się kawałkami: gdy polecenie zawiedzie, a
+/// Rastry i chmury punktów w osobnym wątku. Pliki czyta się kawałkami: gdy polecenie zawiedzie, a
 /// `missing` nie jest puste, trzeba dostarczyć brakujące zakresy i powtórzyć polecenie.
 #[cfg(feature = "rasters")]
 #[wasm_bindgen]

@@ -1,7 +1,7 @@
-// Wątek roboczy z silnikiem rastrów, chmur punktów i narzędzi analizy (osobny moduł, pobierany przy pierwszym takim pliku).
+// Wątek roboczy z silnikiem rastrów, chmur punktów i narzędzi analizy (moduł danych, ten sam co dla warstw, pobierany przy pierwszym takim pliku).
 // GeoTIFF i COPC czyta kawałkami: polecenie, któremu zabrakło bajtów, mówi których, a wątek je dociąga
 // z pliku albo z adresu i powtarza polecenie. Pozostałe formaty trafiają do pamięci w całości.
-import init, { GridEngine, set_correction } from './wasm-grid/rastry.js'
+import init, { GridEngine, set_correction } from './wasm-data/dane.js'
 
 const ready = init().then(() => new GridEngine())
 

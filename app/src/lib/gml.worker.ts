@@ -1,5 +1,5 @@
 // Wątek roboczy przeglądarki z silnikiem warstw. Moduł startowy zna sam GML; pierwszy plik w innym formacie
-// dociąga moduł danych (terrio, ok. 4 MB), więc strona startowa go nie płaci.
+// dociąga moduł danych (terrio, ok. 7 MB, razem z rastrami i analizą), więc strona startowa go nie płaci.
 import init, { LayerEngine } from './wasm/pikieta.js'
 import type { GmlSource, OpenOptions } from './gml-engine'
 import { decodeText } from './textdecode'

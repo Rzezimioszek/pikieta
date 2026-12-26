@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -67,8 +68,9 @@ jobs:
             exit 1
           }
 
-  web:
-    name: Web (WASM)
+  # Moduły przeglądarki buduje jedno zadanie; strona, instalatory i APK biorą gotowe (PIKIETA_WASM).
+  wasm:
+    name: Moduły WASM
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -83,8 +85,43 @@ jobs:
           cache-dependency-path: app/package-lock.json
       - run: npm ci
         working-directory: app
+      - run: npm run wasm
+        working-directory: app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wasm
+          path: |
+            app/src/lib/wasm*/*.js
+            app/src/lib/wasm*/*.ts
+            app/src/lib/wasm*/*.wasm
+          if-no-files-found: error
+          retention-days: 3
+
+  web:
+    name: Strona
+    needs: wasm
+    runs-on: ubuntu-latest
+    env:
+      PIKIETA_WASM: gotowe
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: wasm
+          path: app/src/lib
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+        working-directory: app
       - run: npm run build
         working-directory: app
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: app/dist
       - run: npm run check
         working-directory: app
       - run: npm run i18n
@@ -100,8 +137,30 @@ jobs:
           name: testy-przegladarka
           path: app/test-results
 
+  # Strona wychodzi dopiero po testach w przeglądarce.
+  deploy:
+    name: Publikacja strony
+    needs: web
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
   desktop:
     name: Desktop (${{ matrix.os }})
+    needs: wasm
+    env:
+      PIKIETA_WASM: gotowe
+      # Instalator do prób: bez pełnej optymalizacji między pakietami, którą ma wydanie (release.yml).
+      CARGO_PROFILE_RELEASE_LTO: thin
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 16
     strategy:
       fail-fast: false
       matrix:
@@ -114,9 +173,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libxdo-dev libssl-dev
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/download-artifact@v4
         with:
-          targets: wasm32-unknown-unknown
+          name: wasm
+          path: app/src/lib
+      - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-node@v4
         with:
@@ -140,16 +201,23 @@ jobs:
 
   android:
     name: Android (APK debug)
+    needs: wasm
     runs-on: ubuntu-latest
+    env:
+      PIKIETA_WASM: gotowe
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: wasm
+          path: app/src/lib
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: wasm32-unknown-unknown, aarch64-linux-android
+          targets: aarch64-linux-android
       - uses: Swatinem/rust-cache@v2
       - uses: actions/setup-node@v4
         with:

@@ -1,6 +1,6 @@
 [package]
 name = "pikieta-data-wasm"
-description = "Moduł danych przeglądarki: formaty czytane przez terrio, ładowany dopiero przy pierwszym takim pliku."
+description = "Moduł danych przeglądarki: formaty czytane przez terrio, rastry, chmury punktów i analizy; ładowany dopiero przy pierwszym takim pliku."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,4 +9,4 @@ license.workspace = true
 crate-type = ["cdylib"]
 
 [dependencies]
-pikieta-engine = { workspace = true, features = ["tables", "wasm"] }
+pikieta-engine = { workspace = true, features = ["tables", "rasters", "wasm"] }

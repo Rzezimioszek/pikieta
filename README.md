@@ -34,7 +34,7 @@ Projekt jest przed pierwszym wydaniem. Plan i stan prac: [PLAN_PRZEBUDOWY.md](PL
 | `crates/pikieta-gdal` | zamiana formatów programami GDAL z systemu | MIT OR Apache-2.0 |
 | `crates/pikieta-cli` | polecenie `pikieta` | MIT OR Apache-2.0 |
 | `crates/pikieta-wasm` | wiązania WebAssembly rdzenia | MIT OR Apache-2.0 |
-| `crates/pikieta-data-wasm`, `crates/pikieta-grid-wasm`, `crates/pikieta-print-wasm` | moduły formatów, rastrów z analizą i PDF dla przeglądarki, pobierane na żądanie | MIT OR Apache-2.0 |
+| `crates/pikieta-data-wasm`, `crates/pikieta-print-wasm` | moduły formatów i rastrów z analizą oraz PDF dla przeglądarki, pobierane na żądanie | MIT OR Apache-2.0 |
 | `app` | interfejs (TypeScript, Svelte, OpenLayers) | GPL-3.0-or-later |
 | `app/src-tauri` | powłoka Tauri 2 (desktop, Android) | GPL-3.0-or-later |
 

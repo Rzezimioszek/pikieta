@@ -24,6 +24,8 @@ test('wysokości z dwóch sąsiednich arkuszy NMT', async ({ app, page }) => {
   await add('zachod.asc', sheet(0))
   await add('wschod.asc', sheet(50))
   await add('os.geojson', Buffer.from(line))
+  // Narzędzie proponuje tylko wczytane warstwy.
+  await app.classes()
 
   const t = page.locator('.analysis')
   await app.tab('Analiza')

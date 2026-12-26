@@ -44,6 +44,11 @@ pikieta-engine = { path = "crates/pikieta-engine", version = "0.1.0", default-fe
 
 [profile.release]
 lto = true
+opt-level = 3
+
+# Moduły przeglądarki (`npm run wasm`): liczy się czas pobierania, a szybciej skompilowane byłyby większe o ok. 20–30%.
+[profile.wasm]
+inherits = "release"
 opt-level = "s"
 
 # Rdzeń liczy dużo (pliki GML po kilkaset MB), więc optymalizujemy go także w `tauri dev`.

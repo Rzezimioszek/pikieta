@@ -3890,13 +3890,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "pikieta-grid-wasm"
-version = "0.1.0"
-dependencies = [
- "pikieta-engine",
-]
-
-[[package]]
 name = "pikieta-io"
 version = "0.1.0"
 dependencies = [
