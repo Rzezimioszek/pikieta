@@ -3,6 +3,8 @@ import { App, expect, test } from './app'
 import { Dots, Triangles, type Ray } from '../src/lib/scene/hits'
 import { onLevel, onScreen, onVertical, outline, spotsAt, type Eye } from '../src/lib/scene/snap3'
 import type { P3 } from '../src/lib/scene/terrain'
+import { block } from '../src/lib/scene/solid'
+import { modelOf } from '../src/lib/scene/vertices'
 import { project } from '../src/lib/tmerc'
 
 const PL92 = { lon: 19, scale: 0.9993, east: 500000, north: -5300000 }
@@ -88,6 +90,35 @@ test('przyciąganie na ekranie: wierzchołek bliżej kamery, środek, krawędź;
   expect(outline('rectangle', [[0, 0, 5], [4, 2, 6]], g)).toEqual([[0, 0, 5], [4, 0, 4], [4, 2, 6], [0, 2, 2]])
   expect(outline('disc', [[0, 0, 5], [4, 0, 6]], (_x, _y, z) => z).every((p) => p[2] === 5 && Math.abs(Math.hypot(p[0], p[1]) - 4) < 1e-9)).toBe(true)
   expect(outline('arc', [[-1, 0, 0], [0, 1, 9], [1, 0, 10]], (_x, _y, z) => z).at(-1)).toEqual([1, 0, 10])
+})
+
+test('wierzchołki bryły: narożnik wspólny dla ścian, nowy na krawędzi, usuwanie i zapis bez zmian', () => {
+  const ring: P3[] = [[0, 0, 0], [4, 0, 0], [4, 3, 0], [0, 3, 0], [0, 0, 0]]
+  const g = { type: 'MultiPolygon', coordinates: block([ring], 0, 5).map((s) => (s.t === 'polygon' ? s.rings : [])) }
+  const m = modelOf(JSON.parse(JSON.stringify(g)), () => 0)
+  expect([m.nodes.length, m.edges.length, m.z]).toEqual([8, 12, true])
+  expect(JSON.parse(m.json())).toEqual(g)
+  const top = m.nodes.find((n) => n.at.join() === '4,3,5')!
+  m.set(top, [4, 3, 7])
+  // Dach i dwie ściany; pozostałe narożniki bez zmian.
+  const flat = () => (JSON.parse(m.json()).coordinates as number[][][][]).flat(2).map((p) => p.join())
+  expect(flat().filter((p) => p === '4,3,7').length).toBeGreaterThanOrEqual(3)
+  expect(flat()).not.toContain('4,3,5')
+  expect(flat()).toContain('0,3,5')
+  const other = m.nodes.find((n) => n.at.join() === '0,3,5')!
+  const mid = m.insert(top, other, [2, 3, 6])
+  // Krawędź mają dwie ściany, a w pierścieniu nowy wierzchołek nie jest pierwszym.
+  expect(flat().filter((p) => p === '2,3,6').length).toBe(2)
+  expect(m.edges.length).toBe(13)
+  expect(m.remove(mid)).toBe(true)
+  expect(m.edges.length).toBe(12)
+  // Trójkąt nie może stracić wierzchołka, linia dwupunktowa też.
+  const t = modelOf({ type: 'Polygon', coordinates: [[[0, 0], [1, 0], [0, 1], [0, 0]]] }, () => 9)
+  expect([t.z, t.nodes[0].at[2], t.remove(t.nodes[0])]).toEqual([false, 9, false])
+  t.shift([1, 1, 0])
+  expect(JSON.parse(t.json()).coordinates[0][0]).toEqual([1, 1])
+  const c = { type: 'GeometryCollection', geometries: [{ type: 'Point', coordinates: [1, 2, 3] }, { type: 'MultiLineString', coordinates: [[[0, 0, 0], [1, 1, 1]]] }] }
+  expect(JSON.parse(modelOf(c, () => 0).json())).toEqual(c)
 })
 
 const scene = (app: App) => app.page.locator('.scene')
@@ -276,4 +307,88 @@ test('bryła z pola: wysokość trafia do atrybutu, a obiekt bez niej leży na t
   await page.keyboard.press('Escape')
   const csv = await saved(app)
   expect(csv.split('\n').filter((l) => /POLYGON/.test(l)).map((l) => /(^|[;,"])4([;,"]|\r?$)/.test(l))).toEqual([true, false])
+})
+
+test('poprawianie w 3D: wpisana wysokość narożnika dachu, przeciąganie w planie, cofanie', async ({ app, page }) => {
+  const c: [number, number] = [637205, 486704]
+  const view = App.view(c[0], c[1], 0.1, 2180)
+  await app.open({ crs: 'EPSG:2180' }, view)
+  await newLayer(app, 'Dachy', 'wieloboki', true)
+  await go(app, view)
+  await open3d(app)
+  const s = page.locator('.scene')
+  // Dach bez ścian: sam wielobok z wysokościami.
+  await s.getByRole('checkbox', { name: 'Bryła' }).uncheck()
+  await s.getByRole('combobox', { name: 'Rysuj', exact: true }).selectOption('level')
+  await s.getByLabel('H [m]').fill('3')
+  const spot = (p: [number, number], up: number) => {
+    // Punkt wyżej niż teren odsuwa się od środka widoku.
+    return place(app, c, [c[0] + (p[0] - c[0]) * (far / (far - up)), c[1] + (p[1] - c[1]) * (far / (far - up))], 0.1)
+  }
+  const far = ((await page.locator('.scene canvas').boundingBox())!.height * 0.1) / 2 / Math.tan((25 * Math.PI) / 180)
+  const ring: [number, number][] = [[637200, 486700], [637212, 486700], [637212, 486708], [637200, 486708]]
+  for (const p of ring) {
+    const [x, y] = await spot(p, 3)
+    await page.mouse.move(x, y)
+    await page.waitForTimeout(120)
+    await page.mouse.click(x, y)
+    await page.waitForTimeout(120)
+  }
+  await s.getByRole('button', { name: 'Zakończ obiekt' }).click()
+  await expect.poll(async () => (await app.classes()).Dachy).toBe(1)
+  await page.keyboard.press('Escape')
+  // Zaznaczony po narysowaniu, więc od razu do poprawienia.
+  await page.locator('#ribbon-panel').getByRole('button', { name: 'Wierzchołki', exact: true }).click()
+  await expect(s.locator('.status')).toContainText('Niebieski uchwyt')
+  await page.waitForTimeout(600)
+  const heights = async () => {
+    const wkt = await saved(app)
+    return /POLYGON Z ?\(\(([^)]*)\)/.exec(wkt)![1].split(',').map((p) => p.trim().split(' ').map(Number)).slice(0, -1)
+  }
+  await page.mouse.click(...(await spot(ring[2], 3)))
+  await s.getByLabel('H [m]').fill('5')
+  await s.getByLabel('H [m]').press('Enter')
+  await expect.poll(async () => (await heights()).map((p) => p[2])).toEqual([3, 3, 5, 3])
+  // Przeciągnięcie w planie nie zmienia wysokości.
+  await page.waitForTimeout(600)
+  const [x, y] = await spot(ring[0], 3)
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x - 40, y + 30, { steps: 6 })
+  if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/uchwyty.png` })
+  await page.mouse.up()
+  await expect.poll(async () => (await heights())[0][0]).toBeLessThan(637197)
+  const now = await heights()
+  expect(now[0][2]).toBe(3)
+  expect(now[0][1]).toBeLessThan(486698)
+  // Uchwyt wysokości: przeciągnięcie w górę podnosi tylko wybrany narożnik.
+  await page.getByRole('button', { name: 'Z boku' }).click()
+  await app.settled()
+  await page.waitForTimeout(600)
+  if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/uchwyt-h.png` })
+  const box = (await page.locator('.scene canvas').boundingBox())!
+  const shot = (await page.screenshot({ clip: box })).toString('base64')
+  const blue = await page.evaluate(async (b64) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob())
+    const c = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+    c.drawImage(image, 0, 0)
+    const d = c.getImageData(0, 0, image.width, image.height).data
+    // Kwadrat uchwytu: najwyższe piksele jego barwy.
+    for (let i = 0; i < d.length; i += 4) if (d[i] < 70 && d[i + 1] > 80 && d[i + 1] < 130 && d[i + 2] > 210) return [((i / 4) % image.width) / image.width, Math.floor(i / 4 / image.width) / image.height]
+    return null
+  }, shot)
+  const [ux, uy] = [box.x + blue![0] * box.width + 5, box.y + blue![1] * box.height + 5]
+  await page.mouse.move(ux, uy)
+  await page.mouse.down()
+  await page.mouse.move(ux, uy - 40, { steps: 5 })
+  await page.mouse.up()
+  await expect.poll(async () => (await heights())[0][2]).toBeGreaterThan(4)
+  expect((await heights()).slice(1).map((p) => p[2])).toEqual([3, 5, 3])
+  expect((await heights())[0].slice(0, 2)).toEqual(now[0].slice(0, 2))
+  await page.keyboard.press('Control+z')
+  await expect.poll(async () => (await heights())[0][2]).toBe(3)
+  await page.keyboard.press('Control+z')
+  await expect.poll(async () => (await heights())[0][0]).toBeCloseTo(637200, 1)
+  await page.keyboard.press('Control+z')
+  await expect.poll(async () => (await heights()).map((p) => p[2])).toEqual([3, 3, 3, 3])
 })

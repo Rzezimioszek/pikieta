@@ -75,6 +75,7 @@ export class Stage {
   private readonly layers = new Map<string, Object3D>()
   private readonly sketch = new Group()
   private readonly marks = new Group()
+  private readonly handles = new Group()
   private origin: P3 = [0, 0, 0]
   private size = 1000
   private grid: HeightGrid | null = null
@@ -117,7 +118,7 @@ export class Stage {
     this.renderer.shadowMap.autoUpdate = false
     this.scene.add(this.sky, this.sun, this.sun.target, this.world)
     this.light()
-    this.world.add(this.sketch, this.marks)
+    this.world.add(this.sketch, this.marks, this.handles)
     this.watch = new ResizeObserver(() => this.resize())
     this.watch.observe(el)
     this.resize()
@@ -570,6 +571,27 @@ export class Stage {
     }
     dot(s.dots, [0.86, 0.15, 0.15], 9)
     if (s.next) dot([s.next], s.snapped ? [0.98, 0.45, 0.09] : [0.86, 0.15, 0.15], s.snapped ? 13 : 6)
+    this.render()
+  }
+
+  /** Uchwyty poprawianego obiektu: krawędzie, wierzchołki, środki krawędzi, wybrany wierzchołek i uchwyt wysokości. */
+  setHandles(h: { seg: number[]; nodes: P3[]; mids: P3[]; active: P3 | null; up: P3 | null } | null) {
+    for (const o of [...this.handles.children]) Stage.drop(o)
+    if (h) {
+      if (h.seg.length) this.handles.add(this.fat(h.seg, null, 2.5, 0xdc2626, true))
+      if (h.active && h.up) this.handles.add(this.fat([...h.active, ...h.up], null, 3, 0x2563eb, true))
+      const dot = (list: P3[], rgb: Rgb, size: number) => {
+        if (!list.length) return
+        const p = this.dots(list.flat(), list.flatMap(() => rgb), size, {})
+        ;(p.material as PointsMaterial).depthTest = false
+        p.renderOrder = 12
+        this.handles.add(p)
+      }
+      dot(h.mids, [0.95, 0.6, 0.6], 7)
+      dot(h.nodes, [0.86, 0.15, 0.15], 11)
+      if (h.active) dot([h.active], [0.98, 0.45, 0.09], 14)
+      if (h.up) dot([h.up], [0.15, 0.39, 0.92], 15)
+    }
     this.render()
   }
 

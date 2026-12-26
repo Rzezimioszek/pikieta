@@ -800,6 +800,8 @@ krycie działa.
 
 - [x] **(automat)** Rysowanie w 3D: przyciąganie do narożnika ściany i wierzchołka działki, pion i poziom, wpisana długość, prostokąt, cofanie.
 - [x] **(automat)** Bryła z obrysu i wysokości w warstwie 3D i w polu warstwy płaskiej; Ctrl+Z cofa ją jednym krokiem.
+- [x] **(automat)** Poprawianie w 3D: wpisana wysokość, przeciąganie w planie i uchwytem wysokości, cofanie; narożnik wspólny dla ścian.
+- [ ] **[P]** Tablet: uchwyty dają się złapać palcem, a przeciąganie obok nich przesuwa scenę.
 - [ ] **[P]** Narysowana bryła zapisana do GeoPackage i DXF otwiera się w QGIS i AutoCAD.
 - [ ] **[P]** Tablet: celownik na środku i **Postaw tu wierzchołek**; opis nad celownikiem jest czytelny.
 - [ ] **[P]** Rysowanie po prawdziwej chmurze punktów: wierzchołek trafia w punkt chmury, a ruch kursora nie zacina się.

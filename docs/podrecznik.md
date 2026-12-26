@@ -552,6 +552,7 @@ Ustawienia terenu, światła i warstw są na karcie **Widok 3D** wstążki, a na
   **Bryła**: po narysowaniu obrysu wskaż wysokość kursorem (przyciąga się np. do dachu sąsiada) albo ją wpisz. W warstwie z wysokościami powstają podłoga, ściany i dach.
   W warstwie płaskiej ustaw najpierw **Widok 3D → bryły z obrysów** i **Wysokość z pola**: wysokość zapisze się w tym polu. Obiekt z pustym polem leży na terenie. W Shapefile bryły nie da się zapisać.
   Na tablecie przesuń scenę pod celownik i dotknij **Postaw tu wierzchołek** albo po prostu dotknij miejsca.
+- **Poprawianie**: zaznacz obiekt i na karcie **Edycja** wybierz **Wierzchołki**. Przeciągnięcie wierzchołka przesuwa go w planie i nie zmienia wysokości, a niebieski uchwyt nad wybranym wierzchołkiem zmienia samą wysokość. Środek krawędzi dodaje wierzchołek, Alt+klik albo **Usuwanie** usuwa, **Przesuń obiekt** rusza całością. Współrzędne wybranego wierzchołka można też wpisać. Narożnik wspólny dla ścian bryły zmienia się we wszystkich naraz.
 - **Pomiar** podaje długość w przestrzeni, w poziomie i różnicę wysokości; przyciąga się tak samo jak rysowanie.
 - **Ustawienia → Słońce i cienie** oświetla scenę jak o wybranej dacie i godzinie (czas urządzenia). Przesuwając suwak godziny, zobaczysz, kiedy budynek zacienia sąsiednią działkę.
   Cień rzucają teren, bryły i modele, a chmury punktów nie. Do analizy ustaw przewyższenie 1×. To podgląd, a nie obliczenie nasłonecznienia według przepisów.

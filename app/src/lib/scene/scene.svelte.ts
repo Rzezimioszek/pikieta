@@ -326,9 +326,15 @@ export class Builder {
   /** Wysokość terenu w miejscu mapy. */
   height = (x: number, y: number) => (this.grid ? heightAt(this.grid, x, y) : NaN)
 
+  private others: { of: Body[]; feature: number; list: Body[] } | null = null
   /** Odcinki stojących obiektów (po 6 liczb) do przyciągania na ekranie; powstają przy pierwszym pytaniu. */
-  edges(): Float64Array[] {
-    return [...this.bodies].filter(([id]) => this.keys.has(`g:${id}`)).map(([, bodies]) => {
+  edges(skip: { layer: string; feature: number } | null = null): Float64Array[] {
+    return [...this.bodies].filter(([id]) => this.keys.has(`g:${id}`)).map(([id, all]) => {
+      let bodies = all
+      if (skip?.layer === id) {
+        if (this.others?.of !== all || this.others.feature !== skip.feature) this.others = { of: all, feature: skip.feature, list: all.filter((b) => b.n !== skip.feature) }
+        bodies = this.others.list
+      }
       let e = lines.get(bodies)
       if (!e) {
         const seg: number[] = []
@@ -341,14 +347,14 @@ export class Builder {
     })
   }
   /** Linie i punkty leżące na terenie przy miejscu `at` (w rzucie): warstwy z obrazu mapy i punkty projektu. */
-  near(at: P3, tol: number): { segs: Seg[]; points: number[][] } {
+  near(at: P3, tol: number, skip: { layer: string; feature: number } | null = null): { segs: Seg[]; points: number[][] } {
     const segs: Seg[] = []
     const points: number[][] = []
     const box = [at[0] - tol, at[1] - tol, at[0] + tol, at[1] + tol]
     for (const l of gml.layers) {
       if (!usable(l) || !draped(l) || !l.decoded) continue
       for (const b of flatBodies(l, box))
-        for (const s of b.shapes) {
+        for (const s of skip?.layer === l.id && skip.feature === b.n ? [] : b.shapes) {
           if (s.t === 'point') points.push(s.p)
           else for (const p of s.t === 'line' ? [s.p] : s.rings) for (let i = 0; i + 1 < p.length; i++) segs.push([p[i], p[i + 1]])
         }

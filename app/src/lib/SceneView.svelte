@@ -14,9 +14,10 @@
   import { close3d, scene3d, view3d } from './view3d.svelte'
   import { showGmlFeature, workspace } from './workspace.svelte'
   import { onScenePick, placing, stopPlacing } from './placing.svelte'
-  import { shapesOf, SNAP_NAMES } from './editlists'
+  import { MODES, shapesOf, SNAP_NAMES } from './editlists'
   import { finishShape } from './mapmenu'
   import { Pen } from './scene/pen.svelte'
+  import { Shaper } from './scene/shaper.svelte'
   import { Builder } from './scene/scene.svelte'
   import { modeOf } from './scene/modes'
   import { block } from './scene/solid'
@@ -33,6 +34,7 @@
   let panel = $state(false)
   let cursor = $state.raw<P3 | null>(null)
   let pen = $state.raw<Pen>()
+  let shaper = $state.raw<Shaper>()
   /** Wierzchołki rysowanego obiektu albo pomiaru. */
   const line = $derived(pen?.line ?? [])
 
@@ -70,6 +72,7 @@
       const faces = block([[...c, c[0]]], low, low + rise).map((s) => (s.t === 'polygon' ? s.rings : []))
       void drawn(JSON.stringify({ type: 'MultiPolygon', coordinates: faces }))
     })
+    shaper = new Shaper(st, builder, pen, env.touch || env.phone)
     // Zmiany wskazywane na płaskiej mapie nie mają odpowiednika w 3D.
     cad.op = null
     st.controls.listenToKeyEvents(host!)
@@ -78,6 +81,7 @@
       // Szkic też rysuje klatkę: celownik pyta tylko po ruchu kamery.
       const now = [...st.camera.position.toArray(), ...st.camera.quaternion.toArray()].join()
       if (now !== seen && centred && taking) aim()
+      if (now !== seen && shaper?.active) lever()
       seen = now
     }
     // Kamera zaczyna tam, gdzie mapa 2D: ten sam środek, skala i kierunek. Teren narasta dopiero w przelocie.
@@ -113,6 +117,8 @@
       lockTurn: (on) => st.lockTurn(on),
       draw: pen,
       async leave() {
+        // Geometria poprawiana w 3D ma wysokości, a mapa 2D edytuje sam rzut.
+        if (editing.start) stopEditing()
         // Mapa pod sceną dostaje widok od razu, żeby kafle wczytały się w czasie przelotu.
         if (context.open === 'scene') context.open = tab
         const v = st.mapView()
@@ -196,12 +202,49 @@
     void [view3d.rise, view3d.plane, view3d.level, view3d.above, cad.shape, editTools.snap, ui.snaps.length]
     untrack(() => taking && pen?.next && pen.refresh())
   })
+  // Poprawiany obiekt: uchwyty od nowa po każdej jego zmianie, także po cofnięciu i przebudowie terenu.
+  $effect(() => {
+    void [editing.layer, editing.feature, editing.start, editing.draw, view3d.built]
+    untrack(() => void shaper?.load().catch((e) => notify(T('Tej geometrii nie można edytować: {0}', e instanceof Error ? e.message : String(e)), 'error')))
+  })
+  $effect(() => {
+    void editTools.mode
+    untrack(() => shaper?.draw())
+  })
   // Płaszczyzny pracy mają sens tylko tam, gdzie zapisuje się wysokość.
   $effect(() => {
     if (!target || !wantsZ(target)) view3d.plane = 'surface'
   })
 
   // --- Kliknięcia ---
+
+  /** Uchwyt wysokości trzyma stałą odległość na ekranie, więc rusza się z kamerą. */
+  let levered = false
+  function lever() {
+    if (levered) return
+    levered = true
+    requestAnimationFrame(() => {
+      levered = false
+      shaper?.draw()
+    })
+  }
+  /** Uchwyt ma pierwszeństwo przed przesuwaniem sceny: zdarzenie nie dochodzi do sterowania kamerą. */
+  function grab(e: PointerEvent) {
+    if (e.button !== 0 || !e.isPrimary || !shaper?.on || !shaper.down(e.clientX, e.clientY, e.altKey)) return
+    e.stopPropagation()
+    host?.focus()
+    const move = (ev: PointerEvent) => ev.pointerId === e.pointerId && shaper?.move(ev.clientX, ev.clientY)
+    const end = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', end)
+      window.removeEventListener('pointercancel', end)
+      shaper?.up()
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', end)
+    window.addEventListener('pointercancel', end)
+  }
 
   let down: { x: number; y: number } | null = null
   let asked = false
@@ -245,7 +288,7 @@
     const hit = stage?.pick(e.clientX, e.clientY)
     if (!hit) return
     if (placing.pair) return onScenePick(hit)
-    if (ui.mapTool === 'pan') return
+    if (ui.mapTool === 'pan' || shaper?.on) return
     let found: { layer: GmlLayer; feature: number } | null = null
     if (hit.layer?.startsWith('g:') && hit.feature !== undefined) {
       const l = findLayer(hit.layer.slice(2))
@@ -322,6 +365,7 @@
     role="application"
     tabindex="0"
     aria-label={T('Widok 3D. Przeciąganie przesuwa, prawy przycisk obraca i pochyla, kółko przybliża; strzałki przesuwają, a z Shift obracają, plus i minus zmieniają odległość.')}
+    onpointerdowncapture={grab}
     onpointerdown={(e) => (down = { x: e.clientX, y: e.clientY })}
     onpointerup={up}
     onpointermove={move}
@@ -382,6 +426,19 @@
       {/if}
       {#if pen?.open}<button class:primary={!centred} disabled={line.length < pen.need} onclick={finishShape}>{T('Zakończ obiekt')}</button>{/if}
       <button onclick={stopEditing}>{T('Koniec rysowania')}</button>
+    </div>
+  {:else if shaper?.on}
+    <div class="status" role="status">
+      {#if shaper.active}
+        {@const p = shaper.active}
+        {#each [['X [m]', 1], ['Y [m]', 0], ['H [m]', 2]] as [string, 0 | 1 | 2][] as [name, axis] (axis)}
+          {#if axis < 2 || shaper.z}<label>{name} <input class="long" type="number" step="0.01" value={Number(p[axis].toFixed(3))} onchange={(e) => shaper?.type(axis, e.currentTarget.valueAsNumber)} /></label>{/if}
+        {/each}
+      {:else}<span>{editTools.mode === 'delete' ? T('Kliknięty wierzchołek znika') : editTools.mode === 'move' ? T('Przeciągnij obiekt w nowe miejsce') : T('Przeciągnij wierzchołek albo środek krawędzi (nowy wierzchołek). Niebieski uchwyt zmienia wysokość.')}</span>{/if}
+      {#if env.phone}
+        <select aria-label={T('Narzędzie edycji')} bind:value={editTools.mode}>{#each MODES as [k, , n] (k)}<option value={k}>{n}</option>{/each}</select>
+      {/if}
+      <button class="primary" onclick={stopEditing}>{T('Zakończ edycję')}</button>
     </div>
   {:else if placing.pair}
     <div class="status" role="status">
@@ -502,6 +559,9 @@
   }
   .status input:not([type='checkbox']) {
     width: 5rem;
+  }
+  .status input.long {
+    width: 8.2rem;
   }
   .pill {
     position: absolute;

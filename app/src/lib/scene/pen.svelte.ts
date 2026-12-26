@@ -34,6 +34,8 @@ export class Pen implements Drawing {
   solid = $state.raw(false)
   /** Gotowy obrys, który czeka na wysokość. */
   base = $state.raw<P3[] | null>(null)
+  /** Obiekt, do którego nie przyciąga: właśnie poprawiany. */
+  skip: { layer: string; feature: number } | null = null
   private pointer: [number, number] | null = null
   private guide: Guide = {}
   private watcher: Parameters<Drawing['watchDrawing']>[0] = null
@@ -92,7 +94,7 @@ export class Pen implements Drawing {
   }
 
   /** Co jest pod miejscem okna, po przyciągnięciu; bez płaszczyzn pracy i wpisanych wartości. */
-  private under(x: number, y: number): { at: P3; snap: SnapKind | null; free: boolean } | null {
+  under(x: number, y: number): { at: P3; snap: SnapKind | null; free: boolean } | null {
     const { stage, builder } = this
     const ray = stage.ray(x, y)
     const kinds = this.snaps()
@@ -103,11 +105,11 @@ export class Pen implements Drawing {
       const own: number[] = []
       for (const p of this.line.slice(0, -1)) own.push(...p, ...p)
       const last = this.line.at(-1) ?? null
-      for (const s of spotsAt(eye, [x - b.left, y - b.top], this.tol, ray, stage.steep, [...builder.edges(), own], kinds, last)) if (stage.sees(s.at)) return { at: s.at, snap: s.kind, free: false }
+      for (const s of spotsAt(eye, [x - b.left, y - b.top], this.tol, ray, stage.steep, [...builder.edges(this.skip), own], kinds, last)) if (stage.sees(s.at)) return { at: s.at, snap: s.kind, free: false }
       // Na terenie leżą też płaskie warstwy i punkty projektu: tam wystarcza przyciąganie w rzucie.
       if (hit && !hit.layer) {
         const tol = this.tol * stage.pixel(hit.t)
-        const { segs, points } = builder.near(hit.at, tol)
+        const { segs, points } = builder.near(hit.at, tol, this.skip)
         const s = snapAt(hit.at, tol, segs, points, kinds, last)
         if (s) {
           const own = points.find((p) => p[0] === s.at[0] && p[1] === s.at[1] && Number.isFinite(p[2]))

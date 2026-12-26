@@ -539,6 +539,7 @@ A scanned map, sketch or a photo of a document (PNG, JPEG, TIFF, PDF) can be pla
   **Solid**: after the footprint, point at the height with the cursor (it snaps, e.g. to a neighbour's roof) or type it. In a layer with heights this makes the floor, walls and roof.
   In a flat layer, first set **3D view → solids from footprints** and **Height from field**: the height is saved in that field. A feature with an empty field lies on the terrain. Shapefile cannot store solids.
   On a tablet, move the scene under the crosshair and tap **Place vertex here**, or just tap the place.
+- **Editing**: select a feature and choose **Vertices** on the **Edit** tab. Dragging a vertex moves it in plan and keeps its height; the blue handle above the selected vertex changes only the height. An edge midpoint adds a vertex, Alt+click or **Delete** removes one, **Move feature** moves the whole feature. You can also type the coordinates of the selected vertex. A corner shared by the walls of a solid changes in all of them at once.
 - **Measure** gives the length in space, the horizontal length and the height difference; it snaps like drawing does.
 - **Settings → Sun and shadows** lights the scene for a chosen date and time (device time), so you can see when a building shades its neighbour. Terrain, solids and models cast shadows; point clouds do not.
   Keep exaggeration at 1× for analysis. It is a preview, not a formal sunlight calculation.
