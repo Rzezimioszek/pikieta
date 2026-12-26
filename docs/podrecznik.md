@@ -544,6 +544,7 @@ Ustawienia terenu, światła i warstw są na karcie **Widok 3D** wstążki, a na
 - **Teren** pochodzi z widocznego rastra wysokościowego albo z warstwy TIN. Bez nich jest płaszczyzną.
 - Mapa 2D (podkład, usługi, warstwy) leży na terenie jak obraz.
 - Dla każdej warstwy wybierasz sposób pokazania: na terenie, z własnymi wysokościami albo jako bryły z obrysów o stałej wysokości lub z pola.
+- Teren nie ma końca: gdy przesuniesz albo oddalisz widok, scena doczytuje w tle teren, mapę i bryły wokół nowego miejsca, a dalej widać uproszczony horyzont. Bryły stoją tylko w pobliżu kamery. Poza wczytanym NMT horyzont ma wysokość jego brzegu, więc nie jest to prawdziwy teren.
 - Gesty są jak na mapie: przeciąganie przesuwa, prawy przycisk (na tablecie dwa palce) obraca i pochyla, kółko albo szczypanie przybliża do kursora. Kliknięcie zaznacza obiekt.
 - Przycisk północy obraca widok północą do góry, a przytrzymany albo kliknięty prawym przyciskiem blokuje obracanie. Klawisze: strzałki przesuwają, z Shift obracają, plus i minus zmieniają odległość.
 - **Rysowanie** jest na karcie **Edycja**, z tymi samymi kształtami i wpisywaniem wartości co na mapie. Wierzchołki trafiają na teren, dach albo inną bryłę.

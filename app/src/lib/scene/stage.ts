@@ -8,6 +8,7 @@ import {
   Color,
   DirectionalLight,
   DoubleSide,
+  Fog,
   Group,
   Material,
   Matrix4,
@@ -95,6 +96,8 @@ export class Stage {
     this.renderer = new WebGLRenderer({ antialias: true, alpha: true })
     this.sharp = Math.min(2, window.devicePixelRatio)
     this.ratio = this.sharp
+    // Odczyt dziennika kompilacji zatrzymuje stronę do jej końca.
+    this.renderer.debug.checkShaderErrors = false
     this.renderer.setPixelRatio(this.ratio)
     el.append(this.renderer.domElement)
     this.camera.up.set(0, 0, 1)
@@ -168,6 +171,7 @@ export class Stage {
         this.setRatio(this.sharp)
         this.draw()
         this.onrest?.()
+        for (const f of this.waiting.splice(0)) f()
         return
       }
       this.draw()
@@ -192,6 +196,11 @@ export class Stage {
     this.world.traverse((o) => {
       if (o instanceof Points) (o.material as PointsMaterial).size = (o.userData as { size: number }).size * r
     })
+  }
+  private readonly waiting: (() => void)[] = []
+  /** Czeka, aż kamera stanie: podmiana terenu w trakcie ruchu byłaby widocznym zacięciem. */
+  calm(): Promise<void> {
+    return this.moving && !this.closed ? new Promise((r) => this.waiting.push(r)) : Promise.resolve()
   }
   private closed = false
   /** Kamera się zatrzymała. */
@@ -313,13 +322,48 @@ export class Stage {
     this.size = Math.max(bbox[2] - bbox[0], bbox[3] - bbox[1])
   }
 
-  setTerrain(g: HeightGrid) {
-    const texture = (this.terrain?.material as MeshLambertMaterial | undefined)?.map ?? null
-    if (this.terrain) {
-      ;(this.terrain.material as MeshLambertMaterial).map = null
-      Stage.drop(this.terrain)
-    }
+  /** Bez `image` teren zatrzymuje dotychczasowy obraz (ten sam obszar). */
+  setTerrain(g: HeightGrid, image?: Texture | null) {
+    if (this.terrain) Stage.drop(this.terrain)
     this.grid = g
+    this.terrain = this.relief3(g, 'teren', image)
+    this.terrain.name = 'teren'
+    this.world.add(this.terrain)
+    this.setGround(this.ground)
+    this.changed()
+  }
+  /**
+   * Dalekie tło: rzadka siatka dookoła sceny. Pod sceną jej węzły schodzą niżej, więc nie przebija dokładnego terenu,
+   * a za jego brzegiem nie widać pustki.
+   */
+  setFar(g: HeightGrid | null, image: Texture | null = null) {
+    if (this.far) Stage.drop(this.far)
+    this.far = null
+    const near = this.grid
+    if (g && near) {
+      const [x0, y0, x1, y1] = near.bbox
+      const [sx, sy] = [(g.bbox[2] - g.bbox[0]) / (g.cols - 1), (g.bbox[3] - g.bbox[1]) / (g.rows - 1)]
+      const at = (k: number) => [g.bbox[0] + (k % g.cols) * sx, g.bbox[1] + Math.floor(k / g.cols) * sy]
+      const low = (range(near)?.[0] ?? 0) - 0.02 * (x1 - x0)
+      const under = new Set<number>()
+      for (let k = 0; k < g.z.length; k++) {
+        const [x, y] = at(k)
+        if (x > x0 && x < x1 && y > y0 && y < y1) under.add(k)
+      }
+      for (const k of under) g.z[k] = Math.min(g.z[k], low)
+      this.far = this.relief3(g, 'dal', image)
+      this.far.renderOrder = -1
+      this.world.add(this.far)
+      // Horyzont zanika w barwie nieba.
+      const reach = Math.min(g.bbox[2] - g.bbox[0], g.bbox[3] - g.bbox[1]) / 2
+      this.scene.fog = new Fog(0xe6eef9, reach * 0.55, reach * 1.05)
+    } else this.scene.fog = null
+    this.changed()
+  }
+  private far: Mesh | null = null
+
+  /** Siatka z obrazem mapy albo w barwach wysokości. */
+  private relief3(g: HeightGrid, key: string, image: Texture | null | undefined): Mesh {
     const { cols, rows, z } = g
     const pos = new Float32Array(3 * cols * rows)
     const uv = new Float32Array(2 * cols * rows)
@@ -354,32 +398,43 @@ export class Stage {
     geo.setAttribute('color', new BufferAttribute(color, 3))
     geo.setIndex(index)
     geo.computeVertexNormals()
-    this.terrain = new Mesh(geo, new MeshLambertMaterial({ side: DoubleSide, map: texture, vertexColors: !texture, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }))
-    this.terrain.name = 'teren'
-    this.world.add(this.terrain)
-    this.changed()
+    const material = this.keep(key, () => new MeshLambertMaterial({ side: DoubleSide, vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }))
+    if (image !== undefined) Stage.dress(material, image)
+    return new Mesh(geo, material)
+  }
+  /** Podmienia obraz materiału terenu; bez obrazu widać barwy wysokości. */
+  private static dress(m: MeshLambertMaterial, image: Texture | null) {
+    if (m.map === image) return
+    m.map?.dispose()
+    // Program karty graficznej jest inny tylko dla materiału z obrazem i bez niego.
+    if (!m.map !== !image) m.needsUpdate = true
+    m.map = image
+    m.vertexColors = !image
+  }
+
+  /** Obraz mapy gotowy do położenia na terenie. */
+  async texture(image: string | HTMLCanvasElement): Promise<Texture> {
+    const t = typeof image === 'string' ? await new TextureLoader().loadAsync(image) : new Texture(image)
+    t.needsUpdate = true
+    t.colorSpace = SRGBColorSpace
+    t.anisotropy = this.renderer.capabilities.getMaxAnisotropy()
+    return t
   }
 
   /** Obraz mapy na terenie (adres albo gotowe płótno); `null` zostawia barwy wysokości. */
   async setImage(image: string | HTMLCanvasElement | null) {
-    const texture: Texture | null = typeof image === 'string' ? await new TextureLoader().loadAsync(image) : image ? new Texture(image) : null
-    if (texture) texture.needsUpdate = true
-    if (texture) {
-      texture.colorSpace = SRGBColorSpace
-      texture.anisotropy = this.renderer.capabilities.getMaxAnisotropy()
-    }
+    this.setTexture(image ? await this.texture(image) : null)
+  }
+  setTexture(texture: Texture | null) {
     const m = this.terrain?.material as MeshLambertMaterial | undefined
     if (!m) return texture?.dispose()
-    m.map?.dispose()
-    m.map = texture
-    m.vertexColors = !texture
-    m.needsUpdate = true
+    Stage.dress(m, texture)
     this.changed()
   }
 
   /**
-   * Materiały szkicu, uchwytów i zaznaczenia: powstają raz. Usunięcie ostatniego użycia kasuje też program karty
-   * graficznej, więc nowy materiał przy każdym ruchu kursora kompilowałby go od nowa.
+   * Materiały powstają raz i są wspólne (modele z teksturami mają własne). Usunięcie ostatniego użycia kasuje też program karty
+   * graficznej, więc nowy materiał przy każdym ruchu kursora albo przeniesieniu sceny kompilowałby go od nowa.
    */
   private readonly kept = new Map<string, Material>()
   private keep<M extends Material>(key: string, make: () => M): M {
@@ -405,7 +460,7 @@ export class Stage {
       )
     }
     const make = () => new LineMaterial({ color: colors ? 0xffffff : color, linewidth: width, vertexColors: !!colors, depthTest: !over })
-    const m = over && !colors ? this.keep(`l${width}/${color}`, make) : make()
+    const m = this.keep(`l${width}/${colors ? '' : color}/${over}`, make)
     const l = new LineSegments2(g, m)
     l.renderOrder = over ? 10 : 1
     return l
@@ -441,7 +496,7 @@ export class Stage {
       })
       g.setAttribute('color', new BufferAttribute(color, 3))
       g.computeVertexNormals()
-      const m = new Mesh(g, new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }))
+      const m = new Mesh(g, this.keep('solid', () => new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })))
       m.userData = { layer: id, of: c.triOf }
       group.add(m)
     }
@@ -558,7 +613,7 @@ export class Stage {
     }
     g.setAttribute('color', new BufferAttribute(color, 3))
     const make = () => new PointsMaterial({ size: size * this.ratio, sizeAttenuation: false, vertexColors: true, depthTest: !over })
-    const material = over ? this.keep(`p${size}`, make) : make()
+    const material = this.keep(`p${size}/${over}`, make)
     material.size = size * this.ratio
     const p = new Points(g, material)
     p.userData = { ...data, size }
@@ -640,6 +695,22 @@ export class Stage {
   private ground0(x: number, y: number): number {
     const z = this.grid ? heightAt(this.grid, x + this.origin[0], y + this.origin[1]) : NaN
     return Number.isFinite(z) ? z - this.origin[2] : 0
+  }
+
+  /** Miejsce, wokół którego krąży kamera, i rozmiar widoku [m] w tym miejscu. */
+  looking(): { center: [number, number]; view: [number, number] } {
+    const v = this.mapView()
+    return { center: v.center, view: [v.res * this.el.clientWidth, v.res * this.el.clientHeight] }
+  }
+  /** Nowy początek układu: kamera zostaje w tym samym miejscu mapy. Treść trzeba zbudować od nowa. */
+  rebase(bbox: number[], z: number) {
+    const o = this.origin
+    this.setOrigin(bbox, z)
+    const by = new Vector3(o[0] - this.origin[0], o[1] - this.origin[1], (o[2] - this.origin[2]) * this.world.scale.z)
+    this.camera.position.add(by)
+    this.controls.target.add(by)
+    this.keepLayers(new Set())
+    this.setSketch(null)
   }
 
   /** Kierunek, w który patrzy kamera: azymut w układzie mapy [rad]. */
@@ -888,11 +959,15 @@ export class Stage {
 
   destroy() {
     this.closed = true
+    for (const f of this.waiting.splice(0)) f()
     this.land()
     this.watch.disconnect()
     this.controls.dispose()
     Stage.drop(this.world)
-    for (const m of this.kept.values()) m.dispose()
+    for (const m of this.kept.values()) {
+      ;(m as MeshLambertMaterial).map?.dispose()
+      m.dispose()
+    }
     this.renderer.dispose()
     this.renderer.domElement.remove()
   }

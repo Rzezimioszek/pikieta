@@ -96,7 +96,6 @@
     </fieldset>
   {:else}<p class="hint">{T('Nie ma widocznych warstw z plików.')}</p>{/each}
   <div class="row">
-    <button class="mini" title={T('Scena obejmie obszar widoczny na mapie 2D')} onclick={() => scene3d.v?.takeView()}><Icon name="reload" size={14} /> {T('Obszar z mapy')}</button>
     <button class="mini" title={T('Zapisz w obiektach wysokości z rastra albo z warstwy 3D')} onclick={() => openTool('wysokosci')}><Icon name="mountain" size={14} /> {T('Nadaj wysokości…')}</button>
     <button class="mini" onclick={() => scene3d.v?.png()}><Icon name="save" size={14} /> PNG</button>
     <button class="mini" title={T('Teren i bryły do programów 3D')} onclick={() => scene3d.v?.glb()}><Icon name="save" size={14} /> GLB</button>

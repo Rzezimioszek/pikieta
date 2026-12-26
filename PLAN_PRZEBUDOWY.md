@@ -850,7 +850,7 @@ Zaległości z PLAN.md („Obliczenia do uzupełnienia”). Rdzeń w `pikieta-ca
 
 **Ograniczenia:** formaty GSI i SDR napisane z opisu, bez plików z prawdziwych instrumentów; bez Trimble i Topcon; w GSI numer stanowiska musi być w bloku ze współrzędnymi (84–86) albo wysokością instrumentu (88).
 
-### Etap 35. Widok 3D do pracy, a nie tylko do oglądania (zaplanowany 26.12.2026)
+### Etap 35. Widok 3D do pracy, a nie tylko do oglądania (zrobiony 26.12.2026, bez sprawdzenia na tablecie)
 
 **Co jest nie tak.** Pomiar 26.12.2026: 4000 budynków jako bryły, NMT 2400 × 2400, Chrome na laptopie z Intel UHD 630. Tablet nie był mierzony.
 
@@ -872,7 +872,7 @@ Zaległości z PLAN.md („Obliczenia do uzupełnienia”). Rdzeń w `pikieta-ca
 | 3. Rysowanie (zrobiony 26.12.2026; odsuwanie, przycinanie i inne zmiany obiektów zostają na mapie 2D) | karta „Edycja” w 3D; linia do kursora z długością, kierunkiem i ΔH; przyciąganie do wierzchołków, krawędzi, punktów projektu i chmury; wpisywanie wartości; blokada na poziomie, w pionie i wzdłuż kierunku | działkę i dach narysujesz z tą samą dokładnością co w 2D; wierzchołek przyciągnięty ma dokładnie współrzędne celu | L |
 | 4. Bryły (zrobiony 26.12.2026) | obrys, a potem wyciągnięcie wysokości myszą albo wpisaniem; wysokość trafia do pola warstwy; nowy obiekt od razu widoczny | budynek z obrysu i wysokości w trzech czynnościach, z cofaniem | M |
 | 5. Poprawianie (zrobiony 26.12.2026) | przeciąganie wierzchołków w planie i osobnym uchwytem w pionie, dodawanie i usuwanie, przesuwanie obiektu; te same polecenia silnika i historia co w 2D | zmiana wierzchołka dachu nie rusza pozostałych, Ctrl+Z ją cofa | M |
-| 6. Teren bez końca | kafle terenu i obrazu doczytywane przy ruchu, gęste blisko i rzadkie daleko | przejazd przez kilka kilometrów bez „Obszar z mapy”, pamięć bez wzrostu | XL |
+| 6. Teren bez końca (zrobiony 26.12.2026 dwoma poziomami: dokładny obszar przenoszony pod kamerę i rzadki horyzont, bez osobnego systemu kafli) | kafle terenu i obrazu doczytywane przy ruchu, gęste blisko i rzadkie daleko | przejazd przez kilka kilometrów bez „Obszar z mapy”, pamięć bez wzrostu | XL |
 | 7. Tablet (zrobiony 26.12.2026 bez pomiaru na tablecie; przy procesorze spowolnionym czterokrotnie i 4000 brył: obracanie 60 klatek/s, rysowanie z przyciąganiem 34–50, po zmianie obiektu przebudowa jednego kawałka warstwy) | pomiar na Twoim tablecie, rozdzielczość dobierana do szybkości, przebudowa samego zmienionego obiektu zamiast całej warstwy, szybkie trafianie w bryły (drzewo BVH) | 30 klatek/s na tablecie z 4000 budynków | M |
 
 **Zostaje three.js i dane z silnika.** Zmienia się sterowanie, rysowanie i sposób doczytywania, a nie biblioteka: pomiar nie wskazuje jej jako przyczyny.

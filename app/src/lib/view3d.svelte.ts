@@ -94,7 +94,6 @@ export interface Drawing {
 
 /** Uchwyt otwartej sceny: ustawienia we wstążce i rysowanie nie pobierają przez to biblioteki 3D. */
 export interface SceneHandle {
-  takeView(): void
   png(): Promise<void>
   glb(): Promise<void>
   turnNorth(): void

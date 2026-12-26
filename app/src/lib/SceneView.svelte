@@ -76,6 +76,12 @@
     // Zmiany wskazywane na płaskiej mapie nie mają odpowiednika w 3D.
     cad.op = null
     st.controls.listenToKeyEvents(host!)
+    // Chwila spokoju, a nie każde zatrzymanie: w trakcie kilku krótkich ruchów scena się nie przenosi.
+    let rest = 0
+    st.onrest = () => {
+      clearTimeout(rest)
+      rest = window.setTimeout(() => view3d.shown && builder?.follow(), 350)
+    }
     st.onrender = () => {
       view3d.turn = -st.heading()
       // Szkic też rysuje klatkę: celownik pyta tylko po ruchu kamery.
@@ -97,9 +103,6 @@
       },
     }
     scene3d.v = {
-      takeView() {
-        if (builder?.takeView()) refresh()
-      },
       async png() {
         const b = await st.png()
         if (b) await saveBytes('widok-3d.png', new Uint8Array(await b.arrayBuffer()), { name: 'PNG', extensions: ['png'], mime: 'image/png' })

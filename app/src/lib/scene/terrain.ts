@@ -99,6 +99,40 @@ export function hitTerrain(g: HeightGrid, from: P3, dir: P3): P3 | null {
   return null
 }
 
+/** Uzupełnia luki wysokością najbliższych znanych węzłów (dalekie tło sceny); bez żadnych danych wpisuje `flat`. */
+export function fillGaps(g: HeightGrid, flat: number) {
+  let front: number[] = []
+  g.z.forEach((v, i) => Number.isFinite(v) && front.push(i))
+  if (!front.length) return void g.z.fill(flat)
+  while (front.length) {
+    const next: number[] = []
+    for (const i of front) {
+      const [x, y] = [i % g.cols, Math.floor(i / g.cols)]
+      for (const [a, b] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
+        if (a < 0 || b < 0 || a >= g.cols || b >= g.rows) continue
+        const k = b * g.cols + a
+        if (Number.isFinite(g.z[k])) continue
+        g.z[k] = g.z[i]
+        next.push(k)
+      }
+    }
+    front = next
+  }
+}
+
+/** Obszar sceny dla kamery: `null`, gdy bieżący wystarcza. `view`: szerokość i wysokość widoku [m]. */
+export function nextBox(box: number[], center: [number, number], view: [number, number]): number[] | null {
+  const [w, h] = [box[2] - box[0], box[3] - box[1]]
+  const [dx, dy] = [Math.abs(center[0] - (box[0] + box[2]) / 2), Math.abs(center[1] - (box[1] + box[3]) / 2)]
+  const side = Math.max(view[0], view[1])
+  const small = Math.max(w, h) < side * 0.95
+  // Z bliska obraz mapy rozmyłby się na wielkim obszarze.
+  const large = Math.max(w, h) > side * 5
+  if (!small && !large && dx < w * 0.3 && dy < h * 0.3) return null
+  const [a, b] = [Math.min(60_000, Math.max(20, view[0] * 1.6)) / 2, Math.min(60_000, Math.max(20, view[1] * 1.6)) / 2]
+  return [center[0] - a, center[1] - b, center[0] + a, center[1] + b]
+}
+
 /** Wpisuje do siatki trójkąty (po trzy wierzchołki); przy nakładaniu zostaje najwyższy. */
 export function rasterize(g: HeightGrid, tri: ArrayLike<number>) {
   const [sx, sy] = [stepX(g), stepY(g)]

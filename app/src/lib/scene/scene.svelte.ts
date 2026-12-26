@@ -7,7 +7,7 @@ import { styleOf, type ClassStyle } from '../gmlstyle'
 import { grids } from '../grid-engine'
 import { T } from '../i18n'
 import { mapView } from '../gml.svelte'
-import { shootMap } from '../print/shot.svelte'
+import { renderMap } from '../print/shot.svelte'
 import type { Seg } from '../precise'
 import { notify, project, ui } from '../project.svelte'
 import { hasHeights, rasters, type CloudStyle } from '../raster.svelte'
@@ -16,12 +16,17 @@ import { view3d } from '../view3d.svelte'
 import { draped, modeOf, surfaces, usable } from './modes'
 import { block, decodeSolid, triangulate, type Body, type Shape } from './solid'
 import { emptyContent, type Content, type Rgb, type Stage } from './stage'
-import { follow, heightAt, newGrid, range, rasterize, type HeightGrid, type P3 } from './terrain'
+import type { Texture } from 'three'
+import { fillGaps, follow, heightAt, newGrid, nextBox, range, rasterize, type HeightGrid, type P3 } from './terrain'
 
-const MM_PX = 96 / 25.4
 /** Dłuższy bok obrazu mapy na terenie [px]. */
 const IMAGE = 4096
 const SIDES = { low: 192, mid: 384, high: 768 }
+/** Dalekie tło: węzły na bok i obraz [px]. */
+const FAR_SIDE = 129
+const FAR_IMAGE = 2048
+/** Części sceny, które nie są warstwami. */
+const REST = ['teren', 'obraz', 'dal']
 const MAX_CLOUD = 1_500_000
 /** Powyżej tylu trójkątów (szacowanych po cztery na ścianę) krawędzie ścian tylko zasłaniałyby bryły. */
 const MAX_EDGES = 300_000
@@ -32,7 +37,6 @@ export class Builder {
   readonly stage: Stage
   grid: HeightGrid | null = null
   private bbox: number[] = []
-  private z0 = 0
   private readonly keys = new Map<string, string>()
   private running = false
   private again = false
@@ -65,6 +69,23 @@ export class Builder {
     return true
   }
 
+  /** Od początku układu sceny dalej niż tyle metrów pojedyncza precyzja gubi centymetry. */
+  private static readonly REACH = 20_000
+  private moving = false
+  private late = false
+  /** Kamera stanęła: gdy odjechała od sceny albo zmieniła skalę, scena przenosi się pod nią w tle. */
+  follow() {
+    if (this.closed || !this.grid || this.opening) return
+    if (this.running) return void (this.late = true)
+    const { center, view } = this.stage.looking()
+    const box = nextBox(this.bbox, center, view)
+    if (!box) return
+    this.bbox = box
+    view3d.res = view[0] / Math.max(1, this.stage.canvas.clientWidth)
+    this.moving = true
+    view3d.asked++
+  }
+
   /** Środek sceny (wschód, północ) w układzie projektu. */
   middle = (): [number, number] | null => (this.bbox.length === 4 ? [(this.bbox[0] + this.bbox[2]) / 2, (this.bbox[1] + this.bbox[3]) / 2] : null)
 
@@ -79,6 +100,8 @@ export class Builder {
     out.obraz = view3d.image
       ? [box, flat.map((l) => [l.id, l.geomRev, l.lookRev, l.opacity, l.hidden, JSON.stringify(l.styles)]), rasters.layers.filter((r) => r.on && r.info.kind === 'raster').map((r) => [r.id, r.rev, r.opacity]), view3d.mapRev].join('|')
       : ''
+    // Dalekie tło ma obraz z tych samych warstw.
+    out.dal = [terrain, out.obraz].join('|')
     for (const l of gml.layers) {
       if (!usable(l) || !['own', 'block'].includes(modeOf(l))) continue
       const k = view3d.looks[l.id]
@@ -99,11 +122,18 @@ export class Builder {
       this.stage.keepLayers(new Set(Object.keys(want)))
       for (const k of [...this.keys.keys()]) if (!(k in want)) (this.keys.delete(k), this.bodies.delete(k.slice(2)), this.sums.delete(k))
       if (changed('teren')) {
-        view3d.busy = T('Buduję scenę: teren…')
-        await this.terrain()
-        if (this.closed) return
+        const moved = this.moving
+        this.moving = false
+        view3d.busy = moved ? T('Doczytuję teren…') : T('Buduję scenę: teren…')
+        const g = await this.heights()
+        // Teren i jego obraz zmieniają się w jednej klatce: stary jest widoczny do końca.
+        const image = moved && want.obraz ? await this.shot(this.bbox, IMAGE) : undefined
+        if (moved) await this.stage.calm()
+        if (this.closed) return image?.dispose()
+        await this.place(g, moved, image)
+        if (moved) this.keys.set('obraz', want.obraz)
         this.keys.set('teren', want.teren)
-        for (const k of Object.keys(want)) if (k !== 'teren' && k !== 'obraz') this.keys.delete(k)
+        for (const k of Object.keys(want)) if (!REST.includes(k)) this.keys.delete(k)
       }
       const opening = this.opening
       this.opening = null
@@ -116,7 +146,7 @@ export class Builder {
       }
       // Bryły, które zbudują się szybko, są w scenie od pierwszej klatki; na resztę wejście nie czeka.
       const until = opening ? performance.now() + 250 : Infinity
-      const parts = Object.keys(want).filter((k) => k !== 'teren' && k !== 'obraz' && changed(k))
+      const parts = Object.keys(want).filter((k) => !REST.includes(k) && changed(k))
       const build = async (k: string) => {
         try {
           const name = k.startsWith('g:') ? findLayer(k.slice(2))?.name : rasters.layers.find((r) => r.id === k.slice(2))?.name
@@ -147,6 +177,11 @@ export class Builder {
         await this.image(!!want.obraz)
       }
       this.mark()
+      if (changed('dal')) {
+        view3d.busy = T('Doczytuję teren…')
+        await this.backdrop(!!want.obraz)
+        this.keys.set('dal', want.dal)
+      }
     } finally {
       this.running = false
       view3d.busy = ''
@@ -155,17 +190,22 @@ export class Builder {
         this.again = false
         view3d.asked++
       }
+      if (this.late) {
+        this.late = false
+        this.follow()
+      }
     }
   }
 
-  private async terrain() {
-    const g = newGrid(this.bbox, SIDES[view3d.quality])
+  /** Wysokości terenu sceny. */
+  private heights = () => this.sample(newGrid(this.bbox, SIDES[view3d.quality]))
+  private async sample(g: HeightGrid): Promise<HeightGrid> {
     const epsg = epsgOf(project.crs)
     const source = view3d.terrain
     if (source.startsWith('g:')) {
       const l = findLayer(source.slice(2))
       if (l && usable(l)) {
-        const { bodies } = decodeSolid(await engine.solid(l.doc, epsg, this.bbox, [...l.hidden]))
+        const { bodies } = decodeSolid(await engine.solid(l.doc, epsg, g.bbox, [...l.hidden]))
         for (const b of bodies) for (const s of b.shapes) if (s.t === 'polygon') rasterize(g, triangulate(s.rings))
       }
     } else if (source !== 'flat') {
@@ -189,18 +229,45 @@ export class Builder {
         }
       }
     }
+    return g
+  }
+  private async place(g: HeightGrid, moved: boolean, image?: Texture | null) {
     let r = range(g)
     view3d.flat = !r
     if (!r) {
-      // Bez terenu: płaszczyzna na wysokości najniższego obiektu, żeby bryły na niej stały.
-      const low = await this.lowest()
+      // Bez terenu: płaszczyzna na wysokości najniższego obiektu, żeby bryły na niej stały. Po przejeździe poza raster
+      // zostaje wysokość ostatnio widzianego terenu, żeby scena nie skoczyła.
+      const low = this.level ?? (await this.lowest())
       g.z.fill(low)
       r = [low, low]
     }
+    this.level = r[0]
     this.grid = g
-    this.z0 = Math.floor(r[0])
-    this.stage.setOrigin(this.bbox, this.z0)
-    this.stage.setTerrain(g)
+    const zero = this.stage.zero
+    const c = [(this.bbox[0] + this.bbox[2]) / 2, (this.bbox[1] + this.bbox[3]) / 2]
+    if (!moved) this.stage.setOrigin(this.bbox, Math.floor(r[0]))
+    else if (Math.hypot(c[0] - zero[0], c[1] - zero[1]) > Builder.REACH) {
+      this.stage.rebase(this.bbox, Math.floor(r[0]))
+      this.sums.clear()
+    }
+    this.stage.setTerrain(g, image)
+  }
+  /** Wysokość, na której leży scena bez danych. */
+  private level: number | null = null
+
+  /** Rzadka siatka wokół sceny z obrazem mapy: horyzont zamiast urwanego brzegu. */
+  private async backdrop(image: boolean) {
+    const [w, h] = [this.bbox[2] - this.bbox[0], this.bbox[3] - this.bbox[1]]
+    const side = 4 * Math.max(w, h)
+    const [x, y] = [(this.bbox[0] + this.bbox[2]) / 2, (this.bbox[1] + this.bbox[3]) / 2]
+    const box = [x - side, y - side, x + side, y + side]
+    const g = await this.sample(newGrid(box, FAR_SIDE))
+    if (this.closed) return
+    fillGaps(g, this.level ?? 0)
+    const t = image ? await this.shot(box, FAR_IMAGE, true) : null
+    await this.stage.calm()
+    if (this.closed) return t?.dispose()
+    this.stage.setFar(g, t)
   }
 
   private async lowest(): Promise<number> {
@@ -215,24 +282,31 @@ export class Builder {
   }
 
   private async image(on: boolean) {
-    if (!on) return this.stage.setImage(null)
-    const [w, h] = [this.bbox[2] - this.bbox[0], this.bbox[3] - this.bbox[1]]
-    const px = [w / view3d.res, h / view3d.res]
+    const t = on ? await this.shot(this.bbox, IMAGE) : null
+    if (this.closed) return t?.dispose()
+    this.stage.setTexture(t)
+  }
+  /** Mapa obszaru jako tekstura; `null`, gdy nie da się jej narysować. `quiet`: bez komunikatów (tło sceny). */
+  private async shot(box: number[], side: number, quiet = false): Promise<Texture | null> {
+    const [w, h] = [box[2] - box[0], box[3] - box[1]]
+    const [cw, ch] = [this.bbox[2] - this.bbox[0], this.bbox[3] - this.bbox[1]]
+    // Tło ma na ekranie tyle pikseli co scena, więc i skalę mapy odpowiednio mniejszą.
+    const res = view3d.res * (Math.max(w, h) / Math.max(cw, ch))
+    const px = [w / res, h / res]
     try {
-      const shot = await shootMap({
-        center: [this.bbox[0] + w / 2, this.bbox[1] + h / 2],
-        scale: view3d.res * 1000 * MM_PX,
-        w: px[0] / MM_PX,
-        h: px[1] / MM_PX,
-        dpi: (96 * IMAGE) / Math.max(...px),
-        skip: (l) => !draped(l),
-      })
-      if (this.closed) return
-      await this.stage.setImage(shot.href)
-      if (shot.missing.length) notify(T('Na terenie brakuje: {0}', shot.missing.join('; ')), 'error')
+      const shot = await renderMap({ center: [box[0] + w / 2, box[1] + h / 2], res, w: Math.round(px[0]), h: Math.round(px[1]), ratio: side / Math.max(...px), skip: (l) => !draped(l) })
+      if (this.closed) return null
+      try {
+        shot.canvas.getContext('2d')!.getImageData(0, 0, 1, 1)
+      } catch {
+        throw new Error(T('Któraś z usług nie pozwala na odczyt obrazu mapy, więc nie da się go położyć na terenie. Wyłącz ją albo użyj wersji na komputer.'))
+      }
+      if (shot.missing.length && !quiet) notify(T('Na terenie brakuje: {0}', shot.missing.join('; ')), 'error')
+      // Płótno idzie wprost na kartę graficzną: pakowanie do pliku i z powrotem zacinało obraz.
+      return await this.stage.texture(shot.canvas)
     } catch (e) {
-      await this.stage.setImage(null)
-      notify(message(e), 'error')
+      if (!quiet) notify(message(e), 'error')
+      return null
     }
   }
 
@@ -301,7 +375,7 @@ export class Builder {
   private async read(l: GmlLayer): Promise<Body[]> {
     if (!l.isGml || modeOf(l) === 'own') {
       const r = decodeSolid(await engine.solid(l.doc, epsgOf(project.crs), this.bbox, [...l.hidden]))
-      if (r.skipped) notify(T('{0}: scena pokazuje część obiektów, pominięte: {1}. Przybliż mapę i przenieś scenę.', l.name, r.skipped), 'error')
+      if (r.skipped) notify(T('{0}: scena pokazuje część obiektów, pominięte: {1}. Przybliż widok.', l.name, r.skipped), 'error')
       return r.bodies
     }
     return flatBodies(l, this.bbox)

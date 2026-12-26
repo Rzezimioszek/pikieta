@@ -801,6 +801,8 @@ krycie działa.
 - [x] **(automat)** Rysowanie w 3D: przyciąganie do narożnika ściany i wierzchołka działki, pion i poziom, wpisana długość, prostokąt, cofanie.
 - [x] **(automat)** Bryła z obrysu i wysokości w warstwie 3D i w polu warstwy płaskiej; Ctrl+Z cofa ją jednym krokiem.
 - [x] **(automat)** Poprawianie w 3D: wpisana wysokość, przeciąganie w planie i uchwytem wysokości, cofanie; narożnik wspólny dla ścian.
+- [x] **(automat)** Teren bez końca: po przejechaniu poza scenę teren, wysokość i mapa są doczytane.
+- [ ] **[P]** Przejazd kilku kilometrów z ortofotomapą: obraz dochodzi po zatrzymaniu w rozsądnym czasie (zależy od serwera), a horyzont nie razi.
 - [ ] **[P]** Tablet z kilkoma tysiącami budynków jako bryły: obracanie i rysowanie jest płynne. Jeśli nie, napisz model tabletu i co się zacina.
 - [ ] **[P]** Tablet: uchwyty dają się złapać palcem, a przeciąganie obok nich przesuwa scenę.
 - [ ] **[P]** Narysowana bryła zapisana do GeoPackage i DXF otwiera się w QGIS i AutoCAD.

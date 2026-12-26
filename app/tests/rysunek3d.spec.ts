@@ -2,7 +2,7 @@
 import { App, expect, test } from './app'
 import { Dots, Triangles, type Ray } from '../src/lib/scene/hits'
 import { onLevel, onScreen, onVertical, outline, spotsAt, type Eye } from '../src/lib/scene/snap3'
-import type { P3 } from '../src/lib/scene/terrain'
+import { fillGaps, newGrid, nextBox, type P3 } from '../src/lib/scene/terrain'
 import { block } from '../src/lib/scene/solid'
 import { modelOf } from '../src/lib/scene/vertices'
 import { project } from '../src/lib/tmerc'
@@ -119,6 +119,24 @@ test('wierzchołki bryły: narożnik wspólny dla ścian, nowy na krawędzi, usu
   expect(JSON.parse(t.json()).coordinates[0][0]).toEqual([1, 1])
   const c = { type: 'GeometryCollection', geometries: [{ type: 'Point', coordinates: [1, 2, 3] }, { type: 'MultiLineString', coordinates: [[[0, 0, 0], [1, 1, 1]]] }] }
   expect(JSON.parse(modelOf(c, () => 0).json())).toEqual(c)
+})
+
+test('przenoszenie sceny: kiedy i dokąd, luki w dalekim tle', () => {
+  const box = [0, 0, 1000, 600]
+  expect(nextBox(box, [500, 300], [1000, 600])).toBeNull()
+  expect(nextBox(box, [700, 300], [900, 540])).toBeNull()
+  expect(nextBox(box, [850, 300], [1000, 600])).toEqual([50, -180, 1650, 780])
+  // Oddalenie i duże przybliżenie też zmieniają obszar.
+  expect(nextBox(box, [500, 300], [2000, 1200])).toEqual([-1100, -660, 2100, 1260])
+  expect(nextBox(box, [500, 300], [100, 60])).toEqual([420, 252, 580, 348])
+  const g = newGrid([0, 0, 40, 40], 5)
+  g.z[12] = 7
+  g.z[0] = 1
+  fillGaps(g, 0)
+  expect([g.z[0], g.z[1], g.z[13], g.z[24]]).toEqual([1, 1, 7, 7])
+  const e = newGrid([0, 0, 40, 40], 5)
+  fillGaps(e, 55)
+  expect([...e.z].every((v) => v === 55)).toBe(true)
 })
 
 const scene = (app: App) => app.page.locator('.scene')
@@ -391,4 +409,49 @@ test('poprawianie w 3D: wpisana wysokość narożnika dachu, przeciąganie w pla
   await expect.poll(async () => (await heights())[0][0]).toBeCloseTo(637200, 1)
   await page.keyboard.press('Control+z')
   await expect.poll(async () => (await heights()).map((p) => p[2])).toEqual([3, 3, 3, 3])
+})
+
+test('teren bez końca: przejazd poza scenę doczytuje teren, wysokość i mapę', async ({ app, page }) => {
+  test.setTimeout(240_000)
+  const c: [number, number] = [637240, 486760]
+  await app.open({ crs: 'EPSG:2180' }, App.view(c[0], c[1], 0.1, 2180))
+  const panel = await app.layers()
+  await app.pick(() => panel.getByRole('button', { name: 'Dodaj plik' }).click(), 'teren.tif')
+  await expect(page.locator('strong.title')).toHaveText('teren.tif')
+  await app.loadLayer('grunty.fgb')
+  await app.classes()
+  await go(app, App.view(c[0], c[1], 0.1, 2180))
+  await open3d(app)
+  const box = (await page.locator('.scene canvas').boundingBox())!
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+  const read = async () => {
+    await page.mouse.move(x + 3, y)
+    await page.mouse.move(x, y)
+    await page.waitForTimeout(150)
+    const t = (await page.locator('.scene .pill').last().textContent())!
+    return ['X', 'Y', 'H'].map((k) => Number(new RegExp(`${k} ([\\d.]+)`).exec(t)?.[1]))
+  }
+  const idle = () => expect(page.locator('.scene')).toHaveAttribute('data-built', /[1-9]/, { timeout: 100_000 })
+  await idle()
+  const from = await read()
+  for (let i = 0; i < 2; i++) {
+    const was = await page.locator('.scene').getAttribute('data-built')
+    await page.mouse.move(x - 250, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 250, y, { steps: 8 })
+    await page.mouse.up()
+    await expect.poll(async () => { const v = await page.locator('.scene').getAttribute('data-built'); return v && v !== was }, { timeout: 100_000 }).toBeTruthy()
+    await page.waitForTimeout(300)
+    await idle()
+  }
+  const to = await read()
+  // Dwa przesunięcia po 50 m na zachód: teren pod kursorem nadal ma wysokość z rastra.
+  expect(from[1] - to[1]).toBeGreaterThan(75)
+  expect(to[2]).toBeGreaterThan(50)
+  if (process.env.ZRZUT) {
+    await page.getByRole('button', { name: 'Z boku' }).click()
+    await app.settled()
+    await page.waitForTimeout(1500)
+    await page.screenshot({ path: `${process.env.ZRZUT}/horyzont.png` })
+  }
 })
