@@ -163,11 +163,7 @@ test('rzut warstwy na warstwę 3D: TIN jako teren i wysokości w danych', async 
   await app.classes()
   const t = page.locator('.analysis')
   const tool = async (name: string) => {
-    await app.tab('Analiza')
-    await page.locator('#ribbon-panel').getByRole('button', { name: 'Wszystkie', exact: true }).click()
-    await page.getByLabel('Szukaj narzędzia').fill(name)
-    await t.locator('button.item').first().click()
-    await expect(t.locator('h3').first()).toHaveText(name)
+    await app.tool(name)
   }
   const run = async (text: string) => {
     await t.getByRole('button', { name: 'Wykonaj' }).click()

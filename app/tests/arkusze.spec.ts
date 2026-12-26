@@ -28,8 +28,7 @@ test('wysokości z dwóch sąsiednich arkuszy NMT', async ({ app, page }) => {
   await app.classes()
 
   const t = page.locator('.analysis')
-  await app.tab('Analiza')
-  await page.locator('#ribbon-panel').getByRole('button', { name: 'Nadaj', exact: true }).click()
+  await app.tool('Wysokości wierzchołków')
   await expect(t.locator('h3').first()).toHaveText('Wysokości wierzchołków')
   const list = t.getByRole('group', { name: 'Rastry' })
   await list.getByRole('checkbox', { name: 'zachod.asc' }).check()

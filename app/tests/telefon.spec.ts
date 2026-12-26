@@ -128,6 +128,7 @@ test('narzędzia analizy: z menu do wyniku', async ({ app, page }) => {
   await app.open({ points: POINTS })
   await nav(page).getByRole('button', { name: 'Więcej' }).tap()
   await page.getByRole('tab', { name: 'Analiza' }).tap()
+  await page.locator('.toollist .cat').filter({ hasText: 'Warstwy' }).tap()
   await page.getByRole('button', { name: 'Bufor', exact: true }).tap()
   const t = page.locator('.analysis')
   await expect(t.getByRole('combobox', { name: 'Warstwa', exact: true })).toContainText('Punkty projektu')

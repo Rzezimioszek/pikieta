@@ -81,8 +81,10 @@ test('narzędzia analizy po angielsku', async ({ app, page }) => {
   await app.open({ points: POINTS })
   const left: Record<string, string[]> = {}
   await app.tab('Analysis')
-  await page.locator('#ribbon-panel').getByRole('button', { name: 'All', exact: true }).click()
-  const items = page.locator('.analysis button.item')
+  const cats = page.locator('.toollist .cat')
+  await expect(cats.first()).toBeVisible()
+  for (let i = 0; i < (await cats.count()); i++) await cats.nth(i).click()
+  const items = page.locator('.toollist button.item')
   await expect(items.first()).toBeVisible()
   const n = await items.count()
   expect(n).toBeGreaterThan(20)

@@ -19,11 +19,7 @@ async function start(app: App, ...layers: string[]) {
   }
 }
 async function open(app: App, name: string) {
-  await app.tab('Analiza')
-  await app.page.locator('#ribbon-panel').getByRole('button', { name: 'Wszystkie', exact: true }).click()
-  await app.page.getByLabel('Szukaj narzędzia').fill(name)
-  await app.page.locator('.analysis button.item').first().click()
-  await expect(app.page.locator('.analysis h3')).toHaveText(name)
+  await app.tool(name)
 }
 
 test('działki w strefie 50 m od gazociągu z powierzchnią', async ({ app, page }) => {
@@ -211,13 +207,13 @@ test('model z historii: ustawienia, plik i ponowne wczytanie', async ({ app, pag
   await t.getByRole('button', { name: 'Usuń model' }).click()
   await expect(t.getByRole('button', { name: /Działki przy gazociągu/ })).toHaveCount(0)
   const chooser = page.waitForEvent('filechooser')
-  await t.getByRole('button', { name: 'Wczytaj model z pliku' }).click()
+  await page.getByRole('button', { name: 'Wczytaj model z pliku' }).click()
   await (await chooser).setFiles({ name: f.name, mimeType: 'application/json', buffer: f.bytes })
   await expect(t.locator('h3').first()).toHaveText('Działki przy gazociągu')
   await app.reload()
   await app.tab('Analiza')
-  await page.locator('#ribbon-panel').getByRole('button', { name: 'Wszystkie', exact: true }).click()
-  await expect(t.getByRole('button', { name: /Działki przy gazociągu/ })).toBeVisible()
+  await page.getByLabel('Szukaj narzędzia').fill('przy gazociągu')
+  await expect(page.locator('.toollist button.item').filter({ hasText: 'Działki przy gazociągu' })).toBeVisible()
 })
 
 test('zmiana układu, topologia i interpolacja', async ({ app, page }) => {

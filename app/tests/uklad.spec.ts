@@ -4,10 +4,7 @@ import { App, expect, test } from './app'
 const VIEW = App.view(637240, 486760, 1, 2180)
 const own = { mapShare: 0.5, sideSplit: 0.45, side: 'layers' }
 const bubble = (app: App, name: string | RegExp) => app.page.locator('.bubbles').getByRole('button', { name, exact: true }).and(app.page.locator('.bubble'))
-async function tool(app: App, name: string) {
-  await app.tab('Analiza')
-  await app.page.locator('#ribbon-panel').getByRole('button', { name, exact: true }).click()
-}
+const tool = (app: App, name: string) => app.tool(name)
 
 test('wstążka jest z prawej, panel z lewej, mapa sięga góry okna', async ({ app, page }) => {
   await app.open({ crs: 'EPSG:2180', ui: own }, VIEW)
@@ -87,7 +84,7 @@ test('narzędzia jako bąbelki: zwijanie, krzyżyk, kosz', async ({ app, page })
   await page.getByRole('dialog').getByRole('button', { name: /Azymut/ }).first().click()
   await expect(page.locator('.bubbles .item')).toHaveCount(1)
   await tool(app, 'Bufor')
-  await tool(app, 'SQL')
+  await tool(app, 'Zapytanie SQL')
   await expect(page.locator('.bubbles .item')).toHaveCount(3)
   await expect(page.locator('.analysis h3')).toHaveText('Zapytanie SQL')
   // Bąbelek przełącza okna, a drugie kliknięcie zwija.
@@ -98,11 +95,11 @@ test('narzędzia jako bąbelki: zwijanie, krzyżyk, kosz', async ({ app, page })
   await expect(page.locator('.bubbles .item')).toHaveCount(3)
   // Przejście do innego narzędzia w tym samym oknie zmienia bąbelek, a nie dokłada nowego.
   await bubble(app, 'Bufor').click()
+  await page.getByRole('button', { name: 'Poszerz: okno nad mapą i tabelą' }).click()
   await page.locator('.analysis').getByRole('button', { name: 'Wszystkie' }).click()
   await expect(page.locator('.bubbles .item')).toHaveCount(3)
   await expect(bubble(app, 'Narzędzia analizy')).toBeVisible()
   // Poszerzone okno przesuwa się za nagłówek, ale nie da się go wyrzucić poza obszar roboczy.
-  await page.getByRole('button', { name: 'Poszerz: okno nad mapą i tabelą' }).click()
   const at = async () => (await page.locator('.window').boundingBox())!
   await app.settled()
   const w = await at()

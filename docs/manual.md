@@ -216,7 +216,7 @@ The **bin** in the table toolbar deletes the selected objects of a file layer. C
 
 ## Analysis
 
-The **Analysis** tab has tools for layers and rasters. The result is always a new layer.
+The **Analysis** tab has tools for layers and rasters. Type a name in the search box or expand a category (expanded ones stay open). **History**, **Scripts** and models from a file are below the list. The result is always a new layer.
 
 Example: parcels within 50 m of a gas pipeline, with their area.
 1. **Buffer**: the pipeline layer, distance 50, “Merge into one area”.

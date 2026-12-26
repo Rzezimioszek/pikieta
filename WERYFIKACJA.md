@@ -789,6 +789,7 @@ krycie działa.
 
 - [x] **(automat)** Przekrój, porównanie, analiza, usługi i obliczenia otwierają się jako karta panelu z prawej, a nie nad mapą; strzałki w nagłówku przenoszą je do szerokiego okna i z powrotem.
 - [x] **(automat)** Przy wielu otwartych obliczeniach najnowsze zawsze ma bąbelek, starsze są pod „+N”. Wcześniej kolejne lądowały pod krawędzią ekranu. Enter w oknie „Nowe obliczenie” nie otwiera go drugi raz.
+- [x] **(automat)** Karta **Analiza**: wyszukiwarka i 7 kategorii do rozwinięcia ze wszystkimi 72 narzędziami, bez klikania „Wszystkie”; rozwinięte kategorie zostają po ponownym uruchomieniu.
 - [ ] **[P]** Tablet, w poziomie i w pionie: panel szerokości 360 px zostawia dość mapy, a formularze są czytelne.
 
 ## Widok 3D do pracy (etap 35)

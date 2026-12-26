@@ -55,7 +55,6 @@
     showSection,
     showNotes,
     showOffline,
-    showScripts,
     showNetLog,
     showReport,
     startCalc,
@@ -69,7 +68,6 @@
   import type { Snippet } from 'svelte'
   import { editing } from './geomedit.svelte'
   import { context, contextTab, contextTabs, docked, editable, openContext, type ContextTab } from './ribbontabs.svelte'
-  import { toolIcon } from './toolicons'
   import { lookOf } from './toollook.svelte'
 
   interface Props {
@@ -201,28 +199,6 @@
   }
 
   const MANUAL = `https://github.com/Rzezimioszek/pikieta/blob/main/docs/${lang === 'pl' ? 'podrecznik' : 'manual'}.md`
-
-  const TOOL_HINTS: Record<string, string> = {
-    '': T('Lista wszystkich narzędzi analizy'),
-    historia: T('Wykonane analizy: podgląd parametrów i ponowienie'),
-    bufor: T('Strefa o podanej szerokości wokół obiektów'),
-    czesc_wspolna: T('Nakładanie dwóch warstw z atrybutami obu'),
-    przytnij: T('Przytnij warstwę do obszaru drugiej'),
-    zlacz_przestrzennie: T('Dopisz pola z obiektów, które leżą w tym samym miejscu'),
-    wybierz: T('Wybierz obiekty według położenia względem drugiej warstwy'),
-    sql: T('Zapytanie SELECT do wczytanych warstw'),
-    statystyki_strefowe: T('Statystyki rastra w wielobokach'),
-    probkuj: T('Wartości rastra w punktach, np. wysokości z NMT'),
-    punkty_na_linie: T('Połącz punkty po kolei w linię albo wielobok'),
-    polacz_warstwy: T('Obiekty kilku warstw w jednej'),
-    topologia: T('Znajdź luki, nakładanie i wierzchołki bez pary'),
-    czyszczenie: T('Usuń nakładki i wąskie luki między wielobokami, np. działkami'),
-    cieki: T('Linie spływu wody z NMT, z rzędem i powierzchnią zlewni'),
-    zlewnie: T('Obszar, z którego woda spływa do punktu, albo podział terenu na zlewnie'),
-    widocznosc: T('Miejsca widoczne z punktów na modelu terenu'),
-    teren: T('Spadki, ekspozycja i cieniowanie z NMT'),
-  }
-  const toolTitle = (name: string) => TOOL_HINTS[name]
 
   const PRECISION: [keyof Precision, string, number][] = [
     ['coord', T('Współrzędne'), 4],
@@ -588,25 +564,7 @@
           <span class="cap">{T('Widok')}</span>
         </div>
       {:else if tab === 'tools'}
-        {#each [
-          [T('Narzędzia'), [[T('Wszystkie'), ''], [T('Historia'), 'historia'], [T('Skrypty'), 'skrypty']]],
-          [T('Warstwy'), [[T('Bufor'), 'bufor'], [T('Część wspólna'), 'czesc_wspolna'], [T('Przycięcie'), 'przytnij']]],
-          [T('Tabela i położenie'), [[T('Złączenie'), 'zlacz_przestrzennie'], [T('Wybór'), 'wybierz'], ['SQL', 'sql']]],
-          [T('Geometria'), [[T('Punkty na linię'), 'punkty_na_linie'], [T('Połączenie'), 'polacz_warstwy'], [T('Topologia'), 'topologia'], [T('Nakładki i luki'), 'czyszczenie']]],
-          [T('Wysokości'), [[T('Siatka TIN'), 'tin'], [T('Nadaj'), 'wysokosci']]],
-          [T('Rastry'), [[T('Statystyki'), 'statystyki_strefowe'], [T('Wartości'), 'probkuj'], [T('Teren'), 'teren'], [T('Kriging'), 'kriging']]],
-          [T('Sieci i trasy'), [[T('Trasa'), 'trasa'], [T('Zasięg'), 'zasieg_sieci'], [T('Najbliższy cel'), 'najblizszy_cel']]],
-          [T('Woda i widoczność'), [[T('Cieki'), 'cieki'], [T('Zlewnie'), 'zlewnie'], [T('Widoczność'), 'widocznosc']]],
-        ] as [string, [string, string][]][] as [cap, list] (cap)}
-          <div class="group">
-            <div class="btns">
-              {#each list as [label, name] (name)}
-                {@render big(name === 'skrypty' ? 'code' : name ? toolIcon(name)! : 'list', label, () => (name === 'skrypty' ? showScripts() : openTool(name)), { title: name === 'skrypty' ? T('Powtarzalna praca zapisana jako polecenia') : toolTitle(name) })}
-              {/each}
-            </div>
-            <span class="cap">{cap}</span>
-          </div>
-        {/each}
+        {#await import('./ToolList.svelte') then { default: ToolList }}<ToolList onpick={openTool} />{/await}
       {:else if tab === 'net'}
         <div class="group">
           <div class="btns">

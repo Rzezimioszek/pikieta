@@ -12,10 +12,11 @@
   import ExprInput from './ExprInput.svelte'
   import { findLayer } from './gml.svelte'
   import Icon from './Icon.svelte'
-  import { toolIcon } from './toolicons'
+  import ToolList from './ToolList.svelte'
   import ModelEditor from './ModelEditor.svelte'
-  import { exportModel, fromHistory, importModel, models, modelTools, removeModel } from './models.svelte'
-  import { notify } from './project.svelte'
+  import { exportModel, fromHistory, models, removeModel } from './models.svelte'
+  import { notify, ui } from './project.svelte'
+  import { context, docked } from './ribbontabs.svelte'
   import { picked, preset } from './toolpick.svelte'
   import {
     fieldsOf,
@@ -34,7 +35,6 @@
     runTool,
     selectedOf,
     sqlNames,
-    TOOLS,
     type Entry,
     type LayerRef,
     type Param,
@@ -43,10 +43,15 @@
   } from './tools.svelte'
 
   const tool = $derived(findTool(picked.tool))
+  /** Do listy narzędzi: w panelu bocznym to karta „Analiza”, a w oknie i na telefonie lista na miejscu. */
+  function back() {
+    if (!docked()) return void (picked.tool = '')
+    context.open = null
+    ui.ribbonTab = 'tools'
+  }
   let values = $state<Values>({})
   let error = $state('')
   let done = $state.raw<Entry | null>(null)
-  let query = $state('')
 
   // --- Kilka warstw naraz ---
 
@@ -220,15 +225,6 @@
       .join('; ')
   }
 
-  const fold = (s: string) => s.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '')
-  const groups = $derived.by(() => {
-    const words = fold(query).split(/\s+/).filter(Boolean)
-    const named = (t: Tool) => words.every((w) => fold(t.title).includes(w))
-    const hits = [...modelTools(), ...TOOLS].filter((t) => words.every((w) => fold(`${t.title} ${t.about} ${t.group} ${t.name}`).includes(w)))
-    // Trafienie w nazwie przed trafieniem w opisie; kolejność grup idzie za tym.
-    if (words.length) hits.sort((a, b) => Number(named(b)) - Number(named(a)))
-    return [...new Set(hits.map((t) => t.group))].map((g) => ({ name: g, tools: hits.filter((t) => t.group === g) }))
-  })
   const time = (ms: number) => (ms < 1000 ? T('{0} ms', ms) : T('{0} s', (ms / 1000).toLocaleString(LOCALE, { maximumFractionDigits: 1 })))
 </script>
 
@@ -262,7 +258,7 @@
 <div class="calc analysis">
   {#if tool}
     <div class="head">
-      <button class="mini" onclick={() => (picked.tool = '')}><Icon name="chevronLeft" size={14} /> {T('Wszystkie')}</button>
+      <button class="mini" onclick={() => back()}><Icon name="chevronLeft" size={14} /> {T('Wszystkie')}</button>
       <h3>{tool.title}</h3>
     </div>
     <p class="hint">{tool.about}</p>
@@ -431,7 +427,7 @@
     />
   {:else if picked.tool === 'historia'}
     <div class="head">
-      <button class="mini" onclick={() => (picked.tool = '')}><Icon name="chevronLeft" size={14} /> {T('Wszystkie')}</button>
+      <button class="mini" onclick={() => back()}><Icon name="chevronLeft" size={14} /> {T('Wszystkie')}</button>
       <h3>{T('Historia')}</h3>
       {#if picking}
         <button class="mini" onclick={() => (picking = null)}>{T('Anuluj')}</button>
@@ -467,27 +463,7 @@
       {:else}<li class="hint">{T('Nie wykonano jeszcze żadnej analizy.')}</li>{/each}
     </ul>
   {:else}
-    <div class="head">
-      <input type="search" placeholder={T('Szukaj narzędzia')} aria-label={T('Szukaj narzędzia')} bind:value={query} />
-      <button class="mini" onclick={() => (picked.tool = 'historia')}><Icon name="clock" size={14} /> {T('Historia')}</button>
-    </div>
-    {#each groups as g (g.name)}
-      <section>
-        <h3>{g.name}</h3>
-        {#each g.tools as t (t.name)}
-          <button class="item" onclick={() => (picked.tool = t.name)}><strong><Icon name={toolIcon(t.name) ?? 'sliders'} size={16} /> {t.title}</strong><span class="hint">{t.about}</span></button>
-        {/each}
-      </section>
-    {:else}<p class="hint">{T('Nie ma takiego narzędzia.')}</p>{/each}
-    <div class="row">
-      <button
-        class="mini"
-        onclick={async () => {
-          const m = await importModel()
-          if (m) picked.tool = `model:${m.id}`
-        }}>{T('Wczytaj model z pliku')}</button
-      >
-    </div>
+    <ToolList onpick={(t) => (picked.tool = t)} />
   {/if}
 </div>
 <CrsPicker
@@ -502,21 +478,9 @@
 <style>
   .analysis,
   form,
-  section {
-    display: grid;
-    gap: 10px;
-    align-content: start;
-  }
-  section {
-    gap: 6px;
-  }
   h3 {
     margin: 0;
     font-size: 0.95rem;
-  }
-  section h3 {
-    font-size: 0.8rem;
-    color: var(--ink-soft);
   }
   .head {
     display: flex;
@@ -524,10 +488,6 @@
     gap: 8px;
   }
   .head h3,
-  .head input {
-    flex: 1;
-    min-width: 0;
-  }
   .head .mini,
   .row .mini {
     display: inline-flex;
@@ -585,15 +545,6 @@
     font-family: ui-monospace, monospace;
     font-size: 0.82rem;
     resize: vertical;
-  }
-  .item {
-    white-space: normal;
-    display: grid;
-    gap: 2px;
-    padding: 8px 12px;
-    text-align: left;
-    border-radius: 12px;
-    font-weight: 400;
   }
   .done {
     display: grid;

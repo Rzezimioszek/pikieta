@@ -1,5 +1,5 @@
 // Wybór narzędzia analizy. Osobno od `tools.svelte.ts`, żeby strona startowa nie pobierała opisów narzędzi.
-import { showTools, swapBubble, ui } from './project.svelte'
+import { isWide, showTools, swapBubble, ui } from './project.svelte'
 
 class Picked {
   /** Otwarte narzędzie; pusty tekst: lista, `historia`: wykonane analizy. */
@@ -9,7 +9,10 @@ class Picked {
   /** Przejście w tym samym oknie: z listy do narzędzia i z powrotem. */
   set tool(name: string) {
     if (ui.active?.kind !== 'tools') return
-    swapBubble(`tools:${this.tool}`, `tools:${name}`)
+    const [from, to] = [`tools:${this.tool}`, `tools:${name}`]
+    // To samo okno: poszerzone zostaje poszerzone.
+    if (isWide(from) !== isWide(to)) ui.wide = { ...ui.wide, [to]: isWide(from) }
+    swapBubble(from, to)
     ui.active = { kind: 'tools', tool: name }
   }
 }

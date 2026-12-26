@@ -64,6 +64,29 @@ test('narzędzie jest kartą panelu, a poszerzone oknem nad mapą i tabelą', as
   }
 })
 
+test('karta Analiza: kategorie do rozwinięcia, wyszukiwarka od razu, powrót z narzędzia', async ({ app, page }) => {
+  await app.open({ crs: 'EPSG:2180' })
+  await app.tab('Analiza')
+  const list = page.locator('.toollist')
+  await expect(list.locator('.cat')).toHaveCount(7)
+  await expect(list.locator('button.item')).toHaveCount(0)
+  await list.getByRole('button', { name: /^Rastry/ }).click()
+  await expect(list.locator('button.item')).toHaveCount(14)
+  // Bez polskich znaków też znajduje; wynik nie wymaga rozwijania.
+  await page.getByLabel('Szukaj narzędzia').fill('zlacz')
+  await expect(list.locator('button.item').first()).toBeVisible()
+  await page.getByLabel('Szukaj narzędzia').press('Enter')
+  await expect(page.locator('.ribbon .analysis form')).toBeVisible()
+  await page.locator('.analysis').getByRole('button', { name: 'Wszystkie' }).click()
+  await expect(list).toBeVisible()
+  await expect(page.locator('.bubbles .item')).toHaveCount(1)
+  // Rozwinięte grupy pamięta się po ponownym uruchomieniu.
+  await app.reload()
+  await app.tab('Analiza')
+  await expect(list.getByRole('button', { name: /^Rastry/ })).toHaveAttribute('aria-expanded', 'true')
+  if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/analiza.png` })
+})
+
 test('dużo otwartych obliczeń: najnowsze zawsze mają bąbelek, starsze są na liście', async ({ app, page }) => {
   await app.open({ crs: 'EPSG:2180' })
   for (let i = 0; i < 18; i++) {

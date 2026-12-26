@@ -220,7 +220,7 @@ Pole **Wynik** mówi, czy powstaje nowe zaznaczenie, czy obiekty są dodawane, o
 
 ## Analiza
 
-Karta **Analiza** ma narzędzia na warstwach i rastrach. Wynik jest zawsze nową warstwą.
+Karta **Analiza** ma narzędzia na warstwach i rastrach. Wpisz nazwę w wyszukiwarce albo rozwiń kategorię (rozwinięte zostają). **Historia**, **Skrypty** i modele z pliku są pod listą. Wynik jest zawsze nową warstwą.
 
 Przykład: działki w strefie 50 m od gazociągu z powierzchnią.
 1. **Bufor**: warstwa gazociągu, odległość 50, „Połącz w jeden obszar”.
@@ -565,7 +565,7 @@ Obraz na terenie nie zmienia danych. Żeby warstwa 2D naprawdę dostała wysoko�
 
 Wczytasz bryły i powierzchnie z CityGML, CityJSON, OBJ, DXF, DWG i LandXML, a zapiszesz do OBJ, DXF, LandXML (powierzchnie TIN), GeoPackage i innych formatów z wysokościami. Pozostałe narzędzia są w grupie „Wysokości i 3D”: siatka trójkątów (TIN), bryły z obrysów, pomiary przestrzenne i objętość mas ziemnych.
 
-**Siatka trójkątów (TIN)** z punktów: przycisk **Utwórz siatkę (TIN)…** we właściwościach warstwy punktowej (karta **Warstwa**) albo **Analiza → Siatka TIN**, także dla punktów projektu. Wysokość bierze z geometrii albo z pola. **Linie nieciągłości** (skarpy, krawędzie, osie rowów) są opcjonalne: krawędzie trójkątów idą po nich i żaden trójkąt ich nie przecina. Linie bez wysokości dostają ją z sąsiednich punktów, a przecinające się są dzielone w miejscu przecięcia. **Najdłuższy bok trójkąta** usuwa długie trójkąty na brzegu.
+**Siatka trójkątów (TIN)** z punktów: przycisk **Utwórz siatkę (TIN)…** we właściwościach warstwy punktowej (karta **Warstwa**) albo **Analiza → Wysokości i 3D → Siatka trójkątów (TIN)**, także dla punktów projektu. Wysokość bierze z geometrii albo z pola. **Linie nieciągłości** (skarpy, krawędzie, osie rowów) są opcjonalne: krawędzie trójkątów idą po nich i żaden trójkąt ich nie przecina. Linie bez wysokości dostają ją z sąsiednich punktów, a przecinające się są dzielone w miejscu przecięcia. **Najdłuższy bok trójkąta** usuwa długie trójkąty na brzegu.
 
 ## Wydruki
 

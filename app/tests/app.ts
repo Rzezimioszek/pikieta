@@ -78,6 +78,13 @@ export class App {
     const t = this.page.getByRole('tab', { name, exact: true })
     if (!(await t.getAttribute('class'))?.split(' ').includes('on')) await t.click()
   }
+  /** Narzędzie analizy z wyszukiwarki na karcie „Analiza”. */
+  async tool(name: string) {
+    await this.tab('Analiza')
+    await this.page.getByLabel('Szukaj narzędzia').fill(name)
+    await this.page.locator('.toollist button.item').first().click()
+    await expect(this.page.locator('.analysis h3').first()).toHaveText(name)
+  }
   toast(text: string | RegExp) {
     return expect(this.page.locator('.toast').filter({ hasText: text }).first()).toBeVisible({ timeout: 15_000 })
   }

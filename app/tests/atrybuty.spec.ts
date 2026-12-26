@@ -168,7 +168,8 @@ test('karta „Edycja” pojawia się z warstwą, rysuje i znika; przyciski z na
   // Narzędzie analizy: własna ikona w bąbelku, powrót „Wszystkie” nie nachodzi na tytuł.
   await app.tab('Analiza')
   await expect(tools).toHaveCount(0)
-  await page.getByRole('button', { name: 'Siatka TIN' }).tap()
+  await page.getByRole('button', { name: /^Wysokości i 3D/ }).tap()
+  await page.getByRole('button', { name: 'Siatka trójkątów (TIN)' }).tap()
   const view = page.locator('.analysis')
   const back = (await view.getByRole('button', { name: 'Wszystkie' }).boundingBox())!
   const head = (await view.getByRole('heading').first().boundingBox())!
@@ -177,7 +178,8 @@ test('karta „Edycja” pojawia się z warstwą, rysuje i znika; przyciski z na
   await expect(page.locator('.bubble .badge')).toHaveCount(0)
   if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/narzedzie.png` })
   await page.locator('.analysis').getByRole('button', { name: 'Wszystkie' }).tap()
-  // Opisy na liście zawijają się, zamiast wystawać poza okno.
-  expect(await page.locator('.analysis').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
+  // Powrót prowadzi na kartę „Analiza”, z grupą rozwiniętą tak, jak została.
+  await expect(page.getByRole('button', { name: /^Wysokości i 3D/ })).toHaveAttribute('aria-expanded', 'true')
+  expect(await page.locator('.toollist').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
   if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/lista.png` })
 })
