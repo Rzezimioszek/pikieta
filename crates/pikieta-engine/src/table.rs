@@ -155,6 +155,9 @@ pub(crate) fn run(
     };
     match op {
         "index" => t.index_json().map(Reply::Json),
+        "parcels" | "changes" => {
+            Err("Wykaz zmian działa tylko na warstwach GML z ewidencji gruntów.".into())
+        }
         "issues" => {
             let list: Vec<Value> = t
                 .notes

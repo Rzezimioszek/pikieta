@@ -507,6 +507,18 @@ async function sourceOf(layer: GmlLayer): Promise<GmlSource | null> {
   return copy ? storedSource(copy) : null
 }
 
+/** Działki warstwy EGiB z pliku, bez zmian zrobionych w programie. */
+export async function sourceParcels(layer: GmlLayer) {
+  const src = await sourceOf(layer)
+  if (!src) throw new Error(T('{0}: brak kopii pliku sprzed zmian.', layer.name))
+  const { id } = await engine.open(src, { full: layer.full, epsg: layer.origin.epsg ?? epsgOf(project.crs) }, jobOf(layer))
+  try {
+    return await engine.parcels(id)
+  } finally {
+    engine.close(id)
+  }
+}
+
 const NO_SOURCE = T('Brak zapisanego źródła warstwy. Wskaż plik albo usuń warstwę.')
 
 const readStyles = (v: Record<string, unknown> | undefined): Record<string, LayerStyle> =>

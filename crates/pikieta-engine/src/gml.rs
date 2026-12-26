@@ -233,6 +233,11 @@ impl Gml {
             ))),
             "cells" => Reply::json(self.cells(&a.nums("list"))),
             "properties" => Ok(Reply::Json(self.doc.properties_json(a.num("feature")?))),
+            "parcels" => Reply::json(self.doc.parcels()),
+            "changes" => Reply::json(pikieta_gml::register::changes(
+                &a.0["old"],
+                &self.doc.parcels(),
+            )?),
             "find" => {
                 let doc = &self.doc;
                 let ids = self.ids.get_or_insert_with(|| {

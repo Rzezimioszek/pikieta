@@ -22,6 +22,6 @@ for (const [name, c] of Object.entries(CASES)) {
 test('każdy rodzaj obliczenia ma test', async () => {
   const src = readFileSync(new URL('../src/lib/calcs.ts', import.meta.url), 'utf8')
   const types = [...src.slice(src.indexOf('export type CalcType'), src.indexOf('export interface AzimuthData')).matchAll(/'(\w+)'/g)].map((m) => m[1])
-  const tested = new Set([...Object.values(CASES).map((c) => c.type), 'profile' /* rastry.spec.ts */])
+  const tested = new Set([...Object.values(CASES).map((c) => c.type), 'profile' /* rastry.spec.ts */, 'changes' /* wykaz.spec.ts */])
   expect(types.filter((t) => !tested.has(t))).toEqual([])
 })

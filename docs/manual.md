@@ -297,6 +297,7 @@ These tasks are in the **Measurements** and **Heights** groups (the **Calculatio
   From there go **to tacheometry** (targets known in the project become backsights) or **to network adjustment**.
 - **Averages and comparison** averages repeated measurements with standard errors, or compares a control survey with project points or another list, by number or by the nearest position.
 - **Hidden point** computes a point from a rod with two prisms or from offsets to a measured target.
+- **Register of changes** (the **Areas** group) compares parcels of two EGiB GML files, or one file before and after your edits: numbers, land registers, areas and land use classes, with divisions and merges recognised by position.
 - **Change of height system** converts between PL-KRON86-NH and PL-EVRF2007-NH using the GUGiK difference model.
 
 ## Network adjustment

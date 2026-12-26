@@ -649,7 +649,7 @@ export const docKey = (d: ActiveDoc) => (!d || isLayer(d) ? '' : d.kind === 'cal
 /** Narzędzia z szerokimi tabelami i listami: domyślnie na całą szerokość mapy i tabeli. */
 const WIDE = new Set(['eziudp', 'download', 'net', 'locate'])
 /** Czy okno narzędzia zajmuje całą szerokość obszaru roboczego. */
-export const isWide = (key: string) => ui.wide[key] ?? (WIDE.has(key) || (key.startsWith('calc:') && ['network', 'fieldbook'].includes(findCalc(key.slice(5))?.type ?? '')))
+export const isWide = (key: string) => ui.wide[key] ?? (WIDE.has(key) || (key.startsWith('calc:') && ['network', 'fieldbook', 'changes'].includes(findCalc(key.slice(5))?.type ?? '')))
 
 export function docOf(key: string): ActiveDoc {
   const [kind, ...rest] = key.split(':')

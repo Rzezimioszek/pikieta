@@ -126,6 +126,7 @@
  "Interpolacja, która wagi punktów bierze ze zmienności samych danych (wariogramu dopasowanego automatycznie). Podaje też, jak dokładny jest wynik w każdym miejscu.": "Interpolation that takes point weights from the variability of the data themselves (an automatically fitted variogram). It also tells how accurate the result is at each place.",
  "Jeden albo kilka, rozdzielone średnikiem.": "One or more, separated by semicolons.",
  "Jedna otoczka dla całej warstwy": "One hull for the whole layer",
+ "Jedna z warstw nie ma działek ewidencyjnych (EGB_DzialkaEwidencyjna).": "One of the layers has no cadastral parcels (EGB_DzialkaEwidencyjna).",
  "Jednostka pliku to {0}, liczby zostają bez zmian": "The file unit is {0}, the numbers stay unchanged",
  "Jednostka zaokrąglenia musi być dodatnia.": "The rounding unit must be positive.",
  "Kafle wektorowe: poziomy {0}–{1}, współrzędne zaokrąglone do ok. {2} m": "Vector tiles: levels {0}–{1}, coordinates rounded to about {2} m",

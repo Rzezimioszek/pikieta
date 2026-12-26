@@ -113,6 +113,11 @@ pub const COMMANDS: &[Command] = &[
         "solid",
         "geometria z wysokościami dla widoku 3D, w prostokącie bbox",
     ),
+    read("parcels", "działki ewidencyjne z klasoużytkami (GML EGiB)"),
+    read(
+        "changes",
+        "zmiany działek względem stanu old z polecenia parcels (GML EGiB)",
+    ),
     edit("add", "nowy obiekt klasy z geometrią (nie GML)"),
     edit("set", "zmiana atrybutu"),
     edit("setGeometry", "zmiana geometrii"),

@@ -29,6 +29,7 @@
     heights: T('kronsztadt amsterdam evrf2007 kron86 geoida różnica'),
     repeat: T('uśrednianie rtk rtn kontrola odchyłki dokładność pomiar kontrolny zbiory'),
     hidden: T('tyczka mimośród niedostępny narożnik oś słupa drzewa dwa lustra'),
+    changes: T('egib ewidencja działki klasoużytki użytki księga podział operat stan nowy dotychczasowy'),
     fieldbook: T('rejestrator gsi leica sdr sokkia położenia lunety kolimacja indeks serie kąty'),
   }
 

@@ -749,6 +749,7 @@ krycie działa.
 - [ ] **[P]** GeoPDF z wydruku w QGIS i w Adobe Acrobat (narzędzie położenia geograficznego). W GDAL sprawdzony; Acrobata nie mam.
 - [ ] **[P]** Dziennik pomiarów: prawdziwy plik GSI albo SDR z Twojego instrumentu (numery, kąty, odległości, wysokość lustra). Mam tylko pliki ułożone z opisu formatu, więc to najważniejszy punkt.
 - [ ] **[P]** Średnie z RTK, porównanie z pomiarem kontrolnym i punkt ukryty na jednym Twoim przykładzie, zgodnie z C-Geo lub WinKalk.
+- [ ] **[P]** Wykaz zmian na dwóch prawdziwych plikach EGiB (przed i po podziale). Odczyt działek sprawdzony na pliku z 9899 działkami, a podziały tylko na danych wymyślonych.
 - [ ] **[P]** Porównanie z zapisanym widokiem, w którym warstwa z pliku ma inny styl.
 
 ## Błędy znalezione przez testy

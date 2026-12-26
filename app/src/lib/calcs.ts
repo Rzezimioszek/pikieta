@@ -28,6 +28,7 @@ export type CalcType =
   | 'repeat'
   | 'hidden'
   | 'fieldbook'
+  | 'changes'
 
 export interface AzimuthData {
   rows: { from: string; to: string }[]
@@ -250,6 +251,13 @@ export interface HiddenData {
 export interface FieldbookData {
   /** Puste stanowisko, seria i wysokości: jak w wierszu wyżej. */
   rows: { st: string; set: string; hi: string; to: string; hc: string; hz: string; v: string; s: string; code: string }[]
+}
+
+export interface ChangesData {
+  /** Warstwa ze stanem dotychczasowym albo `source`: plik warstwy `next` przed zmianami. */
+  old: string
+  next: string
+  filter: string
 }
 
 export interface CalcInfo {
@@ -525,6 +533,13 @@ export const CALCS: Record<CalcType, CalcInfo> = {
     init: (): HiddenData => ({ mode: 'rod', station: '', rod: [{ id: '', a: '', b: '', dist: '', ab: '' }], offset: [{ id: '', target: '', along: '', right: '', up: '' }] }),
     title: (d: HiddenData) => (d.mode === 'rod' ? T('Punkt ukryty z tyczki') : T('Pomiar mimośrodowy')),
   },
+  changes: {
+    label: T('Wykaz zmian'),
+    icon: 'table',
+    hint: T('Wykaz zmian danych ewidencyjnych: działki, księgi i klasoużytki z dwóch stanów GML EGiB, z rozpoznaniem podziałów i połączeń.'),
+    init: (): ChangesData => ({ old: '', next: '', filter: '' }),
+    title: () => T('Wykaz zmian danych ewidencyjnych'),
+  },
   fieldbook: {
     label: T('Dziennik pomiarów'),
     icon: 'list',
@@ -545,7 +560,7 @@ export const CALC_GROUPS: { label: string; types: CalcType[] }[] = [
   { label: T('Wcięcia'), types: ['distInt', 'angleInt', 'combinedInt', 'lineInt', 'resection'] },
   { label: T('Konstrukcje'), types: ['construct'] },
   { label: T('Transformacje'), types: ['transform'] },
-  { label: T('Pola'), types: ['area', 'areaAdjust', 'division'] },
+  { label: T('Pola'), types: ['area', 'areaAdjust', 'division', 'changes'] },
   { label: T('Wysokości'), types: ['levelling', 'profile', 'heights'] },
 ]
 

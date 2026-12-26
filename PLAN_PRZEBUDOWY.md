@@ -846,6 +846,6 @@ Zaległości z PLAN.md („Obliczenia do uzupełnienia”). Rdzeń w `pikieta-ca
 | Średnie i porównanie zbiorów | `repeat.rs`: błędy średnie, tolerancja, pary po numerze albo położeniu, różnice kodów |
 | Punkt ukryty | `hidden.rs`: tyczka z dwoma lustrami z kontrolą odległości, przesunięcia od celu |
 | Kronsztadt 86 ↔ EVRF2007 | `heightshift.ts` i `kron-evrf.bin` (180 kB, z modeli PL-geoid-2011): w pięciu miejscach zgodne z usługą GUGiK do 0,5 mm |
-| Wykaz zmian danych ewidencyjnych | do zrobienia |
+| Wykaz zmian danych ewidencyjnych | `pikieta-gml/register.rs`: działki z klasoużytkami prosto z elementów XML, zmiany atrybutów i granic, podziały i połączenia po położeniu, kontrola sum; dwa pliki albo ten sam przed edycją i po niej. Na pliku z 9899 działkami porównanie trwa 0,2 s |
 
 **Ograniczenia:** formaty GSI i SDR napisane z opisu, bez plików z prawdziwych instrumentów; bez Trimble i Topcon; w GSI numer stanowiska musi być w bloku ze współrzędnymi (84–86) albo wysokością instrumentu (88).

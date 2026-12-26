@@ -308,6 +308,9 @@ Te zadania są w grupach **Pomiary** i **Wysokości** (karta **Obliczenia** albo
 
 **Punkt ukryty** liczy punkt z tyczki z dwoma lustrami albo z pomiaru obok punktu (dalej, w prawo, wyżej, patrząc ze stanowiska).
 
+**Wykaz zmian** (grupa **Pola**) porównuje działki z dwóch plików GML EGiB albo z jednego: przed Twoimi zmianami i po nich. Obok siebie są numery, księgi wieczyste, pola i klasoużytki.
+Podziały i połączenia program rozpoznaje po położeniu działek, sprawdza też sumy pól i klasoużytków. To zestawienie robocze, a nie gotowy druk do operatu.
+
 **Zmiana układu wysokości** przelicza PL-KRON86-NH na PL-EVRF2007-NH i odwrotnie według modelu różnic GUGiK. **Zmień w projekcie** zastępuje wysokości punktów, a Ctrl+Z to cofa.
 
 ## Wyrównanie sieci

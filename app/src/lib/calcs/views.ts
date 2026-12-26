@@ -20,6 +20,7 @@ import AreaAdjust from './AreaAdjust.svelte'
 import Division from './Division.svelte'
 import Stakeout from './Stakeout.svelte'
 import Tachy from './Tachy.svelte'
+import Changes from './Changes.svelte'
 import Fieldbook from './Fieldbook.svelte'
 import Heights from './Heights.svelte'
 import Hidden from './Hidden.svelte'
@@ -52,4 +53,5 @@ export const VIEWS: Record<CalcType, Component<any>> = {
   repeat: Repeat,
   hidden: Hidden,
   fieldbook: Fieldbook,
+  changes: Changes,
 }

@@ -8,6 +8,7 @@
 mod edit;
 pub mod geometry;
 pub mod heights;
+pub mod register;
 pub mod view;
 pub mod xml;
 

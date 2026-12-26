@@ -57,6 +57,34 @@ export interface GmlIssue {
   message: string
 }
 
+/** Działka ewidencyjna z pliku EGiB; pola w hektarach. */
+export interface RegisterParcel {
+  /** Numer obiektu w warstwie. */
+  i: number
+  id: string
+  kw: string
+  jr: string
+  pole: number | null
+  uzytki: { ofu: string; ozu: string; ozk: string; pole: number | null }[]
+}
+export interface ParcelList {
+  srs: string | null
+  dzialki: RegisterParcel[]
+}
+export interface ParcelChange {
+  rodzaj: string
+  przed: RegisterParcel[]
+  po: RegisterParcel[]
+  roznica: number
+  co: string[]
+  uwagi: string[]
+}
+export interface ParcelChanges {
+  przed: number
+  po: number
+  bez_zmian: number
+  zmiany: ParcelChange[]
+}
 /** Tekst kartograficzny (PrezentacjaGraficzna) w układzie mapy. */
 export interface CartoText {
   /** Obiekt prezentacji. */
@@ -272,6 +300,9 @@ export const engine = {
   rows: (id: string, cls: string, q: { search?: string; sort?: string; desc?: boolean }, job?: Job) =>
     numbers(call<ArrayBuffer>(id, 'rows', { class: cls, ...q }, job)),
   cells: (id: string, list: number[]) => call<Cells[]>(id, 'cells', { list }),
+  /** Działki z klasoużytkami (GML EGiB) i ich zmiany względem stanu z `parcels`. */
+  parcels: (id: string) => call<ParcelList>(id, 'parcels', {}),
+  changes: (id: string, old: ParcelList) => call<ParcelChanges>(id, 'changes', { old }),
   properties: (id: string, feature: number) => call<[string, string, boolean][]>(id, 'properties', { feature }),
   /** Numery obiektów o stałych identyfikatorach; `null`, gdy obiektu nie ma. */
   find: (id: string, ids: string[]) => call<(number | null)[]>(id, 'find', { ids }),
