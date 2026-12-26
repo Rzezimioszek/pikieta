@@ -1,0 +1,119 @@
+{
+ "title": "Dziennik: S (PL-2000 strefa 7 (21°E))",
+ "params": [
+  [
+   "Stanowisko S",
+   "serie: 2, instrument 1.500 m, błąd średni kierunku z jednej serii 0.0 cc"
+  ]
+ ],
+ "table": {
+  "head": [
+   "Stanowisko",
+   "Cel",
+   "Położenia",
+   "Serie",
+   "Kierunek [g]",
+   "Zenit [g]",
+   "Odl. skośna [m]",
+   "Odl. pozioma [m]",
+   "Δh [m]",
+   "2c [cc]",
+   "i [cc]",
+   "Rozrzut [cc]",
+   "Rozrzut [mm]"
+  ],
+  "rows": [
+   [
+    "S",
+    "A",
+    "I+II",
+    "2",
+    "272.4503",
+    "99.0000",
+    "64.178",
+    "64.170",
+    "0.908",
+    "16.0",
+    "25.0",
+    "0.0",
+    "0.0"
+   ],
+   [
+    "S",
+    "C",
+    "I+II",
+    "2",
+    "53.5045",
+    "99.0000",
+    "78.825",
+    "78.815",
+    "1.138",
+    "16.0",
+    "25.0",
+    "0.0",
+    "0.0"
+   ]
+  ],
+  "right": [
+   false,
+   false,
+   false,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "drawing": {
+  "paths": [
+   [
+    [
+     5788437.35,
+     7500852.18
+    ],
+    [
+     5788400,
+     7500800
+    ]
+   ],
+   [
+    [
+     5788437.35,
+     7500852.18
+    ],
+    [
+     5788500,
+     7500900
+    ]
+   ]
+  ],
+  "closed": false,
+  "points": [
+   {
+    "x": 5788437.35,
+    "y": 7500852.18,
+    "label": "S",
+    "result": false
+   },
+   {
+    "x": 5788400,
+    "y": 7500800,
+    "label": "A",
+    "result": false
+   },
+   {
+    "x": 5788500,
+    "y": 7500900,
+    "label": "C",
+    "result": false
+   }
+  ],
+  "crs": "PL-2000 strefa 7 (21°E)"
+ }
+}

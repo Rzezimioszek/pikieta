@@ -835,3 +835,17 @@ Wybrane po przeglądzie mojgeoportal.pl. Dane wyłącznie z usług GUGiK i z urz
 | 7. Street View w menu mapy | osobna pozycja obok „Otwórz w…”, które otwiera tylko ostatnio wybrany portal | zrobione |
 
 Odnośnik do widoku mapy (miejsce, podkład, usługi) już jest: **Mapa → Odnośnik** (`viewlink.svelte.ts`).
+
+### Etap 34. Obliczenia geodezyjne (26.12.2026)
+
+Zaległości z PLAN.md („Obliczenia do uzupełnienia”). Rdzeń w `pikieta-calc`, te same funkcje na JSON w programie (moduł układów, pobierany przy użyciu) i w serwerze MCP.
+
+| Krok | Stan |
+|---|---|
+| Dziennik pomiarów | `fieldbook.rs`: średnia z dwóch położeń lunety i serii (także z przestawionym kołem), kolimacja, błąd indeksu, błąd kierunku; pliki Leica GSI-8/16, Sokkia SDR2x/33 i tabele; przekazanie do tachimetrii i wyrównania sieci |
+| Średnie i porównanie zbiorów | `repeat.rs`: błędy średnie, tolerancja, pary po numerze albo położeniu, różnice kodów |
+| Punkt ukryty | `hidden.rs`: tyczka z dwoma lustrami z kontrolą odległości, przesunięcia od celu |
+| Kronsztadt 86 ↔ EVRF2007 | `heightshift.ts` i `kron-evrf.bin` (180 kB, z modeli PL-geoid-2011): w pięciu miejscach zgodne z usługą GUGiK do 0,5 mm |
+| Wykaz zmian danych ewidencyjnych | do zrobienia |
+
+**Ograniczenia:** formaty GSI i SDR napisane z opisu, bez plików z prawdziwych instrumentów; bez Trimble i Topcon; w GSI numer stanowiska musi być w bloku ze współrzędnymi (84–86) albo wysokością instrumentu (88).

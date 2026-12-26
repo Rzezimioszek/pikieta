@@ -1,0 +1,178 @@
+{
+ "title": "Porównanie punktów (PL-2000 strefa 7 (21°E))",
+ "params": [
+  [
+   "Dane",
+   "punkty projektu"
+  ],
+  [
+   "Pary punktów",
+   "według numeru"
+  ],
+  [
+   "Tolerancja położenia",
+   "45.0 mm"
+  ],
+  [
+   "Tolerancja wysokości",
+   "50.0 mm"
+  ],
+  [
+   "Pary",
+   "3"
+  ],
+  [
+   "Średnia różnica ΔX, ΔY, ΔH [mm]",
+   "3.3, -10.0, 3.3"
+  ],
+  [
+   "Błąd średni różnicy położenia [mm]",
+   "31.6"
+  ],
+  [
+   "Błąd średni różnicy wysokości [mm]",
+   "12.9"
+  ],
+  [
+   "Błąd położenia punktu przy równej dokładności obu pomiarów [mm]",
+   "22.4"
+  ],
+  [
+   "Największa różnica",
+   "50.0 mm (punkt A)"
+  ],
+  [
+   "Punkty kontrolne bez pary",
+   "Z"
+  ]
+ ],
+ "table": {
+  "head": [
+   "Dane",
+   "Kontrola",
+   "ΔX [mm]",
+   "ΔY [mm]",
+   "ΔL [mm]",
+   "ΔH [mm]",
+   "Uwagi"
+  ],
+  "rows": [
+   [
+    "A",
+    "A",
+    "30.0",
+    "-40.0",
+    "50.0",
+    "20.0",
+    "poza tolerancją"
+   ],
+   [
+    "B",
+    "B",
+    "0.0",
+    "10.0",
+    "10.0",
+    "-10.0",
+    ""
+   ],
+   [
+    "C",
+    "C",
+    "-20.0",
+    "0.0",
+    "20.0",
+    "0.0",
+    ""
+   ]
+  ],
+  "right": [
+   false,
+   false,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "drawing": {
+  "paths": [
+   [
+    [
+     5788400,
+     7500800
+    ],
+    [
+     5788400.03,
+     7500799.96
+    ]
+   ],
+   [
+    [
+     5788500,
+     7500800
+    ],
+    [
+     5788500,
+     7500800.01
+    ]
+   ],
+   [
+    [
+     5788500,
+     7500900
+    ],
+    [
+     5788499.98,
+     7500900
+    ]
+   ]
+  ],
+  "closed": false,
+  "points": [
+   {
+    "x": 5788400.03,
+    "y": 7500799.96,
+    "label": "A",
+    "result": true
+   },
+   {
+    "x": 5788500,
+    "y": 7500800.01,
+    "label": "B",
+    "result": true
+   },
+   {
+    "x": 5788499.98,
+    "y": 7500900,
+    "label": "C",
+    "result": true
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "label": "Z",
+    "result": true
+   },
+   {
+    "x": 5788400,
+    "y": 7500800,
+    "label": "A",
+    "result": false
+   },
+   {
+    "x": 5788500,
+    "y": 7500800,
+    "label": "B",
+    "result": false
+   },
+   {
+    "x": 5788500,
+    "y": 7500900,
+    "label": "C",
+    "result": false
+   }
+  ],
+  "crs": "PL-2000 strefa 7 (21°E)"
+ }
+}

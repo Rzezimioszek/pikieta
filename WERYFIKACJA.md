@@ -747,6 +747,8 @@ krycie działa.
 - [ ] **[D]** Chmura punktów stąd: wycinek w programie na komputer (okno zapisu, postęp, przerwanie, chmura we właściwym miejscu). Pobieranie sprawdzone testem na serwerze GUGiK, ale nie w oknie programu.
 - [ ] **[P]** Cienie w 3D: suwak godziny na tablecie, cień znanego budynku zgodny ze zdjęciem albo z rzeczywistością.
 - [ ] **[P]** GeoPDF z wydruku w QGIS i w Adobe Acrobat (narzędzie położenia geograficznego). W GDAL sprawdzony; Acrobata nie mam.
+- [ ] **[P]** Dziennik pomiarów: prawdziwy plik GSI albo SDR z Twojego instrumentu (numery, kąty, odległości, wysokość lustra). Mam tylko pliki ułożone z opisu formatu, więc to najważniejszy punkt.
+- [ ] **[P]** Średnie z RTK, porównanie z pomiarem kontrolnym i punkt ukryty na jednym Twoim przykładzie, zgodnie z C-Geo lub WinKalk.
 - [ ] **[P]** Porównanie z zapisanym widokiem, w którym warstwa z pliku ma inny styl.
 
 ## Błędy znalezione przez testy

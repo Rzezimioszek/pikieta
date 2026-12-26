@@ -289,6 +289,16 @@ slope in one direction and for scarps a TIN with breaklines is better.
 neighbour. The field `zmiana_m2` tells how much the area changed. The original stays unchanged and the result is a new layer. Check for errors with **Topology** first.
 The tool tidies up the drawing; the legal course of boundaries is decided by documents.
 
+## Field book, control survey and heights
+
+These tasks are in the **Measurements** and **Heights** groups (the **Calculations** tab or Ctrl+K).
+
+- **Field book** reads an instrument file: Leica GSI (8 and 16 characters), Sokkia SDR or a table with a header (`st; seria; cel; hz; v; s; hi; hc; kod`). It averages both telescope faces and all sets, and gives the collimation **2c**, the index error **i** and the error of a direction.
+  From there go **to tacheometry** (targets known in the project become backsights) or **to network adjustment**.
+- **Averages and comparison** averages repeated measurements with standard errors, or compares a control survey with project points or another list, by number or by the nearest position.
+- **Hidden point** computes a point from a rod with two prisms or from offsets to a measured target.
+- **Change of height system** converts between PL-KRON86-NH and PL-EVRF2007-NH using the GUGiK difference model.
+
 ## Network adjustment
 
 The tasks “Network adjustment” (Calculate → Control network) and “Levelling network” (Calculate → Elevations) adjust measurements rigorously by least squares.

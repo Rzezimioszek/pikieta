@@ -9,10 +9,13 @@ mod construct;
 mod division;
 mod intersection;
 pub use construct::{divide, divide_every, foot, line_circle, parallel_intersection};
+pub mod fieldbook;
 pub mod georef;
+pub mod hidden;
 pub mod network;
 pub mod network_json;
 pub mod place;
+pub mod repeat;
 mod resection;
 pub use division::{distribute_area, divide_from_point, divide_parallel, Division};
 pub use intersection::{intersection, IntersectionResult, Observation};
@@ -28,6 +31,20 @@ pub use transform::{
     TransformKind, CHECK_ALPHA,
 };
 pub use traverse::{traverse, Traverse, TraverseKind, TraverseResult};
+
+/// Obliczenia terenowe na danych JSON, wspólne dla programu i serwera MCP.
+pub fn field_json(name: &str, v: &serde_json::Value) -> Result<serde_json::Value, String> {
+    match name {
+        "srednie" => repeat::average_json(v),
+        "porownanie" => repeat::compare_json(v),
+        "punkt_ukryty" => hidden::hidden_json(v),
+        "dziennik" => match v["tekst"].as_str() {
+            Some(t) => fieldbook::reduce_json(&fieldbook::read_json(t)?),
+            None => fieldbook::reduce_json(v),
+        },
+        _ => Err(format!("nieznane obliczenie: {name}")),
+    }
+}
 
 /// Poniżej tej wartości sinusa kąta między kierunkami proste uznajemy za równoległe.
 const PARALLEL_EPS: f64 = 1e-12;

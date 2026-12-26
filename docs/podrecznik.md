@@ -293,6 +293,23 @@ i przy skarpach lepsza jest siatka TIN z liniami nieciągłości.
 Pole `zmiana_m2` mówi, o ile zmieniła się powierzchnia. Oryginał zostaje bez zmian, a wynik jest nową warstwą. Najpierw sprawdź błędy narzędziem **Topologia**.
 Narzędzie wyrównuje rysunek; o przebiegu granic w ewidencji decydują dokumenty.
 
+## Dziennik, kontrola pomiaru i wysokości
+
+Te zadania są w grupach **Pomiary** i **Wysokości** (karta **Obliczenia** albo Ctrl+K).
+
+**Dziennik pomiarów** czyta plik z instrumentu: Leica GSI (8 i 16 znaków), Sokkia SDR albo tabelę z nagłówkiem (`st; seria; cel; hz; v; s; hi; hc; kod`). Odczyty możesz też wpisać.
+- Kąt zenitalny do 200 g to pierwsze położenie lunety, powyżej drugie. Z obu położeń wychodzi średni kierunek i kąt, podwójna kolimacja **2c** i błąd indeksu **i**.
+- Serie są sprowadzane do pierwszej po wspólnych celach, więc koło może być przestawione. Przy kilku seriach program podaje rozrzut i błąd średni kierunku.
+- **Do tachimetrii** zakłada tachimetrię z jednego stanowiska: cele, które są w projekcie, stają się nawiązaniami, a pozostałe pikietami. **Do wyrównania sieci** przenosi wszystkie stanowiska.
+
+**Średnie i porównanie** ma dwa tryby:
+- *średnia*: pomiary o tym samym numerze (np. powtórzone RTK) dają jeden punkt z błędami średnimi, a pomiary dalej od średniej niż tolerancja są oznaczone,
+- *porównanie*: różnice między pomiarem kontrolnym a punktami projektu albo drugą listą, według numeru albo najbliższego położenia, z błędem średnim i różnicami kodów.
+
+**Punkt ukryty** liczy punkt z tyczki z dwoma lustrami albo z pomiaru obok punktu (dalej, w prawo, wyżej, patrząc ze stanowiska).
+
+**Zmiana układu wysokości** przelicza PL-KRON86-NH na PL-EVRF2007-NH i odwrotnie według modelu różnic GUGiK. **Zmień w projekcie** zastępuje wysokości punktów, a Ctrl+Z to cofa.
+
 ## Wyrównanie sieci
 
 Zadania „Wyrównanie sieci” (Oblicz → Osnowa) i „Sieć niwelacyjna” (Oblicz → Wysokości) wyrównują pomiar ściśle, metodą najmniejszych kwadratów.

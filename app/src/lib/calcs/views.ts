@@ -20,6 +20,10 @@ import AreaAdjust from './AreaAdjust.svelte'
 import Division from './Division.svelte'
 import Stakeout from './Stakeout.svelte'
 import Tachy from './Tachy.svelte'
+import Fieldbook from './Fieldbook.svelte'
+import Heights from './Heights.svelte'
+import Hidden from './Hidden.svelte'
+import Repeat from './Repeat.svelte'
 import Traverse from './Traverse.svelte'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -44,4 +48,8 @@ export const VIEWS: Record<CalcType, Component<any>> = {
   angleInt: AngleInt,
   combinedInt: CombinedInt,
   construct: Construct,
+  heights: Heights,
+  repeat: Repeat,
+  hidden: Hidden,
+  fieldbook: Fieldbook,
 }

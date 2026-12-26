@@ -649,7 +649,7 @@ export const docKey = (d: ActiveDoc) => (!d || isLayer(d) ? '' : d.kind === 'cal
 /** Narzędzia z szerokimi tabelami i listami: domyślnie na całą szerokość mapy i tabeli. */
 const WIDE = new Set(['eziudp', 'download', 'net', 'locate'])
 /** Czy okno narzędzia zajmuje całą szerokość obszaru roboczego. */
-export const isWide = (key: string) => ui.wide[key] ?? (WIDE.has(key) || (key.startsWith('calc:') && findCalc(key.slice(5))?.type === 'network'))
+export const isWide = (key: string) => ui.wide[key] ?? (WIDE.has(key) || (key.startsWith('calc:') && ['network', 'fieldbook'].includes(findCalc(key.slice(5))?.type ?? '')))
 
 export function docOf(key: string): ActiveDoc {
   const [kind, ...rest] = key.split(':')
@@ -727,6 +727,12 @@ export function startCalc(type: CalcType) {
   const old = project.calcs.filter((s) => !s.open).slice(MAX_CALCS)
   if (old.length) project.calcs = project.calcs.filter((s) => !old.includes(s))
   show({ kind: 'calc', id: project.calcs[0].id })
+}
+
+/** Nowe obliczenie z danymi z innego. */
+export function startCalcWith(type: CalcType, data: object) {
+  startCalc(type)
+  Object.assign(project.calcs[0].data, data)
 }
 
 export function openCalc(id: string) {

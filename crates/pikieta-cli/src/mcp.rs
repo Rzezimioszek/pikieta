@@ -95,6 +95,7 @@ fn tools() -> Value {
 /// Obliczenia geodezyjne (nazwa, opis, schemat wejścia).
 fn calculations() -> Value {
     let point = json!({ "type": "object", "properties": { "id": { "type": "string" }, "x": { "type": "number", "description": "X (północ) [m]" }, "y": { "type": "number", "description": "Y (wschód) [m]" } }, "required": ["x", "y"] });
+    let measured = json!({ "type": "object", "properties": { "id": { "type": "string" }, "x": { "type": "number" }, "y": { "type": "number" }, "h": { "type": "number" }, "kod": { "type": "string" } }, "required": ["x", "y"] });
     let epsg = json!({ "type": "integer", "description": "EPSG: 2176–2179 PL-2000 strefy 5–8, 2180 PL-1992, 25833–25835 UTM" });
     let any = json!({ "type": "integer", "description": "EPSG: 2176–2179 PL-2000 strefy 5–8, 2180 PL-1992, 3120 układ 1965 strefa 1, 2172–2175 układ 1965 strefy 2–5, inne z bazy EPSG" });
     json!([
@@ -185,6 +186,26 @@ fn calculations() -> Value {
                 "odcinki": { "type": "array", "items": { "type": "object", "properties": { "od": { "type": "string" }, "do": { "type": "string" }, "dh": { "type": "number" }, "km": { "type": "number" } }, "required": ["od", "do", "dh"] }, "description": "dh [m] od punktu od do punktu do; km długość odcinka (bez niej 1)" },
                 "mm_km": { "type": "number", "description": "błąd średni na kilometr niwelacji, domyślnie 5 mm" }
             }, "required": ["odcinki"] }
+        },
+        {
+            "name": "srednie",
+            "description": "Średnie współrzędne z powtórzonych pomiarów (punkty o tym samym id): średnia, błędy średnie średniej mx, my, mh [m], odległości pomiarów od średniej i numery pomiarów poza tolerancją.",
+            "inputSchema": { "type": "object", "properties": { "punkty": { "type": "array", "items": measured }, "tolerancja": { "type": "number", "description": "położenie [m]" }, "tolerancja_h": { "type": "number" } }, "required": ["punkty"] }
+        },
+        {
+            "name": "porownanie",
+            "description": "Porównanie dwóch zbiorów punktów, różnice b − a [m]: według numeru albo najbliższego położenia w promieniu. Ocena: średnie różnice, ml i mh (średnie kwadratowe), mp (błąd położenia punktu przy równej dokładności obu pomiarów), największa różnica.",
+            "inputSchema": { "type": "object", "properties": { "a": { "type": "array", "items": measured }, "b": { "type": "array", "items": measured }, "wedlug": { "type": "string", "enum": ["numer", "polozenie"] }, "promien": { "type": "number" } }, "required": ["a", "b"] }
+        },
+        {
+            "name": "punkt_ukryty",
+            "description": "Punkt niedostępny dla lustra. sposob=tyczka: lustra a i b (bliższe punktu) z h, do_punktu [m] od b, ab: nominalna odległość luster do kontroli. sposob=mimosrod: stanowisko, cel i przesunięcia dalej, w_prawo, wyzej [m], patrząc ze stanowiska.",
+            "inputSchema": { "type": "object", "properties": { "sposob": { "type": "string", "enum": ["tyczka", "mimosrod"] }, "a": measured, "b": measured, "do_punktu": { "type": "number" }, "ab": { "type": "number" }, "stanowisko": measured, "cel": measured, "dalej": { "type": "number" }, "w_prawo": { "type": "number" }, "wyzej": { "type": "number" } }, "required": ["sposob"] }
+        },
+        {
+            "name": "dziennik",
+            "description": "Średnie z dziennika pomiarów: kierunki, kąty zenitalne [g] i odległości z obu położeń lunety i serii, podwójna kolimacja, błąd indeksu, błąd kierunku. Dane jako odczyty albo tekst pliku Leica GSI, Sokkia SDR lub tabeli z nagłówkiem.",
+            "inputSchema": { "type": "object", "properties": { "tekst": { "type": "string" }, "odczyty": { "type": "array", "items": { "type": "object", "properties": { "st": { "type": "string" }, "seria": { "type": "string" }, "cel": { "type": "string" }, "hi": { "type": "number" }, "hc": { "type": "number" }, "hz": { "type": "number" }, "v": { "type": "number", "description": "kąt zenitalny, w drugim położeniu ponad 200" }, "s": { "type": "number", "description": "odległość skośna" }, "kod": { "type": "string" } } } } } }
         },
         {
             "name": "czytaj_wykaz",
@@ -399,6 +420,7 @@ fn call(name: &str, a: &Value) -> Result<Value, String> {
             pikieta_calc::network_json::network_json(a, &scale, vector)
         }
         "wyrownanie_niwelacji" => pikieta_calc::network_json::levelling_json(a),
+        "srednie" | "porownanie" | "punkt_ukryty" | "dziennik" => pikieta_calc::field_json(name, a),
         "czytaj_wykaz" => {
             let order = if a["yx"].as_bool().unwrap_or(false) {
                 pikieta_io::ColumnOrder::NrYX
@@ -556,6 +578,38 @@ mod tests {
             json!({ "repery": [{ "id": "R", "h": 100, "staly": true }], "odcinki": [{ "od": "R", "do": "1", "dh": 1.5 }] }),
         );
         assert_eq!(r["structuredContent"]["punkty"][1]["h"], 101.5);
+    }
+
+    #[test]
+    fn field_calculations() {
+        let r = tool(
+            "srednie",
+            json!({ "punkty": [{ "id": "1", "x": 0, "y": 0 }, { "id": "1", "x": 0.02, "y": 0 }] }),
+        );
+        assert_eq!(r["structuredContent"]["punkty"][0]["n"], 2, "{r}");
+        let r = tool(
+            "porownanie",
+            json!({ "a": [{ "id": "1", "x": 0, "y": 0 }], "b": [{ "id": "1", "x": 0.03, "y": 0.04 }] }),
+        );
+        assert!((r["structuredContent"]["pary"][0]["dl"].as_f64().unwrap() - 0.05).abs() < 1e-9);
+        let r = tool(
+            "punkt_ukryty",
+            json!({ "sposob": "mimosrod", "stanowisko": { "x": 0, "y": 0 }, "cel": { "x": 10, "y": 0 }, "dalej": 1 }),
+        );
+        assert_eq!(r["structuredContent"]["x"], 11.0);
+        let r = tool(
+            "dziennik",
+            json!({ "tekst": "st;cel;hz;v\nS;A;10;100\nS;A;210,002;300" }),
+        );
+        assert!(
+            (r["structuredContent"]["stanowiska"][0]["cele"][0]["hz"]
+                .as_f64()
+                .unwrap()
+                - 10.001)
+                .abs()
+                < 1e-9,
+            "{r}"
+        );
     }
 
     #[test]

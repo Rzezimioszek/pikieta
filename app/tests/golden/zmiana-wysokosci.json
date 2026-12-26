@@ -1,0 +1,58 @@
+{
+ "title": "Wysokości: Kronsztadt 86 → EVRF2007 (PL-2000 strefa 7 (21°E))",
+ "params": [
+  [
+   "Z układu",
+   "PL-KRON86-NH"
+  ],
+  [
+   "Do układu",
+   "PL-EVRF2007-NH"
+  ],
+  [
+   "Model",
+   "różnice z modeli PL-geoid-2011, GUGiK (CC BY 4.0)"
+  ]
+ ],
+ "table": {
+  "head": [
+   "Nr",
+   "H PL-KRON86-NH",
+   "Różnica [m]",
+   "H PL-EVRF2007-NH"
+  ],
+  "rows": [
+   [
+    "S",
+    "101.9000",
+    "+0.1799",
+    "102.0799"
+   ],
+   [
+    "S",
+    "100.0000",
+    "+0.1799",
+    "100.1799"
+   ]
+  ],
+  "right": [
+   false,
+   true,
+   true,
+   true
+  ]
+ },
+ "drawing": {
+  "paths": [],
+  "closed": false,
+  "points": [
+   {
+    "x": 5788437.35,
+    "y": 7500852.18,
+    "label": "S",
+    "result": true
+   }
+  ],
+  "crs": "PL-2000 strefa 7 (21°E)"
+ }
+}

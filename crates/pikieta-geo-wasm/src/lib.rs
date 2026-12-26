@@ -155,3 +155,20 @@ pub fn normal_height(code: u32, lon: f64, lat: f64, h: f64) -> Result<f64, JsErr
         Ok(m[&code].point_h(lon, lat, h).map_err(err)?.2)
     })
 }
+
+/// Obliczenia na JSON wspólne z serwerem MCP: `srednie`, `porownanie`, `punkt_ukryty` i `dziennik`.
+#[wasm_bindgen]
+pub fn field_calc(name: &str, json: &str) -> Result<String, JsError> {
+    let v = serde_json::from_str(json).map_err(|e| JsError::new(&e.to_string()))?;
+    pikieta_calc::field_json(name, &v)
+        .map(|r| r.to_string())
+        .map_err(|e| JsError::new(&e))
+}
+
+/// Dziennik z pliku instrumentu (GSI, SDR) albo tabeli.
+#[wasm_bindgen]
+pub fn read_fieldbook(text: &str) -> Result<String, JsError> {
+    pikieta_calc::fieldbook::read_json(text)
+        .map(|r| r.to_string())
+        .map_err(|e| JsError::new(&e))
+}

@@ -1,0 +1,66 @@
+{
+ "title": "Średnie z pomiarów (PL-2000 strefa 7 (21°E))",
+ "params": [
+  [
+   "Tolerancja położenia",
+   "50.0 mm"
+  ],
+  [
+   "Tolerancja wysokości",
+   "bez sprawdzania"
+  ]
+ ],
+ "table": {
+  "head": [
+   "Nr",
+   "n",
+   "X",
+   "Y",
+   "H",
+   "mX [mm]",
+   "mY [mm]",
+   "mH [mm]",
+   "Najdalej [mm]",
+   "Uwagi"
+  ],
+  "rows": [
+   [
+    "S",
+    "3",
+    "5788437.390",
+    "7500852.180",
+    "101.910",
+    "30.6",
+    "0.0",
+    "5.8",
+    "60.0",
+    "poza tolerancją: 1"
+   ]
+  ],
+  "right": [
+   false,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "drawing": {
+  "paths": [],
+  "closed": false,
+  "points": [
+   {
+    "x": 5788437.39,
+    "y": 7500852.18,
+    "label": "S",
+    "result": true
+   }
+  ],
+  "crs": "PL-2000 strefa 7 (21°E)"
+ }
+}

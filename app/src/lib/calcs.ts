@@ -24,6 +24,10 @@ export type CalcType =
   | 'areaAdjust'
   | 'division'
   | 'profile'
+  | 'heights'
+  | 'repeat'
+  | 'hidden'
+  | 'fieldbook'
 
 export interface AzimuthData {
   rows: { from: string; to: string }[]
@@ -203,6 +207,49 @@ export interface ProfileData {
   rows: { id: string }[]
   /** Krok próbkowania [m]. */
   step: string
+}
+
+export interface HeightsData {
+  /** `up`: Kronsztadt 86 → EVRF2007, `down`: odwrotnie. */
+  dir: 'up' | 'down'
+  /** Puste `h`: wysokość z punktu projektu. */
+  rows: { id: string; h: string }[]
+}
+
+/** Pomierzony punkt z listy: współrzędne wpisane albo wczytane z pliku. */
+export interface MeasuredRow {
+  id: string
+  x: string
+  y: string
+  h: string
+  code: string
+}
+export interface RepeatData {
+  mode: 'average' | 'compare'
+  /** Dopuszczalne odchylenie położenia i wysokości [m]; puste: bez sprawdzania. */
+  tol: string
+  tolH: string
+  /** Porównanie: pary według numeru albo najbliższego położenia w promieniu [m]. */
+  by: 'id' | 'place'
+  radius: string
+  /** Z czym porównać listę: z punktami projektu albo z drugą listą. */
+  with: 'project' | 'list'
+  rows: MeasuredRow[]
+  other: MeasuredRow[]
+}
+
+export interface HiddenData {
+  mode: 'rod' | 'offset'
+  station: string
+  /** Tyczka: lustro dalsze `a` i bliższe `b`, odległość `b` od punktu, nominalna odległość luster. */
+  rod: { id: string; a: string; b: string; dist: string; ab: string }[]
+  /** Mimośród: pomierzony cel i przesunięcia do punktu, patrząc ze stanowiska. */
+  offset: { id: string; target: string; along: string; right: string; up: string }[]
+}
+
+export interface FieldbookData {
+  /** Puste stanowisko, seria i wysokości: jak w wierszu wyżej. */
+  rows: { st: string; set: string; hi: string; to: string; hc: string; hz: string; v: string; s: string; code: string }[]
 }
 
 export interface CalcInfo {
@@ -454,18 +501,52 @@ export const CALCS: Record<CalcType, CalcInfo> = {
       return ids.length >= 2 ? T('Profil {0}–{1}', ids[0], ids[ids.length - 1]) : T('Profil terenu')
     },
   },
+  heights: {
+    label: T('Zmiana układu wysokości'),
+    icon: 'rise',
+    hint: T('Przeliczenie wysokości między PL-KRON86-NH a PL-EVRF2007-NH według modelu różnic GUGiK.'),
+    init: (): HeightsData => ({ dir: 'up', rows: [{ id: '', h: '' }] }),
+    title: (d: HeightsData) => (d.dir === 'up' ? T('Wysokości: Kronsztadt 86 → EVRF2007') : T('Wysokości: EVRF2007 → Kronsztadt 86')),
+  },
+  repeat: {
+    label: T('Średnie i porównanie'),
+    icon: 'sigma',
+    hint: T('Średnia z powtórzonych pomiarów z błędami średnimi albo różnice dwóch zbiorów punktów (pomiar kontrolny).'),
+    init: (): RepeatData => {
+      const row = { id: '', x: '', y: '', h: '', code: '' }
+      return { mode: 'average', tol: '0.05', tolH: '0.05', by: 'id', radius: '0.5', with: 'project', rows: [row], other: [{ ...row }] }
+    },
+    title: (d: RepeatData) => (d.mode === 'average' ? T('Średnie z pomiarów') : T('Porównanie punktów')),
+  },
+  hidden: {
+    label: T('Punkt ukryty'),
+    icon: 'target',
+    hint: T('Punkt niedostępny dla lustra: z tyczki z dwoma lustrami albo z pomiaru mimośrodowego.'),
+    init: (): HiddenData => ({ mode: 'rod', station: '', rod: [{ id: '', a: '', b: '', dist: '', ab: '' }], offset: [{ id: '', target: '', along: '', right: '', up: '' }] }),
+    title: (d: HiddenData) => (d.mode === 'rod' ? T('Punkt ukryty z tyczki') : T('Pomiar mimośrodowy')),
+  },
+  fieldbook: {
+    label: T('Dziennik pomiarów'),
+    icon: 'list',
+    hint: T('Odczyty z pliku instrumentu (Leica GSI, Sokkia SDR) albo wpisane: średnie z dwóch położeń lunety i serii, kolimacja, błąd indeksu.'),
+    init: (): FieldbookData => ({ rows: [{ st: '', set: '', hi: '', to: '', hc: '', hz: '', v: '', s: '', code: '' }] }),
+    title: (d: FieldbookData) => {
+      const ids = [...new Set(d.rows.map((r) => r.st.trim()).filter(Boolean))]
+      return ids.length ? T('Dziennik: {0}{1}', ids.slice(0, 4).join(', '), ids.length > 4 ? '…' : '') : T('Dziennik pomiarów')
+    },
+  },
 }
 
 export const CALC_GROUPS: { label: string; types: CalcType[] }[] = [
   { label: T('Podstawowe'), types: ['azimuth', 'polar'] },
   { label: T('Osnowa'), types: ['traverse', 'network'] },
-  { label: T('Pomiary'), types: ['tachy', 'stakeout'] },
+  { label: T('Pomiary'), types: ['fieldbook', 'tachy', 'stakeout', 'hidden', 'repeat'] },
   { label: T('Domiary'), types: ['offset', 'fromOffset'] },
   { label: T('Wcięcia'), types: ['distInt', 'angleInt', 'combinedInt', 'lineInt', 'resection'] },
   { label: T('Konstrukcje'), types: ['construct'] },
   { label: T('Transformacje'), types: ['transform'] },
   { label: T('Pola'), types: ['area', 'areaAdjust', 'division'] },
-  { label: T('Wysokości'), types: ['levelling', 'profile'] },
+  { label: T('Wysokości'), types: ['levelling', 'profile', 'heights'] },
 ]
 
 export const calcTitle = (s: CalcSession) => s.name ?? CALCS[s.type].title(s.data)

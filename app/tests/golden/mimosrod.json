@@ -1,0 +1,73 @@
+{
+ "title": "Pomiar mimośrodowy (PL-2000 strefa 7 (21°E))",
+ "params": [
+  [
+   "Stanowisko A",
+   "X 5788400.00  Y 7500800.00"
+  ]
+ ],
+ "table": {
+  "head": [
+   "Nr",
+   "Pomierzony cel",
+   "Dalej [m]",
+   "W prawo [m]",
+   "Wyżej [m]",
+   "X",
+   "Y",
+   "H"
+  ],
+  "rows": [
+   [
+    "1",
+    "E1",
+    "0.200",
+    "0.350",
+    "0.500",
+    "5788437.35",
+    "7500852.18",
+    "101.90"
+   ]
+  ],
+  "right": [
+   false,
+   false,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ]
+ },
+ "drawing": {
+  "paths": [
+   [
+    [
+     5788437.518,
+     7500851.814
+    ],
+    [
+     5788437.352,
+     7500852.181
+    ]
+   ]
+  ],
+  "closed": false,
+  "points": [
+   {
+    "x": 5788437.352,
+    "y": 7500852.181,
+    "label": "1",
+    "result": true
+   },
+   {
+    "x": 5788437.518,
+    "y": 7500851.814,
+    "label": "E1",
+    "result": false
+   }
+  ],
+  "crs": "PL-2000 strefa 7 (21°E)"
+ }
+}

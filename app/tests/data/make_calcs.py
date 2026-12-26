@@ -84,4 +84,33 @@ calc('siec-pozioma', 'network', {'sigmaDir': '10', 'sigmaDist': '5', 'ppm': '2',
 # Niwelacja: do T dwa odcinki, 1 km daje 102,000, 4 km daje 102,010; średnia ważona 102,002, poprawki 2 i -8 mm.
 calc('siec-niwelacyjna', 'levelling', {'sigma': '5', 'loose': [], 'rows': [
     {'from': 'A', 'to': 'T', 'dh': '0.500', 'km': '1'}, {'from': 'B', 'to': 'T', 'dh': '-0.090', 'km': '4'}]}, KNOWN('A', 'B'), ['102.0020', '-8.0'])
+# Różnica w punkcie S z usługi GUGiK RozniceWysokosci_Kronsztad86_EVRF2007 (26.12.2026): 0,1799 m.
+calc('zmiana-wysokosci', 'heights', {'dir': 'up', 'rows': [{'id': 'S', 'h': ''}, {'id': 'S', 'h': '100'}]}, KNOWN('S'), ['+0.1799', '102.0799', '100.1799'])
+def measured(i, dx, dy, dh, code=''): return {'id': i, 'x': f"{P[i][0] + dx:.3f}", 'y': f"{P[i][1] + dy:.3f}", 'h': f"{P[i][2] + dh:.3f}", 'code': code}
+# Odchylenia X: −4, −2, +6 cm od średniej; błąd średni średniej 30,55 mm.
+dev = [0.00, 0.02, 0.10]
+mx = math.sqrt(sum((d - 0.04) ** 2 for d in dev) / 2 / 3) * 1000
+calc('srednie', 'repeat', {'mode': 'average', 'tol': '0.05', 'tolH': '', 'by': 'id', 'radius': '0.5', 'with': 'project',
+     'rows': [measured('S', d, 0, 0.01 * k) for k, d in enumerate(dev)], 'other': []}, [], [f"{P['S'][0] + 0.04:.3f}", f'{mx:.1f}', '60.0', 'poza tolerancją: 1'])
+rep = {'A': (0.03, -0.04, 0.02), 'B': (0.00, 0.01, -0.01), 'C': (-0.02, 0.0, 0.0)}
+calc('porownanie', 'repeat', {'mode': 'compare', 'tol': '0.045', 'tolH': '0.05', 'by': 'id', 'radius': '0.5', 'with': 'project',
+     'rows': [measured(i, *d) for i, d in rep.items()] + [{'id': 'Z', 'x': '0', 'y': '0', 'h': '', 'code': ''}], 'other': []}, SQ,
+     ['50.0', f"{math.sqrt(sum(a * a + b * b for a, b, _ in rep.values()) / 3) * 1000:.1f}", '50.0 mm (punkt A)', 'poza tolerancją'])
+# Tyczka: punkt 0,65 m za bliższym lustrem, lustra co 1,3 m; prawdziwy punkt to S.
+u = (0.3 / 1.3, 0.4 / 1.3, -1.2 / 1.3)
+rod = [{'id': n, 'x': P['S'][0] - u[0] * d, 'y': P['S'][1] - u[1] * d, 'h': P['S'][2] - u[2] * d, 'code': ''} for n, d in (('L1', 1.95), ('L2', 0.65))]
+calc('punkt-ukryty', 'hidden', {'mode': 'rod', 'station': '', 'rod': [{'id': '', 'a': 'L1', 'b': 'L2', 'dist': '0.65', 'ab': '1.302'}], 'offset': []}, rod, xy('S') + ['101.90', '-2.0'])
+# Mimośród: ze stanowiska A cel przesunięty o 0,20 m bliżej i 0,35 m w lewo od punktu S.
+t = az('A', 'S') / G
+eks = {'id': 'E1', 'x': P['S'][0] - 0.20 * math.cos(t) + 0.35 * math.sin(t), 'y': P['S'][1] - 0.20 * math.sin(t) - 0.35 * math.cos(t), 'h': 101.4, 'code': ''}
+calc('mimosrod', 'hidden', {'mode': 'offset', 'station': 'A', 'rod': [], 'offset': [{'id': '', 'target': 'E1', 'along': '0.2', 'right': '0.35', 'up': '0.5'}]}, KNOWN('A') + [eks], xy('S') + ['101.90'])
+# Dziennik: S na A i C, dwie serie w dwóch położeniach; kolimacja 2c = 16 cc, indeks 25 cc, druga seria z kołem przestawionym o 50 g.
+rows = []
+for k, turn in enumerate((12, 62)):
+    for face in (0, 1):
+        for to in ('A', 'C') if not face else ('C', 'A'):
+            hz, z = az('S', to) + turn, 99.0
+            rows.append({'st': 'S', 'set': str(k + 1), 'hi': '1.500', 'to': to, 'hc': '1.600', 'hz': f"{(hz - 0.0008 if not face else hz + 200.0008) % 400:.4f}",
+                         'v': f"{z + 0.0025 if not face else 400 - z + 0.0025:.4f}", 's': f"{dist('S', to) / math.sin(z / G):.3f}", 'code': ''})
+calc('dziennik', 'fieldbook', {'rows': rows}, KNOWN('S', 'A', 'C'), [g(az('S', 'A') + 12), g(az('S', 'C') + 12), '99.0000', '16.0', '25.0', m(dist('S', 'A'))])
 print(json.dumps(out, ensure_ascii=False, indent=1))

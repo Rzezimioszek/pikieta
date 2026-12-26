@@ -15,7 +15,7 @@
     combinedInt: T('kombinowane nadliczbowe wyrównanie mnk'),
     lineInt: T('przecięcie kierunków prostych'),
     resection: T('wstecz snellius pothenot stanowisko'),
-    construct: T('prostopadła równoległa okrąg łuk podział odcinka punkt ukryty mimośród'),
+    construct: T('prostopadła równoległa okrąg łuk podział odcinka'),
     traverse: T('poligon poligonowy osnowa odchyłka'),
     network: T('osnowa mnk ścisłe najmniejszych kwadratów elipsa błędów kierunki długości swobodna'),
     levelling: T('reper niwelacja geometryczna różnica wysokości mnk ścisłe'),
@@ -26,6 +26,10 @@
     areaAdjust: T('użytki kontury odchyłka rozrzucenie zaokrąglenie'),
     division: T('podział działki wydzielenie nowe granice'),
     profile: T('przekrój nmt wysokości spadek niweleta teren raster'),
+    heights: T('kronsztadt amsterdam evrf2007 kron86 geoida różnica'),
+    repeat: T('uśrednianie rtk rtn kontrola odchyłki dokładność pomiar kontrolny zbiory'),
+    hidden: T('tyczka mimośród niedostępny narożnik oś słupa drzewa dwa lustra'),
+    fieldbook: T('rejestrator gsi leica sdr sokkia położenia lunety kolimacja indeks serie kąty'),
   }
 
   /** Porównanie bez wielkości liter i polskich znaków: „wciecie” znajduje „Wcięcie”. */
