@@ -727,6 +727,8 @@ krycie działa.
 
 ## Błędy znalezione przez testy
 
+- 26.12.2026: w wierszu poleceń i MCP spływ, kriging i zasięg w sieci liczyły tylko domyślny rodzaj wyniku, bo parametr
+  `wynik` nazywał się jak plik wyniku. Naprawione: `--rodzaj_wyniku`.
 - 25.12.2026 (Twój zrzut): zapis ortofotomapy z Geoportalu do EVR kończył się błędem „TIFF: JPEG: no JPEG frame header”.
   Plik ma trzy sklejone komplety tablic JPEG w pełnej rozdzielczości, a biblioteka spodziewa się jednego. Ten sam błąd
   dotyczył mapy z bliska i operacji na rastrze. Naprawione, sprawdzone na sztucznym pliku o takiej budowie.

@@ -11,6 +11,20 @@ pub const PREFIX: &str = "gis_";
 /// Narzędzie MCP, które wykonuje model z pliku.
 const MODEL: &str = "model";
 
+/// Plik wyniku; kilka narzędzi ma parametr o tej samej nazwie.
+const OUT: &str = "wynik";
+/// Tak nazywa się tu parametr narzędzia `wynik` (spływ, kriging, zasięg w sieci).
+const OUT_KIND: &str = "rodzaj_wyniku";
+
+/// Nazwa parametru narzędzia w wierszu poleceń i w MCP.
+fn outer(name: &str) -> &str {
+    if name == OUT {
+        OUT_KIND
+    } else {
+        name
+    }
+}
+
 fn choices(o: Options) -> String {
     let list: Vec<String> = o.iter().map(|(k, l)| format!("{k} ({l})")).collect();
     list.join(", ")
@@ -45,7 +59,7 @@ fn kind(k: &Kind) -> String {
 fn describe(p: &Param) -> String {
     let mut s = format!("{}: {}", p.label, kind(&p.kind));
     if let Some((n, is)) = p.when {
-        let _ = write!(s, "; tylko przy {n} = {}", is.join(" albo "));
+        let _ = write!(s, "; tylko przy {} = {}", outer(n), is.join(" albo "));
     }
     if !p.help.is_empty() {
         let _ = write!(s, ". {}", p.help);
@@ -75,7 +89,7 @@ pub fn help(name: &str) -> Result<String, String> {
             (_, "") => String::new(),
             (_, d) => format!(" [domyślnie {}]", d.trim_matches('"')),
         };
-        let _ = writeln!(out, "  --{:<16} {}{state}", p.name, describe(p));
+        let _ = writeln!(out, "  --{:<16} {}{state}", outer(p.name), describe(p));
     }
     let _ = write!(
         out,
@@ -105,7 +119,11 @@ fn parse(t: &Tool, args: &[String]) -> Result<Map<String, Value>, String> {
             Some((n, v)) => (n, Some(v.to_string())),
             None => (a, None),
         };
-        let kind = t.params.iter().find(|p| p.name == name).map(|p| p.kind);
+        let kind = t
+            .params
+            .iter()
+            .find(|p| outer(p.name) == name)
+            .map(|p| p.kind);
         let data = kind.is_some_and(|k| k.is_data());
         let mut values: Vec<String> = value.into_iter().collect();
         // Pliki po jednym parametrze mogą być wymienione po kolei: tak powłoka rozwija `*.gpkg`.
@@ -138,10 +156,10 @@ fn parse(t: &Tool, args: &[String]) -> Result<Map<String, Value>, String> {
         if !matches!(p.kind, Kind::Layer(_) | Kind::Raster) {
             continue;
         }
-        if let Some(Value::Array(a)) = out.get_mut(p.name) {
+        if let Some(Value::Array(a)) = out.get_mut(outer(p.name)) {
             if a.len() == 1 {
                 let one = a.remove(0);
-                out.insert(p.name.into(), one);
+                out.insert(outer(p.name).into(), one);
             }
         }
     }
@@ -165,13 +183,18 @@ type Results = Vec<(Option<String>, Result<Saved, String>)>;
 
 /// Wspólne dla wiersza poleceń i MCP: `wynik`, `uklad` i `nadpisz` obok parametrów narzędzia.
 fn go(w: &Work, mut a: Map<String, Value>) -> Result<Results, String> {
-    let Some(Value::String(out)) = a.remove("wynik") else {
+    let Some(Value::String(out)) = a.remove(OUT) else {
         return Err("podaj plik wyniku (wynik)".into());
     };
     let crs = epsg(a.remove("uklad"))?;
     let over = a
         .remove("nadpisz")
         .is_some_and(|v| v == json!(true) || v == "tak");
+    if w.tool.params.iter().any(|p| p.name == OUT) {
+        if let Some(v) = a.remove(OUT_KIND) {
+            a.insert(OUT.into(), v);
+        }
+    }
     let a = Value::Object(a);
     match w.repeated(&a)? {
         None => Ok(vec![(None, Ok(run_tool(w, &a, &out, crs, over)?))]),
@@ -252,18 +275,18 @@ pub fn mcp_tools() -> Vec<Value> {
                 if !p.default.is_empty() {
                     s["default"] = p.default_value();
                 } else if !p.optional && p.when.is_none() {
-                    required.push(p.name);
+                    required.push(outer(p.name));
                 }
-                props.insert(p.name.into(), s);
+                props.insert(outer(p.name).into(), s);
             }
             let formats = match t.output {
                 Output::Vector => "Ścieżka wyniku: .gpkg, .fgb, .geojson, .zip (Shapefile), .csv, .kml, .gml, .parquet",
                 Output::Raster => "Ścieżka wyniku: .tif",
             };
-            props.insert("wynik".into(), json!({ "type": "string", "description": formats }));
+            props.insert(OUT.into(), json!({ "type": "string", "description": formats }));
             props.insert("uklad".into(), json!({ "type": "integer", "description": "Układ obliczeń (EPSG, płaski w metrach); bez niego układ pierwszej warstwy" }));
             props.insert("nadpisz".into(), json!({ "type": "boolean", "description": "Zastąp istniejący plik wyniku", "default": false }));
-            required.push("wynik");
+            required.push(OUT);
             json!({
                 "name": format!("{PREFIX}{}", t.name),
                 "description": format!("{}. {} Pliki podaje się ścieżkami; warstwę z pliku, który ma ich kilka, po znaku #, np. dane.gpkg#dzialki. Lista plików w jednym parametrze warstwy albo rastra daje osobny wynik dla każdego; wynik ma wtedy w nazwie {{nazwa}}.", t.title, t.about),
@@ -513,6 +536,62 @@ mod tests {
                 .contains("Oś")
         );
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Parametr narzędzia `wynik` nie zasłania pliku wyniku.
+    #[test]
+    fn result_kind_and_result_file() {
+        let taken = [OUT, OUT_KIND, "uklad", "nadpisz"];
+        for t in TOOLS {
+            for p in t.params {
+                assert!(
+                    !taken.contains(&outer(p.name)) || p.name == OUT,
+                    "{}",
+                    t.name
+                );
+            }
+        }
+        let dir = std::env::temp_dir().join(format!("pikieta-rodzaj-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let at = |f: &str| dir.join(f).to_string_lossy().into_owned();
+        let nmt = format!(
+            "{}/../pikieta-grid/tests/data/teren.tif",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let (usual, area, pits, dir_cli, dir_mcp) = (
+            at("0.tif"),
+            at("1.tif"),
+            at("2.tif"),
+            at("3.tif"),
+            at("4.tif"),
+        );
+        let go = |kind: &str, out: &str| {
+            cli(
+                "splyw",
+                &["--raster", &nmt, "--rodzaj_wyniku", kind, "--wynik", out],
+            )
+        };
+        cli("splyw", &["--raster", &nmt, "--wynik", &usual]).unwrap();
+        go("zlewnia", &area).unwrap();
+        go("wypelniony", &pits).unwrap();
+        go("kierunek", &dir_cli).unwrap();
+        let a = json!({ "raster": nmt, "rodzaj_wyniku": "kierunek", "wynik": dir_mcp });
+        mcp_call("splyw", &a).unwrap();
+        let read = |f: &str| std::fs::read(f).unwrap();
+        assert_eq!(read(&usual), read(&area));
+        assert_ne!(read(&area), read(&pits));
+        assert_ne!(read(&area), read(&dir_cli));
+        assert_eq!(read(&dir_cli), read(&dir_mcp));
+        assert!(go("nic", &at("5.tif")).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        let h = help("zasieg_sieci").unwrap();
+        assert!(h.contains("--rodzaj_wyniku") && h.contains("tylko przy rodzaj_wyniku = obszar"));
+        assert_eq!(h.matches("\n  --wynik ").count(), 1, "{h}");
+        let all = mcp_tools();
+        let t = all.iter().find(|t| t["name"] == "gis_splyw").unwrap();
+        let props = &t["inputSchema"]["properties"];
+        assert!(props["rodzaj_wyniku"]["enum"].is_array() && props["wynik"]["enum"].is_null());
     }
 
     #[test]

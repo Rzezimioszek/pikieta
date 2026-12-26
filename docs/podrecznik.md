@@ -516,6 +516,12 @@ pikieta narzedzie model.json --gaz gaz.gpkg --dzialki dzialki.gpkg --wynik wynik
 
 Kilka plików po jednym parametrze daje osobny wynik dla każdego, a `{nazwa}` to nazwa pliku wejściowego. Zamiast nazwy narzędzia można podać plik modelu; jego parametry pokaże `pikieta narzedzia model.json`.
 
+W narzędziach **Raster spływu**, **Kriging** i **Zasięg w sieci** pole **Wynik** z okna narzędzia to tutaj `--rodzaj_wyniku`, bo `--wynik` wskazuje plik:
+
+```bash
+pikieta narzedzie splyw --raster nmt.tif --rodzaj_wyniku kierunek --wynik kierunek.tif
+```
+
 `pikieta mcp` to serwer MCP: te same obliczenia i analizy dla Claude Code i innych agentów. Konfiguracja jest w [README](../README.md).
 
 Przeliczenie układu 1965 z siatką: `PIKIETA_TRANSPOL=/ścieżka/PL_grid_001.bin pikieta transformuj 2172 2178 X Y`.

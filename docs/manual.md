@@ -514,6 +514,12 @@ pikieta narzedzie model.json --gas gas.gpkg --parcels parcels.gpkg --wynik resul
 
 Several files after one parameter give a separate result for each; `{nazwa}` is the input file name. A model file can be given instead of a tool name; `pikieta narzedzia model.json` lists its parameters.
 
+In **Flow raster**, **Kriging** and **Reach in network**, the **Result** field from the tool window is `--rodzaj_wyniku` here, because `--wynik` is the output file:
+
+```bash
+pikieta narzedzie splyw --raster dem.tif --rodzaj_wyniku kierunek --wynik direction.tif
+```
+
 `pikieta mcp` is an MCP server with the same calculations and analyses for Claude Code and other agents. See the [README](../README.md) for setup.
 
 The 1965 system with the grid: `PIKIETA_TRANSPOL=/path/PL_grid_001.bin pikieta transformuj 2172 2178 X Y`.
