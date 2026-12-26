@@ -742,6 +742,8 @@ krycie działa.
 
 - [ ] **[P]** Ortofotomapa archiwalna: suwak daty na tablecie, przeskok o rok, biała mapa tam, gdzie nie ma starszych zdjęć. (Na prawdziwej usłudze sprawdzone w Chrome na komputerze.)
 - [ ] **[P]** Porównanie map: przeciąganie linii palcem, płynność przesuwania dwóch map na tablecie, obrót dwoma palcami z włączonym porównaniem.
+- [ ] **[P]** Godła: znany Ci arkusz 1965 (np. z ośrodka) ma na mapie właściwe miejsce. Podział sprawdzony z usługą GUGiK w 130 miejscach, ale nie z papierową mapą.
+- [ ] **[P]** Street View z menu mapy otwiera właściwe miejsce (na tablecie w aplikacji Map Google albo w karcie).
 - [ ] **[P]** Porównanie z zapisanym widokiem, w którym warstwa z pliku ma inny styl.
 
 ## Błędy znalezione przez testy

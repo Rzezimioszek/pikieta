@@ -102,6 +102,7 @@ export type ActiveDoc =
   | { kind: 'gps' }
   | { kind: 'section' }
   | { kind: 'compare' }
+  | { kind: 'sheets' }
   | { kind: 'notes' }
   | { kind: 'offline' }
   | { kind: 'scripts' }
@@ -796,6 +797,10 @@ export function showSection() {
 
 export function showCompare() {
   show({ kind: 'compare' })
+}
+
+export function showSheets() {
+  show({ kind: 'sheets' })
 }
 
 export function showScan() {

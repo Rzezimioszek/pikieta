@@ -7,7 +7,7 @@ import { POLAND } from './poland'
 import { request } from './net.svelte'
 
 export interface SearchHit {
-  kind: 'działka' | 'jednostka' | 'adres' | 'miejscowość'
+  kind: 'działka' | 'jednostka' | 'adres' | 'miejscowość' | 'arkusz'
   title: string
   detail: string
   /** WKT w EPSG:2180 (obrys działki albo punkt adresu); `null` dla jednostki. */
@@ -114,6 +114,8 @@ async function worldwide(q: string, signal?: AbortSignal): Promise<SearchHit[]> 
 }
 
 const TERYT = /^(\d{2}|\d{4}|\d{7}|\d{6}_\d|\d{6}_\d\.\d{4})$/
+/** Początek godła arkusza mapy; pełną budowę sprawdza `parseSheet`. */
+const SHEET = /^([MN][\s-]+3[3-5]([\s-]|$)|[1-8](\d\d)?\.\d{3}(\.|$))/i
 const PARCEL_ID = /^\d{6}_\d\.\d{4}\.\S+$/
 
 /** Wyniki wyszukiwania; rodzaj zapytania rozpoznany po zapisie. */
@@ -121,6 +123,10 @@ export async function search(query: string, signal?: AbortSignal): Promise<Searc
   const q = query.trim()
   if (!q) return []
   if (!POLAND) return worldwide(q, signal)
+  if (SHEET.test(q)) {
+    const h = await (await import('./pl/sheetlayer')).sheetHit(q)
+    if (h) return [h]
+  }
   if (PARCEL_ID.test(q)) return parcelById(q, signal)
   if (TERYT.test(q)) {
     const u = await findUnit(q, signal)

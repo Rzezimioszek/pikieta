@@ -140,6 +140,16 @@ Karta **Usługi sieciowe**:
 
 Bez polskich usług działa po odznaczeniu **Polska** na dole wstążki.
 
+### Godła arkuszy
+
+**Usługi sieciowe → Arkusze** działa bez sieci, dla układów 1992, 2000 i 1965:
+- **Znajdź po godle**: wpisz godło albo wklej całą listę, także tekst z odnośnikami lub nazwami plików (np. `77909_1385184_7.123.11.13.laz`). Program sam wyłuska godła, pokaże arkusz na mapie
+  albo utworzy warstwę ze wszystkich. Pojedyncze godło możesz też wpisać w wyszukiwarkę nad mapą.
+- **Siatka arkuszy dla obszaru**: sekcje w wybranej skali dla widoku mapy albo zaznaczonych obiektów, jako warstwa z godłami. Przyda się do listy arkuszy do zamówienia i do serii wydruków.
+- **Arkusze wskazanego miejsca**: godła we wszystkich skalach dla miejsca z menu mapy (prawy przycisk → **Godła arkuszy**).
+
+Strefa układu 1965 jest podpowiadana z położenia. Przy granicy stref sprawdź ją i w razie potrzeby wybierz ręcznie.
+
 ### Ortofotomapa z dawnych lat i porównanie map
 
 - Podkład **Ortofotomapa archiwalna (wybór daty)** ma suwak od 1995 roku. Mapa pokazuje najnowsze zdjęcie zrobione do wybranej daty; biała oznacza, że starszego w tym miejscu nie ma.
@@ -179,7 +189,7 @@ Bez polskich usług działa po odznaczeniu **Polska** na dole wstążki.
 
 Na ekranie dotykowym otwiera je przytrzymanie palca. Pola tekstowe i odnośniki mają zwykłe menu przeglądarki.
 
-- **Mapa**: kopiuj współrzędne, dodaj tu punkt, mierz odległość stąd, „co tu jest?” i otwórz miejsce w portalu.
+- **Mapa**: kopiuj współrzędne, dodaj tu punkt, mierz odległość stąd, „co tu jest?”, godła arkuszy, otwórz miejsce w portalu i Street View.
 - **Obiekt albo punkt**: dodatkowo atrybuty, zaznacz tylko ten, przybliż, edytuj geometrię i usuń. Gdy obiektów jest kilka, najpierw wybierasz jeden z listy.
 - **W czasie rysowania i pomiaru** (mysz): zakończ obiekt, cofnij wierzchołek i koniec.
 - **Drzewo warstw**: przybliż, tabela, rysowanie, styl, nowa grupa, zwolnienie z pamięci i usunięcie.

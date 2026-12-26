@@ -11,7 +11,8 @@ import { openMenu, type MenuItem, type MenuList } from './menu.svelte'
 import { currentMode, stopModes } from './modes.svelte'
 import { POLAND } from './poland'
 import { currentPortal, openPointInPortal } from './portals.svelte'
-import { notify, project, removePoints, selection } from './project.svelte'
+import { sheetPlace } from './pl/sheetplace.svelte'
+import { notify, project, removePoints, selection, showSheets } from './project.svelte'
 import { copyText } from './copy'
 import { addPointAt, chooseFeature, chooseOverlay, onLocatePick, pickOnly, workspace, zoomTo, zoomToGml } from './workspace.svelte'
 
@@ -54,12 +55,14 @@ function placeItems(p: XY): MenuList {
         workspace.map?.startAt(p)
       },
     },
-    ...(POLAND ? [{ icon: 'search', label: T('Co tu jest?'), run: () => onLocatePick({ p0: [p.y, p.x], p1: [p.y, p.x], extent: [], resolution: 1, crs: project.crs }) } as MenuItem] : []),
+    ...(POLAND ? [{ icon: 'search', label: T('Co tu jest?'), run: () => onLocatePick({ p0: [p.y, p.x], p1: [p.y, p.x], extent: [], resolution: 1, crs: project.crs }) } as MenuItem,
+          { icon: 'grid', label: T('Godła arkuszy'), run: () => ((sheetPlace.at = [p.y, p.x]), showSheets()) } as MenuItem] : []),
     {
       icon: 'pin',
       label: T('Otwórz w: {0}', portal.name),
       run: () => openPointInPortal(p.x, p.y, project.crs).catch((e: Error) => notify(T('Nie udało się otworzyć adresu: {0}', e.message), 'error')),
     },
+    ...(portal.id === 'streetview' ? [] : [{ icon: 'eye', label: 'Street View', run: () => openPointInPortal(p.x, p.y, project.crs, 'streetview').catch((e: Error) => notify(T('Nie udało się otworzyć adresu: {0}', e.message), 'error')) } as MenuItem]),
   ]
 }
 

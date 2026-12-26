@@ -79,6 +79,8 @@
                     ? T('Pozycja GPS')
                     : ui.active?.kind === 'section'
                       ? T('Przekrój')
+                      : ui.active?.kind === 'sheets'
+                        ? T('Godła arkuszy')
                       : ui.active?.kind === 'compare'
                         ? T('Porównanie map')
                       : ui.active?.kind === 'notes'
@@ -186,6 +188,12 @@
         <strong class="heading">{T('Przekrój')}</strong>
         <span class="sub">{T('Teren, chmury, przewody i bryły wzdłuż linii')}</span>
       </div>
+    {:else if ui.active?.kind === 'sheets'}
+      <span class="ic"><Icon name="grid" size={20} /></span>
+      <div class="titles">
+        <strong class="heading">{T('Godła arkuszy')}</strong>
+        <span class="sub">{T('Sekcje map w układach 1992, 2000 i 1965')}</span>
+      </div>
     {:else if ui.active?.kind === 'compare'}
       <span class="ic"><Icon name="split" size={20} /></span>
       <div class="titles">
@@ -247,6 +255,8 @@
       {#await import('./NotesView.svelte') then { default: NotesView }}<NotesView />{/await}
     {:else if ui.active?.kind === 'section'}
       {#await import('./section/SectionView.svelte') then { default: SectionView }}<SectionView />{/await}
+    {:else if ui.active?.kind === 'sheets'}
+      {#await import('./pl/SheetsView.svelte') then { default: SheetsView }}<SheetsView />{/await}
     {:else if ui.active?.kind === 'compare'}
       {#await import('./CompareView.svelte') then { default: CompareView }}<CompareView />{/await}
     {:else if ui.active?.kind === 'scan'}

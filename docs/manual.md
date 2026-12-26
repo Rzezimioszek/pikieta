@@ -137,6 +137,16 @@ requests from other sites (CORS), in the app it need not.
   The register is built into the program; in the desktop app **Refresh register** updates it. In the browser some services do not work, as their servers do not allow reading from other sites.
 - **Download data**: parcels, buildings, transactions and boundaries from GUGiK services. The **Result** is a layer in the program with no file (fastest) or a GeoPackage, FlatGeobuf,
   GeoParquet, GeoJSON, Shapefile or original GML file. The **Packages** group downloads ready files of a whole county or voivodeship: BDOT10k, BDOO, EGiB and LoD1/LoD2 3D buildings.
+## Map sheet names
+
+**Web services → Sheets** works offline for the Polish 1992, 2000 and 1965 sheet systems:
+- **Find by name**: type a sheet name or paste a whole list, including text with links or file names. The program picks out the names, shows a sheet on the map or creates a layer from all of them.
+  A single name also works in the search box above the map.
+- **Sheet grid for an area**: sheets at the chosen scale for the map view or the selected features, as a labelled layer.
+- **Sheets at the chosen place**: names at every scale for a place from the map menu (right click → **Map sheet names**).
+
+The 1965 zone is guessed from the location. Check it near a zone border and choose it by hand if needed.
+
 ## Archival orthophoto and map comparison
 
 - The base map **Archival orthophoto (pick a date)** has a slider starting in 1995. It shows the newest photo taken up to the chosen date; a blank map means there is no older one there.

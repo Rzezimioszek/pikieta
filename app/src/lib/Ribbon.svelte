@@ -3,6 +3,7 @@
   import { untrack } from 'svelte'
   import { rovingKeys } from './a11y'
   import { fadeIn, MOTION, segmented } from './motion'
+  import { sheetPlace } from './pl/sheetplace.svelte'
   import Icon from './Icon.svelte'
   import { CALC_GROUPS, CALCS } from './calcs'
   import {
@@ -48,6 +49,7 @@
     showLocate,
     showScan,
     showCompare,
+    showSheets,
     showSection,
     showNotes,
     showOffline,
@@ -611,6 +613,10 @@
             {@render big('pin', T('Lokalizator'), showLocate, {
               on: ui.active?.kind === 'locate',
               title: T('Adres, działka, budynek, obręb, gmina, powiat albo „co tu jest?” w miejscu na mapie'),
+            })}
+            {@render big('grid', T('Arkusze'), () => ((sheetPlace.at = null), showSheets()), {
+              on: ui.active?.kind === 'sheets',
+              title: T('Znajdź arkusz mapy po godle albo utwórz siatkę sekcji 1992, 2000 lub 1965'),
             })}
             {@render big('download', T('Pobierz dane'), showDownload, {
               on: ui.active?.kind === 'download',
