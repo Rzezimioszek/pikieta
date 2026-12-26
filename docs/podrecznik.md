@@ -483,7 +483,7 @@ Skan mapy, szkic, wyrys albo zdjęcie dokumentu (PNG, JPEG, TIFF, PDF) ustawisz 
 zwykle płaskie, a wysokości podają obiekty `GES_Rzedna`. Program łączy je z przewodami (po odwołaniu w pliku albo po położeniu na przewodzie), a pomiędzy nimi liczy wysokość
 liniowo. Urządzenie z rzędną góry i dołu, np. studnia, jest pionowym odcinkiem. Suwak **Krycie terenu** odsłania to, co pod ziemią. Obiekty bez wysokości zostają na obrazie mapy.
 
-Obraz na terenie nie zmienia danych. Żeby warstwa 2D naprawdę dostała wysokości, użyj narzędzia **Wysokości wierzchołków**: rzutuje ją na raster albo na warstwę 3D (TIN, bryły).
+Obraz na terenie nie zmienia danych. Żeby warstwa 2D naprawdę dostała wysokości, użyj narzędzia **Wysokości wierzchołków**: rzutuje ją na raster albo na warstwę 3D (TIN, bryły). Rastrów można zaznaczyć kilka, np. sąsiednie arkusze NMT: na styku wysokość jest liczona z obu, a na zakładce liczy się arkusz zaznaczony wcześniej. Tak samo działają „Bryły z obrysów”, „Objętość mas ziemnych” i „Wartości rastra w punktach”.
 
 Wczytasz bryły i powierzchnie z CityGML, CityJSON, OBJ, DXF, DWG i LandXML, a zapiszesz do OBJ, DXF, LandXML (powierzchnie TIN), GeoPackage i innych formatów z wysokościami. Pozostałe narzędzia są w grupie „Wysokości i 3D”: siatka trójkątów (TIN), bryły z obrysów, pomiary przestrzenne i objętość mas ziemnych.
 

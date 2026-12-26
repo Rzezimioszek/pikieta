@@ -298,9 +298,7 @@ pub fn assign(r: &mut Run) -> Result<Layer, String> {
             }
             opened(&mut l);
             let p = points(&l);
-            let epsg = r.epsg;
-            r.raster("raster")?
-                .values_with(1, &p, epsg, true)?
+            r.heights("raster", 1, &p, true)?
                 .into_iter()
                 .map(|v| Some(v).filter(|v| v.is_finite()))
                 .collect()
@@ -603,7 +601,6 @@ pub fn extrude(r: &mut Run) -> Result<Layer, String> {
     let from = r.text("podstawa").to_string();
     let bases: Vec<Option<f64>> = match from.as_str() {
         "raster" => {
-            let epsg = r.epsg;
             let mut out = Vec::new();
             for f in &l.features {
                 let p: Vec<[f64; 2]> = f
@@ -612,7 +609,7 @@ pub fn extrude(r: &mut Run) -> Result<Layer, String> {
                     .flat_map(|g| g.all_coords())
                     .map(at)
                     .collect();
-                let v = r.raster("raster")?.values_with(1, &p, epsg, true)?;
+                let v = r.heights("raster", 1, &p, true)?;
                 // Najniższy narożnik: bryła nie wisi nad terenem na stoku.
                 out.push(
                     v.into_iter()
@@ -820,7 +817,6 @@ pub fn volume(r: &mut Run) -> Result<Layer, String> {
     if cells > 50e6 {
         return Err("Za dużo punktów siatki. Zwiększ krok.".into());
     }
-    let epsg = r.epsg;
     for f in &l.features {
         if (r.stop)() {
             return Err(CANCELLED.into());
@@ -855,10 +851,10 @@ pub fn volume(r: &mut Run) -> Result<Layer, String> {
                 );
             }
         }
-        let top = r.raster("raster")?.values_with(1, &points, epsg, true)?;
+        let top = r.heights("raster", 1, &points, true)?;
         let base = match level {
             Some(h) => vec![h; points.len()],
-            None => r.raster("drugi")?.values_with(1, &points, epsg, true)?,
+            None => r.heights("drugi", 1, &points, true)?,
         };
         let (mut cut, mut fill, mut good) = (0.0, 0.0, 0usize);
         for (a, b) in top.iter().zip(&base) {

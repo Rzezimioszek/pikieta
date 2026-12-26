@@ -59,8 +59,12 @@ fn num(l: &Layer, i: usize, k: &str) -> f64 {
 }
 /// Płaszczyzna H = 100 + 0,1·x + 0,2·y jako raster 1 m na kwadracie 0–40.
 fn plane() -> Raster {
-    let h = |x: f64, y: f64| 100.0 + 0.1 * x + 0.2 * y;
-    let p: Vec<[f64; 3]> = [(0.0, 0.0), (40.0, 0.0), (40.0, 40.0), (0.0, 40.0)]
+    sheet(0.0, 40.0, 0.0)
+}
+/// Ta sama płaszczyzna podniesiona o `up` na pasie od `west` do `east`.
+fn sheet(west: f64, east: f64, up: f64) -> Raster {
+    let h = |x: f64, y: f64| 100.0 + up + 0.1 * x + 0.2 * y;
+    let p: Vec<[f64; 3]> = [(west, 0.0), (east, 0.0), (east, 40.0), (west, 40.0)]
         .iter()
         .map(|(x, y)| [*x, *y, h(*x, *y)])
         .collect();
@@ -95,6 +99,54 @@ fn heights_from_raster_with_extra_vertices() {
         let want = 100.0 + 0.1 * (5.0 + 5.0 * i as f64) + 1.0 + 0.5;
         assert!((z - want).abs() < 1e-3, "{z} {want}");
     }
+}
+
+#[test]
+fn heights_from_several_sheets() {
+    let (mut a, mut b) = (sheet(0.0, 40.0, 0.0), sheet(40.0, 80.0, 0.0));
+    // Linia przez styk arkuszy (x = 40), z wierzchołkami także pół komórki od niego.
+    let l = || {
+        let l = layer(vec![(line(&[&[35.0, 5.3], &[45.0, 5.3]]), 1.0)]);
+        vec![source("warstwa", l)]
+    };
+    let step = json!({ "odstep": 0.2 });
+    let two = vec![grid("raster", &mut a), grid("raster", &mut b)];
+    let (d, out) = go("wysokosci", step.clone(), l(), two).unwrap();
+    let z = zs(&out, 0);
+    assert_eq!(z.len(), 51);
+    for (i, z) in z.iter().enumerate() {
+        let want = 100.0 + 0.1 * (35.0 + 0.2 * i as f64) + 0.2 * 5.3;
+        assert!((z - want).abs() < 1e-3, "{i}: {z} {want}");
+    }
+    assert!(d.notes.is_empty(), "{:?}", d.notes);
+    // Sam pierwszy arkusz nie sięga za styk.
+    let (d, _) = go("wysokosci", step, l(), vec![grid("raster", &mut a)]).unwrap();
+    assert!(d.notes[0].starts_with("Wierzchołki bez wysokości: 2"));
+
+    // Na zakładce liczy się raster podany wcześniej.
+    let mut c = sheet(0.0, 80.0, 5.0);
+    let at = || {
+        vec![source(
+            "warstwa",
+            points(&[[20.0, 20.0, 0.0], [60.0, 20.0, 0.0]]),
+        )]
+    };
+    let list = vec![grid("raster", &mut a), grid("raster", &mut c)];
+    let (_, out) = go("probkuj", json!({ "pole": "nmt" }), at(), list).unwrap();
+    assert!((num(&out, 0, "nmt") - 106.0).abs() < 1e-3);
+    assert!((num(&out, 1, "nmt") - 115.0).abs() < 1e-3);
+
+    // Objętość między powierzchniami, z których każda ma dwa arkusze.
+    let area = poly(&[&[30.0, 10.0], &[50.0, 10.0], &[50.0, 30.0], &[30.0, 30.0]]);
+    let args = json!({ "odniesienie": "raster" });
+    let grids = vec![
+        grid("raster", &mut c),
+        grid("drugi", &mut a),
+        grid("drugi", &mut b),
+    ];
+    let s = vec![source("warstwa", layer(vec![(area, 0.0)]))];
+    let (_, v) = go("objetosc", args, s, grids).unwrap();
+    assert!((num(&v, 0, "wykop_m3") - 2000.0).abs() < 0.5);
 }
 
 /// Dach dwuspadowy o kalenicy x = 10 na wysokości 5 i okapach na 2.

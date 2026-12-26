@@ -2579,6 +2579,7 @@
  "Zaznacz prostokątem (Shift dokłada)": "Select with a rectangle (Shift adds)",
  "Zaznacz ustawienia, o które model ma pytać przy uruchomieniu. Pozostałe mają stałą wartość.": "Select the settings the model should ask for when run. The others keep a fixed value.",
  "Zaznacz wielobokiem (dwuklik kończy, Shift dokłada)": "Select with a polygon (double-click finishes, Shift adds)",
+ "Zaznacz wszystkie": "Tick all",
  "Zaznacz wszystkie widoczne": "Select all visible",
  "Zaznaczanie obszarem: klikaj wierzchołki, dwuklik kończy": "Selection by area: click the vertices, double-click finishes",
  "Zaznaczanie punktów i obiektów bez otwierania atrybutów (kolejne: Ctrl+klik albo palcem)": "Selecting points and objects without opening attributes (more: Ctrl+click or finger)",

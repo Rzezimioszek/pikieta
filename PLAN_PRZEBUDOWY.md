@@ -798,3 +798,9 @@ Kolejność uzgodniona 26.12.2026: odbiornik RTK, MBTiles i WFS-T, trasy i krigi
 | MBTiles i WFS-T | odczyt MBTiles i PMTiles przez terrio (`Raster::archive`, `from_tiles`), własny zapis MBTiles (`pikieta-grid/mbtiles.rs`: SQLite składany bez silnika SQL, piramida z kafli mapy), kafle wektorowe w eksporcie; `wfst.ts` (schemat, GML 2/3.1/3.2, Transaction 1.0–2.0) i `wfst.svelte.ts` (pobranie do warstwy, różnice względem kopii, kontrola cudzych zmian, logowanie) |
 | Trasy i kriging | `pikieta-tools/network.rs`: trasa (także najkrótsza kolejność), najbliższe cele, zasięg z podziałem między punkty, spójność; koszt z długości albo czasu, jednokierunkowe (wzorzec z QGIS); `kriging.rs`: kriging zwyczajny w sąsiedztwie, automatyczny wariogram, błąd średni, kontrola krzyżowa |
 | Skrypty | okno „Skrypty” (`ScriptsView.svelte`, `scripts.svelte.ts`, `scriptdocs.json`): JavaScript w wątku roboczym w ramce bez pochodzenia i sieci (`scriptbox.ts`), polecenia na warstwach, punktach, narzędziach, plikach i raporcie, pytania do użytkownika, jeden krok cofania |
+
+### Etap 32. Kilka arkuszy NMT i lżejszy program (26.12.2026)
+
+| Krok | Stan |
+|---|---|
+| Wysokości z kilku rastrów | narzędzia „Wysokości wierzchołków”, „Bryły z obrysów”, „Objętość mas ziemnych” i „Wartości rastra w punktach” biorą listę rastrów (`Raster::values_across`): na styku interpolacja między arkuszami, na zakładce wygrywa zaznaczony wcześniej |

@@ -406,10 +406,107 @@ impl Raster {
         smooth: bool,
     ) -> Result<Vec<f64>, String> {
         let at = self.cells_of(points, epsg)?;
-        let mut out = vec![f64::NAN; points.len()];
+        let take = if smooth { Take::Smooth } else { Take::Cell };
+        self.values_at(band, &at, take)
+    }
+
+    fn values_at(
+        &mut self,
+        band: usize,
+        at: &[Option<[f64; 2]>],
+        take: Take,
+    ) -> Result<Vec<f64>, String> {
+        let mut out = vec![f64::NAN; at.len()];
         let idx: Vec<usize> = (0..at.len()).filter(|&i| at[i].is_some()).collect();
-        self.fill_values(band, &at, &idx, smooth, &mut out)?;
+        self.fill_values(band, at, &idx, take, &mut out)?;
         Ok(out)
+    }
+
+    /// Jak [`Self::values_with`] na kilku rastrach, np. sąsiednich arkuszach. Gdzie się nakładają, wygrywa pierwszy,
+    /// a między skrajnymi komórkami dwóch arkuszy wartość jest interpolowana, jakby były jednym rastrem.
+    pub fn values_across(
+        rasters: &mut [&mut Raster],
+        band: usize,
+        points: &[[f64; 2]],
+        epsg: u32,
+        smooth: bool,
+    ) -> Result<Vec<f64>, String> {
+        if let Some(n) = rasters.iter().map(|r| r.band_count()).find(|n| band > *n) {
+            return Err(format!("Raster ma kanałów: {n}."));
+        }
+        if let [one] = rasters {
+            return one.values_with(band, points, epsg, smooth);
+        }
+        let mut out = vec![f64::NAN; points.len()];
+        let from = srs(epsg)?;
+        if smooth {
+            Self::first_of(rasters, band, points, &from, Take::Inside, &mut out)?;
+            Self::seams(rasters, band, points, &from, &mut out)?;
+        }
+        Self::first_of(rasters, band, points, &from, Take::Cell, &mut out)?;
+        Ok(out)
+    }
+
+    /// Uzupełnia brakujące wartości `out` z kolejnych rastrów.
+    fn first_of(
+        rasters: &mut [&mut Raster],
+        band: usize,
+        points: &[[f64; 2]],
+        from: &SpatialRef,
+        take: Take,
+        out: &mut [f64],
+    ) -> Result<(), String> {
+        for r in rasters {
+            let left: Vec<usize> = (0..out.len()).filter(|&i| out[i].is_nan()).collect();
+            if left.is_empty() {
+                break;
+            }
+            let p: Vec<[f64; 2]> = left.iter().map(|&i| points[i]).collect();
+            let at = r.cells_from(&p, from)?;
+            for (i, v) in left.into_iter().zip(r.values_at(band, &at, take)?) {
+                out[i] = v;
+            }
+        }
+        Ok(())
+    }
+
+    /// Punkty przy krawędzi arkusza: brakujące z czterech komórek wokół punktu leżą na innym arkuszu.
+    fn seams(
+        rasters: &mut [&mut Raster],
+        band: usize,
+        points: &[[f64; 2]],
+        from: &SpatialRef,
+        out: &mut [f64],
+    ) -> Result<(), String> {
+        for k in 0..rasters.len() {
+            let left: Vec<usize> = (0..out.len()).filter(|&i| out[i].is_nan()).collect();
+            let p: Vec<[f64; 2]> = left.iter().map(|&i| points[i]).collect();
+            let at = rasters[k].cells_from(&p, from)?;
+            let g = rasters[k].src.geo_transform();
+            // Raster bez opisu układu leży w układzie punktów.
+            let own = if rasters[k].crs.is_unknown() {
+                from.clone()
+            } else {
+                rasters[k].crs.clone()
+            };
+            let mut corners = Vec::new();
+            let mut found = Vec::new();
+            for (i, c) in left.into_iter().zip(at) {
+                let Some([c, r]) = c else { continue };
+                let (c0, r0) = ((c - 0.5).floor(), (r - 0.5).floor());
+                found.push((i, c - 0.5 - c0, r - 0.5 - r0));
+                for (dc, dr) in [(0.5, 0.5), (1.5, 0.5), (0.5, 1.5), (1.5, 1.5)] {
+                    let (c, r) = (c0 + dc, r0 + dr);
+                    corners.push([g[0] + c * g[1] + r * g[2], g[3] + c * g[4] + r * g[5]]);
+                }
+            }
+            let mut v = vec![f64::NAN; corners.len()];
+            Self::first_of(rasters, band, &corners, &own, Take::Cell, &mut v)?;
+            for ((i, tx, ty), v) in found.into_iter().zip(v.as_chunks::<4>().0) {
+                out[i] = bilinear(v, tx, ty);
+            }
+        }
+        Ok(())
     }
 
     /// Położenie punktów układu `epsg` w komórkach (kolumna, wiersz); `None` poza rastrem.
@@ -418,10 +515,17 @@ impl Raster {
         points: &[[f64; 2]],
         epsg: u32,
     ) -> Result<Vec<Option<[f64; 2]>>, String> {
-        let from = srs(epsg)?;
+        self.cells_from(points, &srs(epsg)?)
+    }
+
+    fn cells_from(
+        &self,
+        points: &[[f64; 2]],
+        from: &SpatialRef,
+    ) -> Result<Vec<Option<[f64; 2]>>, String> {
         let same = from.same_as(&self.crs) || self.crs.is_unknown();
         let t = (!same)
-            .then(|| terrio::crs::Transformer::new(&exact(&from), &exact(&self.crs)))
+            .then(|| terrio::crs::Transformer::new(&exact(from), &exact(&self.crs)))
             .transpose()
             .map_err(err)?;
         let inv =
@@ -450,7 +554,7 @@ impl Raster {
         band: usize,
         at: &[Option<[f64; 2]>],
         idx: &[usize],
-        smooth: bool,
+        take: Take,
         out: &mut [f64],
     ) -> Result<(), String> {
         const WINDOW: usize = 1_000_000;
@@ -477,8 +581,8 @@ impl Raster {
         let (x1, y1) = ((b[2] as usize + 2).min(w), (b[3] as usize + 2).min(h));
         if (x1 - x0) * (y1 - y0) > WINDOW && idx.len() > 1 {
             let (l, r) = idx.split_at(idx.len() / 2);
-            self.fill_values(band, at, l, smooth, out)?;
-            return self.fill_values(band, at, r, smooth, out);
+            self.fill_values(band, at, l, take, out)?;
+            return self.fill_values(band, at, r, take, out);
         }
         let win = Window::new(x0, y0, x1 - x0, y1 - y0);
         let o = WindowOptions {
@@ -510,13 +614,14 @@ impl Raster {
                 get(c0, r0 + 1),
                 get(c0 + 1, r0 + 1),
             ];
-            out[i] = if !smooth || v.iter().any(|x| x.is_nan()) {
+            let missing = v.iter().any(|x| x.is_nan());
+            out[i] = if take == Take::Cell || (take == Take::Smooth && missing) {
                 get(
                     (fc.floor() as isize).min(w as isize - 1),
                     (fr.floor() as isize).min(h as isize - 1),
                 )
             } else {
-                (v[0] * (1.0 - tx) + v[1] * tx) * (1.0 - ty) + (v[2] * (1.0 - tx) + v[3] * tx) * ty
+                bilinear(&v, tx, ty)
             };
         }
         Ok(())
@@ -533,6 +638,21 @@ impl Raster {
         ds.raster.crs = self.crs.to_crs_info();
         Ok(ds)
     }
+}
+
+/// Skąd bierze się wartość w punkcie.
+#[derive(Clone, Copy, PartialEq)]
+enum Take {
+    /// Komórka, w której leży punkt.
+    Cell,
+    /// Interpolacja, a przy krawędzi i obok braku danych sama komórka.
+    Smooth,
+    /// Tylko interpolacja z czterech komórek.
+    Inside,
+}
+
+fn bilinear(v: &[f64; 4], tx: f64, ty: f64) -> f64 {
+    (v[0] * (1.0 - tx) + v[1] * tx) * (1.0 - ty) + (v[2] * (1.0 - tx) + v[3] * tx) * ty
 }
 
 /// Czy raster zmieści się w pamięci.

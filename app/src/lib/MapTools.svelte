@@ -107,6 +107,8 @@
     min-height: 34px;
     font-size: 0.64rem;
     color: var(--ink-soft);
+    /* Dłuższy napis („pod kursorem”) w dwóch wierszach: w jednym wystawał z paska. */
+    white-space: normal;
   }
   .menu {
     position: absolute;

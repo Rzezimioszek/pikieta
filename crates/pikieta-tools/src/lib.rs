@@ -137,6 +137,27 @@ impl Run<'_, '_> {
             .ok_or_else(|| "Wybierz raster.".into())
     }
 
+    /// Wartości w punktach z jednego albo kilku rastrów parametru.
+    fn heights(
+        &mut self,
+        param: &str,
+        band: usize,
+        points: &[[f64; 2]],
+        smooth: bool,
+    ) -> Result<Vec<f64>, String> {
+        let epsg = self.epsg;
+        let mut all: Vec<&mut Raster> = self
+            .grids
+            .iter_mut()
+            .filter(|g| g.param == param)
+            .map(|g| &mut *g.raster)
+            .collect();
+        if all.is_empty() {
+            return Err("Wybierz raster.".into());
+        }
+        Raster::values_across(&mut all, band, points, epsg, smooth)
+    }
+
     fn band(&mut self) -> Result<usize, String> {
         let b = self.number("kanal").max(1.0) as usize;
         let n = self.raster("raster")?.band_count();
@@ -878,10 +899,8 @@ fn sample(r: &mut Run) -> Result<Layer, String> {
             _ => [f64::NAN; 2],
         })
         .collect();
-    let (epsg, smooth) = (r.epsg, !r.flag("komorka"));
-    let v = r
-        .raster("raster")?
-        .values_with(band, &points, epsg, smooth)?;
+    let smooth = !r.flag("komorka");
+    let v = r.heights("raster", band, &points, smooth)?;
     let none = v.iter().filter(|x| x.is_nan()).count();
     if none > 0 {
         r.note(format!("Punkty poza rastrem albo bez danych: {none}"));

@@ -128,6 +128,10 @@ const POINTS: Param = Param::new("warstwa", "Warstwa punktów", Kind::Layer(Shap
 const OTHER: Param = Param::new("druga", "Druga warstwa", Kind::Layer(Shape::Any));
 const MASK: Param = Param::new("maska", "Warstwa obszaru", Kind::Layer(Shape::Polygon));
 const RASTER: Param = Param::new("raster", "Raster", Kind::Raster);
+/// Raster, który może się składać z kilku arkuszy.
+const SHEETS: Param = Param::new("raster", "Rastry", Kind::Rasters).help(SHEETS_HELP);
+const SHEETS_HELP: &str =
+    "Można zaznaczyć kilka, np. sąsiednie arkusze NMT. Gdzie się nakładają, liczy się zaznaczony wcześniej.";
 const BAND: Param = Param::new(
     "kanal",
     "Kanał",
@@ -818,7 +822,7 @@ pub const TOOLS: &[Tool] = &[
         output: Output::Vector,
         params: &[
             Param::new("warstwa", "Warstwa punktów", Kind::Layer(Shape::Point)),
-            RASTER,
+            SHEETS,
             BAND,
             Param::new("pole", "Nazwa pola", Kind::Text).or("\"wartosc\""),
             Param::new("komorka", "Wartość komórki bez interpolacji", Kind::Bool)
@@ -1097,7 +1101,7 @@ pub const TOOLS: &[Tool] = &[
         title: "Wysokości wierzchołków",
         about: "Rzutuje obiekty na powierzchnię albo wpisuje im wysokość. Wynik ma współrzędną H w każdym wierzchołku.",
         output: Output::Vector,
-        params: &[LAYER, Param::new("skad", "Wysokość z", Kind::Choice(&[("raster", "rastra (NMT)"), ("warstwa", "warstwy 3D: TIN, bryły"), ("pole", "pola"), ("stala", "podanej wartości"), ("obecna", "obecnej wysokości, z poprawką"), ("brak", "nikąd: usuń wysokości")])).or("\"raster\""), Param::new("raster", "Raster", Kind::Raster).optional().when("skad", &["raster"]), Param::new("powierzchnia", "Warstwa z powierzchnią", Kind::Layer(Shape::Polygon)).optional().when("skad", &["warstwa"]).help("Bierze najwyższą powierzchnię nad punktem i dodaje wierzchołki na jej krawędziach."), Param::new("pole", "Pole", Kind::Field { of: "warstwa", numeric: true }).optional().when("skad", &["pole"]), Param::new("wysokosc", "Wysokość [m]", ANY_NUMBER).or("0").when("skad", &["stala"]), Param::new("odstep", "Dodaj wierzchołki co [m]", positive()).or("0").when("skad", &["raster", "warstwa"]).help("0 zostawia same wierzchołki obiektu; linia między nimi może przechodzić pod terenem."), Param::new("dodaj", "Dodaj do wysokości [m]", ANY_NUMBER).or("0").when("skad", &["raster", "warstwa", "pole", "stala", "obecna"])],
+        params: &[LAYER, Param::new("skad", "Wysokość z", Kind::Choice(&[("raster", "rastra (NMT)"), ("warstwa", "warstwy 3D: TIN, bryły"), ("pole", "pola"), ("stala", "podanej wartości"), ("obecna", "obecnej wysokości, z poprawką"), ("brak", "nikąd: usuń wysokości")])).or("\"raster\""), SHEETS.optional().when("skad", &["raster"]), Param::new("powierzchnia", "Warstwa z powierzchnią", Kind::Layer(Shape::Polygon)).optional().when("skad", &["warstwa"]).help("Bierze najwyższą powierzchnię nad punktem i dodaje wierzchołki na jej krawędziach."), Param::new("pole", "Pole", Kind::Field { of: "warstwa", numeric: true }).optional().when("skad", &["pole"]), Param::new("wysokosc", "Wysokość [m]", ANY_NUMBER).or("0").when("skad", &["stala"]), Param::new("odstep", "Dodaj wierzchołki co [m]", positive()).or("0").when("skad", &["raster", "warstwa"]).help("0 zostawia same wierzchołki obiektu; linia między nimi może przechodzić pod terenem."), Param::new("dodaj", "Dodaj do wysokości [m]", ANY_NUMBER).or("0").when("skad", &["raster", "warstwa", "pole", "stala", "obecna"])],
     },
     Tool {
         name: "tin",
@@ -1113,7 +1117,7 @@ pub const TOOLS: &[Tool] = &[
         title: "Bryły z obrysów",
         about: "Podnosi wieloboki do brył ze ścianami i dachem, np. budynki z obrysów.",
         output: Output::Vector,
-        params: &[POLYGONS, field("pole", "Wysokość bryły z pola", true), Param::new("wysokosc", "Wysokość, gdy nie wybrano pola [m]", ANY_NUMBER).or("6"), Param::new("podstawa", "Dół bryły", Kind::Choice(&[("stala", "na podanym poziomie"), ("raster", "na rastrze (NMT)"), ("pole", "z pola"), ("geometria", "z wysokości w geometrii")])).or("\"stala\""), Param::new("poziom", "Poziom dołu [m]", ANY_NUMBER).or("0").when("podstawa", &["stala"]), Param::new("raster", "Raster", Kind::Raster).optional().when("podstawa", &["raster"]), Param::new("pole_podstawy", "Pole z wysokością dołu", Kind::Field { of: "warstwa", numeric: true }).optional().when("podstawa", &["pole"])],
+        params: &[POLYGONS, field("pole", "Wysokość bryły z pola", true), Param::new("wysokosc", "Wysokość, gdy nie wybrano pola [m]", ANY_NUMBER).or("6"), Param::new("podstawa", "Dół bryły", Kind::Choice(&[("stala", "na podanym poziomie"), ("raster", "na rastrze (NMT)"), ("pole", "z pola"), ("geometria", "z wysokości w geometrii")])).or("\"stala\""), Param::new("poziom", "Poziom dołu [m]", ANY_NUMBER).or("0").when("podstawa", &["stala"]), SHEETS.optional().when("podstawa", &["raster"]), Param::new("pole_podstawy", "Pole z wysokością dołu", Kind::Field { of: "warstwa", numeric: true }).optional().when("podstawa", &["pole"])],
     },
     Tool {
         name: "pomiary_3d",
@@ -1127,9 +1131,9 @@ pub const TOOLS: &[Tool] = &[
         name: "objetosc",
         group: SOLIDS,
         title: "Objętość mas ziemnych",
-        about: "Wykop i nasyp w każdym wieloboku: różnica między rastrem a poziomem albo drugim rastrem.",
+        about: "Wykop i nasyp w każdym wieloboku: różnica między rastrem a poziomem albo drugą powierzchnią.",
         output: Output::Vector,
-        params: &[POLYGONS, RASTER, Param::new("odniesienie", "Względem", Kind::Choice(&[("poziom", "podanego poziomu"), ("raster", "drugiego rastra")])).or("\"poziom\""), Param::new("poziom", "Poziom [m]", ANY_NUMBER).or("0").when("odniesienie", &["poziom"]), Param::new("drugi", "Drugi raster", Kind::Raster).optional().when("odniesienie", &["raster"]).help("Wykop to miejsca, gdzie pierwszy raster jest wyżej niż drugi."), Param::new("krok", "Krok siatki [m]", positive()).or("1")],
+        params: &[POLYGONS, SHEETS, Param::new("odniesienie", "Względem", Kind::Choice(&[("poziom", "podanego poziomu"), ("raster", "drugiej powierzchni")])).or("\"poziom\""), Param::new("poziom", "Poziom [m]", ANY_NUMBER).or("0").when("odniesienie", &["poziom"]), Param::new("drugi", "Rastry drugiej powierzchni", Kind::Rasters).optional().when("odniesienie", &["raster"]).help("Wykop to miejsca, gdzie pierwsza powierzchnia jest wyżej niż druga."), Param::new("krok", "Krok siatki [m]", positive()).or("1")],
     },
 ];
 

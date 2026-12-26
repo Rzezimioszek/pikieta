@@ -173,7 +173,7 @@ test('rzut warstwy na warstwę 3D: TIN jako teren i wysokości w danych', async 
   await run('grunty_centroidy')
   await tool('Wysokości wierzchołków')
   await t.getByRole('combobox', { name: 'Warstwa', exact: true }).selectOption({ label: 'grunty_centroidy' })
-  await t.getByRole('combobox', { name: 'Raster', exact: true }).selectOption({ label: 'teren.tif' })
+  await t.getByRole('group', { name: 'Rastry' }).getByRole('checkbox', { name: 'teren.tif' }).check()
   await run('grunty_centroidy_wysokosci')
   await tool('Siatka trójkątów (TIN)')
   await t.getByRole('combobox', { name: 'Warstwa punktów', exact: true }).selectOption({ label: 'grunty_centroidy_wysokosci' })

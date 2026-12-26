@@ -719,6 +719,10 @@ krycie działa.
 - [ ] **[D]** Skrypt do Twojej powtarzalnej pracy: czego brakuje w poleceniach.
 - [ ] **[P]** Tyczenie z odbiornikiem: czy milimetry i różnica wysokości są czytelne w terenie.
 
+### Etap 32
+
+- [ ] **[P]** „Nadaj wysokości” z Twoich trzech arkuszy ASC: obiekt przechodzący przez styk nie ma uskoku ani braków.
+
 ## Błędy znalezione przez testy
 
 - 25.12.2026 (Twój zrzut): zapis ortofotomapy z Geoportalu do EVR kończył się błędem „TIFF: JPEG: no JPEG frame header”.

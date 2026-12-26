@@ -2083,12 +2083,13 @@
       },
       {
         "name": "raster",
-        "label": "Raster",
+        "label": "Rastry",
         "kind": {
-          "type": "raster"
+          "type": "rasters"
         },
         "default": null,
-        "optional": false
+        "optional": false,
+        "help": "Można zaznaczyć kilka, np. sąsiednie arkusze NMT. Gdzie się nakładają, liczy się zaznaczony wcześniej."
       },
       {
         "name": "kanal",
@@ -3740,12 +3741,13 @@
       },
       {
         "name": "raster",
-        "label": "Raster",
+        "label": "Rastry",
         "kind": {
-          "type": "raster"
+          "type": "rasters"
         },
         "default": null,
         "optional": true,
+        "help": "Można zaznaczyć kilka, np. sąsiednie arkusze NMT. Gdzie się nakładają, liczy się zaznaczony wcześniej.",
         "when": [
           "skad",
           [
@@ -3995,12 +3997,13 @@
       },
       {
         "name": "raster",
-        "label": "Raster",
+        "label": "Rastry",
         "kind": {
-          "type": "raster"
+          "type": "rasters"
         },
         "default": null,
         "optional": true,
+        "help": "Można zaznaczyć kilka, np. sąsiednie arkusze NMT. Gdzie się nakładają, liczy się zaznaczony wcześniej.",
         "when": [
           "podstawa",
           [
@@ -4050,7 +4053,7 @@
     "name": "objetosc",
     "group": "Wysokości i 3D",
     "title": "Objętość mas ziemnych",
-    "about": "Wykop i nasyp w każdym wieloboku: różnica między rastrem a poziomem albo drugim rastrem.",
+    "about": "Wykop i nasyp w każdym wieloboku: różnica między rastrem a poziomem albo drugą powierzchnią.",
     "output": "vector",
     "params": [
       {
@@ -4065,12 +4068,13 @@
       },
       {
         "name": "raster",
-        "label": "Raster",
+        "label": "Rastry",
         "kind": {
-          "type": "raster"
+          "type": "rasters"
         },
         "default": null,
-        "optional": false
+        "optional": false,
+        "help": "Można zaznaczyć kilka, np. sąsiednie arkusze NMT. Gdzie się nakładają, liczy się zaznaczony wcześniej."
       },
       {
         "name": "odniesienie",
@@ -4084,7 +4088,7 @@
             ],
             [
               "raster",
-              "drugiego rastra"
+              "drugiej powierzchni"
             ]
           ]
         },
@@ -4110,13 +4114,13 @@
       },
       {
         "name": "drugi",
-        "label": "Drugi raster",
+        "label": "Rastry drugiej powierzchni",
         "kind": {
-          "type": "raster"
+          "type": "rasters"
         },
         "default": null,
         "optional": true,
-        "help": "Wykop to miejsca, gdzie pierwszy raster jest wyżej niż drugi.",
+        "help": "Wykop to miejsca, gdzie pierwsza powierzchnia jest wyżej niż druga.",
         "when": [
           "odniesienie",
           [

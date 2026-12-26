@@ -480,7 +480,7 @@ A scanned map, sketch or a photo of a document (PNG, JPEG, TIFF, PDF) can be pla
 usually flat and heights are given by `GES_Rzedna` objects. The program links them to conduits (by a reference in the file or by position on the conduit) and interpolates linearly
 between them. A device with a top and a bottom height, e.g. a manhole, is a vertical segment. The **Terrain opacity** slider reveals what is below ground. Objects without heights stay on the map image.
 
-The image on the terrain does not change the data. To give a 2D layer real heights, use the **Vertex heights** tool: it drapes the layer onto a raster or a 3D layer (TIN, solids).
+The image on the terrain does not change the data. To give a 2D layer real heights, use the **Vertex heights** tool: it drapes the layer onto a raster or a 3D layer (TIN, solids). You can tick several rasters, e.g. adjacent terrain model sheets: at the seam the height comes from both, and where they overlap the sheet ticked first counts. “Solids from footprints”, “Earthwork volume” and “Raster values at points” work the same way.
 
 Solids are read from CityGML, CityJSON, OBJ, DXF, DWG and LandXML, and saved to OBJ, DXF, GeoPackage and other formats with heights. The other tools are in the “Heights and 3D” group: TIN model with breaklines, solids from footprints, 3D measurements and earthwork volume.
 

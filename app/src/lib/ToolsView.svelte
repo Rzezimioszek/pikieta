@@ -158,7 +158,8 @@
   }
   const ref = (name: string) => values[name] as LayerRef | undefined
   const refs = (name: string) => (values[name] as LayerRef[] | undefined) ?? []
-  const texts = (name: string) => (values[name] as string[] | undefined) ?? []
+  /** Wpis historii sprzed wyboru kilku rastrów ma sam napis. */
+  const texts = (name: string) => [(values[name] as string[] | string | undefined) ?? []].flat()
   /** Dokłada albo zdejmuje pozycję listy; kolejność zaznaczania zostaje (kalkulator rastrów: A, B, C). */
   const toggled = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
 
@@ -316,7 +317,14 @@
             </select>
           </label>
         {:else if k.type === 'rasters'}
-          {@render checks(p, rasterChoices().map((l): [string, string] => [l.id, texts(p.name).includes(l.id) ? `${String.fromCharCode(65 + texts(p.name).indexOf(l.id))} = ${l.name}` : l.name]))}
+          {@const on = texts(p.name)}
+          {@const all = rasterChoices()}
+          <!-- Kalkulator nazywa rastry literami; gdzie indziej kolejność mówi, który wygrywa. -->
+          {@const mark = (i: number) => (tool.name === 'kalkulator_rastrow' ? `${String.fromCharCode(65 + i)} = ` : on.length > 1 ? `${i + 1}. ` : '')}
+          {@render checks(p, all.map((l): [string, string] => [l.id, on.includes(l.id) ? mark(on.indexOf(l.id)) + l.name : l.name]))}
+          {#if all.length > 1 && !all.every((l) => on.includes(l.id))}
+            <button type="button" class="mini" onclick={() => set(p, [...on, ...all.map((l) => l.id).filter((id) => !on.includes(id))])}>{T('Zaznacz wszystkie')}</button>
+          {/if}
         {:else if k.type === 'choice'}
           <label class="field">
             <span>{p.label}</span>
