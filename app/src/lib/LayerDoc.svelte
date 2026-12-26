@@ -3,11 +3,9 @@
   // w wysuwanym panelu.
   import { LOCALE, T } from './i18n'
   import { findLayer, gmlSelection, type GmlLayer } from './gml.svelte'
-  import GmlView from './GmlView.svelte'
   import Icon from './Icon.svelte'
   import { closeLayerDoc, env, layerDoc, openSheet } from './project.svelte'
   import { rasters } from './raster.svelte'
-  import RasterView from './RasterView.svelte'
 
   interface Props {
     onzoomgml: (target: string[] | { layer: string }) => void
@@ -44,9 +42,13 @@
   </header>
   <div class="body" bind:this={body}>
     {#if raster}
-      {#key raster.id}<RasterView layer={raster} />{/key}
+      {#await import('./RasterView.svelte') then { default: RasterView }}
+        {#key raster.id}<RasterView layer={raster} />{/key}
+      {/await}
     {:else if layer}
-      {#key layer.id}<GmlView {layer} onzoom={onzoomgml} onfocus={onfocusgml} />{/key}
+      {#await import('./GmlView.svelte') then { default: GmlView }}
+        {#key layer.id}<GmlView {layer} onzoom={onzoomgml} onfocus={onfocusgml} />{/key}
+      {/await}
     {/if}
   </div>
 </section>

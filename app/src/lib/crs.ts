@@ -2,11 +2,12 @@
 // `pikieta-geo-wasm` (ok. 1,9 MB), który podaje opis, przelicza i liczy redukcje. OpenLayers dostaje te same
 // przeliczenia, więc mapa, punkty i warstwy trafiają w to samo miejsce.
 import { T } from './i18n'
-import { addCoordinateTransforms, addProjection, get as getProjection, Projection } from 'ol/proj'
-import { register } from 'ol/proj/proj4'
-import proj4 from 'proj4'
+import { addCoordinateTransforms, addProjection, fromLonLat, get as getProjection, Projection, toLonLat } from 'ol/proj'
 import { addKnownCrs, KNOWN_CRS } from './services'
+import { project, unproject, type Strip } from './tmerc'
 import { NORTH_FIRST } from './vectorshared'
+
+type Xy = (c: number[]) => number[]
 
 export interface CrsEntry {
   /** `EPSG:n` */
@@ -33,19 +34,26 @@ const POLISH = new Set(CRS_LIST.map((c) => c.code))
 /** Układ polski: liczy go rdzeń, a kontrole „czy punkt leży w Polsce” mają sens. */
 export const isPolish = (code: string) => POLISH.has(code)
 
-const GRS80 = '+ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs'
-for (const [zone, lon] of [
-  [5, 15],
-  [6, 18],
-  [7, 21],
-  [8, 24],
-]) {
-  proj4.defs(`EPSG:${2171 + zone}`, `+proj=tmerc +lat_0=0 +lon_0=${lon} +k=0.999923 +x_0=${zone}500000 +y_0=0 ${GRS80}`)
-}
-proj4.defs('EPSG:2180', `+proj=tmerc +lat_0=0 +lon_0=19 +k=0.9993 +x_0=500000 +y_0=-5300000 ${GRS80}`)
-// ETRS89 w stopniach: część usług INSPIRE nie zna innego układu.
-proj4.defs('EPSG:4258', '+proj=longlat +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +no_defs')
-register(proj4)
+const STRIPS: [string, Strip][] = [15, 18, 21, 24].map((lon, i) => [`EPSG:${2176 + i}`, { lon, scale: 0.999923, east: (5 + i) * 1e6 + 500000, north: 0 }])
+STRIPS.push(['EPSG:2180', { lon: 19, scale: 0.9993, east: 500000, north: -5300000 }])
+/** Przeliczenia na stopnie i z powrotem; ETRS89 i WGS 84 mają tu te same stopnie. */
+const DEGREES = new Map<string, { to: Xy; from: Xy }>([
+  ['EPSG:4326', { to: (c) => c.slice(0, 2), from: (c) => c.slice(0, 2) }],
+  // Część usług INSPIRE nie zna innego układu.
+  ['EPSG:4258', { to: (c) => c.slice(0, 2), from: (c) => c.slice(0, 2) }],
+  ['EPSG:3857', { to: (c) => toLonLat(c), from: (c) => fromLonLat(c) }],
+  ...STRIPS.map(([code, s]): [string, { to: Xy; from: Xy }] => [code, { to: (c) => unproject(c, s), from: (c) => project(c, s) }]),
+])
+addProjection(new Projection({ code: 'EPSG:4258', units: 'degrees' }))
+for (const [code] of STRIPS) addProjection(new Projection({ code, units: 'm' }))
+const known = [...DEGREES]
+known.forEach(([a, x], i) => {
+  for (const [b, y] of known.slice(i + 1)) {
+    // Tę parę OpenLayers zna sam.
+    if (a === 'EPSG:4326' && b === 'EPSG:3857') continue
+    addCoordinateTransforms(getProjection(a)!, getProjection(b)!, (c) => y.from(x.to(c)), (c) => x.from(y.to(c)))
+  }
+})
 
 /** Strefy układu 1965 (1–5). */
 export const is1965 = (crs: string | number | null) => ['3120', '2172', '2173', '2174', '2175'].includes(String(crs ?? '').replace('EPSG:', ''))

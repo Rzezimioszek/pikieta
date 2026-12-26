@@ -1,32 +1,9 @@
 <script lang="ts">
   import { LOCALE, T } from './i18n'
-  import type { Component } from 'svelte'
   import { untrack } from 'svelte'
   import Icon from './Icon.svelte'
-  import ReportView from './ReportView.svelte'
-  import NetView from './NetView.svelte'
   import { netLog } from './net.svelte'
-  import { CALCS, calcTitle, type CalcType } from './calcs'
-  import AngleInt from './calcs/AngleInt.svelte'
-  import CombinedInt from './calcs/CombinedInt.svelte'
-  import Construct from './calcs/Construct.svelte'
-  import Area from './calcs/Area.svelte'
-  import Azimuth from './calcs/Azimuth.svelte'
-  import DistInt from './calcs/DistInt.svelte'
-  import FromOffset from './calcs/FromOffset.svelte'
-  import LineInt from './calcs/LineInt.svelte'
-  import Offset from './calcs/Offset.svelte'
-  import Profile from './calcs/Profile.svelte'
-  import Polar from './calcs/Polar.svelte'
-  import Network from './calcs/Network.svelte'
-  import Levelling from './calcs/Levelling.svelte'
-  import Resection from './calcs/Resection.svelte'
-  import Transform from './calcs/Transform.svelte'
-  import AreaAdjust from './calcs/AreaAdjust.svelte'
-  import Division from './calcs/Division.svelte'
-  import Stakeout from './calcs/Stakeout.svelte'
-  import Tachy from './calcs/Tachy.svelte'
-  import Traverse from './calcs/Traverse.svelte'
+  import { CALCS, calcTitle } from './calcs'
   import type { Sketch } from './mapapi'
   import { closeBubble, docKey, env, findCalc, isWide, openSheet, picker, project, ui } from './project.svelte'
 
@@ -39,32 +16,7 @@
   let { ready, epsg, crsLabel, onsketch }: Props = $props()
 
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const VIEWS: Record<CalcType, Component<any>> = {
-    azimuth: Azimuth,
-    polar: Polar,
-    offset: Offset,
-    fromOffset: FromOffset,
-    distInt: DistInt,
-    lineInt: LineInt,
-    area: Area,
-    traverse: Traverse,
-    network: Network,
-    levelling: Levelling,
-    tachy: Tachy,
-    stakeout: Stakeout,
-    resection: Resection,
-    transform: Transform,
-    areaAdjust: AreaAdjust,
-    division: Division,
-    profile: Profile,
-    angleInt: AngleInt,
-    combinedInt: CombinedInt,
-    construct: Construct,
-  }
-
   const session = $derived(ui.active?.kind === 'calc' ? findCalc(ui.active.id) : undefined)
-  const View = $derived(session ? VIEWS[session.type] : null)
 
   /** Telefon: powrót do listy, z której otwarto dokument. */
   const back = () => openSheet(ui.active?.kind === 'calc' || ui.active?.kind === 'report' ? 'calc' : 'menu')
@@ -258,14 +210,17 @@
   <div class="body">
     {#if !ready}
       <p class="hint">{T('Ładowanie rdzenia obliczeniowego…')}</p>
-    {:else if session && View}
-      {#key session.id}
-        <View data={session.data} {epsg} title={calcTitle(session)} {crsLabel} {onsketch} />
-      {/key}
+    {:else if session}
+      {#await import('./calcs/views') then { VIEWS }}
+        {@const View = VIEWS[session.type]}
+        {#key session.id}
+          <View data={session.data} {epsg} title={calcTitle(session)} {crsLabel} {onsketch} />
+        {/key}
+      {/await}
     {:else if ui.active?.kind === 'report'}
-      <ReportView {crsLabel} />
+      {#await import('./ReportView.svelte') then { default: ReportView }}<ReportView {crsLabel} />{/await}
     {:else if ui.active?.kind === 'net'}
-      <NetView />
+      {#await import('./NetView.svelte') then { default: NetView }}<NetView />{/await}
     {:else if ui.active?.kind === 'tools'}
       {#await import('./ToolsView.svelte') then { default: ToolsView }}<ToolsView />{/await}
     {:else if ui.active?.kind === 'download'}

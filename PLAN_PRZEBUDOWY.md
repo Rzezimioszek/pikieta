@@ -804,3 +804,4 @@ Kolejność uzgodniona 26.12.2026: odbiornik RTK, MBTiles i WFS-T, trasy i krigi
 | Krok | Stan |
 |---|---|
 | Wysokości z kilku rastrów | narzędzia „Wysokości wierzchołków”, „Bryły z obrysów”, „Objętość mas ziemnych” i „Wartości rastra w punktach” biorą listę rastrów (`Raster::values_across`): na styku interpolacja między arkuszami, na zakładce wygrywa zaznaczony wcześniej |
+| Strona startowa | 899 → 788 kB: własne odwzorowanie Gaussa-Krügera (`tmerc.ts`) zamiast proj4 (zgodne do 0,3 µm), formularze obliczeń (`calcs/views.ts`), raport i właściwości warstw pobierane przy otwarciu |
