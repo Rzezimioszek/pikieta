@@ -6,6 +6,7 @@ import type ImageWrapper from 'ol/Image'
 import type ImageTile from 'ol/ImageTile'
 import type Tile from 'ol/Tile'
 import type BaseLayer from 'ol/layer/Base'
+import LayerGroup from 'ol/layer/Group'
 import ImageLayer from 'ol/layer/Image'
 import TileLayer from 'ol/layer/Tile'
 import { get as getProjection, transformExtent } from 'ol/proj'
@@ -16,8 +17,8 @@ import ImageWMS from 'ol/source/ImageWMS'
 import WMTS from 'ol/source/WMTS'
 import XYZ from 'ol/source/XYZ'
 import WMTSTileGrid from 'ol/tilegrid/WMTS'
-import { withParams, wmtsCapabilities, wmtsMatrixSets, type WmtsCaps } from './ogc'
-import { requestCrs, unavailable, type WmsService } from './services'
+import { withParams, wmtsCapabilities, wmtsLayerOf, wmtsMatrixSets, type WmtsCaps } from './ogc'
+import { findService, requestCrs, unavailable, type WmsService } from './services'
 import { NORTH_FIRST } from './vectorshared'
 import { request, trackImages, trackTiles } from './net.svelte'
 
@@ -167,17 +168,26 @@ function mapsLayer(s: WmsService, crs: string, mapCrs: string, base: boolean, st
   return new ImageLayer({ source })
 }
 
+/** Opis usługi pod https podaje czasem adres kafli przez http, którego strona https nie pobierze. */
+function sameScheme(url: string, from: string): string {
+  const host = (u: string) => /^https?:\/\/([^/?#]+)/i.exec(u)?.[1].toLowerCase()
+  return /^https:/i.test(from) && host(url) === host(from) ? url.replace(/^http:/i, 'https:') : url
+}
+
 async function wmtsLayer(s: WmsService, crs: string, status: StatusFn) {
   const caps: WmtsCaps = await wmtsCapabilities(s.url)
   const setId = wmtsMatrixSets(caps, s.layers)[crs]
   const set = caps.Contents.TileMatrixSet.find((x: WmtsCaps) => x.Identifier === setId)
-  const layer = caps.Contents.Layer.find((x: WmtsCaps) => x.Identifier === s.layers)
+  const layer = wmtsLayerOf(caps, s.layers)
   if (!set || !layer) throw new Error(T('Usługa nie udostępnia już tej warstwy.'))
   const proj = getProjection(crs)!
   const mpu = proj.getMetersPerUnit() ?? 1
   const bbox = layer.WGS84BoundingBox as Extent | undefined
   const ext = bbox ? transformExtent(bbox, 'EPSG:4326', crs) : null
-  const matrices = [...set.TileMatrix].sort((a: WmtsCaps, b: WmtsCaps) => b.ScaleDenominator - a.ScaleDenominator)
+  const resOf = (m: WmtsCaps) => (m.ScaleDenominator * 0.00028) / mpu
+  const [fine, coarse] = s.span ?? [0, Infinity]
+  const matrices = [...set.TileMatrix].sort((a: WmtsCaps, b: WmtsCaps) => b.ScaleDenominator - a.ScaleDenominator).filter((m) => resOf(m) >= fine && resOf(m) <= coarse)
+  if (!matrices.length) throw new Error(T('Usługa nie udostępnia już tej warstwy.'))
 
   // Kolejność osi w TopLeftCorner: według EPSG, chyba że zasięg warstwy wskazuje na odwrotną
   // (część serwerów podaje wschód, północ także dla układów „północ najpierw”).
@@ -189,22 +199,23 @@ async function wmtsLayer(s: WmsService, crs: string, status: StatusFn) {
 
   const tileGrid = new WMTSTileGrid({
     origins: matrices.map((m: WmtsCaps) => (swap ? [m.TopLeftCorner[1], m.TopLeftCorner[0]] : m.TopLeftCorner)),
-    resolutions: matrices.map((m: WmtsCaps) => (m.ScaleDenominator * 0.00028) / mpu),
+    resolutions: matrices.map(resOf),
     matrixIds: matrices.map((m: WmtsCaps) => m.Identifier),
     tileSizes: matrices.map((m: WmtsCaps) => [m.TileWidth, m.TileHeight]),
     extent: ext ?? undefined,
   })
-  const formats: string[] = layer.Format ?? []
-  const format = formats.includes('image/png') ? 'image/png' : (formats[0] ?? 'image/png')
+  // Część usług GUGiK wymienia wśród formatów kafli także `text/xml`.
+  const formats: string[] = (layer.Format ?? []).filter((f: string) => f.startsWith('image/'))
+  const format = s.format && formats.includes(s.format) ? s.format : formats.includes('image/png') ? 'image/png' : (formats[0] ?? 'image/png')
   const style = layer.Style?.find((x: WmtsCaps) => x.isDefault)?.Identifier ?? layer.Style?.[0]?.Identifier ?? 'default'
   const rest = (layer.ResourceURL ?? []).find(
     (r: WmtsCaps) => r.resourceType === 'tile' && (r.format === format || !r.format),
   )
   const kvp = caps.OperationsMetadata?.GetTile?.DCP?.HTTP?.Get?.[0]?.href ?? s.url
   const source = new WMTS({
-    url: rest ? rest.template : kvp,
+    url: sameScheme(rest ? rest.template : kvp, s.url),
     requestEncoding: rest ? 'REST' : 'KVP',
-    layer: s.layers,
+    layer: layer.Identifier,
     matrixSet: setId,
     format,
     style,
@@ -246,7 +257,26 @@ export async function buildLayer(service: WmsService, mapCrs: string, base: bool
     case 'wms':
       return wmsLayer(s, crs, mapCrs, base, status)
     case 'wmts':
-      return wmtsLayer(s, crs, status)
+      try {
+        const layer = await wmtsLayer(s, crs, status)
+        const far = s.beyond && s.span && findService(s.beyond)
+        if (!far) return layer
+        const other = await buildLayer(far, mapCrs, base, status)
+        const [fine, coarse] = s.span!
+        // Granica z zapasem: skrajny poziom wystarcza jeszcze trochę dalej niż jego skala.
+        if (fine > 1) {
+          layer.setMinResolution(fine / 2.5)
+          other.setMaxResolution(fine / 2.5)
+        } else {
+          layer.setMaxResolution(coarse * 1.6)
+          other.setMinResolution(coarse * 1.6)
+        }
+        return new LayerGroup({ layers: [other, layer] })
+      } catch (e) {
+        if (!s.wms) throw e
+        const w: WmsService = { ...s, kind: 'wms', crs: s.wms.crs, ...s.wms }
+        return wmsLayer(w, requestCrs(w, mapCrs)!, mapCrs, base, status)
+      }
     case 'xyz':
       return xyzLayer(s, status)
     case 'oapim':

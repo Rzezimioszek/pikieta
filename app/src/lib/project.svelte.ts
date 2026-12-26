@@ -81,6 +81,8 @@ export interface OverlayEntry {
   opacity: number
   /** WFS i OGC API Features: warunki na atrybuty stosowane na serwerze. */
   where?: Condition[]
+  /** WMS: wybrany format odpowiedzi GetFeatureInfo; brak: najwygodniejszy z dostępnych. */
+  info?: string
 }
 
 /** Tabela pod mapą: ukryta, obok mapy albo zamiast niej. */

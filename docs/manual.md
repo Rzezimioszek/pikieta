@@ -151,6 +151,10 @@ requests from other sites (CORS), in the app it need not.
 - The bar on the left of the map chooses what a click does: **Pan**, **Select** or **Attributes**. With **Attributes** you choose the scope: objects under the cursor (when there are several, also from loaded services, a list to choose from first; with one, its properties right away),
   all visible layers, all loaded layers or the current layer. With a wider scope the **Information** window lists the objects at the clicked place,
   grouped by layer, with raster values. Expand any object; **Show** selects it and zooms the map. The **3D** button opens the 3D view.
+- The GUGiK base maps are ready-made tiles (WMTS), so they load much faster than WMS. When the tiles do not answer, the program uses WMS by itself. **BDOT10k** when zoomed out and **BDOO** when zoomed in
+  change into the **Base map**, because their tiles are empty there. For a large-scale printout choose **BDOT10k (WMS, sharp at large scales)**.
+- For a WMS service you can choose the **response format** (GetFeatureInfo): in the information window or in the layer settings, **Attributes as**. The list has the formats from the service description that can be shown: XML and GML
+  as a table, HTML as the server made it, plain text. The choice is remembered for the layer, and **Server response** shows the raw content.
 - Web addresses in attributes (e.g. the download file in an index sheet) are links in the information panel, in the table and on the **Object** tab. For a field you can edit, use **Open in browser** below it.
 - File layer properties have tabs: **Object** (attributes and editing of the selected object; selecting switches to it),
   **Layer** (saving, coordinate system, classes, drawing), **Style** and **Checks** (validation and quality control).

@@ -7,7 +7,7 @@
   import { ui } from './project.svelte'
   import { gmlSelection } from './gml.svelte'
   import type { InfoFeature } from './identify'
-  import { chooseFeature, chooseOverlay, pointGml, workspace } from './workspace.svelte'
+  import { chooseFeature, chooseOverlay, pointGml, setInfoFormat, workspace } from './workspace.svelte'
 
   let { onclose }: { onclose: () => void } = $props()
 
@@ -20,7 +20,9 @@
   const show = pointGml
 
   const fmt = (v: number) => v.toFixed(2)
-  const found = $derived(identify.items.filter((i) => i.state !== 'empty'))
+  const chosen = (id: string) => ui.layers.find((l) => l.id === id)?.info ?? ''
+  // Pusta odpowiedź w wybranym formacie zostaje na liście, żeby dało się wybrać inny.
+  const found = $derived(identify.items.filter((i) => i.state !== 'empty' || (i.formats && chosen(i.id))))
   const loading = $derived(identify.items.some((i) => i.state === 'loading'))
   const count = $derived(found.reduce((s, i) => s + i.features.length, 0))
   const choosing = $derived(found.some((i) => i.choose))
@@ -50,10 +52,21 @@
     {#each found as item (item.id)}
       <details class="layer" open>
         <summary class="lh">{item.label}{#if item.source}<small> · {item.source}</small>{/if}</summary>
+        {#if (item.formats?.length ?? 0) > 1}
+          <label class="scope" title={T('Format odpowiedzi serwera na GetFeatureInfo; wybór zapamiętuje się dla tej warstwy')}>
+            {T('Format')}
+            <select aria-label={T('Format odpowiedzi: {0}', item.label)} value={chosen(item.id)} onchange={(e) => setInfoFormat(item.id, e.currentTarget.value)}>
+              <option value="">{chosen(item.id) || !item.format ? T('automatycznie') : T('automatycznie ({0})', item.format)}</option>
+              {#each item.formats! as f (f)}<option value={f}>{f}</option>{/each}
+            </select>
+          </label>
+        {/if}
         {#if item.state === 'loading'}
           <p class="muted">{T('wczytywanie…')}</p>
         {:else if item.state === 'error'}
           <p class="err">{item.error}</p>
+        {:else if item.state === 'empty'}
+          <p class="muted">{T('Serwer nie zwrócił obiektów w tym miejscu.')}</p>
         {:else if item.choose}
           <ul class="choose">
             {#each item.features as f (f.key ?? f.over?.id)}
@@ -81,6 +94,9 @@
           {:else if item.htmlUrl}
             <iframe title={T('Odpowiedź usługi: {0}', item.label)} sandbox="allow-popups allow-popups-to-escape-sandbox" src={item.htmlUrl}></iframe>
             <p class="muted">{T('Serwer nie zezwala na odczyt danych, więc pokazuję jego odpowiedź w oryginalnej postaci.')}</p>
+          {/if}
+          {#if item.body && !item.text}
+            <details class="raw"><summary>{T('Odpowiedź serwera')}</summary><pre>{item.body}</pre></details>
           {/if}
         {/if}
       </details>
@@ -260,6 +276,10 @@
   .choose span {
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+  .raw summary {
+    font-weight: 500;
+    font-size: 0.78rem;
   }
   .muted {
     margin: 0;

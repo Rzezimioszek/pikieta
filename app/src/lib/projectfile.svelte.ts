@@ -110,7 +110,7 @@ async function applyMap(map: Partial<MapPart>, files: Map<string, string>): Prom
     const id = known(l?.id)
     if (!id) missing.push(String(l?.id))
     else if (!layers.some((x) => x.id === id)) {
-      layers.push({ id, visible: l.visible !== false, opacity: Number.isFinite(l.opacity) ? l.opacity : 1, ...(Array.isArray(l.where) ? { where: l.where } : {}) })
+      layers.push({ id, visible: l.visible !== false, opacity: Number.isFinite(l.opacity) ? l.opacity : 1, ...(Array.isArray(l.where) ? { where: l.where } : {}), ...(typeof l.info === 'string' ? { info: l.info } : {}) })
     }
   }
   if (missing.length) notify(T('Projekt używa usług, których ta wersja nie zna: {0}.', missing.join(', ')), 'error')

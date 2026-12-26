@@ -55,6 +55,12 @@ export interface WmsService {
    * w GIS), `ne` (północ, wschód, jak w definicji EPSG). Serwery powiatowe często się mylą.
    */
   axis?: 'auto' | 'en' | 'ne'
+  /** WMTS: najdokładniejszy i najogólniejszy poziom z treścią [m na piksel]; dalsze poziomy serwer ma puste. */
+  span?: [number, number]
+  /** WMTS: usługa pokazywana zamiast tej poza `span` (po oddaleniu albo po przybliżeniu). */
+  beyond?: string
+  /** Ta sama mapa jako WMS, gdy usługa WMTS nie odpowiada. */
+  wms?: { url: string; layers: string; crs?: string[] }
   /** Obrazy pobiera aplikacja, a nie okno (wydruk na komputerze): serwer nie musi zezwalać na CORS. */
   viaApp?: boolean
   /** WFS i OGC API Features: warunki na atrybuty (wszystkie naraz), stosowane na serwerze. */

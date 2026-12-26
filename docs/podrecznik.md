@@ -154,6 +154,10 @@ Bez polskich usług działa po odznaczeniu **Polska** na dole wstążki.
 - Pasek z lewej strony mapy wybiera, co robi kliknięcie: **Przesuń**, **Zaznacz** albo **Atrybuty**. Przy **Atrybutach** wybierasz zakres: obiekty pod kursorem (gdy jest ich kilka, także z wczytanych usług, najpierw lista do wyboru, przy jednym od razu jego właściwości),
   wszystkie widoczne warstwy, wszystkie wczytane albo bieżąca warstwa. Przy szerszym zakresie okno **Informacje** pokazuje listę obiektów w klikniętym miejscu,
   pogrupowaną według warstw, z wartościami rastrów. Każdy obiekt rozwiniesz, a **Pokaż** zaznacza go i przybliża mapę. Przycisk **3D** otwiera widok 3D.
+- Podkłady GUGiK to gotowe kafle (WMTS), więc wczytują się dużo szybciej niż WMS. Gdy kafle nie odpowiadają, program sam bierze WMS. **BDOT10k** po oddaleniu, a **BDOO** po przybliżeniu
+  przechodzi w **Mapę podkładową**, bo ich kafle są tam puste. Do wydruku w dużej skali wybierz **BDOT10k (WMS, ostry w dużych skalach)**.
+- Dla usługi WMS wybierzesz **format odpowiedzi** (GetFeatureInfo): w oknie informacji albo w ustawieniach warstwy, pole **Atrybuty jako**. Lista to formaty z opisu usługi, które da się pokazać: XML i GML
+  jako tabela, HTML w oryginalnym wyglądzie, tekst. Wybór zapamiętuje się dla warstwy, a **Odpowiedź serwera** pokazuje surową treść.
 - Adresy stron w atrybutach (np. plik do pobrania w skorowidzu) są odnośnikami: w oknie informacji, w tabeli i na karcie **Obiekt**. W polu, które można zmieniać, adres otwiera przycisk **Otwórz w przeglądarce** pod nim.
 - Właściwości warstwy z pliku mają karty: **Obiekt** (atrybuty i edycja zaznaczonego obiektu; zaznaczenie przełącza na nią samo),
   **Warstwa** (zapis, układ, klasy, rysowanie), **Styl** i **Kontrola** (walidacja i kontrola jakości).

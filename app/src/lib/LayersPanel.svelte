@@ -346,6 +346,7 @@
         {@render ib('x', T('Usuń z mapy'), s.label, () => removeOverlay(o.id))}
       </span>
       {@render opacity(o.opacity, s.label, (v) => (o.opacity = v))}
+      {#if (s.kind ?? 'wms') === 'wms'}{#await import('./InfoFormat.svelte') then { default: InfoFormat }}<InfoFormat entry={o} service={s} />{/await}{/if}
       {#if s.user && s.kind === 'wfs'}
         <label class="sub crs" title={T('Kolejność osi w zapytaniu i odpowiedzi WFS; zmień, gdy obiekty lądują w złym miejscu albo ich nie ma')}>
           {T('Osie')}

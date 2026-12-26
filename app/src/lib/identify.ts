@@ -8,6 +8,8 @@ import type ImageLayer from 'ol/layer/Image'
 import type ImageWMS from 'ol/source/ImageWMS'
 import { requestCrs, type WmsService } from './services'
 import { nativeHttp, request } from './net.svelte'
+import { bodyKind, displayable, xmlFeatures } from './infoformat'
+import { withParams } from './ogc'
 
 export interface InfoFeature {
   title: string
@@ -32,6 +34,11 @@ export interface IdentifyItem {
   choose?: boolean
   /** Skąd pochodzą dane, np. „GetFeatureInfo”, „z mapy”, „GetFeature”. */
   source?: string
+  /** WMS: formaty odpowiedzi do wyboru i ten, w którym przyszła. */
+  formats?: string[]
+  format?: string
+  /** Surowa odpowiedź serwera. */
+  body?: string
 }
 
 const SKIP = new Set(['geometry', 'the_geom', 'geom', 'wkb_geometry', 'boundedBy', 'bbox', 'shape'])
@@ -69,28 +76,38 @@ const PREFERRED = [
   'text/html',
 ]
 
+/** Gdy opisu usługi nie da się odczytać: formaty, które zna prawie każdy serwer. */
+const USUAL = ['text/html', 'text/xml', 'text/plain']
+
 /** Formaty z opisu usługi wbudowanej w katalog (dopiero przy pierwszym kliknięciu). */
 const formatsCache = new Map<string, Promise<string[]>>()
-function catalogFormats(url: string): Promise<string[]> {
-  let p = formatsCache.get(url)
+/** Formaty GetFeatureInfo, które usługa oferuje, a program umie pokazać. */
+export function infoFormats(s: WmsService): Promise<string[]> {
+  const usable = (f: string[]) => {
+    const out = displayable(f)
+    return out.length ? out : USUAL
+  }
+  if (s.infoFormats) return Promise.resolve(usable(s.infoFormats))
+  let p = formatsCache.get(s.url)
   if (!p) {
-    p = request(`${url}?SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.1.1`, { kind: 'capabilities' })
-      .then((r) => r.text)
-      .then((t) => {
-        const doc = new DOMParser().parseFromString(t, 'text/xml')
-        const gfi = doc.getElementsByTagName('GetFeatureInfo')[0]
-        return gfi ? [...gfi.getElementsByTagName('Format')].map((f) => f.textContent?.trim() ?? '') : []
+    p = request(withParams(s.url, { SERVICE: 'WMS', REQUEST: 'GetCapabilities', VERSION: '1.1.1' }), { kind: 'capabilities', service: s.label })
+      .then((r) => {
+        const doc = new DOMParser().parseFromString(r.text, 'text/xml')
+        const gfi = doc.getElementsByTagNameNS('*', 'GetFeatureInfo')[0]
+        return usable(gfi ? [...gfi.getElementsByTagNameNS('*', 'Format')].map((f) => f.textContent ?? '') : [])
       })
-      .catch(() => [])
-    formatsCache.set(url, p)
+      .catch(() => (formatsCache.delete(s.url), USUAL))
+    formatsCache.set(s.url, p)
   }
   return p
 }
+/** Serwery, które w tej sesji odmówiły odczytu odpowiedzi z przeglądarki (CORS). */
+const closed = new Set<string>()
 
 const emptyText = (t: string) =>
   !t.trim() || /no features|no results|search returned no results|brak (obiektów|danych|wyników)/i.test(t)
 
-/** WMS GetFeatureInfo dla klikniętego miejsca. */
+/** WMS GetFeatureInfo dla klikniętego miejsca; `wanted`: format wybrany przez użytkownika. */
 export async function featureInfo(
   s: WmsService,
   layer: ImageLayer<ImageWMS>,
@@ -98,40 +115,82 @@ export async function featureInfo(
   res: number,
   mapCrs: string,
   signal: AbortSignal,
+  wanted?: string,
 ): Promise<Omit<IdentifyItem, 'id' | 'label'> & { raw?: Feature[] }> {
   const source = layer.getSource()
   if (!source) return { state: 'empty', features: [] }
   const url = (format: string) =>
     source.getFeatureInfoUrl(coord, res, mapCrs, { INFO_FORMAT: format, FEATURE_COUNT: 10 }) ?? ''
-  // Bez CORS przeglądarka nie odczyta odpowiedzi: pokazujemy ją w ramce (HTML wyświetla każda usługa).
-  // W aplikacji desktopowej zapytanie wysyła Rust, więc CORS nie obowiązuje.
-  if (!s.cors && !nativeHttp) return { state: 'done', features: [], htmlUrl: url('text/html'), source: 'GetFeatureInfo' }
+  const formats = await infoFormats(s)
+  const chosen = wanted && formats.includes(wanted) ? wanted : undefined
+  const format = chosen ?? PREFERRED.find((f) => formats.includes(f)) ?? formats[0]
+  const base = { state: 'done' as const, features: [] as InfoFeature[], source: 'GetFeatureInfo', formats, format }
 
-  const offered = s.infoFormats ?? (await catalogFormats(s.url))
-  const format = PREFERRED.find((f) => offered.includes(f)) ?? (offered.length ? offered[0] : 'text/html')
-  const r = await request(url(format), { kind: 'info', service: s.label, signal })
+  const server = new URL(s.url).host
+  let r: Awaited<ReturnType<typeof request>> | null = null
+  if (!closed.has(server))
+    try {
+      r = await request(url(format), { kind: 'info', service: s.label, signal })
+    } catch (e) {
+      // Część usług bez CORS w katalogu odpowiada jednak na GetFeatureInfo, więc warto spróbować.
+      if (signal.aborted || s.cors || nativeHttp) throw e
+      closed.add(server)
+    }
+  if (!r) {
+    // Bez CORS strona nie odczyta odpowiedzi: pokazujemy ją w ramce. Ramka wyświetla HTML, XML i tekst.
+    const shown = chosen && /^text\//.test(chosen) ? chosen : 'text/html'
+    return { ...base, format: shown, formats: formats.filter((f) => f.startsWith('text/')), htmlUrl: url(shown) }
+  }
   if (!r.ok) throw new Error(T('Serwer odpowiedział błędem HTTP {0}.', r.status))
   const text = r.text
   if (/ServiceException/.test(text.slice(0, 500))) {
-    throw new Error(/<ServiceException[^>]*>([\s\S]*?)</.exec(text)?.[1]?.trim() || T('Serwer zgłosił błąd zapytania.'))
+    throw new InfoError(/<ServiceException[^>]*>([\s\S]*?)</.exec(text)?.[1]?.trim() || T('Serwer zgłosił błąd zapytania.'), formats, format)
   }
+  const done = { ...base, body: text.slice(0, 100_000) }
+  const empty = { ...base, state: 'empty' as const }
+  if (!text.trim()) return empty
   const crs = requestCrs(s, mapCrs) ?? mapCrs
-  let features: Feature[] = []
-  if (/json/.test(format)) {
-    features = new GeoJSON().readFeatures(text, { dataProjection: crs, featureProjection: mapCrs }) as Feature[]
-  } else if (/gml|xml/.test(format)) {
-    features = new WMSGetFeatureInfo().readFeatures(text) as Feature[]
-    if (crs !== mapCrs) for (const f of features) f.getGeometry()?.transform(crs, mapCrs)
-  } else if (format === 'text/plain') {
-    return emptyText(text) ? { state: 'empty', features: [] } : { state: 'done', features: [], text: text.trim() }
-  } else {
-    const body = new DOMParser().parseFromString(text, 'text/html').body?.textContent ?? ''
-    return emptyText(body) ? { state: 'empty', features: [] } : { state: 'done', features: [], html: text }
+  switch (bodyKind(text)) {
+    case 'json': {
+      let raw: Feature[]
+      try {
+        raw = new GeoJSON().readFeatures(text, { dataProjection: crs, featureProjection: mapCrs }) as Feature[]
+      } catch {
+        return { ...done, text: text.trim() }
+      }
+      return raw.length ? { ...done, features: toInfo(raw), raw } : empty
+    }
+    case 'html': {
+      const body = new DOMParser().parseFromString(text, 'text/html').body?.textContent ?? ''
+      return emptyText(body) ? empty : { ...done, html: text }
+    }
+    case 'xml': {
+      const own = /<Attribute\s|<FIELDS\s|<FieldName>/.test(text) ? xmlFeatures(text) : []
+      if (own.length) return { ...done, features: own }
+      let raw: Feature[] = []
+      try {
+        raw = new WMSGetFeatureInfo().readFeatures(text) as Feature[]
+        if (crs !== mapCrs) for (const f of raw) f.getGeometry()?.transform(crs, mapCrs)
+      } catch {
+        /* nieznana budowa: niżej odczyt ogólny */
+      }
+      const features = toInfo(raw)
+      if (features.some((f) => f.props.length)) return { ...done, features, raw }
+      const rest = xmlFeatures(text)
+      return rest.length ? { ...done, features: rest } : empty
+    }
+    default:
+      return emptyText(text) ? empty : { ...done, text: text.trim() }
   }
-  return {
-    state: features.length ? 'done' : 'empty',
-    features: toInfo(features),
-    raw: features,
-    source: 'GetFeatureInfo',
+}
+
+/** Błąd zgłoszony przez serwer; formaty zostają, bo inny może zadziałać. */
+export class InfoError extends Error {
+  readonly formats: string[]
+  readonly format: string
+  constructor(message: string, formats: string[], format: string) {
+    super(message)
+    this.formats = formats
+    this.format = format
   }
 }

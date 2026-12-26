@@ -188,9 +188,10 @@ export interface MapHandle {
   setMeasureTool(kind: 'line' | 'area' | null, label: (coords: number[][], crs: string) => string): void
   /**
    * Informacje o obiektach nakładek pod punktem (od wierzchniej). `onItem` jest wołane dla każdej
-   * nakładki najpierw ze stanem „loading”, potem z wynikiem. Przerywa poprzednie zapytanie.
+   * nakładki najpierw ze stanem „loading”, potem z wynikiem. Przerywa poprzednie zapytanie, chyba że pyta ponownie
+   * tylko nakładki `only`. `formats`: wybrane formaty GetFeatureInfo według nakładki.
    */
-  identify(p: GeoPoint, onItem: (item: IdentifyItem) => void, only?: string[] | null): number
+  identify(p: GeoPoint, onItem: (item: IdentifyItem) => void, only?: string[] | null, formats?: Record<string, string>): number
   /** Obiekty widocznych usług wektorowych wczytane na mapie pod punktem, od wierzchniej usługi. */
   overlaysAt(p: GeoPoint, touch: boolean): { layer: string; label: string; ids: string[] }[]
   /** Tytuły i atrybuty obiektów usługi wczytanych na mapie. */

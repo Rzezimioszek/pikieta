@@ -429,10 +429,10 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
       const f = at && overlayFeatures(at.layer)?.find((x) => getUid(x) === at.id)
       if (f) highlight([f])
     },
-    identify(p, onItem, only) {
-      identifyCtrl?.abort()
+    identify(p, onItem, only, formats) {
+      if (!only) identifyCtrl?.abort()
       highlightSource.clear()
-      const ctrl = new AbortController()
+      const ctrl = (only && identifyCtrl) || new AbortController()
       identifyCtrl = ctrl
       const signal = ctrl.signal
       const coord = toOl(p)
@@ -455,7 +455,7 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
           highlight(raw)
           onItem({ ...base, ...r })
         }
-        const fail = (e: Error) => !signal.aborted && onItem({ ...base, state: 'error', error: e.message })
+        const fail = (e: Error & { formats?: string[]; format?: string }) => !signal.aborted && onItem({ ...base, state: 'error', error: e.message, formats: e.formats, format: e.format })
         // Identyfikacja i zapytania o obiekty ładowane przy pierwszym kliknięciu.
         const info = import('./identify')
         if (vector) {
@@ -479,7 +479,7 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
         } else {
           info
             .then(({ featureInfo }) =>
-              featureInfo(spec.service, layer as ImageLayer<ImageWMS>, coord, res, crs, signal),
+              featureInfo(spec.service, layer as ImageLayer<ImageWMS>, coord, res, crs, signal, formats?.[spec.service.id]),
             )
             .then(({ raw, ...r }) => done(r, raw), fail)
         }

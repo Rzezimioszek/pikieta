@@ -730,12 +730,16 @@ krycie działa.
 - [ ] **[P]** Tablet: karta „Adnotacje” na wstążce; rysowanie, pisanie treści i przeciąganie na mapie.
 - [ ] **[P]** Tablet: przytrzymanie palca na mapie, warstwie i wierszu tabeli otwiera menu; zwykłe dotknięcie i przesuwanie działają jak dotąd.
 - [ ] **[D]** Prawy przycisk w aplikacji na komputerze: menu Pikiety zamiast systemowego.
+- [ ] **[P]** Podkłady z kafli WMTS: szybkość na telefonie i tablecie, ostrość opisów w PL-2000.
+- [ ] **[D]** Wydruk ortofotomapy i BDOT10k w skali 1:500 i 1:1000: czy kafle są dość ostre.
+- [ ] **[P]** Format GetFeatureInfo: KIEG, KIUT i usługi powiatów w różnych formatach.
 - [ ] **[P]** Ikony narzędzi analizy w bąbelkach i na liście: czy są czytelne.
 - [ ] **[D]** Adres w atrybutach otwiera przeglądarkę systemową (aplikacja na komputerze i Android).
 - [ ] **[D]** Instalator z CI: narzędzia terenu i wczytywanie dużych plików na Twoim komputerze.
 
 ## Błędy znalezione przez testy
 
+- 26.12.2026: atrybuty z usług GUGiK w formacie `text/xml` (`<Attribute Name=…>`, m.in. KIEG) były odczytywane jak pusta odpowiedź. Naprawione.
 - 26.12.2026 (Twoje zdjęcie): na dotyku małe przyciski z napisem, np. „Wszystkie”, miały szerokość samej ikony i nachodziły na tekst. Naprawione.
 - 26.12.2026 (Twoje zdjęcia): lista „Który obiekt?” pomijała obiekty usług, gdy pod kursorem był też obiekt z pliku. Naprawione.
 - 26.12.2026 (Twoje zdjęcie): długa lista w „Informacjach o obiektach” w panelu bocznym była ucięta i nie dawała się przewinąć. Naprawione.

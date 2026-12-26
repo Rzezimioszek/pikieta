@@ -227,7 +227,7 @@ function runIdentify(p: XY, touch = false) {
   }
   const scope = ui.identify
   const current = ui.layerDoc?.kind === 'gml' ? ui.layerDoc.id : null
-  let n = scope === 'current' ? 0 : map.identify(p, put)
+  let n = scope === 'current' ? 0 : map.identify(p, put, null, infoChoices())
   if (scope !== 'top') {
     if (scope === 'current' && !current) {
       put({ id: 'none', label: T('Bieżąca warstwa'), state: 'error', features: [], error: T('Najpierw wybierz warstwę z pliku w panelu warstw.') })
@@ -262,6 +262,28 @@ function runIdentify(p: XY, touch = false) {
   if (!n) closeIdentify()
   // Odpowiedź usług jest tam, gdzie atrybuty warstw z plików.
   else if (!env.phone) showProps()
+}
+
+/** Wybrane formaty GetFeatureInfo według nakładki. */
+const infoChoices = () => Object.fromEntries(ui.layers.flatMap((l) => (l.info ? [[l.id, l.info]] : [])))
+
+/** Zmienia format odpowiedzi nakładki WMS i pyta ją ponownie w tym samym miejscu. */
+export function setInfoFormat(id: string, format: string) {
+  const entry = ui.layers.find((l) => l.id === id)
+  if (!entry) return
+  if (format) entry.info = format
+  else delete entry.info
+  if (!identify.at || !identify.items.some((x) => x.id === id)) return
+  workspace.map?.identify(
+    identify.at,
+    (item) => {
+      const i = identify.items.findIndex((x) => x.id === id)
+      // Odpowiedź w formacie wybranym wcześniej przychodzi czasem po późniejszej.
+      if (i >= 0 && (ui.layers.find((l) => l.id === id)?.info ?? '') === format) identify.items[i] = item
+    },
+    [id],
+    infoChoices(),
+  )
 }
 
 /** Lista obiektów z plików i usług pod kliknięciem, według warstw (od wierzchniej); wybór otwiera właściwości obiektu. */

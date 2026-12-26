@@ -200,9 +200,13 @@ export function wmtsCapabilities(url: string): Promise<WmtsCaps> {
   return p
 }
 
+/** Warstwa o tej nazwie, a w usłudze z jedną warstwą ta jedna: serwery GUGiK podają ją pod różnymi nazwami. */
+export const wmtsLayerOf = (caps: WmtsCaps, name: string): WmtsCaps =>
+  caps.Contents.Layer.find((x: WmtsCaps) => x.Identifier === name) ?? (caps.Contents.Layer.length === 1 ? caps.Contents.Layer[0] : undefined)
+
 /** Zestawy macierzy kafli warstwy: kod EPSG → identyfikator zestawu. */
 export function wmtsMatrixSets(caps: WmtsCaps, layer: string): Record<string, string> {
-  const l = caps.Contents.Layer.find((x: WmtsCaps) => x.Identifier === layer)
+  const l = wmtsLayerOf(caps, layer)
   const out: Record<string, string> = {}
   for (const link of l?.TileMatrixSetLink ?? []) {
     const set = caps.Contents.TileMatrixSet.find((s: WmtsCaps) => s.Identifier === link.TileMatrixSet)
