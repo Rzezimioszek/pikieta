@@ -4,7 +4,7 @@ use pikieta_grid::evr_write::save_evr;
 use pikieta_grid::paint::Paint;
 use pikieta_grid::scan::is_world;
 use pikieta_grid::{
-    cloud_ops, model::is_model, process, Cloud, Evr, Model, Raster, Scan, SparseFile, Tile,
+    cloud_ops, mbtiles, model::is_model, process, Cloud, Evr, Model, Raster, Scan, SparseFile, Tile,
 };
 use serde_json::json;
 
@@ -68,6 +68,16 @@ fn made(m: process::Made) -> Reply {
     let mut head = vec![m.ext.to_string()];
     head.extend(m.notes);
     Reply::Bytes(with_notes(m.bytes, &head))
+}
+
+fn tiles_options(a: &Args) -> mbtiles::Options {
+    let x = &a.0["args"];
+    mbtiles::Options {
+        name: x["name"].as_str().unwrap_or("mapa").into(),
+        zoom: x["zoom"].as_u64().map(|z| z.min(22) as u8),
+        jpeg: x["jpeg"].as_bool().unwrap_or(true),
+        quality: 85,
+    }
 }
 
 impl Grid {
@@ -144,7 +154,7 @@ impl Grid {
             Origin::Path(p) => Raster::open_path(&p, epsg),
             Origin::Bytes(b) => Raster::open_bytes(b, name, epsg),
             Origin::Files(_) => Err(MANY.into()),
-            Origin::Sparse(f) => Raster::open_sparse(f, epsg),
+            Origin::Sparse(f) => Raster::open_sparse(f, name, epsg),
         }?;
         Ok(Grid::Raster(Box::new(r)))
     }
@@ -202,6 +212,15 @@ impl Grid {
             }
             ("process", Grid::Evr(e)) if a.0["op"] == "tif" => {
                 e.save_tif(a.0["out"].as_str()).map(made)
+            }
+            ("process", Grid::Evr(e)) if a.0["op"] == "mbtiles" => {
+                let s = mbtiles::Source {
+                    extent: e.extent(),
+                    crs: e.crs().clone(),
+                    cell: e.pixel(),
+                    draw: &mut |t| e.tile(t),
+                };
+                mbtiles::save_mbtiles(s, &tiles_options(a), a.0["out"].as_str()).map(made)
             }
             ("process", Grid::Evr(_)) => Err(
                 "Tej operacji nie da się wykonać na pliku EVR. Zapisz go najpierw jako GeoTIFF."
@@ -300,6 +319,18 @@ impl Grid {
                     a.0["out"].as_str(),
                 )
                 .map(made)
+            }
+            // Mapa tak jak na ekranie: w barwach stylu warstwy.
+            ("process", Grid::Raster(r)) if a.0["op"] == "mbtiles" => {
+                let paint = Paint::read(&a.0["args"]["style"]);
+                let cell = r.cell();
+                let s = mbtiles::Source {
+                    extent: r.extent(),
+                    crs: r.crs().clone(),
+                    cell: cell[0].min(cell[1]),
+                    draw: &mut |t| r.tile(t, &paint),
+                };
+                mbtiles::save_mbtiles(s, &tiles_options(a), a.0["out"].as_str()).map(made)
             }
             ("process", Grid::Raster(r)) => {
                 process::one(r, a.text("op")?, &a.0["args"], a.0["out"].as_str()).map(made)

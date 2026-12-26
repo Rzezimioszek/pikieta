@@ -102,6 +102,28 @@ In the layer properties, under **PostGIS database**:
 Saving changes needs a primary key made of one integer. Fields added in the layer are not created in the database. Columns computed by the database are left alone.
 
 
+### Tiles: MBTiles and PMTiles
+
+**Add file** opens MBTiles and PMTiles. A file with images becomes a raster, one with vector tiles a feature layer (features are cut at tile borders, and from a large
+file the program takes a less detailed level). In the browser MBTiles is loaded into memory whole, PMTiles with images piece by piece.
+
+- **Raster as MBTiles**: raster properties, **Save in another format → Save as MBTiles**. The map uses the colours of the current style, with a pyramid of levels. The
+  file opens on a phone (e.g. Locus Map, QField) and in QGIS. Save a map from services in the **Offline map** window first. Transparent colours and masks are not saved.
+- **Layer as vector tiles**: **Save as… → Vector tiles MBTiles** or **PMTiles**. Coordinates are rounded (the program says to how many metres), so the file is for
+  viewing, not for passing on data.
+
+### Editing features in a WFS service (WFS-T)
+
+A service that allows it (e.g. GeoServer) can be edited like an ordinary layer:
+
+1. Zoom in and open the table of the WFS service. The pencil button downloads the features in view (at most 5000) to a new project layer.
+2. Change attributes and geometry, add and delete features with all the tools.
+3. In the layer properties, section **WFS service**, click **Send changes**. If the service needs a login, enter the user and password.
+
+Only the differences are sent, in one request. Before that the program checks whether someone has changed the same features in the meantime; if so, it sends nothing.
+Afterwards the features are downloaded again, with numbers given by the server. Sent changes cannot be undone from the program. In the browser the server must allow
+requests from other sites (CORS), in the app it need not.
+
 ### Polish services
 
 **Web services** tab:
@@ -164,6 +186,25 @@ A **model** is several tools saved as one:
 
 The model then appears in the tool list under “My models”. **Save to file** gives a `.json` file for another person or the command line. The result of a model is the result of its last step.
 
+### Scripts
+
+**Analysis → Scripts** is a place for repetitive work saved as a few JavaScript commands: changing attributes by your own rule, a series of tools, reading a file
+with an unusual layout, your own list for the report. Start with the **New…** list: it has ready examples. The commands are listed below the editor; their names are Polish.
+
+```js
+const w = await warstwa('dzialki')                              // a layer
+const b = await narzedzie('bufor', { warstwa: w, odleglosc: 10 }) // a tool: buffer
+for await (const o of b.kolejne({ geometria: false })) pisz(o.pola.numer) // print a field
+```
+
+- **Ctrl+Enter** runs the script, **Stop** interrupts it. On an error the program gives the line number.
+- One **Ctrl+Z** undoes all changes of attributes, geometry and points from one run. New layers stay; delete them from the layer list.
+- A script has no access to the internet or the disk. It reads or saves a file only when you choose it. It can, however, change or delete project data, so read
+  someone else's script first.
+- Scripts are stored in the program on this computer. A `.js` file moves them.
+
+To run tools one after another a **model** is enough, with no code.
+
 ### Water and visibility
 
 These tools work on an elevation model (DTM). Closed depressions are filled to their spill level for the calculation.
@@ -175,6 +216,25 @@ These tools work on an elevation model (DTM). Closed depressions are filled to t
 - **Visibility from points**: from how many points each place is visible, with Earth curvature and refraction.
 
 Culverts and bridges block water in a DTM: lower the raster there first or split the catchment yourself.
+
+### Networks and routes
+
+These tools work on any line layer: roads, utilities, streams. The points can be project points or a layer; each joins the nearest place of the network, and the field
+`poza_siecia` says how far from it the point lies.
+
+- **Shortest route**: through the points in layer order, in the shortest order (e.g. a tour of control points, up to 200 points) or from the first to each.
+- **Nearest target**: for each point a route to the nearest targets, e.g. from buildings to hydrants.
+- **Reach in network**: how far you can get for the given length or time (isochrones), as sections or an area.
+- **Network connectivity**: numbers the parts that are not connected. Run it first: it shows breaks that routes cannot pass.
+
+Lines connect at shared vertices and where the end of one lies on another. If the network has no nodes at junctions, turn on **Connect lines at crossings too**.
+You can measure by length or time (one speed or from a field), with one-way streets from a field.
+
+### Kriging
+
+**Analysis → Kriging** makes a raster from points and takes the point weights from the variability of the data themselves. The variogram model is fitted automatically;
+the program reports its parameters and a check: each point computed from the others. **Result: standard error** shows where the survey is too sparse. For data with a clear
+slope in one direction and for scarps a TIN with breaklines is better.
 
 ### Overlaps and gaps
 

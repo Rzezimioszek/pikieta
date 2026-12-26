@@ -1,0 +1,36 @@
+{
+ "examples": [
+  {
+   "pl": ["Wykaz powierzchni", "// Powierzchnie obiektów warstwy z sumą, w tabeli i w raporcie.\nconst w = await wybierzWarstwe('Warstwa wieloboków')\nconst wynik = await narzedzie('pomiary', { warstwa: w })\nconst wiersze = []\nlet suma = 0\nfor await (const o of wynik.kolejne({ geometria: false })) {\n  wiersze.push([o.nr + 1, o.pola.pow_m2])\n  suma += o.pola.pow_m2\n}\ntabela(wiersze.map(([nr, pole]) => ({ nr, pole })))\npisz('Razem', suma.toFixed(2), 'm²')\nawait raport('Wykaz powierzchni: ' + w.nazwa, { kolumny: ['Nr', 'Pole [m²]'], wiersze }, 'Razem ' + suma.toFixed(2) + ' m²')\n"],
+   "en": ["Area list", "// Areas of the features of a layer with a total, in a table and in the report.\nconst w = await wybierzWarstwe('Polygon layer')\nconst wynik = await narzedzie('pomiary', { warstwa: w })\nconst wiersze = []\nlet suma = 0\nfor await (const o of wynik.kolejne({ geometria: false })) {\n  wiersze.push([o.nr + 1, o.pola.pow_m2])\n  suma += o.pola.pow_m2\n}\ntabela(wiersze.map(([nr, pole]) => ({ nr, pole })))\npisz('Total', suma.toFixed(2), 'm²')\nawait raport('Area list: ' + w.nazwa, { kolumny: ['No.', 'Area [m²]'], wiersze }, 'Total ' + suma.toFixed(2) + ' m²')\n"]
+  },
+  {
+   "pl": ["Numeracja obiektów", "// Numeruje obiekty od północnego zachodu i wpisuje numer do nowego pola.\nconst w = await wybierzWarstwe('Którą warstwę ponumerować?')\nconst pierwszy = await pytaj('Pierwszy numer', 1)\nawait w.dodajPole('nr_kol', 'calkowita')\n\nconst srodek = (g) => {\n  const p = g.coordinates.flat(Infinity)\n  const x = p.filter((_, i) => i % 2 === 0), y = p.filter((_, i) => i % 2 === 1)\n  return [Math.min(...x), Math.max(...y)]\n}\nconst lista = (await w.obiekty()).filter((o) => o.geometria).map((o) => [o.nr, ...srodek(o.geometria)])\n// Wiersze co 50 m od północy, w wierszu od zachodu.\nlista.sort((a, b) => Math.round((b[2] - a[2]) / 50) || a[1] - b[1])\nawait w.ustaw(lista.map(([nr], i) => ({ nr, pola: { nr_kol: pierwszy + i } })))\npisz('Ponumerowano:', lista.length)\n"],
+   "en": ["Number features", "// Numbers features from the north-west and writes the number to a new field.\nconst w = await wybierzWarstwe('Which layer to number?')\nconst pierwszy = await pytaj('First number', 1)\nawait w.dodajPole('nr_kol', 'calkowita')\n\nconst srodek = (g) => {\n  const p = g.coordinates.flat(Infinity)\n  const x = p.filter((_, i) => i % 2 === 0), y = p.filter((_, i) => i % 2 === 1)\n  return [Math.min(...x), Math.max(...y)]\n}\nconst lista = (await w.obiekty()).filter((o) => o.geometria).map((o) => [o.nr, ...srodek(o.geometria)])\n// Rows every 50 m from the north, from the west within a row.\nlista.sort((a, b) => Math.round((b[2] - a[2]) / 50) || a[1] - b[1])\nawait w.ustaw(lista.map(([nr], i) => ({ nr, pola: { nr_kol: pierwszy + i } })))\npisz('Numbered:', lista.length)\n"]
+  },
+  {
+   "pl": ["Punkty z pliku o własnym układzie kolumn", "// Czyta plik „kod nr y x h” rozdzielony spacjami i dodaje punkty do projektu.\nconst plik = await wczytajPlik('Plik z pomiarem')\nconst punktyZPliku = []\nfor (const wiersz of plik.tekst.split('\\n')) {\n  const [kod, nr, y, x, h] = wiersz.trim().split(/\\s+/)\n  if (!x) continue\n  punktyZPliku.push({ nr, x, y, h, kod })\n}\nconst r = await dodajPunkty(punktyZPliku)\npisz('Dodane:', r.dodane, 'zastąpione:', r.zastapione)\n"],
+   "en": ["Points from a file with its own column order", "// Reads a space-separated file “code no. y x h” and adds the points to the project.\nconst plik = await wczytajPlik('Survey file')\nconst punktyZPliku = []\nfor (const wiersz of plik.tekst.split('\\n')) {\n  const [kod, nr, y, x, h] = wiersz.trim().split(/\\s+/)\n  if (!x) continue\n  punktyZPliku.push({ nr, x, y, h, kod })\n}\nconst r = await dodajPunkty(punktyZPliku)\npisz('Added:', r.dodane, 'replaced:', r.zastapione)\n"]
+  }
+ ],
+ "help": [
+  ["await warstwy(), rastry(), punkty()", "Lista warstw, rastrów i punktów projektu ({ nr, x, y, h, kod }).", "Lists of layers, rasters and project points ({ nr, x, y, h, kod })."],
+  ["await warstwa('nazwa'), raster('nazwa')", "Jedna warstwa albo raster; rozszerzenie można pominąć.", "One layer or raster; the extension may be left out."],
+  ["await wybierzWarstwe('opis')", "Pyta użytkownika o warstwę.", "Asks the user for a layer."],
+  ["await w.obiekty({ zaznaczone, warunek, geometria })", "Obiekty warstwy: { nr, klasa, pola, geometria }. Warunek to wyrażenie jak w filtrze, a geometria to GeoJSON [wschód, północ] w układzie projektu.", "Features of the layer: { nr, klasa, pola, geometria }. The condition is an expression as in the filter, the geometry is GeoJSON [east, north] in the project CRS."],
+  ["for await (const o of w.kolejne()) …", "To samo po kawałku, dla dużych warstw.", "The same piece by piece, for large layers."],
+  ["await w.pola(), w.dodajPole('nazwa', 'liczba')", "Pola warstwy i nowe pole; typy: tekst, liczba, calkowita, data, logiczne.", "Fields of the layer and a new field; types: tekst (text), liczba (number), calkowita (integer), data (date), logiczne (boolean)."],
+  ["await w.ustaw(nr, { pole: wartość })", "Zmienia atrybuty; wiele obiektów naraz: w.ustaw([{ nr, pola }]).", "Changes attributes; many features at once: w.ustaw([{ nr, pola }])."],
+  ["await w.dodaj({ geometria, pola }), w.usun(nr), w.ustawGeometrie(nr, geometria)", "Nowy obiekt (albo lista), usunięcie i zmiana geometrii.", "A new feature (or a list), deletion and a change of geometry."],
+  ["await w.zaznacz([nr]), w.tylko('klasa')", "Zaznacza obiekty na mapie; ogranicza warstwę do jednej klasy.", "Selects features on the map; limits the layer to one class."],
+  ["await nowaWarstwa('nazwa', obiekty, { epsg })", "Nowa warstwa z listy { geometria, pola }.", "A new layer from a list of { geometria, pola }."],
+  ["await narzedzie('bufor', { warstwa: w, odleglosc: 10 })", "Dowolne narzędzie analizy; zwraca warstwę albo raster wyniku z polem uwagi. Nazwy i ustawienia podaje await narzedzia().", "Any analysis tool; returns the result layer or raster with the field uwagi (notes). Names and settings come from await narzedzia()."],
+  ["await dodajPunkty([{ nr, x, y, h, kod }])", "Dodaje punkty projektu; istniejące numery zastępuje.", "Adds project points; existing numbers are replaced."],
+  ["await wysokosci([[wschód, północ]]), przelicz(lista, 2178, 2180)", "Wysokości z rastrów i przeliczenie współrzędnych między układami EPSG.", "Heights from rasters and conversion of coordinates between EPSG systems."],
+  ["await pytaj('opis', wartość)", "Pyta o wartość; lista zamiast wartości daje wybór.", "Asks for a value; a list instead of a value gives a choice."],
+  ["await wczytajPlik('opis'), zapiszPlik('nazwa.csv', tekst)", "Plik tekstowy wskazany przez użytkownika: { nazwa, tekst }; zapis po zgodzie użytkownika.", "A text file chosen by the user: { nazwa, tekst }; saving after the user agrees."],
+  ["pisz(…), tabela(wiersze)", "Wyniki pod skryptem.", "Results below the script."],
+  ["await raport('tytuł', { kolumny, wiersze }, uwagi)", "Pozycja raportu z tabelą.", "A report entry with a table."],
+  ["await uklad()", "Układ projektu: { epsg, nazwa }.", "The project CRS: { epsg, nazwa }."]
+ ]
+}

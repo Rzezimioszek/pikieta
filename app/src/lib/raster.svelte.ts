@@ -226,7 +226,13 @@ export async function addRaster(name: string, source: GridSource, o: { crs?: str
       notify(T('{0} nie ma georeferencji. Wskaż na nim punkty o znanych współrzędnych.', name))
       return null
     }
-    notify(T('Nie udało się wczytać {0}: {1}', name, message(e)), 'error')
+    // Kafle wektorowe to obiekty, a nie obraz: ten sam plik otwiera się jako warstwa.
+    if (!o.saved && /kafle wektorowe/.test(message(e)) && !('url' in source)) {
+      const src = 'blob' in source ? { files: [{ name, file: source.blob }] } : source
+      void import('./gml.svelte').then((m) => m.importFiles([{ name, src }]))
+      return null
+    }
+    notify(T('Nie udało się wczytać {0}: {1}', name, coreText(message(e))), 'error')
     return null
   } finally {
     rasters.loading = ''
@@ -330,7 +336,7 @@ export function setRasterStyle(layer: RasterLayer, style: RasterStyle | CloudSty
 /** Kolory wyniku analizy terenu; inne operacje zostają przy stylu domyślnym. */
 export async function showTerrain(l: RasterLayer, op: string) {
   const paint = (colors: string[], range: [number, number]) => setRasterStyle(l, { mode: 'ramp', bands: [1], range: [range], colors })
-  if (['aspect', 'slope', 'tri', 'roughness', 'tpi', 'gestosc', 'widocznosc', 'zlewnia', 'zaglebienia', 'kierunek'].includes(op)) l.plain = true
+  if (['aspect', 'slope', 'tri', 'roughness', 'tpi', 'gestosc', 'widocznosc', 'zlewnia', 'zaglebienia', 'kierunek', 'blad'].includes(op)) l.plain = true
   if (op === 'kierunek') return paint(['#d7191c', '#ffffbf', '#2b83ba', '#abdda4', '#d7191c'], [0, 360])
   if (['gestosc', 'widocznosc', 'zlewnia', 'zaglebienia'].includes(op)) {
     const s = await grids.stats(l.doc, 1)
@@ -339,7 +345,7 @@ export async function showTerrain(l: RasterLayer, op: string) {
     return paint(op === 'gestosc' ? RAMPS.heat : op === 'widocznosc' ? RAMPS.greens : RAMPS.blues, [op === 'widocznosc' ? 0 : s.min, top])
   }
   if (op === 'aspect') paint(['#d7191c', '#ffffbf', '#2b83ba', '#abdda4', '#d7191c'], [0, 360])
-  if (['slope', 'tri', 'roughness', 'tpi'].includes(op)) {
+  if (['slope', 'tri', 'roughness', 'tpi', 'blad'].includes(op)) {
     const s = await grids.stats(l.doc, 1)
     paint(RAMPS.heat, [s.low, s.high])
   }
@@ -375,7 +381,7 @@ export const hasHeights = () => rasters.layers.some((l) => l.on && l.heights)
 export const PICTURE_EXT = ['png', 'jpg', 'jpeg']
 export const WORLD_EXT = ['wld', 'jgw', 'pgw', 'tfw', 'jpgw', 'pngw', 'tifw', 'jpegw', 'tiffw']
 const isPicture = (name: string) => new RegExp(`\\.(${PICTURE_EXT.join('|')})$`, 'i').test(name)
-export const RASTER_EXT = ['tif', 'tiff', 'asc', 'evr', 'las', 'laz', 'e57', 'ply']
+export const RASTER_EXT = ['tif', 'tiff', 'asc', 'evr', 'mbtiles', 'pmtiles', 'las', 'laz', 'e57', 'ply']
 export const MODEL_EXT = ['obj', 'gltf', 'glb', 'ply', 'zip']
 /** Materiały, tekstury i przesunięcia obok modelu: w przeglądarce wybiera się je razem z nim. */
 export const MODEL_SIDE = ['mtl', 'jpg', 'jpeg', 'png', 'webp', 'bin', 'xyz', 'xml']
@@ -393,7 +399,7 @@ export async function importRaster(model = false) {
     const gdal = model ? null : await gdalInfo()
     const filters = model
       ? [{ name: T('Modele 3D (OBJ, glTF, GLB, PLY, ZIP)'), extensions: MODEL_EXT }]
-      : [{ name: T('Rastry i chmury punktów (GeoTIFF, siatka ASCII, EVR, LAS, LAZ, E57, PLY)'), extensions: RASTER_EXT }]
+      : [{ name: T('Rastry i chmury punktów (GeoTIFF, siatka ASCII, EVR, MBTiles, LAS, LAZ, E57, PLY)'), extensions: RASTER_EXT }]
     if (gdal) filters.push({ name: T('Inne, przez GDAL (IMG, JP2, NetCDF, GRIB)'), extensions: gdal.raster })
     const picked = await open({ multiple: true, filters })
     for (const path of Array.isArray(picked) ? picked : picked ? [picked] : []) {

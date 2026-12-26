@@ -245,6 +245,40 @@ fn export_round_trip() {
     assert_eq!(kinds(&back), kinds(&t), "typy pól");
 }
 
+/// Kafle wektorowe: te same obiekty i atrybuty po ponownym odczycie, położenie z dokładnością siatki kafla.
+#[test]
+fn vector_tiles_round_trip() {
+    let t = load(Input::Path(path("obiekty.gpkg")));
+    for f in ["mbtiles", "pmtiles"] {
+        let e = export::export(&t, f, 2180, &[], "obiekty").unwrap();
+        assert!(e.notes[0].contains("–16"), "{:?}", e.notes);
+        let back = load(Input::Files(vec![(
+            format!("obiekty.{f}"),
+            e.bytes.clone(),
+        )]));
+        assert_eq!(back.crs().and_then(|c| c.epsg_code()), Some(3857));
+        let numbers = |t: &Table| {
+            let c = &t.classes()[0];
+            let i = c.fields.iter().position(|f| f.name == "numer").unwrap();
+            let mut out = Vec::new();
+            t.each_of(0, false, None, &mut |_, r| {
+                if r.geom.is_some() {
+                    out.push(format!("{:?}", r.values[i]));
+                }
+                Ok(())
+            })
+            .unwrap();
+            out.sort();
+            out.dedup();
+            out
+        };
+        assert_eq!(numbers(&back), numbers(&t), "{f}");
+        if let Ok(dir) = std::env::var("MBTILES_DIR") {
+            std::fs::write(format!("{dir}/wektor.{f}"), e.bytes).unwrap();
+        }
+    }
+}
+
 /// Zapisane pliki czyta też GDAL (gdy jest zainstalowany).
 #[test]
 fn gdal_reads_our_files() {

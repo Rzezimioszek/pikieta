@@ -32,6 +32,7 @@
     if (key === 'scan') return { icon: 'map', label: T('Kalibracja skanu') }
     if (key === 'gps') return { icon: 'pin', label: T('Pozycja GPS') }
     if (key === 'section') return { icon: 'mountain', label: T('Przekrój') }
+    if (key === 'scripts') return { icon: 'code', label: T('Skrypty') }
     if (key === 'offline') return { icon: 'save', label: T('Mapa offline') }
     if (key === 'notes') return { icon: 'pencil', label: T('Adnotacje') }
     if (key === 'download') return { icon: 'download', label: T('Pobierz dane GUGiK') }

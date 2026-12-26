@@ -337,6 +337,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 
 [[package]]
+name = "bin-rs"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "76470098509d8c31d514e231dfd885a2477a8f6a0e500ec30e0b54f125d0ea49"
+
+[[package]]
 name = "bit-set"
 version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3877,6 +3883,7 @@ dependencies = [
  "pikieta-calc",
  "pikieta-geo",
  "png",
+ "rusqlite",
  "serde_json",
  "terrio",
  "zip",
@@ -5794,6 +5801,7 @@ dependencies = [
  "flatgeobuf",
  "geo",
  "half",
+ "image-webp",
  "jpeg-decoder",
  "laz",
  "libc",
@@ -5814,6 +5822,7 @@ dependencies = [
  "terrio-crs",
  "thiserror 2.0.21",
  "tiff",
+ "webp-rust",
  "weezl 0.2.1",
  "windows-sys 0.101.0",
  "zip",
@@ -5886,6 +5895,7 @@ dependencies = [
  "fax",
  "flate2",
  "half",
+ "image-webp",
  "quick-error",
  "weezl 0.1.12",
  "zune-jpeg",
@@ -6584,6 +6594,15 @@ dependencies = [
  "pkg-config",
  "soup3-sys",
  "system-deps 9.0.1",
+]
+
+[[package]]
+name = "webp-rust"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6f3d550cc6c1263fe13dab53172d0cbb8251dabb90199c14ab4db6102d94f2f5"
+dependencies = [
+ "bin-rs",
 ]
 
 [[package]]

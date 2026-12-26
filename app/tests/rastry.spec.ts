@@ -269,3 +269,37 @@ test('cięcie rastra na kafle: siatka, usunięcie kafla, zmniejszenie i zapis w 
   const names = [...zip.bytes.toString('latin1').matchAll(/PK\x01\x02[\s\S]{42}(zdjecie_\d+\.tif)/g)].map((m) => m[1])
   expect(names.length).toBe(count - 1)
 })
+
+test('MBTiles: zapis rastra i warstwy, ponowne wczytanie obrazu i kafli wektorowych', async ({ app, page }) => {
+  await app.open({ crs: 'EPSG:2180' })
+  await add(app, 'zdjecie.tif')
+  const panel = await app.layers()
+  await page.getByRole('button', { name: 'Pokaż', exact: true }).first().click()
+  await page.getByLabel('Poziom').selectOption('16')
+  const map = await app.save(() => page.getByRole('button', { name: 'Zapisz jako MBTiles' }).click())
+  expect(map.name).toBe('zdjecie.mbtiles')
+  expect(map.bytes.subarray(0, 15).toString()).toBe('SQLite format 3')
+  const load = async (f: { name: string; bytes: Buffer }) => {
+    const chooser = page.waitForEvent('filechooser')
+    await panel.getByRole('button', { name: LOAD }).click()
+    await (await chooser).setFiles({ name: f.name, mimeType: 'application/octet-stream', buffer: f.bytes })
+    await expect(page.locator('strong.title')).toHaveText(f.name)
+  }
+  await load(map)
+  await expect(page.locator('.raster')).toContainText('FormatMBTiles')
+  // Sam obraz z kafli, bez oryginału pod spodem.
+  await panel.getByRole('checkbox', { name: 'Widoczny: zdjecie.tif' }).uncheck()
+  await page.getByRole('button', { name: 'Pokaż', exact: true }).first().click()
+  await expect(async () => {
+    const [r, g, b] = await middle(page)
+    expect(Math.abs(r - 200) + Math.abs(g - 100) + Math.abs(b - 50)).toBeLessThan(20)
+  }).toPass({ timeout: 15_000 })
+
+  // Warstwa jako kafle wektorowe: ten sam przycisk rozpoznaje obiekty.
+  await add(app, 'dzialki.fgb')
+  await app.layerTab('Warstwa')
+  const vec = await app.save(() => page.getByLabel('Zapisz jako').selectOption('pmtiles'))
+  expect(vec.name).toMatch(/\.pmtiles$/)
+  await load({ ...vec, name: 'kafle.pmtiles' })
+  expect(Object.values(await app.classes()).reduce((a, b) => a + b, 0)).toBeGreaterThan(0)
+})

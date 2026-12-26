@@ -73,6 +73,7 @@ export const ICONS = {
   list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
   pulse: 'M3 12h4l3-7 4 14 3-7h4',
   drop: 'M12 3s7 7.5 7 12a7 7 0 0 1-14 0c0-4.5 7-12 7-12z',
+  route: `M6 17V9a3 3 0 0 1 6 0v6a3 3 0 0 0 6 0V7${circle(6, 19, 2)}${circle(18, 5, 2)}`,
   pin: `M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z${circle(12, 10, 2)}`,
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   check: 'M5 12.5l4.5 4.5L19 7',
@@ -82,6 +83,7 @@ export const ICONS = {
   palette: 'M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.6-2.2-.5-1.4.3-2.8 1.9-2.8H18a3 3 0 0 0 3-3c0-5.5-4-10-9-10zM7.5 12h.01M9.5 7.5h.01M14.5 7.5h.01',
   sigma: 'M18 6V4H6l7 8-7 8h12v-2',
   /** Narzędzia analizy (koło zębate) i część wspólna dwóch obszarów. */
+  code: 'M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16',
   gear: `${circle(12, 12, 3)}${circle(12, 12, 7)}M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2`,
   intersect: `${circle(9, 12, 6)}${circle(15, 12, 6)}M12 8v8`,
   sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',

@@ -35,6 +35,8 @@ pub const EXTENSIONS: &[&str] = &[
     "zip",
     "fgb",
     "gpkg",
+    "mbtiles",
+    "pmtiles",
     "parquet",
     "geoparquet",
     "dxf",
@@ -266,6 +268,32 @@ fn from_terrio(ds: terrio::VectorDataset, ext: &str, name: &str) -> Result<Loade
         "Obiekty z miarą M, której Pikieta nie przechowuje",
     );
     note(empty, "Obiekty bez geometrii");
+    Ok(out)
+}
+
+/// Najwięcej kafli czytanych do pamięci jako obiekty.
+const MAX_TILES: usize = 1500;
+
+/// Kafle wektorowe (MBTiles, PMTiles) jako klasy: najdokładniejszy poziom, który nie ma za dużo kafli.
+fn from_tiles(mut a: terrio::tiles::TileArchive, name: &str) -> Result<Loaded, String> {
+    let fail = |e: terrio::Error| format!("Nie udało się odczytać {name}: {e}");
+    if !a.is_vector() {
+        return Err("Plik ma kafle z obrazami. Otwórz go jako raster.".into());
+    }
+    let (low, high) = a.zoom_range();
+    let mut zoom = high;
+    while zoom > low && a.tiles_at_zoom(zoom).map_err(fail)?.len() > MAX_TILES {
+        zoom -= 1;
+    }
+    let mut options = terrio::VectorOpenOptions::default();
+    options.tiles.zoom_level = Some(zoom);
+    let terrio::Dataset::Vector(ds) = a.into_dataset(name, &options).map_err(fail)? else {
+        return Err("Plik nie ma obiektów.".into());
+    };
+    let mut out = from_terrio(ds, "mbtiles", name)?;
+    out.notes.push(format!(
+        "Obiekty przecięte na granicach kafli, poziom {zoom} z {high}"
+    ));
     Ok(out)
 }
 
@@ -578,8 +606,13 @@ pub fn read(input: Input, only: &[String]) -> Result<Loaded, String> {
                 }
                 _ => {}
             }
-            let ds = terrio::open_vector(&path, &options).map_err(|e| fail(&name, e))?;
-            from_terrio(ds, &ext, &name)?
+            if matches!(ext.as_str(), "mbtiles" | "pmtiles") {
+                let a = terrio::tiles::TileArchive::open(&path).map_err(|e| fail(&name, e))?;
+                from_tiles(a, &name)?
+            } else {
+                let ds = terrio::open_vector(&path, &options).map_err(|e| fail(&name, e))?;
+                from_terrio(ds, &ext, &name)?
+            }
         }
         Input::Files(mut files) => {
             let main = files
@@ -624,6 +657,11 @@ pub fn read(input: Input, only: &[String]) -> Result<Loaded, String> {
                         crate::solid::from_cityjson(&v)?
                     }
                     "parquet" | "geoparquet" => from_parquet(&bytes, &name)?,
+                    "mbtiles" | "pmtiles" => from_tiles(
+                        terrio::tiles::TileArchive::from_bytes(bytes)
+                            .map_err(|e| fail(&name, e))?,
+                        &name,
+                    )?,
                     _ => {
                         let bytes = if ext == "csv" {
                             let b = utf8(bytes, &mut notes);

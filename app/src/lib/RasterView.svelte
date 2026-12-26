@@ -291,10 +291,15 @@
   }
   /** Zamiana formatu: EVR na GeoTIFF (te same kafle) albo raster na EVR (w barwach obecnego stylu). */
   let converting = $state(false)
-  async function convertTo(ext: 'tif' | 'evr') {
+  // svelte-ignore state_referenced_locally
+  const picture = (layer.style as RasterStyle).mode === 'rgb' && layer.info.kind === 'raster' && !layer.info.alpha
+  /** Kafle MBTiles: najdokładniejszy poziom (pusty: jak w rastrze) i format obrazu. */
+  let tiles = $state({ zoom: '', jpeg: picture })
+  async function convertTo(ext: 'tif' | 'evr' | 'mbtiles') {
     const name = `${layer.name.replace(/\.\w+$/, '')}.${ext}`
-    const filter = ext === 'tif' ? { name: 'GeoTIFF', extensions: ['tif'] } : { name: T('Ortofotomapa EWMAPY (EVR)'), extensions: ['evr'] }
-    const args = ext === 'evr' ? { style: $state.snapshot(layer.style), name: layer.name.replace(/\.\w+$/, ''), time: Math.floor(Date.now() / 1000) } : {}
+    const filter = ext === 'tif' ? { name: 'GeoTIFF', extensions: ['tif'] } : ext === 'evr' ? { name: T('Ortofotomapa EWMAPY (EVR)'), extensions: ['evr'] } : { name: T('Kafle MBTiles'), extensions: ['mbtiles'] }
+    const common = { style: $state.snapshot(layer.style), name: layer.name.replace(/\.\w+$/, '') }
+    const args = ext === 'evr' ? { ...common, time: Math.floor(Date.now() / 1000) } : ext === 'mbtiles' ? { ...common, jpeg: tiles.jpeg, ...(tiles.zoom ? { zoom: Number(tiles.zoom) } : {}) } : {}
     converting = true
     try {
       if (grids.native) {
@@ -494,6 +499,16 @@
           <button disabled={converting} onclick={() => convertTo('evr')}><Icon name="download" /> {converting ? T('zapisuję…') : T('Zapisz jako EVR')}</button>
         {/if}
       </div>
+      <div class="actions start">
+        <button disabled={converting} onclick={() => convertTo('mbtiles')}><Icon name="download" /> {converting ? T('zapisuję…') : T('Zapisz jako MBTiles')}</button>
+        <label class="mb">{T('Poziom')}
+          <select bind:value={tiles.zoom}><option value="">{T('jak w rastrze')}</option>{#each { length: 14 } as _, i (i)}<option value={String(i + 9)}>{i + 9}</option>{/each}</select>
+        </label>
+        <label class="mb">{T('Obraz')}
+          <select bind:value={tiles.jpeg}><option value={true}>{T('JPEG (mniejszy)')}</option><option value={false}>{T('PNG (przezroczysty)')}</option></select>
+        </label>
+      </div>
+      <p class="hint">{T('MBTiles otworzysz w telefonie (np. Locus Map, QField) i w QGIS. Obraz jest w barwach obecnego stylu i w układzie Web Mercator.')}</p>
       <p class="hint">
         {info.format === 'EVR'
           ? T('GeoTIFF dostaje te same kafle JPEG i poziomy piramidy (bez utraty jakości), układ współrzędnych i maskę przezroczystości. Wtedy działają też operacje.')
@@ -578,6 +593,16 @@
 </div>
 
 <style>
+  .mb {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.84rem;
+  }
+  .mb select {
+    width: auto;
+    padding: 6px 8px;
+  }
   details section {
     padding-top: 8px;
   }

@@ -100,6 +100,28 @@ We właściwościach warstwy, w części **Baza PostGIS**:
 
 Zapis zmian wymaga klucza głównego z jednej liczby całkowitej. Pola dodane w warstwie nie powstaną w bazie. Kolumn liczonych przez bazę program nie rusza.
 
+## Kafle: MBTiles i PMTiles
+
+**Dodaj plik** otwiera MBTiles i PMTiles. Plik z obrazami staje się rastrem, a z kaflami wektorowymi warstwą obiektów (obiekty są przecięte na granicach kafli,
+a z dużego pliku program bierze mniej dokładny poziom). W przeglądarce MBTiles wczytuje się do pamięci w całości, PMTiles z obrazami kawałkami.
+
+- **Raster jako MBTiles**: właściwości rastra, **Zapis w innym formacie → Zapisz jako MBTiles**. Mapa jest w barwach obecnego stylu, z piramidą poziomów. Taki
+  plik otworzysz w telefonie (np. Locus Map, QField) i w QGIS. Mapę z usług zapisz najpierw w oknie **Mapa offline**. Kolory przezroczyste i maski nie przechodzą do pliku.
+- **Warstwa jako kafle wektorowe**: **Zapisz jako… → Kafle wektorowe MBTiles** albo **PMTiles**. Współrzędne są zaokrąglone (program podaje, do ilu metrów), więc to
+  plik do oglądania, a nie do przekazywania danych.
+
+## Edycja obiektów w usłudze WFS (WFS-T)
+
+Usługę, która na to pozwala (np. GeoServer), możesz edytować jak zwykłą warstwę:
+
+1. Przybliż mapę i otwórz tabelę usługi WFS. Przycisk z ołówkiem pobiera obiekty z widoku (najwyżej 5000) do nowej warstwy projektu.
+2. Zmieniaj atrybuty i geometrię, dodawaj i usuwaj obiekty wszystkimi narzędziami.
+3. We właściwościach warstwy, w części **Usługa WFS**, kliknij **Wyślij zmiany**. Jeśli usługa wymaga logowania, wpisz użytkownika i hasło.
+
+Wysyłane są same różnice, w jednym zapytaniu. Przedtem program sprawdza, czy nikt nie zmienił w międzyczasie tych samych obiektów; jeśli zmienił, nic nie wysyła.
+Po wysłaniu obiekty pobierają się od nowa, z numerami nadanymi przez serwer. Wysłanych zmian nie da się cofnąć z programu. W przeglądarce serwer musi zezwalać
+na zapytania z innych stron (CORS), w aplikacji nie musi.
+
 ## Usługi w Polsce
 
 Karta **Usługi sieciowe**:
@@ -167,6 +189,25 @@ Przykład: działki w strefie 50 m od gazociągu z powierzchnią.
 
 Model jest potem na liście narzędzi, w grupie „Moje modele”. **Zapisz do pliku** daje plik `.json` dla innej osoby albo wiersza poleceń. Wynikiem modelu jest wynik ostatniego kroku.
 
+### Skrypty
+
+**Analiza → Skrypty** to miejsce na powtarzalną pracę zapisaną jako kilka poleceń w JavaScripcie: zmianę atrybutów według własnej reguły, serię narzędzi, wczytanie
+pliku o nietypowym układzie, własny wykaz do raportu. Zacznij od listy **Nowy…**: są tam gotowe przykłady. Spis poleceń jest pod edytorem.
+
+```js
+const w = await warstwa('dzialki')
+const b = await narzedzie('bufor', { warstwa: w, odleglosc: 10 })
+for await (const o of b.kolejne({ geometria: false })) pisz(o.pola.numer)
+```
+
+- **Ctrl+Enter** uruchamia skrypt, **Zatrzymaj** go przerywa. Przy błędzie program podaje numer wiersza.
+- Wszystkie zmiany atrybutów, geometrii i punktów z jednego uruchomienia cofa jedno **Ctrl+Z**. Nowe warstwy zostają, usuń je z listy warstw.
+- Skrypt nie ma dostępu do internetu ani do dysku. Plik czyta albo zapisuje dopiero, gdy go wskażesz. Może jednak zmienić albo usunąć dane projektu, więc cudzy
+  skrypt najpierw przeczytaj.
+- Skrypty są zapisane w programie na tym komputerze. Przenosi je plik `.js`.
+
+Do samego łączenia narzędzi po kolei wystarczy **model**, bez pisania kodu.
+
 ### Woda i widoczność
 
 Narzędzia działają na modelu wysokościowym (NMT). Zagłębienia bez odpływu są na czas obliczeń wypełniane do poziomu przelania.
@@ -178,6 +219,25 @@ Narzędzia działają na modelu wysokościowym (NMT). Zagłębienia bez odpływu
 - **Widoczność z punktów**: z ilu punktów widać każde miejsce, z krzywizną Ziemi i refrakcją.
 
 Przepusty i mosty blokują wodę w NMT: przed obliczeniem obniż raster w tych miejscach albo podziel zlewnię sam.
+
+### Sieci i trasy
+
+Narzędzia działają na dowolnej warstwie linii: drogach, przewodach, ciekach. Punktami mogą być punkty projektu albo warstwa; każdy dołącza do najbliższego miejsca sieci,
+a pole `poza_siecia` mówi, jak daleko od niej leży.
+
+- **Najkrótsza trasa**: przez punkty w kolejności warstwy, w najkrótszej kolejności (np. objazd punktów osnowy, do 200 punktów) albo z pierwszego do każdego.
+- **Najbliższy cel**: dla każdego punktu trasa do najbliższych celów, np. z budynków do hydrantów.
+- **Zasięg w sieci**: dokąd da się dojść za podaną długość albo czas (izochrony), jako odcinki albo obszar.
+- **Spójność sieci**: numeruje części, między którymi nie ma połączenia. Uruchom ją najpierw: pokazuje przerwy, przez które trasy nie przejdą.
+
+Linie łączą się we wspólnych wierzchołkach i tam, gdzie koniec jednej leży na drugiej. Jeśli sieć nie ma węzłów na skrzyżowaniach, włącz **Połącz linie także
+w przecięciach**. Liczyć można według długości albo czasu (prędkość jedna albo z pola), z ulicami jednokierunkowymi z pola.
+
+### Kriging
+
+**Analiza → Kriging** robi z punktów raster, a wagi punktów bierze ze zmienności samych danych. Model wariogramu dopasowuje się sam, a program podaje jego parametry
+i kontrolę: każdy punkt policzony z pozostałych. **Wynik: błąd średni** pokazuje, gdzie pomiar jest za rzadki. Przy danych z wyraźnym spadkiem w jedną stronę
+i przy skarpach lepsza jest siatka TIN z liniami nieciągłości.
 
 ### Nakładki i luki
 

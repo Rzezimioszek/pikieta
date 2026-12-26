@@ -229,6 +229,7 @@ pub fn engine_close(id: String, state: State<'_, Layers>) {
 /// Rozszerzenia czytane przez `pikieta-grid`.
 const GRID_EXT: &[&str] = &[
     "tif", "tiff", "asc", "las", "laz", "e57", "ply", "obj", "gltf", "glb", "zip", "evr",
+    "mbtiles", "pmtiles",
 ];
 
 /// Otwiera raster albo chmurę z dysku (`path`) lub plik dostarczany kawałkami (`key` i `name`).
@@ -261,7 +262,7 @@ pub async fn grid_call(
     state: State<'_, Layers>,
 ) -> Result<Response, String> {
     if let Some(out) = args["out"].as_str() {
-        check_ext(out, &["tif", "tiff", "evr", "laz"])?;
+        check_ext(out, &["tif", "tiff", "evr", "laz", "mbtiles"])?;
     }
     blocking(&state, move |e| {
         if many {

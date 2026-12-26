@@ -101,6 +101,7 @@ export type ActiveDoc =
   | { kind: 'section' }
   | { kind: 'notes' }
   | { kind: 'offline' }
+  | { kind: 'scripts' }
   | null
 
 /** `pan`: nic (tylko przesuwanie), `select`: zaznaczanie, `info`: zaznaczenie i atrybuty obiektu. */
@@ -768,6 +769,9 @@ export function showGps() {
   show({ kind: 'gps' })
 }
 
+export function showScripts() {
+  show({ kind: 'scripts' })
+}
 export function showOffline() {
   show({ kind: 'offline' })
 }

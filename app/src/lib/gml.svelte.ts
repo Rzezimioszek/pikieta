@@ -36,6 +36,8 @@ type Origin = ({ path: string } | { stored: true; file?: string }) & {
   city?: boolean
   /** Warstwa utworzona w programie. */
   made?: Made
+  /** Obiekty pobrane do edycji z usługi WFS (`wfst.svelte.ts`). */
+  wfs?: import('./wfst.svelte').WfsOrigin
 }
 /** Rodzaj geometrii i format nowej warstwy; `path` to plik ostatniego zapisu (komputer). */
 export interface Made {
@@ -180,6 +182,10 @@ export class GmlLayer {
     this.name = name
     this.origin = origin
   }
+
+  /** Obiekty, których dotyczą zmiany: stałe identyfikatory i numery ze zmian zapisanych bez nich. */
+  editedIds = () => [...new Set(this.edits.map(editId).filter((x) => x !== undefined))]
+  editedNumbers = () => this.edits.flatMap((e) => ((!Array.isArray(e) && 'field' in e) || editId(e) !== undefined ? [] : [editFeature(e as Exclude<Edit, FieldEdit>)]))
 
   /** Style użytkownika według klasy obiektów; klasa bez wpisu ma wygląd automatyczny. */
   styles = $state.raw<Record<string, LayerStyle>>({})
@@ -711,7 +717,7 @@ const newId = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toSt
 export type Picked = { name: string; src: GmlSource }
 
 /** Formaty czytane przez `pikieta-data` (moduł danych). */
-export const DATA_EXT = ['obj', 'pikw', 'geojson', 'json', 'kml', 'kmz', 'gpx', 'csv', 'shp', 'fgb', 'gpkg', 'parquet', 'geoparquet', 'dxf', 'dwg', 'mif', 'tab']
+export const DATA_EXT = ['obj', 'pikw', 'geojson', 'json', 'kml', 'kmz', 'gpx', 'csv', 'shp', 'fgb', 'gpkg', 'mbtiles', 'pmtiles', 'parquet', 'geoparquet', 'dxf', 'dwg', 'mif', 'tab']
 /** Pliki towarzyszące Shapefile i MapInfo: w przeglądarce wybiera się je razem z głównym. */
 export const SIDE_EXT = ['dbf', 'prj', 'cpg', 'shx', 'mid', 'dat', 'map', 'id']
 export const LAYER_EXT = ['gml', 'xml', ...DATA_EXT, 'zip']
@@ -1046,6 +1052,22 @@ export async function relinkLayer(layer: GmlLayer) {
   }
 }
 
+/** Plik, z którego jest warstwa zapisana w programie, bez późniejszych zmian. */
+export async function originalFile(layer: GmlLayer): Promise<Blob | null> {
+  const copy = await storedCopy(layer.id)
+  return copy ? (Array.isArray(copy) ? copy[0].file : copy) : null
+}
+
+/** Podmienia treść warstwy zapisanej w programie (nowa wersja tych samych danych); zmiany przepadają. */
+export async function replaceSource(layer: GmlLayer, files: NamedFile[]) {
+  const table = ui.tableTab
+  await closeForReload(layer)
+  await storeCopy(layer, files)
+  await load(layer, { files }, true)
+  ui.tableTab = table
+  persistLayer(layer)
+}
+
 /** Porzuca zmiany atrybutów, których nie nałożono na zmieniony plik. */
 export function discardEdits(layer: GmlLayer) {
   if (!layer.conflict) return
@@ -1215,6 +1237,7 @@ export interface ProjectLayer {
   dirty?: boolean
   edits?: Edit[]
   city?: boolean
+  wfs?: Origin['wfs']
   made?: Made
   /** Zwolniona z pamięci: po otwarciu projektu zostaje na liście bez wczytywania. */
   released?: boolean
@@ -1242,7 +1265,7 @@ export async function layersForProject(): Promise<ProjectLayer[]> {
   const tooBig = (l: GmlLayer) =>
     notify(T('{0} jest za duży, żeby zapisać go w pliku projektu; wczytaj go osobno.', l.name), 'error')
   for (const l of gml.layers) {
-    const base = { id: l.id, name: l.name, visible: l.visible, opacity: l.opacity, styles: Object.keys(l.styles).length ? l.styles : undefined, forms: Object.keys(l.forms).length ? l.forms : undefined, links: l.links.length ? l.links : undefined, hidden: [...l.hidden], dirty: l.dirty, table: l.origin.table, epsg: l.isGml ? undefined : l.origin.epsg, city: l.origin.city, made: l.origin.made && { ...l.origin.made, path: undefined } }
+    const base = { id: l.id, name: l.name, visible: l.visible, opacity: l.opacity, styles: Object.keys(l.styles).length ? l.styles : undefined, forms: Object.keys(l.forms).length ? l.forms : undefined, links: l.links.length ? l.links : undefined, hidden: [...l.hidden], dirty: l.dirty, table: l.origin.table, epsg: l.isGml ? undefined : l.origin.epsg, city: l.origin.city, made: l.origin.made && { ...l.origin.made, path: undefined }, wfs: l.origin.wfs }
     if ('path' in l.origin)
       out.push({ ...base, path: l.origin.path, edits: l.edits, released: l.released || undefined, source: l.source })
     else if (!l.isGml) {
@@ -1285,7 +1308,7 @@ export function replaceLayers(list: ProjectLayer[]): Map<string, string> {
   for (const l of [...gml.layers]) removeLayer(l, false)
   for (const rec of list) {
     const { table, epsg } = rec
-    const more = { ...(rec.city ? { city: true } : {}), ...(rec.made ? { made: rec.made } : {}) }
+    const more = { ...(rec.city ? { city: true } : {}), ...(rec.made ? { made: rec.made } : {}), ...(rec.wfs?.url ? { wfs: rec.wfs } : {}) }
     const files = rec.files?.map((f) => ({ name: f.name, file: fromBase64(f.data) }))
     const src: GmlSource | null = rec.path ? { path: rec.path } : files?.length ? { files } : rec.text !== undefined ? { text: rec.text } : null
     if (!src) continue
@@ -1391,6 +1414,8 @@ export const EXPORT_FORMATS: [string, string, string][] = [
   ['fgb', T('FlatGeobuf (układ projektu)'), 'fgb'],
   ['parquet', T('GeoParquet (układ projektu)'), 'parquet'],
   ['gpkg', T('GeoPackage (układ projektu)'), 'gpkg'],
+  ['mbtiles', T('Kafle wektorowe MBTiles (Web Mercator)'), 'mbtiles'],
+  ['pmtiles', T('Kafle wektorowe PMTiles (Web Mercator)'), 'pmtiles'],
   ['obj', T('OBJ (bryły 3D, układ projektu)'), 'obj'],
   ['landxml', T('LandXML (powierzchnie TIN, układ projektu)'), 'xml'],
   ['dxf3d', T('DXF z wysokościami (układ projektu)'), 'dxf'],
@@ -1732,4 +1757,81 @@ export async function calculateField(layer: GmlLayer, c: Calculation): Promise<n
   })
   if (out.failed.length) notify(T('Pole {0} nie przyjęło {1} wartości. {2}', c.key, out.failed.length, out.why), 'error')
   return done.length
+}
+
+// --- Zmiany wielu obiektów naraz (skrypty) ---
+
+/** Wartości jednego pola: numer i nowa wartość. Zwraca numery, których pole nie przyjęło, i powód. */
+export async function fillField(layer: GmlLayer, key: string, list: [number, string][]): Promise<{ failed: number[]; why: string }> {
+  const cells = await engine.cells(layer.doc, list.map(([n]) => n))
+  const at = new Map<string, number>()
+  const all: [number, string, string, string][] = []
+  for (const [k, [n, , id, , values]] of cells.entries()) {
+    const cls = layer.classOf(n)
+    if (!at.has(cls)) at.set(cls, (await engine.fields(layer.doc, cls)).keys.indexOf(key))
+    const i = at.get(cls)!
+    if (i < 0) throw new Error(T('Warstwa {0} nie ma pola {1}.', layer.name, key))
+    if (values[i] !== list[k][1]) all.push([n, values[i], list[k][1], id])
+  }
+  if (!all.length) return { failed: [], why: '' }
+  const r = await setValues(layer, key, all.map(([n, , v, id]) => [n, v, id]))
+  const bad = new Set(r.failed)
+  const done = all.filter(([n]) => !bad.has(n))
+  const id = layer.id
+  const each = (k: 1 | 2) => async () => void (await setValues(live(id, layer.name), key, done.map((x) => [x[0], x[k], x[3]])))
+  if (done.length) record({ layer: id, label: T('atrybut {0} ({1})', key, layer.name), size: done.reduce((s, x) => s + x[1].length + x[2].length + 32, 64), undo: each(1), redo: each(2) })
+  return r
+}
+
+/** Nowe pole klasy. */
+export async function newField(layer: GmlLayer, cls: string, key: string, type: string) {
+  const id = layer.id
+  const add = async (l: GmlLayer) => {
+    await engine.addField(l.doc, cls, key, type)
+    l.edits.push({ field: key, type, cls })
+    l.dirty = true
+    l.attrRev++
+    persistLayer(l)
+  }
+  await add(layer)
+  record({
+    layer: id,
+    label: T('nowe pole {0} ({1})', key, layer.name),
+    size: 128,
+    undo: async () => {
+      const l = live(id, layer.name)
+      await engine.dropField(l.doc, cls, key)
+      l.edits = l.edits.filter((e) => Array.isArray(e) || !('field' in e) || e.field !== key || e.cls !== cls)
+      l.attrRev++
+      persistLayer(l)
+    },
+    redo: () => add(live(id, layer.name)),
+  })
+}
+
+/** Nowe obiekty (GeoJSON w układzie projektu); zwraca ich numery. */
+export async function addFeatures(layer: GmlLayer, cls: string, list: string[]): Promise<number[]> {
+  const epsg = epsgOf(project.crs)
+  const made: number[] = []
+  try {
+    for (const geo of list) {
+      const n = await engine.addFeature(layer.doc, cls, geo, epsg)
+      layer.edits.push({ op: 'add', f: -1, n, cls, geo, epsg })
+      made.push(n)
+    }
+  } finally {
+    if (made.length) {
+      layer.dirty = true
+      persistLayer(layer)
+      await refreshGeometry(layer)
+      layer.attrRev++
+      const id = layer.id
+      const each = (op: OpEdit['op']) => async () => {
+        const l = live(id, layer.name)
+        for (const n of made) await featureOp(l, n, op)
+      }
+      record({ layer: id, label: T('nowe obiekty: {0} ({1})', made.length, layer.name), size: list.reduce((s, g) => s + g.length, 128), undo: each('delete'), redo: each('restore') })
+    }
+  }
+  return made
 }

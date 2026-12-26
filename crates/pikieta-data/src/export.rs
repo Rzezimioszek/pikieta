@@ -473,6 +473,60 @@ pub fn features(
     terrio::memory::write_vector_bytes(&[layer], "warstwa.fgb", &o).map_err(|e| e.to_string())
 }
 
+/// Poziomy kafli wektorowych: od takiego, na którym warstwa mieści się w jednym kaflu, do 16 (siatka
+/// współrzędnych ok. 9 cm), albo niższego, gdy kafli byłoby za dużo.
+fn zooms(
+    rows: &[(usize, Vec<Row>)],
+    name: &str,
+    notes: &mut Vec<String>,
+) -> terrio::tiles::TileWriteOptions {
+    const WORLD: f64 = 2.0 * 6378137.0 * std::f64::consts::PI;
+    const MOST: f64 = 20_000.0;
+    let mut b = [
+        f64::INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::NEG_INFINITY,
+    ];
+    let geoms = rows
+        .iter()
+        .flat_map(|(_, r)| r)
+        .filter_map(|r| r.geom.as_ref());
+    for part in geoms.flat_map(|g| &g.parts) {
+        let mut add = |p: &P| {
+            b = [
+                b[0].min(p[0]),
+                b[1].min(p[1]),
+                b[2].max(p[0]),
+                b[3].max(p[1]),
+            ];
+        };
+        match part {
+            Part::Point(p) => add(p),
+            Part::Line(l) => l.iter().for_each(add),
+            Part::Polygon(r) => r.iter().flatten().for_each(add),
+        }
+    }
+    let (w, h) = ((b[2] - b[0]).max(1.0), (b[3] - b[1]).max(1.0));
+    let count = |z: u8| {
+        let s = WORLD / f64::from(1u32 << z);
+        (w / s + 1.0) * (h / s + 1.0)
+    };
+    let max = (0..=16).rev().find(|z| count(*z) <= MOST).unwrap_or(0);
+    let min = ((WORLD / w.max(h)).log2().floor().max(0.0) as u8).min(max);
+    let cell = WORLD / f64::from(1u32 << max) / 4096.0;
+    notes.push(format!(
+        "Kafle wektorowe: poziomy {min}–{max}, współrzędne zaokrąglone do ok. {:.2} m",
+        cell / ((b[1] + b[3]) / 2.0 / 6378137.0).cosh()
+    ));
+    terrio::tiles::TileWriteOptions {
+        min_zoom: Some(min),
+        max_zoom: Some(max),
+        name: Some(name.into()),
+        ..Default::default()
+    }
+}
+
 /// Zapisuje warstwę w formacie `format` (kody z `pikieta_formats::EXPORT_FORMATS`); `epsg` to układ
 /// projektu, a GeoJSON, KML i GPX są zawsze w WGS 84.
 pub fn export(
@@ -484,11 +538,18 @@ pub fn export(
 ) -> Result<Exported, String> {
     let mut notes = Vec::new();
     let wgs = matches!(format, "geojson" | "kml" | "gpx");
-    let to = if wgs { 4326 } else { epsg };
+    let tiles = matches!(format, "mbtiles" | "pmtiles");
+    let to = if wgs {
+        4326
+    } else if tiles {
+        3857
+    } else {
+        epsg
+    };
     let title = formats::model::element_name(name);
     let empty = || "Warstwa nie ma obiektów do zapisu (sprawdź ukryte klasy).".to_string();
     let bytes = match format {
-        "shp" | "fgb" | "gpkg" | "geojson" => {
+        "shp" | "fgb" | "gpkg" | "geojson" | "mbtiles" | "pmtiles" => {
             Crs::epsg(to).map_err(|e| e.to_string())?;
             let (rows, failed) = table.typed(to, hidden)?;
             if rows.is_empty() {
@@ -503,6 +564,16 @@ pub fn export(
                 shapefile(table, rows, to, &title, &mut notes)?
             } else {
                 let many = rows.len() > 1;
+                // GeoPackage i kafle trzymają klasy w osobnych warstwach.
+                let merged = many && format != "gpkg" && !tiles;
+                let options = terrio::VectorWriteOptions {
+                    tiles: if tiles {
+                        zooms(&rows, &title, &mut notes)
+                    } else {
+                        Default::default()
+                    },
+                    ..Default::default()
+                };
                 let mut layers: Vec<Layer> = rows
                     .into_iter()
                     .map(|(c, r)| {
@@ -511,18 +582,14 @@ pub fn export(
                         } else {
                             title.as_str()
                         };
-                        build(table, c, n, r, to, many && format != "gpkg")
+                        build(table, c, n, r, to, merged)
                     })
                     .collect();
-                if many && format != "gpkg" {
+                if merged {
                     layers = vec![merge(layers, &title, to)];
                 }
-                terrio::memory::write_vector_bytes(
-                    &layers,
-                    &format!("{title}.{format}"),
-                    &Default::default(),
-                )
-                .map_err(|e| format!("Zapis nie powiódł się: {e}"))?
+                terrio::memory::write_vector_bytes(&layers, &format!("{title}.{format}"), &options)
+                    .map_err(|e| format!("Zapis nie powiódł się: {e}"))?
             }
         }
         "kml" | "gpx" | "csv" | "parquet" | "gml" | "obj" | "dxf3d" | "landxml" => {

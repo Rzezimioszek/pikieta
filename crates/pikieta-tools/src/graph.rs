@@ -55,6 +55,24 @@ pub fn project(p: P, s: &Seg) -> (P, f64) {
     ([s.0[0] + t * dx, s.0[1] + t * dy], t)
 }
 
+impl Index {
+    /// Najbliższy odcinek i odległość do niego.
+    pub fn closest(&self, p: P, segs: &[Seg]) -> Option<(usize, f64)> {
+        let mut best: Option<(usize, f64)> = None;
+        // Kolejność według odległości prostokątów: dalszy prostokąt nie ma bliższego odcinka.
+        for (b, box2) in self.0.nearest_neighbor_iter_with_distance_2(p) {
+            if best.is_some_and(|(_, d)| box2 > d * d) {
+                break;
+            }
+            let d = dist(project(p, &segs[b.data]).0, p);
+            if best.is_none_or(|(_, m)| d < m) {
+                best = Some((b.data, d));
+            }
+        }
+        best
+    }
+}
+
 /// Punkty wspólne dwóch odcinków: przecięcie albo końce leżące na drugim odcinku.
 pub fn crossings(a: &Seg, b: &Seg) -> Vec<P> {
     let mut out: Vec<P> = Vec::new();

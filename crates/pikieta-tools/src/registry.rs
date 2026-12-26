@@ -137,6 +137,47 @@ const BAND: Param = Param::new(
     },
 )
 .or("1");
+const NET_LINES: Param = Param::new("warstwa", "Sieć (linie)", Kind::Layer(Shape::Line))
+    .help("Linie łączą się we wspólnych wierzchołkach i tam, gdzie koniec jednej leży na drugiej.");
+const NET_NAME: Param = Param::new(
+    "nazwa",
+    "Nazwa punktu z pola",
+    Kind::Field {
+        of: "punkty",
+        numeric: false,
+    },
+)
+.optional()
+.help("Bez wyboru: kolejne numery.");
+const NET_COST: Param = Param::new(
+    "koszt",
+    "Licz według",
+    Kind::Choice(&[("dlugosc", "długości"), ("czas", "czasu")]),
+)
+.or("\"dlugosc\"");
+const NET_SPEED: Param = Param::new("predkosc", "Prędkość [km/h]", positive())
+    .or("50")
+    .when("koszt", &["czas"]);
+const NET_SPEED_FIELD: Param = field("pole_predkosci", "Prędkość z pola [km/h]", true)
+    .when("koszt", &["czas"])
+    .help("Linie bez wartości mają prędkość podaną wyżej.");
+const NET_WAY: Param = field("pole_kierunku", "Kierunek ruchu z pola", false)
+    .help("Bez wyboru: wszędzie w obie strony.");
+const NET_FORWARD: Param =
+    Param::new("w_przod", "Wartość „tylko zgodnie z linią”", Kind::Text).optional();
+const NET_BACK: Param =
+    Param::new("w_tyl", "Wartość „tylko przeciwnie do linii”", Kind::Text).optional();
+const NET_FAR: Param = Param::new("odleglosc", "Punkt najdalej od sieci [m]", positive())
+    .or("0")
+    .help("0: bez ograniczenia. Punkt dołącza do najbliższego miejsca sieci.");
+const NET_CROSS: Param = Param::new(
+    "przeciecia",
+    "Połącz linie także w przecięciach",
+    Kind::Bool,
+)
+.or("false")
+.help("Dla sieci bez węzłów na skrzyżowaniach. Wiadukty też staną się skrzyżowaniami.");
+const NET_SNAP: Param = Param::new("tolerancja", "Tolerancja połączeń [m]", positive()).or("0.01");
 const SLIVERS: Param = Param::new("skrawki", "Pomiń części mniejsze niż [m²]", positive())
     .or("0.01")
     .help("Granice, które prawie się pokrywają, zostawiają wąskie skrawki.");
@@ -217,6 +258,7 @@ const VECTOR: &str = "Warstwy";
 const GEOMETRY: &str = "Geometria";
 const TABLE: &str = "Tabela i położenie";
 const RASTERS: &str = "Rastry";
+const NETWORK: &str = "Sieci i trasy";
 const TERRAIN: &str = "Woda i widoczność";
 const SOLIDS: &str = "Wysokości i 3D";
 
@@ -878,6 +920,23 @@ pub const TOOLS: &[Tool] = &[
         params: &[POINTS, field("pole", "Wartość z pola", true).help("Bez wyboru: wysokość zapisana w geometrii."), Param::new("metoda", "Sposób", Kind::Choice(&[("tin", "trójkąty (TIN)"), ("idw", "ważenie odległością (IDW)"), ("nearest", "najbliższy punkt")])).or("\"tin\""), Param::new("komorka", "Komórka [m]", positive()).or("1"), Param::new("potega", "Wykładnik odległości", between(0.1, 10.0)).or("2").when("metoda", &["idw"]), Param::new("sasiadow", "Najbliższych punktów", between(1.0, 200.0)).or("12").when("metoda", &["idw"])],
     },
     Tool {
+        name: "kriging",
+        group: RASTERS,
+        title: "Kriging",
+        about: "Interpolacja, która wagi punktów bierze ze zmienności samych danych (wariogramu dopasowanego automatycznie). Podaje też, jak dokładny jest wynik w każdym miejscu.",
+        output: Output::Raster,
+        params: &[
+            POINTS,
+            field("pole", "Wartość z pola", true).help("Bez wyboru: wysokość zapisana w geometrii."),
+            Param::new("komorka", "Komórka [m]", positive()).or("5"),
+            Param::new("wynik", "Wynik", Kind::Choice(&[("wartosc", "wartość"), ("blad", "błąd średni (odchylenie standardowe)")])).or("\"wartosc\""),
+            Param::new("model", "Model wariogramu", Kind::Choice(&[("auto", "najlepiej dopasowany"), ("sferyczny", "sferyczny"), ("wykladniczy", "wykładniczy"), ("gaussowski", "gaussowski (bardzo gładkie zjawiska)"), ("liniowy", "liniowy (bez progu)")])).or("\"auto\""),
+            Param::new("sasiadow", "Najbliższych punktów", between(3.0, 100.0)).or("16"),
+            Param::new("zasieg", "Nie dalej od punktu niż [m]", positive()).or("0").help("0: bez ograniczenia. Dalej od pomiaru wynik jest zgadywaniem."),
+            Param::new("obszar", "Tylko w obszarze", Kind::Layer(Shape::Polygon)).optional(),
+        ],
+    },
+    Tool {
         name: "gestosc",
         group: RASTERS,
         title: "Mapa cieplna",
@@ -921,6 +980,63 @@ pub const TOOLS: &[Tool] = &[
         about: "Komórki bez danych dostają wartości z otoczenia.",
         output: Output::Raster,
         params: &[RASTER, BAND, Param::new("odleglosc", "Szukaj nie dalej niż [komórek]", between(1.0, 100000.0)).or("100")],
+    },
+    Tool {
+        name: "trasa",
+        group: NETWORK,
+        title: "Najkrótsza trasa",
+        about: "Droga po sieci linii (drogi, przewody, cieki) przez podane punkty: w kolejności warstwy, w najkrótszej kolejności albo z pierwszego punktu do każdego z pozostałych.",
+        output: Output::Vector,
+        params: &[
+            NET_LINES,
+            Param::new("punkty", "Punkty na trasie", Kind::Layer(Shape::Point)),
+            NET_NAME,
+            Param::new("kolejnosc", "Kolejność", Kind::Choice(&[("warstwa", "jak w warstwie"), ("najkrotsza", "najkrótsza, od pierwszego punktu"), ("gwiazda", "z pierwszego do każdego osobno")])).or("\"warstwa\""),
+            Param::new("powrot", "Wróć na początek", Kind::Bool).or("false").when("kolejnosc", &["warstwa", "najkrotsza"]),
+            NET_COST, NET_SPEED, NET_SPEED_FIELD, NET_WAY, NET_FORWARD, NET_BACK, NET_FAR, NET_CROSS, NET_SNAP,
+        ],
+    },
+    Tool {
+        name: "najblizszy_cel",
+        group: NETWORK,
+        title: "Najbliższy cel w sieci",
+        about: "Dla każdego punktu trasa do najbliższych celów liczona po sieci, a nie w linii prostej, np. z budynków do hydrantów.",
+        output: Output::Vector,
+        params: &[
+            NET_LINES,
+            Param::new("punkty", "Skąd", Kind::Layer(Shape::Point)),
+            NET_NAME,
+            Param::new("cele", "Dokąd", Kind::Layer(Shape::Point)),
+            Param::new("nazwa_celu", "Nazwa celu z pola", Kind::Field { of: "cele", numeric: false }).optional().help("Bez wyboru: kolejne numery."),
+            Param::new("ile", "Ile najbliższych celów", between(1.0, 1000.0)).or("1"),
+            Param::new("najwyzej", "Nie dalej niż [m albo min]", positive()).or("0").help("0: bez ograniczenia."),
+            NET_COST, NET_SPEED, NET_SPEED_FIELD, NET_WAY, NET_FORWARD, NET_BACK, NET_FAR, NET_CROSS, NET_SNAP,
+        ],
+    },
+    Tool {
+        name: "zasieg_sieci",
+        group: NETWORK,
+        title: "Zasięg w sieci",
+        about: "Dokąd da się dojść albo dojechać z punktów za podaną długość lub czas (izochrony): odcinki sieci albo obszar wokół nich.",
+        output: Output::Vector,
+        params: &[
+            NET_LINES,
+            Param::new("punkty", "Skąd", Kind::Layer(Shape::Point)),
+            NET_NAME,
+            Param::new("progi", "Progi [m albo min]", Kind::Text).or("\"500; 1000\"").help("Jeden albo kilka, rozdzielone średnikiem."),
+            Param::new("wynik", "Wynik", Kind::Choice(&[("linie", "odcinki sieci"), ("obszar", "obszar")])).or("\"linie\""),
+            Param::new("wkleslosc", "Dopasowanie obszaru (0 ciasne, 1 wypukłe)", between(0.0, 1.0)).or("0.1").when("wynik", &["obszar"]),
+            Param::new("podzial", "Każde miejsce tylko do najbliższego punktu", Kind::Bool).or("true").help("Bez tego każdy punkt ma własny, pełny zasięg, a zasięgi się nakładają."),
+            NET_COST, NET_SPEED, NET_SPEED_FIELD, NET_WAY, NET_FORWARD, NET_BACK, NET_FAR, NET_CROSS, NET_SNAP,
+        ],
+    },
+    Tool {
+        name: "spojnosc_sieci",
+        group: NETWORK,
+        title: "Spójność sieci",
+        about: "Numeruje części sieci, między którymi nie ma połączenia (największa ma numer 1). Pokazuje przerwy w przewodach i drogach przed liczeniem tras.",
+        output: Output::Vector,
+        params: &[NET_LINES, NET_CROSS, NET_SNAP],
     },
     Tool {
         name: "cieki",

@@ -129,6 +129,8 @@
                       ? T('Przekrój')
                       : ui.active?.kind === 'notes'
                         ? T('Adnotacje')
+                        : ui.active?.kind === 'scripts'
+                          ? T('Skrypty')
                         : ui.active?.kind === 'offline'
                           ? T('Mapa offline')
                 : T('Narzędzia analizy')}
@@ -206,6 +208,12 @@
         <strong class="heading">{T('Pozycja GPS')}</strong>
         <span class="sub">{T('Gdzie stoję, zapis punktów i zdjęć w terenie')}</span>
       </div>
+    {:else if ui.active?.kind === 'scripts'}
+      <span class="ic"><Icon name="code" size={20} /></span>
+      <div class="titles">
+        <strong class="heading">{T('Skrypty')}</strong>
+        <span class="sub">{T('Powtarzalna praca zapisana jako polecenia')}</span>
+      </div>
     {:else if ui.active?.kind === 'offline'}
       <span class="ic"><Icon name="download" size={20} /></span>
       <div class="titles">
@@ -268,6 +276,8 @@
       {#await import('./pl/LocateView.svelte') then { default: LocateView }}<LocateView />{/await}
     {:else if ui.active?.kind === 'gps'}
       {#await import('./GpsView.svelte') then { default: GpsView }}<GpsView />{/await}
+    {:else if ui.active?.kind === 'scripts'}
+      {#await import('./ScriptsView.svelte') then { default: ScriptsView }}<ScriptsView />{/await}
     {:else if ui.active?.kind === 'offline'}
       {#await import('./OfflineView.svelte') then { default: OfflineView }}<OfflineView />{/await}
     {:else if ui.active?.kind === 'notes'}

@@ -170,7 +170,7 @@ fn repeated_jpeg_tables_on_disk_and_in_pieces() {
 
     let f = SparseFile::with_block_size(b.len() as u64, 256);
     let r = loop {
-        match Raster::open_sparse(f.clone(), None) {
+        match Raster::open_sparse(f.clone(), "a.tif", None) {
             Ok(r) => break r,
             Err(e) => {
                 let list = f.missing();

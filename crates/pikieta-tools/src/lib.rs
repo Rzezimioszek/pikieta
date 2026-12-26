@@ -7,8 +7,10 @@ mod graph;
 mod heights;
 mod hydro;
 mod join;
+mod kriging;
 mod make;
 pub mod model;
+mod network;
 pub mod registry;
 mod shape;
 
@@ -609,6 +611,10 @@ fn vector_tool(r: &mut Run, name: &str) -> Result<Layer, String> {
         "duplikaty" => make::duplicates(r),
         "topologia" => make::check(r),
         "czyszczenie" => clean(r),
+        "trasa" => network::route(r),
+        "najblizszy_cel" => network::nearest(r),
+        "zasieg_sieci" => network::area(r),
+        "spojnosc_sieci" => network::parts(r),
         "cieki" => hydro::streams(r),
         "zlewnie" => hydro::basins(r),
         "wysokosci" => heights::assign(r),
@@ -939,6 +945,7 @@ fn raster_tool(r: &mut Run, name: &str) -> Result<process::Made, String> {
         "widocznosc" => hydro::visible(r),
         "interpoluj" => interpolate(r),
         "gestosc" => density::density(r),
+        "kriging" => kriging::kriging(r),
         "przytnij_raster" => {
             let l = r.valid("maska")?;
             let a = json!({ "epsg": r.epsg, "polygon": make::area(&l)? });

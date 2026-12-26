@@ -281,7 +281,9 @@ fn reads_only_needed_ranges() {
         }
         panic!("bez końca");
     }
-    let mut r = feed(&file, &bytes, || Raster::open_sparse(file.clone(), None));
+    let mut r = feed(&file, &bytes, || {
+        Raster::open_sparse(file.clone(), "a.tif", None)
+    });
     let small = Tile {
         bbox: [637_200.0, 486_700.0, 637_220.0, 486_720.0],
         width: 10,

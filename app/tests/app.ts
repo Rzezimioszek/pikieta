@@ -39,6 +39,8 @@ export class App {
     // Tylko przy pierwszym otwarciu: przeładowanie w teście ma czytać to, co zapisała aplikacja.
     await this.page.addInitScript(
       ([p, u, pk, uk]) => {
+        // Ramka skryptu nie ma pamięci strony.
+        if (window !== top) return
         if (sessionStorage.getItem('test')) return
         sessionStorage.setItem('test', '1')
         localStorage.setItem(pk, p)

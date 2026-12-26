@@ -394,6 +394,17 @@ impl Evr {
         self.extent
     }
 
+    pub fn crs(&self) -> &SpatialRef {
+        &self.crs
+    }
+
+    /// Bok piksela najdokładniejszego poziomu.
+    pub fn pixel(&self) -> f64 {
+        let l = &self.levels[0];
+        let e = self.extent;
+        ((e[2] - e[0]) / l.width as f64).min((e[3] - e[1]) / l.height as f64)
+    }
+
     pub fn info(&self) -> Value {
         let l = &self.levels[0];
         let e = self.extent;

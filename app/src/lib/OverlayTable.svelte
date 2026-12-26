@@ -16,7 +16,7 @@
   import { notify, project, type OverlayEntry } from './project.svelte'
   import { saveText } from './files.svelte'
   import type { Column } from './table'
-  import type { Condition } from './services'
+  import type { Condition, WmsService } from './services'
   import { geojson_to_gml } from './wasm/pikieta.js'
 
   interface Props {
@@ -167,6 +167,14 @@
     }
   }
 
+  let editing = $state(false)
+  async function edit() {
+    if (!service) return
+    editing = true
+    await (await import('./wfst.svelte')).editService($state.snapshot(service) as WmsService, $state.snapshot(entry.where) as Condition[] | undefined)
+    editing = false
+  }
+
   const st = $derived(statusText(entry.id))
 </script>
 
@@ -185,6 +193,9 @@
       <button class="ib" class:on={showWhere || !!entry.where?.length} title={T('Warunki na serwerze')} aria-pressed={showWhere} onclick={() => (showWhere = !showWhere)}>
         <Icon name="list" />
       </button>
+    {/if}
+    {#if service?.kind === 'wfs'}
+      <button class="ib" title={T('Edytuj obiekty z widoku i wyślij zmiany do usługi (WFS-T)')} disabled={editing || !all.length} onclick={edit}><Icon name="pencil" /></button>
     {/if}
   {/snippet}
   {#snippet more()}

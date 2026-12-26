@@ -15,11 +15,11 @@ const QUALITY: u8 = 80;
 const TOO_BIG: &str =
     "Plik EVR może mieć najwyżej 4 GB, a ten raster zająłby więcej. Podziel go najpierw na części.";
 
-trait Sink: Write + Seek {}
+pub(crate) trait Sink: Write + Seek {}
 impl<T: Write + Seek> Sink for T {}
 
 /// Pisze do pliku pod ścieżką albo do pamięci. Niedokończony plik jest usuwany.
-fn save(
+pub(crate) fn save(
     out: Option<&str>,
     ext: &'static str,
     work: impl FnOnce(&mut dyn Sink) -> Result<(), String>,
@@ -42,7 +42,7 @@ fn save(
     Ok(Made::new(ext, w.into_inner()))
 }
 
-fn io(e: std::io::Error) -> String {
+pub(crate) fn io(e: std::io::Error) -> String {
     format!("Nie można zapisać pliku: {e}")
 }
 

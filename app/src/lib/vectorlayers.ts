@@ -41,6 +41,8 @@ export interface Page {
   features: Feature[]
   /** Liczba wszystkich obiektów w zasięgu, gdy serwer ją podaje. */
   matched?: number
+  /** Serwer podał północ przed wschodem (współrzędne są już zamienione). */
+  swapped?: boolean
   next?: () => Promise<Page>
 }
 
@@ -72,15 +74,16 @@ function featuresExtent(features: Feature[]): Extent | null {
 }
 
 /** Obiekty poza zapytanym zasięgiem, a po zamianie osi w nim: serwer podał północ przed wschodem. */
-function fixAxes(features: Feature[], asked: Extent) {
+function fixAxes(features: Feature[], asked: Extent): boolean {
   const ext = featuresExtent(features)
-  if (!ext || intersects(ext, asked)) return
-  if (!intersects([ext[1], ext[0], ext[3], ext[2]], asked)) return
+  if (!ext || intersects(ext, asked)) return false
+  if (!intersects([ext[1], ext[0], ext[3], ext[2]], asked)) return false
   for (const f of features) f.getGeometry()?.applyTransform(swapXY)
+  return true
 }
 
-async function fetchText(url: string, signal: AbortSignal, service: string): Promise<string> {
-  const res = await request(url, { kind: 'features', service, signal })
+async function fetchText(url: string, signal: AbortSignal, service: string, headers?: Record<string, string>): Promise<string> {
+  const res = await request(url, { kind: 'features', service, signal, headers })
   if (!res.ok) throw new Error(T('Serwer odpowiedział błędem HTTP {0}.', res.status))
   return res.text
 }
@@ -138,7 +141,7 @@ function keep(features: Feature[], where: Condition[] | undefined): Feature[] {
 }
 
 /** Zapytanie WFS GetFeature: BBOX w układzie usługi, stronicowanie przez STARTINDEX (WFS 2.0 i GeoServer 1.1). */
-export function wfsQuery(s: WmsService, crs: string, mapCrs: string): Query {
+export function wfsQuery(s: WmsService, crs: string, mapCrs: string, headers?: Record<string, string>): Query {
   const version = s.version ?? '2.0.0'
   const v2 = version.startsWith('2')
   const v100 = version === '1.0.0'
@@ -163,7 +166,7 @@ export function wfsQuery(s: WmsService, crs: string, mapCrs: string): Query {
     if (start > 0) params.STARTINDEX = String(start)
     if (sortBy) params.SORTBY = sortBy
     if (s.outputFormat) params.OUTPUTFORMAT = s.outputFormat
-    const text = await fetchText(withParams(s.url, params), signal, s.label)
+    const text = await fetchText(withParams(s.url, params), signal, s.label, headers)
     if (/ExceptionReport|ServiceException/.test(text.slice(0, 600))) {
       const msg = /<(?:ows:)?ExceptionText>([\s\S]*?)</.exec(text)?.[1] ?? T('Serwer zgłosił błąd zapytania.')
       throw new Error(msg.trim())
@@ -202,13 +205,15 @@ export function wfsQuery(s: WmsService, crs: string, mapCrs: string): Query {
       if (!raw) swapBbox = false
     }
     // Osie ustawione ręcznie: bez zgadywania; „północ, wschód” to zamiana współrzędnych obiektów.
-    if (axis === 'auto') fixAxes(features, asked)
+    let swapped = axis === 'ne'
+    if (axis === 'auto') swapped = fixAxes(features, asked)
     else if (axis === 'ne') for (const f of features) f.getGeometry()?.applyTransform(swapXY)
     if (crs !== mapCrs) for (const f of features) f.getGeometry()?.transform(crs, mapCrs)
     const more = raw >= size && (matched === undefined || start + raw < matched)
     return {
       features,
       matched,
+      swapped,
       next: more ? () => page(ext, asked, start + raw, size, signal) : undefined,
     }
   }

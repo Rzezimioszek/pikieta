@@ -59,6 +59,8 @@ export interface WmsService {
   viaApp?: boolean
   /** WFS i OGC API Features: warunki na atrybuty (wszystkie naraz), stosowane na serwerze. */
   where?: Condition[]
+  /** Zmienia się, gdy dane w usłudze trzeba pobrać od nowa. */
+  rev?: number
 }
 
 /** Warunek na atrybut: `~` to „zawiera / pasuje do wzorca” (`*` dowolny ciąg znaków). */

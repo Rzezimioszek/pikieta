@@ -7,6 +7,7 @@ use terrio::ops::warp::{warp_lazy, Nodata, WarpOptions};
 use terrio::ops::Resampling;
 use terrio::raster::DataType;
 use terrio::sparse::SparseFile;
+use terrio::tiles::TileArchive;
 use terrio::{LazyRaster, RasterDataset, ResampledReadOptions, Window, WindowOptions};
 
 use crate::paint::{paint, Mode, Paint, Pixels};
@@ -17,6 +18,14 @@ use crate::{epsg_of, err, exact, overlap, rebox, srs, Tile};
 pub(crate) const MAX_CELLS: usize = 60_000_000;
 #[cfg(not(target_family = "wasm"))]
 pub(crate) const MAX_CELLS: usize = 400_000_000;
+
+/// Komunikat, po którym interfejs otwiera plik jako warstwę obiektów.
+pub const VECTOR_TILES: &str = "Plik ma kafle wektorowe, a nie obrazy.";
+
+fn is_archive(name: &str) -> bool {
+    let n = name.to_ascii_lowercase();
+    n.ends_with(".mbtiles") || n.ends_with(".pmtiles")
+}
 
 pub struct Raster {
     pub(crate) src: LazyRaster,
@@ -43,6 +52,9 @@ impl Raster {
     /// Otwiera plik z dysku albo (z cechą `remote`) z adresu.
     #[cfg(not(target_family = "wasm"))]
     pub fn open_path(path: &str, fallback: Option<u32>) -> Result<Self, String> {
+        if is_archive(path) {
+            return Self::archive(TileArchive::open(path).map_err(err)?, fallback, None);
+        }
         if let Some(b) = crate::tables::fixed_file(path) {
             return Self::open_bytes(b, path, fallback);
         }
@@ -54,6 +66,9 @@ impl Raster {
         name: &str,
         fallback: Option<u32>,
     ) -> Result<Self, String> {
+        if is_archive(name) {
+            return Self::archive(TileArchive::from_bytes(bytes).map_err(err)?, fallback, None);
+        }
         crate::tables::fix_bytes(&mut bytes);
         let r = terrio::memory::open_raster_lazy_bytes(bytes, name).map_err(err)?;
         Self::new(r, fallback, None)
@@ -84,12 +99,36 @@ impl Raster {
     }
 
     /// Plik czytany kawałkami, które dostarcza wołający.
-    pub fn open_sparse(file: SparseFile, fallback: Option<u32>) -> Result<Self, String> {
+    pub fn open_sparse(
+        file: SparseFile,
+        name: &str,
+        fallback: Option<u32>,
+    ) -> Result<Self, String> {
+        if is_archive(name) {
+            let a = TileArchive::from_sparse(file.clone()).map_err(err)?;
+            return Self::archive(a, fallback, Some(file));
+        }
         crate::tables::fix_sparse(&file)?;
         let r = LazyRaster::from_sparse(file.clone())
             .map_err(err)?
             .ok_or("Tylko GeoTIFF da się czytać po kawałku.")?;
         Self::new(r, fallback, Some(file))
+    }
+
+    /// Archiwum kafli (MBTiles, PMTiles) z obrazami; poziomy powiększenia są jego piramidą.
+    fn archive(
+        a: TileArchive,
+        fallback: Option<u32>,
+        sparse: Option<SparseFile>,
+    ) -> Result<Self, String> {
+        if a.is_vector() {
+            return Err(VECTOR_TILES.into());
+        }
+        Self::new(
+            LazyRaster::from_tile_archive(a).map_err(err)?,
+            fallback,
+            sparse,
+        )
     }
 
     fn new(
@@ -185,7 +224,8 @@ impl Raster {
         const EXACT: usize = 4_000_000;
         const SIDE: usize = 1024;
         let (w, h) = (self.src.width(), self.src.height());
-        let exact = w * h <= EXACT;
+        // Kafle całego kraju mają więcej pikseli, niż mieści liczba 32-bitowa.
+        let exact = w.saturating_mul(h) <= EXACT;
         let ds = if exact {
             let o = WindowOptions {
                 bands: vec![band],

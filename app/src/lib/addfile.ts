@@ -27,7 +27,7 @@ export async function addFiles() {
       filters: [
         { name: T('Wszystkie obsługiwane'), extensions: [...ANY_EXT, ...(gdal ? [...gdal.vector, ...gdal.raster].filter((e) => e !== 'gdb') : [])] },
         { name: T('Warstwy (GML, GeoPackage, Shapefile, DXF, DWG, GeoJSON, KML, GPX, FlatGeobuf, GeoParquet, MapInfo, CSV z WKT, ZIP)'), extensions: LAYER_EXT },
-        { name: T('Rastry i chmury punktów (GeoTIFF, siatka ASCII, EVR, LAS, LAZ, E57, PLY)'), extensions: GRIDS },
+        { name: T('Rastry i chmury punktów (GeoTIFF, siatka ASCII, EVR, MBTiles, LAS, LAZ, E57, PLY)'), extensions: GRIDS },
         { name: T('Modele 3D (OBJ, glTF, GLB, PLY, ZIP)'), extensions: [...MODELS, 'ply'] },
         { name: T('Skany (PNG, JPEG, TIFF, PDF)'), extensions: [...PICTURE_EXT, 'tif', 'tiff', 'pdf'] },
       ],

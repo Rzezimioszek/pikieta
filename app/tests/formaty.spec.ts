@@ -79,7 +79,7 @@ test('eksport warstwy do każdego formatu i ponowne wczytanie', async ({ app, pa
   await app.classes()
   const saveAs = page.getByLabel('Zapisz jako')
   const formats = await saveAs.locator('option').evaluateAll((o) => o.map((x) => (x as HTMLOptionElement).value).filter(Boolean))
-  expect(formats).toEqual(['geojson', 'kml', 'gpx', 'csv', 'shp', 'fgb', 'parquet', 'gpkg'])
+  expect(formats).toEqual(['geojson', 'kml', 'gpx', 'csv', 'shp', 'fgb', 'parquet', 'gpkg', 'mbtiles', 'pmtiles'])
   for (const f of formats) {
     const { name, bytes } = await app.save(() => saveAs.selectOption(f))
     expect(bytes.length, f).toBeGreaterThan(100)
@@ -91,14 +91,16 @@ test('eksport warstwy do każdego formatu i ponowne wczytanie', async ({ app, pa
     // Shapefile z ZIP dostaje nazwę pliku .shp z archiwum, więc czekamy tylko na inną warstwę.
     await expect(page.locator('strong.title'), f).not.toHaveText('dzialki.geojson', { timeout: 15_000 })
     await expect(layers.first()).toBeVisible()
+    // Kafle wektorowe tną obiekty na granicach i zaokrąglają współrzędne do siatki kafla (ok. 9 cm).
+    const tiles = f.endsWith('tiles')
     const n = Object.values(await app.classes()).reduce((a, b) => a + b, 0)
-    expect(n, `obiekty po ponownym wczytaniu ${f}`).toBe(2)
+    expect(n, `obiekty po ponownym wczytaniu ${f}`)[tiles ? 'toBeGreaterThanOrEqual' : 'toBe'](2)
     // Nazwa bez dwóch rozszerzeń (dawniej dzialki.geojson.zip).
     expect(name).toBe(`dzialki.${f === 'shp' ? 'zip' : f}`)
     if (f !== 'gpx') {
       const gml = (await exportGml(app)).bytes.toString('utf8')
       expect(gml, f).toContain('999999_9.0101.12/2')
-      box(coords(gml)).forEach((v, i) => expect(Math.abs(v - EXTENT[i]), `${f}: zasięg ${i}`).toBeLessThan(0.002))
+      box(coords(gml)).forEach((v, i) => expect(Math.abs(v - EXTENT[i]), `${f}: zasięg ${i}`).toBeLessThan(tiles ? 0.1 : 0.002))
     }
     await page.getByRole('button', { name: 'Usuń', exact: true }).click()
     await app.openLayer('dzialki.geojson')

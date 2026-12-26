@@ -48,6 +48,7 @@
     showSection,
     showNotes,
     showOffline,
+    showScripts,
     showNetLog,
     showReport,
     startCalc,
@@ -496,18 +497,19 @@
         </div>
       {:else if tab === 'tools'}
         {#each [
-          [T('Narzędzia'), [['list', T('Wszystkie'), ''], ['clock', T('Historia'), 'historia']]],
+          [T('Narzędzia'), [['list', T('Wszystkie'), ''], ['clock', T('Historia'), 'historia'], ['code', T('Skrypty'), 'skrypty']]],
           [T('Warstwy'), [['polar', T('Bufor'), 'bufor'], ['intersect', T('Część wspólna'), 'czesc_wspolna'], ['division', T('Przycięcie'), 'przytnij']]],
           [T('Tabela i położenie'), [['link', T('Złączenie'), 'zlacz_przestrzennie'], ['filter', T('Wybór'), 'wybierz'], ['table', 'SQL', 'sql']]],
           [T('Geometria'), [['point', T('Punkty na linię'), 'punkty_na_linie'], ['layers', T('Połączenie'), 'polacz_warstwy'], ['check', T('Topologia'), 'topologia'], ['join', T('Nakładki i luki'), 'czyszczenie']]],
           [T('Wysokości'), [['mesh', T('Siatka TIN'), 'tin'], ['mountain', T('Nadaj'), 'wysokosci']]],
-          [T('Rastry'), [['sigma', T('Statystyki'), 'statystyki_strefowe'], ['point', T('Wartości'), 'probkuj'], ['mountain', T('Teren'), 'teren']]],
+          [T('Rastry'), [['sigma', T('Statystyki'), 'statystyki_strefowe'], ['point', T('Wartości'), 'probkuj'], ['mountain', T('Teren'), 'teren'], ['mesh', T('Kriging'), 'kriging']]],
+          [T('Sieci i trasy'), [['route', T('Trasa'), 'trasa'], ['polar', T('Zasięg'), 'zasieg_sieci'], ['pin', T('Najbliższy cel'), 'najblizszy_cel']]],
           [T('Woda i widoczność'), [['drop', T('Cieki'), 'cieki'], ['area', T('Zlewnie'), 'zlewnie'], ['info', T('Widoczność'), 'widocznosc']]],
         ] as [string, [IconName, string, string][]][] as [cap, list] (cap)}
           <div class="group">
             <div class="btns">
               {#each list as [icon, label, name] (name)}
-                {@render big(icon, label, () => openTool(name), { title: toolTitle(name) })}
+                {@render big(icon, label, () => (name === 'skrypty' ? showScripts() : openTool(name)), { title: name === 'skrypty' ? T('Powtarzalna praca zapisana jako polecenia') : toolTitle(name) })}
               {/each}
             </div>
             <span class="cap">{cap}</span>

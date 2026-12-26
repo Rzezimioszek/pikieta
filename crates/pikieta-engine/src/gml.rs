@@ -298,8 +298,8 @@ impl Gml {
                     "dxf" => self.doc.to_dxf(to, a.real("textHeight")?, &hidden),
                     #[cfg(feature = "tables")]
                     // Shapefile i FlatGeobuf w układzie spoza polskich: definicję układu zna tylko terrio.
-                    "gpkg" | "shp" | "fgb"
-                        if format == "gpkg" || !(2176..=2180).contains(&epsg) =>
+                    "gpkg" | "mbtiles" | "pmtiles" | "shp" | "fgb"
+                        if !matches!(format, "shp" | "fgb") || !(2176..=2180).contains(&epsg) =>
                     {
                         let (list, _) =
                             pikieta_formats::from_gml::features(&self.doc, epsg, &hidden)?;

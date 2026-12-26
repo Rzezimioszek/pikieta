@@ -118,6 +118,7 @@ fn every_command_works_for_every_driver() {
         call("issues", json!({}));
         for f in [
             "gml", "dxf", "geojson", "kml", "gpx", "csv", "shp", "fgb", "parquet", "gpkg",
+            "mbtiles", "pmtiles",
         ] {
             let a = json!({ "format": f, "epsg": 2178, "hidden": [], "name": "warstwa", "textHeight": 1.0 });
             let (bytes, notes) = file_of(call("export", a));

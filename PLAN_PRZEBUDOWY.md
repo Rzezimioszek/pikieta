@@ -788,10 +788,13 @@ Kolejność uzgodniona 25.12.2026 po porównaniu z QGIS i ArcGIS; doszło zaznac
 | Widoki i kompozycje | nazwane widoki w projekcie (`views.ts`, `views.svelte.ts`, `ViewsPanel.svelte`): miejsce, warstwy ze stylem albo oba; kompozycja osobno dla każdej mapy i legendy na wydruku (style liczone obok ekranowych: `look` z `aside`, `window` z `looks`) |
 | Złączenia i relacje | powiązanie warstw po wspólnej wartości (`links.ts`, `links.svelte.ts`, `LinksDesign.svelte`, `Related.svelte`): lista powiązanych w formularzu w obie strony, dołączone pola liczone na bieżąco w silniku (`join.rs`, polecenia `lookup` i `join`), bez nowej warstwy |
 
-### Etap 31. Teren, usługi, sieci i automatyzacja (rozpoczęty 26.12.2026)
+### Etap 31. Teren, usługi, sieci i automatyzacja (zrobiony 26.12.2026)
 
 Kolejność uzgodniona 26.12.2026: odbiornik RTK, MBTiles i WFS-T, trasy i kriging, skrypty.
 
 | Krok | Stan |
 |---|---|
 | Odbiornik RTK | `nmea.ts` (GGA, GST, GSA, RMC, VTG), `receiver.svelte.ts` i `ReceiverPanel.svelte`: Web Serial w Chrome i Edge, w aplikacji `receiver.rs` (port szeregowy, TCP, klient NTRIP 1 i 2 z odsyłaniem GGA); wysokości normalne z siatek GUGiK, antena, tylko fixed, kontrola na punkcie, średnia z pomiarów, dziennik do raportu |
+| MBTiles i WFS-T | odczyt MBTiles i PMTiles przez terrio (`Raster::archive`, `from_tiles`), własny zapis MBTiles (`pikieta-grid/mbtiles.rs`: SQLite składany bez silnika SQL, piramida z kafli mapy), kafle wektorowe w eksporcie; `wfst.ts` (schemat, GML 2/3.1/3.2, Transaction 1.0–2.0) i `wfst.svelte.ts` (pobranie do warstwy, różnice względem kopii, kontrola cudzych zmian, logowanie) |
+| Trasy i kriging | `pikieta-tools/network.rs`: trasa (także najkrótsza kolejność), najbliższe cele, zasięg z podziałem między punkty, spójność; koszt z długości albo czasu, jednokierunkowe (wzorzec z QGIS); `kriging.rs`: kriging zwyczajny w sąsiedztwie, automatyczny wariogram, błąd średni, kontrola krzyżowa |
+| Skrypty | okno „Skrypty” (`ScriptsView.svelte`, `scripts.svelte.ts`, `scriptdocs.json`): JavaScript w wątku roboczym w ramce bez pochodzenia i sieci (`scriptbox.ts`), polecenia na warstwach, punktach, narzędziach, plikach i raporcie, pytania do użytkownika, jeden krok cofania |

@@ -88,6 +88,10 @@ export async function zoomToService(s: WmsService): Promise<boolean> {
   return true
 }
 
+/** Numer wersji danych usługi: rośnie, gdy program coś w niej zapisał. */
+export const serviceRev = $state<Record<string, number>>({})
+export const refreshService = (id: string) => void (serviceRev[id] = (serviceRev[id] ?? 0) + 1)
+
 export const serviceOf = (id: string): WmsService | undefined =>
   ui.services.find((s) => s.id === id) ?? OVERLAYS.find((s) => s.id === id) ?? BASEMAPS.find((s) => s.id === id)
 

@@ -711,6 +711,12 @@ krycie działa.
 - [ ] **[D]** Prawdziwy odbiornik RTK w aplikacji na komputer (USB albo Bluetooth): lista portów, rozwiązanie, wysokość na znanym reperze.
 - [ ] **[D]** Poprawki NTRIP z Twojego konta (np. ASG-EUPOS): lista strumieni, przejście z float na fixed, powrót po zerwaniu internetu.
 - [ ] **[P]** Odbiornik przez Bluetooth w Chrome na telefonie i przez Wi-Fi (TCP) w APK. Sprawdzone tylko z udawanym portem i serwerem.
+- [ ] **[P]** MBTiles z ortofotomapy w Twoim programie terenowym (Locus Map, QField): położenie i jakość. Sprawdzone w GDAL.
+- [ ] **[D]** WFS-T na prawdziwym serwerze (GeoServer albo QGIS Server): zmiana, nowy obiekt, usunięcie, logowanie. Sprawdzone tylko na serwerze udawanym w teście.
+- [ ] **[D]** Trasy na prawdziwej sieci dróg (np. BDOT10k) i spójność sieci GESUT: czas liczenia i czy przerwy są tam, gdzie naprawdę są.
+- [ ] **[D]** Kriging na Twoim pomiarze: porównanie z siatką TIN i z programem, którego używasz.
+- [ ] **[D]** Skrypty w aplikacji na komputer (Linux i Windows): czy się uruchamiają i zatrzymują. Sprawdzone tylko w Chrome.
+- [ ] **[D]** Skrypt do Twojej powtarzalnej pracy: czego brakuje w poleceniach.
 - [ ] **[P]** Tyczenie z odbiornikiem: czy milimetry i różnica wysokości są czytelne w terenie.
 
 ## Błędy znalezione przez testy

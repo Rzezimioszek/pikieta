@@ -286,7 +286,7 @@
           }}
         >
           <option value="">{T('Zapisz jako…')}</option>
-          {#each EXPORT_FORMATS.filter(([k]) => (k !== 'gpkg' || engine.native || !layer.isGml) && (!SOLID_FORMATS.includes(k) || (layer.index?.z && !layer.isGml))) as [k, label] (k)}<option value={k}>{label}</option>{/each}
+          {#each EXPORT_FORMATS.filter(([k]) => (!['gpkg', 'mbtiles', 'pmtiles'].includes(k) || engine.native || !layer.isGml) && (!SOLID_FORMATS.includes(k) || (layer.index?.z && !layer.isGml))) as [k, label] (k)}<option value={k}>{label}</option>{/each}
         </select>
         <button onclick={() => onzoom({ layer: layer.id })}><Icon name="fit" /> {T('Pokaż')}</button>
         {#if hasBoundary}
@@ -353,6 +353,13 @@
       <summary>{T('Powiązania z innymi warstwami')}{#if layer.links.length}<span class="count">{layer.links.length}</span>{/if}</summary>
       {#if linking}{#await import('./LinksDesign.svelte') then { default: LinksDesign }}{#key layer.id}<LinksDesign {layer} />{/key}{/await}{/if}
     </details>
+
+    {#if layer.origin.wfs}
+      <details class="forms" open>
+        <summary>{T('Usługa WFS')}</summary>
+        {#await import('./WfsLayer.svelte') then { default: WfsLayer }}{#key layer.id}<WfsLayer {layer} />{/key}{/await}
+      </details>
+    {/if}
 
     {#if engine.native && !layer.isGml}
       <details class="forms" bind:open={base}>

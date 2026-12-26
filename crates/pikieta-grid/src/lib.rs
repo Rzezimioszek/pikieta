@@ -8,6 +8,7 @@ pub mod cloud;
 pub mod cloud_ops;
 pub mod evr;
 pub mod evr_write;
+pub mod mbtiles;
 pub mod model;
 mod model_read;
 pub mod paint;

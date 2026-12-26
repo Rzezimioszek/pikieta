@@ -13,7 +13,7 @@ pikieta-gml = { path = "../pikieta-gml" }
 pikieta-io = { workspace = true, features = ["dwg"] }
 pikieta-formats.workspace = true
 # Wersja przypięta dokładnie: biblioteka często zmienia API (PLAN_PRZEBUDOWY.md, p. 3.2).
-terrio = { version = "=0.15.0", default-features = false, features = ["flatgeobuf", "sqlite"] }
+terrio = { version = "=0.15.0", default-features = false, features = ["flatgeobuf", "sqlite", "tiles"] }
 # Nieużywane wprost: trzyma wersję, z którą terrio 0.15.0 się kompiluje (z 6.1.0 nie).
 flatgeobuf = { version = "=6.0.1", default-features = false }
 geo = { version = "0.34", default-features = false, features = ["earcut"] }

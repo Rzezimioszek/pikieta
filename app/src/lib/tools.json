@@ -2465,6 +2465,131 @@
     ]
   },
   {
+    "name": "kriging",
+    "group": "Rastry",
+    "title": "Kriging",
+    "about": "Interpolacja, która wagi punktów bierze ze zmienności samych danych (wariogramu dopasowanego automatycznie). Podaje też, jak dokładny jest wynik w każdym miejscu.",
+    "output": "raster",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Warstwa punktów",
+        "kind": {
+          "type": "layer",
+          "shape": "point"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "pole",
+        "label": "Wartość z pola",
+        "kind": {
+          "type": "field",
+          "of": "warstwa",
+          "numeric": true
+        },
+        "default": null,
+        "optional": true,
+        "help": "Bez wyboru: wysokość zapisana w geometrii."
+      },
+      {
+        "name": "komorka",
+        "label": "Komórka [m]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 5,
+        "optional": false
+      },
+      {
+        "name": "wynik",
+        "label": "Wynik",
+        "kind": {
+          "type": "choice",
+          "options": [
+            [
+              "wartosc",
+              "wartość"
+            ],
+            [
+              "blad",
+              "błąd średni (odchylenie standardowe)"
+            ]
+          ]
+        },
+        "default": "wartosc",
+        "optional": false
+      },
+      {
+        "name": "model",
+        "label": "Model wariogramu",
+        "kind": {
+          "type": "choice",
+          "options": [
+            [
+              "auto",
+              "najlepiej dopasowany"
+            ],
+            [
+              "sferyczny",
+              "sferyczny"
+            ],
+            [
+              "wykladniczy",
+              "wykładniczy"
+            ],
+            [
+              "gaussowski",
+              "gaussowski (bardzo gładkie zjawiska)"
+            ],
+            [
+              "liniowy",
+              "liniowy (bez progu)"
+            ]
+          ]
+        },
+        "default": "auto",
+        "optional": false
+      },
+      {
+        "name": "sasiadow",
+        "label": "Najbliższych punktów",
+        "kind": {
+          "type": "number",
+          "min": 3.0,
+          "max": 100.0
+        },
+        "default": 16,
+        "optional": false
+      },
+      {
+        "name": "zasieg",
+        "label": "Nie dalej od punktu niż [m]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 0,
+        "optional": false,
+        "help": "0: bez ograniczenia. Dalej od pomiaru wynik jest zgadywaniem."
+      },
+      {
+        "name": "obszar",
+        "label": "Tylko w obszarze",
+        "kind": {
+          "type": "layer",
+          "shape": "polygon"
+        },
+        "default": null,
+        "optional": true
+      }
+    ]
+  },
+  {
     "name": "gestosc",
     "group": "Rastry",
     "title": "Mapa cieplna",
@@ -2665,6 +2790,664 @@
           "max": 100000.0
         },
         "default": 100,
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "trasa",
+    "group": "Sieci i trasy",
+    "title": "Najkrótsza trasa",
+    "about": "Droga po sieci linii (drogi, przewody, cieki) przez podane punkty: w kolejności warstwy, w najkrótszej kolejności albo z pierwszego punktu do każdego z pozostałych.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Sieć (linie)",
+        "kind": {
+          "type": "layer",
+          "shape": "line"
+        },
+        "default": null,
+        "optional": false,
+        "help": "Linie łączą się we wspólnych wierzchołkach i tam, gdzie koniec jednej leży na drugiej."
+      },
+      {
+        "name": "punkty",
+        "label": "Punkty na trasie",
+        "kind": {
+          "type": "layer",
+          "shape": "point"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "nazwa",
+        "label": "Nazwa punktu z pola",
+        "kind": {
+          "type": "field",
+          "of": "punkty",
+          "numeric": false
+        },
+        "default": null,
+        "optional": true,
+        "help": "Bez wyboru: kolejne numery."
+      },
+      {
+        "name": "kolejnosc",
+        "label": "Kolejność",
+        "kind": {
+          "type": "choice",
+          "options": [
+            [
+              "warstwa",
+              "jak w warstwie"
+            ],
+            [
+              "najkrotsza",
+              "najkrótsza, od pierwszego punktu"
+            ],
+            [
+              "gwiazda",
+              "z pierwszego do każdego osobno"
+            ]
+          ]
+        },
+        "default": "warstwa",
+        "optional": false
+      },
+      {
+        "name": "powrot",
+        "label": "Wróć na początek",
+        "kind": {
+          "type": "bool"
+        },
+        "default": false,
+        "optional": false,
+        "when": [
+          "kolejnosc",
+          [
+            "warstwa",
+            "najkrotsza"
+          ]
+        ]
+      },
+      {
+        "name": "koszt",
+        "label": "Licz według",
+        "kind": {
+          "type": "choice",
+          "options": [
+            [
+              "dlugosc",
+              "długości"
+            ],
+            [
+              "czas",
+              "czasu"
+            ]
+          ]
+        },
+        "default": "dlugosc",
+        "optional": false
+      },
+      {
+        "name": "predkosc",
+        "label": "Prędkość [km/h]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 50,
+        "optional": false,
+        "when": [
+          "koszt",
+          [
+            "czas"
+          ]
+        ]
+      },
+      {
+        "name": "pole_predkosci",
+        "label": "Prędkość z pola [km/h]",
+        "kind": {
+          "type": "field",
+          "of": "warstwa",
+          "numeric": true
+        },
+        "default": null,
+        "optional": true,
+        "help": "Linie bez wartości mają prędkość podaną wyżej.",
+        "when": [
+          "koszt",
+          [
+            "czas"
+          ]
+        ]
+      },
+      {
+        "name": "pole_kierunku",
+        "label": "Kierunek ruchu z pola",
+        "kind": {
+          "type": "field",
+          "of": "warstwa",
+          "numeric": false
+        },
+        "default": null,
+        "optional": true,
+        "help": "Bez wyboru: wszędzie w obie strony."
+      },
+      {
+        "name": "w_przod",
+        "label": "Wartość „tylko zgodnie z linią”",
+        "kind": {
+          "type": "text"
+        },
+        "default": null,
+        "optional": true
+      },
+      {
+        "name": "w_tyl",
+        "label": "Wartość „tylko przeciwnie do linii”",
+        "kind": {
+          "type": "text"
+        },
+        "default": null,
+        "optional": true
+      },
+      {
+        "name": "odleglosc",
+        "label": "Punkt najdalej od sieci [m]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 0,
+        "optional": false,
+        "help": "0: bez ograniczenia. Punkt dołącza do najbliższego miejsca sieci."
+      },
+      {
+        "name": "przeciecia",
+        "label": "Połącz linie także w przecięciach",
+        "kind": {
+          "type": "bool"
+        },
+        "default": false,
+        "optional": false,
+        "help": "Dla sieci bez węzłów na skrzyżowaniach. Wiadukty też staną się skrzyżowaniami."
+      },
+      {
+        "name": "tolerancja",
+        "label": "Tolerancja połączeń [m]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 0.01,
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "najblizszy_cel",
+    "group": "Sieci i trasy",
+    "title": "Najbliższy cel w sieci",
+    "about": "Dla każdego punktu trasa do najbliższych celów liczona po sieci, a nie w linii prostej, np. z budynków do hydrantów.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Sieć (linie)",
+        "kind": {
+          "type": "layer",
+          "shape": "line"
+        },
+        "default": null,
+        "optional": false,
+        "help": "Linie łączą się we wspólnych wierzchołkach i tam, gdzie koniec jednej leży na drugiej."
+      },
+      {
+        "name": "punkty",
+        "label": "Skąd",
+        "kind": {
+          "type": "layer",
+          "shape": "point"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "nazwa",
+        "label": "Nazwa punktu z pola",
+        "kind": {
+          "type": "field",
+          "of": "punkty",
+          "numeric": false
+        },
+        "default": null,
+        "optional": true,
+        "help": "Bez wyboru: kolejne numery."
+      },
+      {
+        "name": "cele",
+        "label": "Dokąd",
+        "kind": {
+          "type": "layer",
+          "shape": "point"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "nazwa_celu",
+        "label": "Nazwa celu z pola",
+        "kind": {
+          "type": "field",
+          "of": "cele",
+          "numeric": false
+        },
+        "default": null,
+        "optional": true,
+        "help": "Bez wyboru: kolejne numery."
+      },
+      {
+        "name": "ile",
+        "label": "Ile najbliższych celów",
+        "kind": {
+          "type": "number",
+          "min": 1.0,
+          "max": 1000.0
+        },
+        "default": 1,
+        "optional": false
+      },
+      {
+        "name": "najwyzej",
+        "label": "Nie dalej niż [m albo min]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 0,
+        "optional": false,
+        "help": "0: bez ograniczenia."
+      },
+      {
+        "name": "koszt",
+        "label": "Licz według",
+        "kind": {
+          "type": "choice",
+          "options": [
+            [
+              "dlugosc",
+              "długości"
+            ],
+            [
+              "czas",
+              "czasu"
+            ]
+          ]
+        },
+        "default": "dlugosc",
+        "optional": false
+      },
+      {
+        "name": "predkosc",
+        "label": "Prędkość [km/h]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 50,
+        "optional": false,
+        "when": [
+          "koszt",
+          [
+            "czas"
+          ]
+        ]
+      },
+      {
+        "name": "pole_predkosci",
+        "label": "Prędkość z pola [km/h]",
+        "kind": {
+          "type": "field",
+          "of": "warstwa",
+          "numeric": true
+        },
+        "default": null,
+        "optional": true,
+        "help": "Linie bez wartości mają prędkość podaną wyżej.",
+        "when": [
+          "koszt",
+          [
+            "czas"
+          ]
+        ]
+      },
+      {
+        "name": "pole_kierunku",
+        "label": "Kierunek ruchu z pola",
+        "kind": {
+          "type": "field",
+          "of": "warstwa",
+          "numeric": false
+        },
+        "default": null,
+        "optional": true,
+        "help": "Bez wyboru: wszędzie w obie strony."
+      },
+      {
+        "name": "w_przod",
+        "label": "Wartość „tylko zgodnie z linią”",
+        "kind": {
+          "type": "text"
+        },
+        "default": null,
+        "optional": true
+      },
+      {
+        "name": "w_tyl",
+        "label": "Wartość „tylko przeciwnie do linii”",
+        "kind": {
+          "type": "text"
+        },
+        "default": null,
+        "optional": true
+      },
+      {
+        "name": "odleglosc",
+        "label": "Punkt najdalej od sieci [m]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 0,
+        "optional": false,
+        "help": "0: bez ograniczenia. Punkt dołącza do najbliższego miejsca sieci."
+      },
+      {
+        "name": "przeciecia",
+        "label": "Połącz linie także w przecięciach",
+        "kind": {
+          "type": "bool"
+        },
+        "default": false,
+        "optional": false,
+        "help": "Dla sieci bez węzłów na skrzyżowaniach. Wiadukty też staną się skrzyżowaniami."
+      },
+      {
+        "name": "tolerancja",
+        "label": "Tolerancja połączeń [m]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 0.01,
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "zasieg_sieci",
+    "group": "Sieci i trasy",
+    "title": "Zasięg w sieci",
+    "about": "Dokąd da się dojść albo dojechać z punktów za podaną długość lub czas (izochrony): odcinki sieci albo obszar wokół nich.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Sieć (linie)",
+        "kind": {
+          "type": "layer",
+          "shape": "line"
+        },
+        "default": null,
+        "optional": false,
+        "help": "Linie łączą się we wspólnych wierzchołkach i tam, gdzie koniec jednej leży na drugiej."
+      },
+      {
+        "name": "punkty",
+        "label": "Skąd",
+        "kind": {
+          "type": "layer",
+          "shape": "point"
+        },
+        "default": null,
+        "optional": false
+      },
+      {
+        "name": "nazwa",
+        "label": "Nazwa punktu z pola",
+        "kind": {
+          "type": "field",
+          "of": "punkty",
+          "numeric": false
+        },
+        "default": null,
+        "optional": true,
+        "help": "Bez wyboru: kolejne numery."
+      },
+      {
+        "name": "progi",
+        "label": "Progi [m albo min]",
+        "kind": {
+          "type": "text"
+        },
+        "default": "500; 1000",
+        "optional": false,
+        "help": "Jeden albo kilka, rozdzielone średnikiem."
+      },
+      {
+        "name": "wynik",
+        "label": "Wynik",
+        "kind": {
+          "type": "choice",
+          "options": [
+            [
+              "linie",
+              "odcinki sieci"
+            ],
+            [
+              "obszar",
+              "obszar"
+            ]
+          ]
+        },
+        "default": "linie",
+        "optional": false
+      },
+      {
+        "name": "wkleslosc",
+        "label": "Dopasowanie obszaru (0 ciasne, 1 wypukłe)",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": 1.0
+        },
+        "default": 0.1,
+        "optional": false,
+        "when": [
+          "wynik",
+          [
+            "obszar"
+          ]
+        ]
+      },
+      {
+        "name": "podzial",
+        "label": "Każde miejsce tylko do najbliższego punktu",
+        "kind": {
+          "type": "bool"
+        },
+        "default": true,
+        "optional": false,
+        "help": "Bez tego każdy punkt ma własny, pełny zasięg, a zasięgi się nakładają."
+      },
+      {
+        "name": "koszt",
+        "label": "Licz według",
+        "kind": {
+          "type": "choice",
+          "options": [
+            [
+              "dlugosc",
+              "długości"
+            ],
+            [
+              "czas",
+              "czasu"
+            ]
+          ]
+        },
+        "default": "dlugosc",
+        "optional": false
+      },
+      {
+        "name": "predkosc",
+        "label": "Prędkość [km/h]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 50,
+        "optional": false,
+        "when": [
+          "koszt",
+          [
+            "czas"
+          ]
+        ]
+      },
+      {
+        "name": "pole_predkosci",
+        "label": "Prędkość z pola [km/h]",
+        "kind": {
+          "type": "field",
+          "of": "warstwa",
+          "numeric": true
+        },
+        "default": null,
+        "optional": true,
+        "help": "Linie bez wartości mają prędkość podaną wyżej.",
+        "when": [
+          "koszt",
+          [
+            "czas"
+          ]
+        ]
+      },
+      {
+        "name": "pole_kierunku",
+        "label": "Kierunek ruchu z pola",
+        "kind": {
+          "type": "field",
+          "of": "warstwa",
+          "numeric": false
+        },
+        "default": null,
+        "optional": true,
+        "help": "Bez wyboru: wszędzie w obie strony."
+      },
+      {
+        "name": "w_przod",
+        "label": "Wartość „tylko zgodnie z linią”",
+        "kind": {
+          "type": "text"
+        },
+        "default": null,
+        "optional": true
+      },
+      {
+        "name": "w_tyl",
+        "label": "Wartość „tylko przeciwnie do linii”",
+        "kind": {
+          "type": "text"
+        },
+        "default": null,
+        "optional": true
+      },
+      {
+        "name": "odleglosc",
+        "label": "Punkt najdalej od sieci [m]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 0,
+        "optional": false,
+        "help": "0: bez ograniczenia. Punkt dołącza do najbliższego miejsca sieci."
+      },
+      {
+        "name": "przeciecia",
+        "label": "Połącz linie także w przecięciach",
+        "kind": {
+          "type": "bool"
+        },
+        "default": false,
+        "optional": false,
+        "help": "Dla sieci bez węzłów na skrzyżowaniach. Wiadukty też staną się skrzyżowaniami."
+      },
+      {
+        "name": "tolerancja",
+        "label": "Tolerancja połączeń [m]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 0.01,
+        "optional": false
+      }
+    ]
+  },
+  {
+    "name": "spojnosc_sieci",
+    "group": "Sieci i trasy",
+    "title": "Spójność sieci",
+    "about": "Numeruje części sieci, między którymi nie ma połączenia (największa ma numer 1). Pokazuje przerwy w przewodach i drogach przed liczeniem tras.",
+    "output": "vector",
+    "params": [
+      {
+        "name": "warstwa",
+        "label": "Sieć (linie)",
+        "kind": {
+          "type": "layer",
+          "shape": "line"
+        },
+        "default": null,
+        "optional": false,
+        "help": "Linie łączą się we wspólnych wierzchołkach i tam, gdzie koniec jednej leży na drugiej."
+      },
+      {
+        "name": "przeciecia",
+        "label": "Połącz linie także w przecięciach",
+        "kind": {
+          "type": "bool"
+        },
+        "default": false,
+        "optional": false,
+        "help": "Dla sieci bez węzłów na skrzyżowaniach. Wiadukty też staną się skrzyżowaniami."
+      },
+      {
+        "name": "tolerancja",
+        "label": "Tolerancja połączeń [m]",
+        "kind": {
+          "type": "number",
+          "min": 0.0,
+          "max": null
+        },
+        "default": 0.01,
         "optional": false
       }
     ]
