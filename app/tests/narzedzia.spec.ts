@@ -36,15 +36,53 @@ test('układ projektu z plakietki i widok 3D z paska narzędzi mapy', async ({ a
   await page.getByRole('button', { name: 'Mapa 2D' }).click()
 })
 
-test('okno narzędzia poszerza się na mapę i tabelę', async ({ app, page }) => {
+test('narzędzie jest kartą panelu, a poszerzone oknem nad mapą i tabelą', async ({ app, page }) => {
   const c = CASES.azymut
   await app.open({ points: c.points, calcs: [{ type: c.type, data: c.data }] })
-  const win = page.locator('.window')
+  const win = page.locator('.tool')
+  await expect(page.locator('.ribbon .tool')).toHaveCount(1)
+  await expect(page.locator('#ribbon-tab-tool')).toHaveAttribute('aria-selected', 'true')
   const narrow = (await win.boundingBox())!.width
-  await page.getByRole('button', { name: 'Poszerz okno na mapę i tabelę' }).click()
+  await page.getByRole('button', { name: 'Poszerz: okno nad mapą i tabelą' }).click()
   await expect.poll(async () => (await win.boundingBox())!.width).toBeGreaterThan(narrow + 200)
-  await page.getByRole('button', { name: 'Zwęź okno' }).click()
+  await page.getByRole('button', { name: 'Przenieś do panelu bocznego' }).click()
   await expect.poll(async () => (await win.boundingBox())!.width).toBe(narrow)
+  // Inna karta zasłania narzędzie, a bąbelek je przywraca; drugie kliknięcie zwija.
+  await app.tab('Mapa')
+  await expect(win).toHaveCount(0)
+  const bubble = page.locator('.bubbles .bubble')
+  await bubble.click()
+  await expect(win).toHaveCount(1)
+  await bubble.click()
+  await expect(win).toHaveCount(0)
+  // Przekrój i porównanie z karty „Mapa” też otwierają się w panelu, a nie nad mapą.
+  for (const name of ['Przekrój', 'Porównanie']) {
+    await app.tab('Mapa')
+    await page.locator('#ribbon-panel').getByRole('button', { name, exact: true }).click()
+    await expect(page.locator('.ribbon .tool')).toHaveCount(1)
+    await expect(page.locator('.window')).toHaveCount(0)
+  }
+})
+
+test('dużo otwartych obliczeń: najnowsze zawsze mają bąbelek, starsze są na liście', async ({ app, page }) => {
+  await app.open({ crs: 'EPSG:2180' })
+  for (let i = 0; i < 18; i++) {
+    await app.tab('Obliczenia')
+    await page.locator('#ribbon-panel').getByRole('button', { name: i % 2 ? 'Pomiary' : 'Podstawowe' }).click()
+    await page.keyboard.press('Enter')
+    // Enter wybiera zadanie i nie otwiera okna drugi raz.
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  }
+  const shown = page.locator('.bubbles .item')
+  const last = (await shown.last().boundingBox())!
+  expect(last.y + last.height).toBeLessThan(page.viewportSize()!.height)
+  await expect(shown.last()).toHaveClass(/on/)
+  const hidden = 18 - (await shown.count())
+  expect(hidden).toBeGreaterThan(0)
+  await page.getByRole('button', { name: `Pozostałe otwarte narzędzia: ${hidden}` }).click()
+  await expect(page.getByRole('menuitem')).toHaveCount(hidden + 1)
+  await page.getByRole('menuitem', { name: 'Zamknij wszystkie' }).click()
+  await expect(page.locator('.bubbles')).toHaveCount(0)
 })
 
 test('identyfikacja: wszystkie obiekty widocznych warstw w klikniętym miejscu', async ({ app, page }) => {

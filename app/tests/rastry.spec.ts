@@ -28,6 +28,7 @@ test('profil terenu', async ({ app, page }) => {
   await app.open({ points, calcs: [{ type: 'profile', data: { rows: [{ id: '1' }, { id: '2' }], step: '10' } }] })
   const panel = await app.layers()
   await app.pick(() => panel.getByRole('button', { name: 'Dodaj plik' }).click(), 'nmt.asc')
+  await page.locator('.bubbles .bubble').first().click()
   await page.getByRole('button', { name: 'Zapisz w raporcie' }).click()
   const text = JSON.stringify((await app.project()).report[0], null, 1)
   for (const p of P) expect(text).toContain(H(p.e, p.n).toFixed(2))

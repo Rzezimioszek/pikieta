@@ -7,7 +7,7 @@
   import { addLayer } from '../gml.svelte'
   import { fitTo } from '../layers.svelte'
   import { openExternal } from '../portals.svelte'
-  import { addPoints, env, nextId, notify, project, showNetLog, ui } from '../project.svelte'
+  import { addPoints, env, isWide, nextId, notify, project, showNetLog, ui } from '../project.svelte'
   import { searchState } from '../search.svelte'
   import { areaOf, find, KIND_ORDER, KINDS, locate, remember, type HistoryEntry, type LocateKind, type Place } from './locate.svelte'
   import { numberSeq } from '../calcs/util'
@@ -142,7 +142,7 @@
   /** Szerokie okno zasłania mapę: na czas wskazywania zwija się do bąbelka i wraca po kliknięciu. */
   function pickHere() {
     locate.picking = !locate.picking
-    if (locate.picking && !env.phone) ui.active = null
+    if (locate.picking && !env.phone && isWide('locate')) ui.active = null
   }
 </script>
 

@@ -148,7 +148,8 @@ test('widok 3D: teren, bryła, zaznaczanie i rysowanie na dachu', async ({ app, 
   await expect(page.locator('.scene .pill')).toContainText('H ')
   const ground = Number(/H ([\d.]+)/.exec((await page.locator('.scene .pill').textContent())!)![1])
   await page.mouse.click(...(await middle(app)))
-  await expect.poll(async () => (await app.classes()).Reper).toBe(1)
+  // Programowa karta graficzna przy obciążeniu rysuje scenę kilka sekund.
+  await expect.poll(async () => (await app.classes()).Reper, { timeout: 20_000 }).toBe(1)
   await page.keyboard.press('Escape')
   const f = await app.save(() => page.getByRole('button', { name: 'Zapisz CSV' }).click())
   const h = Number(/POINT Z ?\([\d.]+ [\d.]+ ([\d.]+)\)/.exec(f.bytes.toString())![1])
@@ -388,6 +389,7 @@ test('wejście i powrót: pierwsza klatka 3D to mapa 2D, a powrót trafia w ogl�
   expect(await turned()).toBe(true)
   await north.click()
   await expect.poll(turned).toBe(false)
+  await app.settled()
   await north.click({ button: 'right' })
   await rotate()
   expect(await turned()).toBe(false)

@@ -161,7 +161,7 @@ Sheets above 40 MB are read selectively. In tests 0.04% of points were missing o
   The arrows jump by a year. Every WMS service with a time dimension that you add by address gets the same slider (in its settings in the layer tree).
   The date is kept in the project, saved views, view links and prints.
 - **Map → Compare** splits the map with a line you can drag. On the other side choose another base map, the same orthophoto from another year or a saved view.
-  The line can be vertical or horizontal, and both maps move together. Collapse the window to its bubble to uncover the map; closing it ends the comparison.
+  The line can be vertical or horizontal, and both maps move together. The settings are in the panel on the right; closing them ends the comparison.
 
 ## Window layout
 
@@ -170,7 +170,8 @@ Sheets above 40 MB are read selectively. In tests 0.04% of points were missing o
 - **On the right** is the ribbon with tabs. The arrow at the top collapses it to icons.
 - When a file layer is open, an **Editing** tab appears below the fixed tabs: drawing, vertices, changing objects and snapping. Starting to draw opens it by itself,
   and nothing covers the map: the hint, the finish button and exact dimensions are on the tab too. Without a layer the tab disappears. On a phone these tools are in the bar on the map.
-- Every open tool has a **bubble** at the right edge of the map. Clicking it opens or minimises the tool window. Close it with the cross or by dragging the bubble to the bin. A closed calculation stays in the history.
+- Tools and calculations open as a tab of the panel on the right, so they do not cover the map. The arrows in the header move them to a wide window over the map and table, and back.
+- Every open tool has a **bubble** at the right edge of the map. Clicking it opens or minimises the tool. When the bubbles do not fit, older ones are listed under **+N**, where you can also close them all. Close it with the cross or by dragging the bubble to the bin. A closed calculation stays in the history.
 - Drag a tool window by its header when it covers the place you need; a double click sends it back. The arrows button in the header widens the window
   over the whole map and table (EZiUDP and data download are wide from the start).
 - You can also change the project **coordinate system** by clicking its name at the bottom of the ribbon.

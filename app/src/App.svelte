@@ -26,7 +26,6 @@
     addPoints,
     docKey,
     env,
-    isWide,
     flushProjectSave,
     layerDoc,
     openSheet,
@@ -50,6 +49,7 @@
   import { prints } from './lib/print/open.svelte'
   import { restoreRasters } from './lib/raster.svelte'
   import Ribbon from './lib/Ribbon.svelte'
+  import { docked } from './lib/ribbontabs.svelte'
   import SidePanel from './lib/SidePanel.svelte'
   import StartSteps from './lib/StartSteps.svelte'
   import TableDock from './lib/TableDock.svelte'
@@ -76,8 +76,8 @@
   })
   const crsLabel = $derived(labelOf(project.crs))
   const epsg = $derived(epsgOf(project.crs))
-  /** Otwarte narzędzie ma okno przy bąbelkach. */
-  const toolVisible = $derived(ui.active !== null && !env.phone)
+  /** Poszerzone narzędzie ma okno nad mapą; zwykłe jest kartą panelu z prawej. */
+  const toolVisible = $derived(ui.active !== null && !env.phone && !docked())
   $effect(() => {
     void [ui.active, env.phone]
     untrack(settleDocs)
@@ -317,13 +317,13 @@
         <div class="tabledock surface" in:slideFrom={{ side: 'bottom' }}><TableDock /></div>
       {/if}
       {#if toolVisible}
-        <div class="window" class:wide={isWide(docKey(ui.active))} role="presentation" bind:this={win} in:pop out:pop={{ duration: MOTION.fast }} style:translate={`${shift.x}px ${shift.y}px`} onpointerdown={moveWindow} ondblclick={(e) => (e.target as HTMLElement).closest('header') && !(e.target as HTMLElement).closest('button, input') && recenter()}>{@render docPane()}</div>
+        <div class="window" role="presentation" bind:this={win} in:pop style:translate={`${shift.x}px ${shift.y}px`} onpointerdown={moveWindow} ondblclick={(e) => (e.target as HTMLElement).closest('header') && !(e.target as HTMLElement).closest('button, input') && recenter()}>{@render docPane()}</div>
       {/if}
       <Bubbles />
     {/if}
   </main>
 
-  {#if !env.phone}<Ribbon {crsLabel} onzoom={zoomTo} onchangecrs={changeCrs} />{/if}
+  {#if !env.phone}<Ribbon {crsLabel} onzoom={zoomTo} onchangecrs={changeCrs} tool={docPane} />{/if}
 
   {#if env.phone}<PhoneShell content={sheet} oncover={(p) => (cover = p)} onclosed={(s) => s === 'info' && closeIdentify()} />{/if}
 
@@ -414,7 +414,7 @@
   .workspace.full > :global(.mapcard) {
     display: none;
   }
-  /* Okno narzędzia obok bąbelków; może wystawać z mapy nad tabelę. */
+  /* Okno poszerzonego narzędzia: od lewej krawędzi mapy do bąbelków, nad mapą i tabelą. */
   .window {
     position: absolute;
     top: 10px;
@@ -424,14 +424,8 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
-    /* Lewa krawędź zamiast szerokości: przejście do szerokiego okna i z powrotem jest płynne. */
-    left: calc(100% - 70px - min(400px, calc(100% - 84px)));
-    max-height: calc(100% - 20px);
-    transition: left var(--motion-base) var(--ease-in-out);
-  }
-  /* Szerokie okno: od lewej krawędzi mapy do bąbelków, nad mapą i tabelą. */
-  .window.wide {
     left: 10px;
+    max-height: calc(100% - 20px);
   }
   .window > :global(.tool > header) {
     cursor: move;

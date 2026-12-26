@@ -22,6 +22,8 @@ test('EZiUDP: wyszukiwanie i adresy usług', async ({ app, page }) => {
   await page.getByRole('button', { name: 'Szukaj', exact: true }).click()
   await expect(page.locator('.ez')).toContainText('Zbiory: 3')
   await expect(page.locator('.ez')).toContainText('Starosta Powiatu Myślenickiego')
+  // W panelu szczegóły są pod listą, a w poszerzonym oknie w drugiej kolumnie.
+  await page.getByRole('button', { name: 'Poszerz: okno nad mapą i tabelą' }).click()
   // Dwie kolumny: lista zbiorów i szczegóły wybranego.
   await page.locator('.ez .card').first().click()
   await expect(page.getByTitle('Dodaj warstwę z https://wms.myslenicki.pl/iip/ows?service=WMS&request=GetCapabilities')).toBeVisible()

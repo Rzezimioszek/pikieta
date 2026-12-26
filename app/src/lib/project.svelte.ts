@@ -646,9 +646,9 @@ const isLayer = (d: ActiveDoc): d is LayerDoc => d?.kind === 'gml' || d?.kind ==
 /** Klucz bąbelka: obliczenie, narzędzie analizy albo jedno z pozostałych okien. */
 export const docKey = (d: ActiveDoc) => (!d || isLayer(d) ? '' : d.kind === 'calc' ? `calc:${d.id}` : d.kind === 'tools' ? `tools:${d.tool ?? ''}` : d.kind)
 
-/** Narzędzia z szerokimi tabelami i listami: domyślnie na całą szerokość mapy i tabeli. */
-const WIDE = new Set(['eziudp', 'download', 'net', 'locate'])
-/** Czy okno narzędzia zajmuje całą szerokość obszaru roboczego. */
+/** Narzędzia z szerokimi tabelami: domyślnie okno nad mapą i tabelą, reszta jest kartą panelu bocznego. */
+const WIDE = new Set(['net'])
+/** Czy narzędzie ma okno na całą szerokość obszaru roboczego zamiast karty w panelu bocznym. */
 export const isWide = (key: string) => ui.wide[key] ?? (WIDE.has(key) || (key.startsWith('calc:') && ['network', 'fieldbook', 'changes'].includes(findCalc(key.slice(5))?.type ?? '')))
 
 export function docOf(key: string): ActiveDoc {
@@ -705,8 +705,12 @@ export function settleDocs() {
   } else if (!ui.bubbles.includes(docKey(ui.active))) ui.bubbles.push(docKey(ui.active))
 }
 
+/** Ile razy proszono o narzędzie: otwarte już, ale zasłonięte inną kartą, wraca na wierzch. */
+export const asks = $state({ n: 0 })
+
 export function show(doc: ActiveDoc) {
   ui.active = doc
+  asks.n++
   const key = docKey(doc)
   if (key && !ui.bubbles.includes(key)) ui.bubbles.push(key)
   if (env.phone) openSheet('doc')

@@ -261,7 +261,7 @@ test('siatka trójkątów z warstwy punktowej, z linią nieciągłości albo bez
   await expect(page.locator('strong.title')).toHaveText('pikiety.geojson')
   await page.getByRole('button', { name: 'Utwórz siatkę (TIN)…' }).click()
   // Warstwa i pole z wysokością są już wybrane, a linie nieciągłości puste, bo są opcjonalne.
-  const form = page.locator('.window')
+  const form = page.locator('.tool')
   await expect(form.getByLabel('Wysokość z pola')).toHaveValue('H')
   await expect(form.getByLabel('Linie nieciągłości')).toHaveValue('')
   await form.getByRole('button', { name: 'Wykonaj' }).click()

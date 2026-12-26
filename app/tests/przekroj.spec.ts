@@ -82,6 +82,7 @@ test('przekrój z punktów: teren, wodociąg z rzędną, działki, PDF w skali',
   expect(pdf.bytes.subarray(0, 5).toString()).toBe('%PDF-')
 
   // Ten sam przekrój na arkuszu wydruku, w skali z okna.
+  await app.tab('Mapa')
   await page.locator('#ribbon-panel').getByRole('button', { name: 'Wydruki' }).click()
   const d = page.getByRole('dialog', { name: 'Wydruki' })
   await d.getByRole('button', { name: /^Pusty arkusz/ }).click()

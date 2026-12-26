@@ -90,6 +90,8 @@
   function onSearchKey(e: KeyboardEvent) {
     if (e.key === 'Enter') {
       const first = groups[0]?.types[0]
+      // Fokus wraca na przycisk wstążki jeszcze przed końcem naciśnięcia: ten sam Enter otworzyłby okno drugi raz.
+      e.preventDefault()
       if (first) pick(first)
     } else move(e)
   }

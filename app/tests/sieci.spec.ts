@@ -32,7 +32,7 @@ test('trasa przez punkty projektu i zasięg w sieci', async ({ app, page }) => {
   await expect(t.getByRole('status')).toContainText('Razem 0,600 km')
   if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/trasa.png` })
 
-  await t.getByRole('button', { name: 'Wszystkie' }).click()
+  await app.tab('Analiza')
   await ribbon.getByRole('button', { name: 'Zasięg', exact: true }).click()
   // Domyślnie wybrana jest najnowsza warstwa linii, czyli trasa.
   await t.getByLabel('Sieć (linie)').selectOption({ label: 'drogi.geojson' })

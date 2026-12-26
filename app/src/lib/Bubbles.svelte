@@ -1,51 +1,38 @@
 <script lang="ts">
-  // Otwarte narzędzia jako bąbelki przy prawej krawędzi mapy. Kliknięcie otwiera albo zwija okno, krzyżyk
+  // Otwarte narzędzia jako bąbelki przy prawej krawędzi mapy. Kliknięcie otwiera albo zwija narzędzie, krzyżyk
   // i upuszczenie na kosz zamyka. Obliczenie po zamknięciu zostaje w historii.
   import { T } from './i18n'
-  import { CALCS, calcTitle } from './calcs'
   import Icon from './Icon.svelte'
-  import type { IconName } from './icons'
-  import { toolIcon } from './toolicons'
-  import { closeBubble, docKey, docOf, findCalc, project, show, ui } from './project.svelte'
+  import { openMenu, type MenuItem } from './menu.svelte'
+  import { toolShown } from './ribbontabs.svelte'
+  import { lookOf } from './toollook.svelte'
+  import { closeBubble, docKey, docOf, show, ui } from './project.svelte'
 
-  /** Nazwy narzędzi analizy: opisy pobierają się dopiero, gdy któreś jest otwarte. */
-  let tools = $state.raw<typeof import('./tools.svelte') | null>(null)
-  $effect(() => {
-    if (!tools && ui.bubbles.some((k) => k.startsWith('tools:'))) import('./tools.svelte').then((m) => (tools = m))
-  })
-
-  function look(key: string): { icon: IconName; label: string; badge?: string } {
-    if (key.startsWith('calc:')) {
-      const s = findCalc(key.slice(5))
-      return s ? { icon: CALCS[s.type].icon, label: calcTitle(s) } : { icon: 'calculator', label: '' }
-    }
-    if (key.startsWith('tools:')) {
-      const name = key.slice(6)
-      if (name === '') return { icon: 'gear', label: T('Narzędzia analizy') }
-      if (name === 'historia') return { icon: 'clock', label: T('Historia') }
-      const t = tools?.findTool(name)
-      // Model użytkownika nie ma własnej ikony: odróżniają go litery nazwy.
-      const icon = toolIcon(name)
-      return { icon: icon ?? 'sliders', label: t?.title ?? T('Narzędzia analizy'), badge: icon ? undefined : t?.title.slice(0, 2) }
-    }
-    if (key === 'report') return { icon: 'report', label: T('Raport obliczeń'), badge: project.report.length ? String(project.report.length) : undefined }
-    if (key === 'net') return { icon: 'pulse', label: T('Debuger usług') }
-    if (key === 'locate') return { icon: 'pin', label: T('Lokalizator') }
-    if (key === 'scan') return { icon: 'map', label: T('Kalibracja skanu') }
-    if (key === 'gps') return { icon: 'pin', label: T('Pozycja GPS') }
-    if (key === 'section') return { icon: 'mountain', label: T('Przekrój') }
-    if (key === 'cloud') return { icon: 'dots', label: T('Chmura punktów GUGiK') }
-    if (key === 'sheets') return { icon: 'grid', label: T('Godła arkuszy') }
-    if (key === 'compare') return { icon: 'split', label: T('Porównanie map') }
-    if (key === 'scripts') return { icon: 'code', label: T('Skrypty') }
-    if (key === 'offline') return { icon: 'save', label: T('Mapa offline') }
-    if (key === 'notes') return { icon: 'leader', label: T('Adnotacje') }
-    if (key === 'download') return { icon: 'download', label: T('Pobierz dane GUGiK') }
-    return { icon: 'search', label: T('Usługi powiatów i gmin') }
-  }
-
-  const active = $derived(docKey(ui.active))
+  /** Widoczne narzędzie: w panelu może je zasłaniać inna karta. */
+  const active = $derived(toolShown() ? docKey(ui.active) : '')
   const toggle = (key: string) => (active === key ? (ui.active = null) : show(docOf(key)))
+
+  // --- Bąbelki, które mieszczą się w pionie ---
+
+  /** Bąbelek z odstępem [px]. */
+  const STEP = 58
+  let height = $state(0)
+  const room = $derived(height ? Math.max(2, Math.floor(height / STEP)) : Infinity)
+  /** Najnowsze i otwarte; starsze są na liście pod „+N”. */
+  const shown = $derived.by(() => {
+    if (ui.bubbles.length <= room) return ui.bubbles
+    const last = ui.bubbles.slice(1 - room)
+    return active && !last.includes(active) ? [active, ...last.slice(1)] : last
+  })
+  const rest = $derived(ui.bubbles.filter((k) => !shown.includes(k)))
+  function more(e: MouseEvent) {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    openMenu(r.left, r.bottom, [
+      ...[...rest].reverse().map((k): MenuItem => ({ icon: lookOf(k).icon, label: lookOf(k).label, run: () => show(docOf(k)) })),
+      null,
+      { icon: 'trash', label: T('Zamknij wszystkie'), run: () => [...ui.bubbles].forEach(closeBubble) },
+    ], T('Otwarte narzędzia'))
+  }
 
   // --- Przeciąganie do kosza ---
 
@@ -82,10 +69,14 @@
   }
 </script>
 
+<div class="ruler" bind:clientHeight={height}></div>
 {#if ui.bubbles.length}
   <div class="bubbles" role="group" aria-label={T('Otwarte narzędzia')}>
-    {#each ui.bubbles as key (key)}
-      {@const b = look(key)}
+    {#if rest.length}
+      <button class="bubble more" aria-label={T('Pozostałe otwarte narzędzia: {0}', rest.length)} title={T('Pozostałe otwarte narzędzia: {0}', rest.length)} onclick={more}>+{rest.length}</button>
+    {/if}
+    {#each shown as key (key)}
+      {@const b = lookOf(key)}
       {@const on = active === key}
       <div class="item" class:on class:dragged={drag?.key === key} style:transform={drag?.key === key ? `translate(${drag.dx}px, ${drag.dy}px)` : undefined}>
         <button
@@ -126,6 +117,18 @@
     /* Miejsce na krzyżyk i pierścień, których przewijanie by nie pokazało. */
     padding: 6px 6px 6px 4px;
     margin: -6px -6px 0 0;
+  }
+  /* Wysokość miejsca na bąbelki. */
+  .ruler {
+    position: absolute;
+    top: 10px;
+    bottom: 10px;
+    right: 0;
+    width: 0;
+  }
+  .more {
+    font-weight: 700;
+    font-size: 0.9rem;
   }
   .item {
     position: relative;

@@ -36,7 +36,9 @@
   import { CRS_LIST, ensureCrs, recentCrs } from './crs'
   import { history } from './history.svelte'
   import {
+    asks,
     closeBubble,
+    docKey,
     env,
     layerDoc,
     notify,
@@ -66,16 +68,19 @@
   import type { XY } from './core'
   import type { Snippet } from 'svelte'
   import { editing } from './geomedit.svelte'
-  import { context, contextTab, contextTabs, editable, openContext, type ContextTab } from './ribbontabs.svelte'
+  import { context, contextTab, contextTabs, docked, editable, openContext, type ContextTab } from './ribbontabs.svelte'
   import { toolIcon } from './toolicons'
+  import { lookOf } from './toollook.svelte'
 
   interface Props {
     crsLabel: string
     onzoom: (points: XY[]) => void
     /** `reproject`: przeliczyć punkty, żeby zostały w tym samym miejscu, albo zostawić liczby. */
     onchangecrs: (code: string, reproject: boolean) => void
+    /** Otwarte narzędzie albo obliczenie, na karcie panelu (poza telefonem). */
+    tool?: Snippet
   }
-  let { crsLabel, onzoom, onchangecrs }: Props = $props()
+  let { crsLabel, onzoom, onchangecrs, tool }: Props = $props()
 
   const recent = $derived(recentTypes(4))
   /** Warstwa GML do DXF: otwarta w panelu, a gdy jest jedna, ta jedna. */
@@ -126,8 +131,9 @@
   const fixed = $derived(env.phone && ui.ribbonTab === 'calc' ? 'project' : ui.ribbonTab)
   const tab = $derived(contextTab() ?? fixed)
   const editLayer = $derived(editable())
-  const CONTEXT: Record<ContextTab, { icon: IconName; label: string }> = { edit: { icon: 'pencil', label: T('Edycja') }, notes: { icon: 'leader', label: T('Adnotacje') }, scene: { icon: 'cube', label: T('Widok 3D') } }
+  const CONTEXT: Record<Exclude<ContextTab, 'tool'>, { icon: IconName; label: string }> = { edit: { icon: 'pencil', label: T('Edycja') }, notes: { icon: 'leader', label: T('Adnotacje') }, scene: { icon: 'cube', label: T('Widok 3D') } }
   const NOTES_HINT = T('Opisy ze strzałką, strzałki, obszary i wymiary na mapie')
+  const contextOf = (id: ContextTab) => (id === 'tool' ? lookOf(docKey(ui.active)) : CONTEXT[id])
   /** Adnotacje: na telefonie okno, poza nim karta. */
   function openNotes() {
     if (env.phone) return showNotes()
@@ -143,18 +149,27 @@
       if (open) openNotes()
     })
   })
-  // Początek rysowania albo edycji otwiera kartę z narzędziami; zwinięta wstążka po zakończeniu znów się zwija.
+  // Otwarte narzędzie i początek rysowania otwierają swoją kartę; zwinięta wstążka po zakończeniu znów się zwija.
   let folded = false
+  function raise(id: ContextTab) {
+    folded ||= ui.ribbonCollapsed
+    openContext(id)
+  }
+  const busy = $derived(!!editing.layer || docked())
   $effect(() => {
-    const on = !!editing.layer
+    void [asks.n, docKey(ui.active)]
+    if (docked()) untrack(() => raise('tool'))
+  })
+  $effect(() => {
+    if (editing.layer) untrack(() => editable() && raise('edit'))
+    // Po rysowaniu wraca narzędzie, które było otwarte.
+    else untrack(() => context.open === 'edit' && docked() && raise('tool'))
+  })
+  $effect(() => {
+    if (busy) return
     untrack(() => {
-      if (on && editable()) {
-        folded ||= ui.ribbonCollapsed
-        openContext('edit')
-      } else if (!on && folded) {
-        folded = false
-        ui.ribbonCollapsed = true
-      }
+      if (folded) ui.ribbonCollapsed = true
+      folded = false
     })
   })
   const collapsed = $derived(ui.ribbonCollapsed && !env.phone)
@@ -270,7 +285,7 @@
   </div>
 {/snippet}
 
-<header class="ribbon surface" class:collapsed>
+<header class="ribbon surface" class:collapsed class:docked={tab === 'tool'}>
   <div class="strip">
     <button class="burger" title={T('Panel boczny: historia obliczeń i warstwy')} aria-label={T('Panel boczny')} aria-pressed={ui.sidebar} onclick={() => (ui.sidebar = !ui.sidebar)}>
       <Icon name="menu" />
@@ -297,12 +312,12 @@
         </button>
       {/each}
       {#each contextTabs() as id (id)}
-        {@const c = CONTEXT[id]}
+        {@const c = contextOf(id)}
         <button
           role="tab"
           id="ribbon-tab-{id}"
           aria-label={c.label}
-          title={id === 'edit' && editLayer ? T('Rysowanie i zmiana obiektów warstwy {0}', editLayer.name) : id === 'scene' ? T('Teren, warstwy i światło w widoku 3D') : NOTES_HINT}
+          title={id === 'edit' && editLayer ? T('Rysowanie i zmiana obiektów warstwy {0}', editLayer.name) : id === 'scene' ? T('Teren, warstwy i światło w widoku 3D') : id === 'tool' ? c.label : NOTES_HINT}
           aria-selected={tab === id}
           aria-controls={collapsed ? undefined : 'ribbon-panel'}
           tabindex={tab === id ? 0 : -1}
@@ -336,7 +351,11 @@
     </button>
   </div>
 
-  {#if !collapsed}
+  {#if !collapsed && tab === 'tool'}
+    <div class="dock" id="ribbon-panel" role="tabpanel" aria-labelledby="ribbon-tab-tool">
+      <div class="dockin" in:fadeIn={{ duration: MOTION.fast }}>{@render tool?.()}</div>
+    </div>
+  {:else if !collapsed}
     {#key tab}
     <div class="body" id="ribbon-panel" role="tabpanel" aria-labelledby="ribbon-tab-{tab}" in:fadeIn={{ duration: MOTION.fast }}>
       {#if tab === 'edit' && editLayer}
@@ -956,6 +975,35 @@
     grid-column: 3 / -1;
     justify-self: end;
     padding-right: 4px;
+  }
+  /* Otwarte narzędzie: formularze i tabele potrzebują szerszego panelu. */
+  :global(html:not(.phone)) .ribbon.docked:not(.collapsed) {
+    width: min(360px, 44vw);
+  }
+  .dock,
+  .dockin {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    min-width: 0;
+    min-height: 0;
+  }
+  .dock {
+    grid-row: 3;
+    grid-column: 1 / -1;
+  }
+  .dock :global(.tool) {
+    border: none;
+    border-radius: 12px;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  .dock :global(.tool > header) {
+    gap: 6px;
+    padding: 4px 2px 8px 6px;
+  }
+  .dock :global(.tool > .body) {
+    padding: 10px 4px;
   }
   /* Zwinięta: wąski pasek z samymi ikonami. */
   :global(html:not(.phone)) .ribbon.collapsed {

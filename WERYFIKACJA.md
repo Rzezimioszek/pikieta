@@ -785,6 +785,12 @@ krycie działa.
 - 22.12.2026, naprawiony (znaleziony w kodzie, nie odtwarzany w starej wersji): silnik na komputerze przyjmował tylko
   ścieżkę do GML, więc Shapefile, DXF, GeoJSON i ZIP nie powinny się tam były wczytywać.
 
+## Narzędzia w panelu bocznym (26.12.2026, po Twoich uwagach)
+
+- [x] **(automat)** Przekrój, porównanie, analiza, usługi i obliczenia otwierają się jako karta panelu z prawej, a nie nad mapą; strzałki w nagłówku przenoszą je do szerokiego okna i z powrotem.
+- [x] **(automat)** Przy wielu otwartych obliczeniach najnowsze zawsze ma bąbelek, starsze są pod „+N”. Wcześniej kolejne lądowały pod krawędzią ekranu. Enter w oknie „Nowe obliczenie” nie otwiera go drugi raz.
+- [ ] **[P]** Tablet, w poziomie i w pionie: panel szerokości 360 px zostawia dość mapy, a formularze są czytelne.
+
 ## Widok 3D do pracy (etap 35)
 
 - [x] **(automat)** Pierwsza klatka 3D zgadza się z mapą 2D, powrót trafia w oglądane miejsce, prawy przycisk obraca, przycisk północy i kłódka działają.

@@ -49,8 +49,10 @@ test('główne widoki po angielsku', async ({ app, page }) => {
   }
   await page.getByRole('button', { name: 'Download data' }).click()
   await look('pobieranie')
+  await app.tab('Web services')
   await page.getByRole('button', { name: 'EZiUDP', exact: false }).first().click()
   await look('EZiUDP')
+  await app.tab('Web services')
   await page.getByRole('button', { name: /^Debugger/ }).click()
   await look('debuger')
   await app.tab('Map')

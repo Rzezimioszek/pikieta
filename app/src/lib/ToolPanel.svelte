@@ -221,8 +221,8 @@
         <button
           class="close"
           aria-pressed={wide}
-          title={wide ? T('Zwęź okno') : T('Poszerz okno na mapę i tabelę')}
-          aria-label={wide ? T('Zwęź okno') : T('Poszerz okno na mapę i tabelę')}
+          title={wide ? T('Przenieś do panelu bocznego') : T('Poszerz: okno nad mapą i tabelą')}
+          aria-label={wide ? T('Przenieś do panelu bocznego') : T('Poszerz: okno nad mapą i tabelą')}
           onclick={() => (ui.wide = { ...ui.wide, [docKey(ui.active)]: !wide })}><Icon name={wide ? 'narrow' : 'widen'} /></button
         >
         <button class="close" title={T('Zwiń do bąbelka')} aria-label={T('Zwiń do bąbelka')} onclick={() => (ui.active = null)}><Icon name="chevronRight" /></button>

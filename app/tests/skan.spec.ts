@@ -16,7 +16,7 @@ const points = [{ id: 'S1', x: 5788500, y: 7501100, h: null, code: '' }]
 async function openScan(app: App, name: string) {
   const panel = await app.layers()
   await app.pick(() => panel.getByRole('button', { name: 'Dodaj plik' }).click(), name)
-  await expect(app.page.locator('.window strong.heading')).toHaveText('Kalibracja skanu')
+  await expect(app.page.locator('.tool strong.heading')).toHaveText('Kalibracja skanu')
 }
 /** Klika na podglądzie piksel skanu (podgląd dopasowany do okna z marginesem 12 px). */
 async function clickScan(page: Page, c: number, r: number) {
@@ -67,7 +67,7 @@ test('skan z krzyżami: punkty wpisane, wskazane na mapie i numerem, wynik w dob
   await page.getByRole('button', { name: 'Kalibruj i dodaj do mapy' }).click()
   await app.toast(/skan_2178\.tif: skan jest na mapie/)
   // Środek czerwonego kwadratu i miejsce poza nim, na białym tle skanu.
-  await page.locator('.window').getByRole('button', { name: 'Zwiń do bąbelka' }).click()
+  await page.locator('.tool').getByRole('button', { name: 'Zwiń do bąbelka' }).click()
   await app.settled()
   // Położenie na ekranie z odczytu współrzędnych kursora, bo mapa przybliżyła się do skanu.
   const b = (await page.locator('.map').boundingBox())!

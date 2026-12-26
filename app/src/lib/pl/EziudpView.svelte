@@ -20,7 +20,7 @@
   import { zoomToTeryt } from './gugik.svelte'
   import { applySet, SETS } from './sets.svelte'
   import { openExternal } from '../portals.svelte'
-  import { env, notify, showNetLog, ui } from '../project.svelte'
+  import { env, isWide, notify, showNetLog, ui } from '../project.svelte'
 
   let ctrl: AbortController | null = null
   let saved = $state<number | null>(null)
@@ -68,7 +68,7 @@
   function pickOnMap() {
     eziudp.picking = !eziudp.picking
     // Szerokie okno zasłania mapę: wraca po wskazaniu miejsca.
-    if (eziudp.picking && !env.phone) ui.active = null
+    if (eziudp.picking && !env.phone && isWide('eziudp')) ui.active = null
     if (eziudp.picking) {
       notify(T('Kliknij miejsce na mapie, żeby ustalić gminę, powiat i województwo. Esc anuluje.'))
     }

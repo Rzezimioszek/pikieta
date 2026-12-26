@@ -650,6 +650,11 @@ export class Stage {
   private fly(to: Vector3, target: Vector3, relief: number, ms: number): Promise<void> {
     this.land()
     const { camera, controls } = this
+    // Resztka bezwładności po geście dokładałaby się do przelotu i zmieniała jego koniec.
+    const damping = controls.enableDamping
+    controls.enableDamping = false
+    controls.update()
+    controls.enableDamping = damping
     const [p0, t0, r0] = [camera.position.clone(), controls.target.clone(), this.relief]
     // Gest w trakcie narastania terenu przerwałby je skokiem; zwykły przelot wolno przerwać.
     controls.enabled = relief === r0

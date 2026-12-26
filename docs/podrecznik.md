@@ -165,7 +165,7 @@ Do dokładnych pomiarów, np. objętości, pobierz cały arkusz.
   Strzałki przy suwaku przeskakują o rok. Taki sam suwak dostaje każda usługa WMS z wymiarem czasu dodana z adresu (w jej ustawieniach w drzewie warstw).
   Data trafia do projektu, zapisanych widoków, odnośnika i na wydruk.
 - **Mapa → Porównanie** dzieli mapę linią, którą przeciągasz. Po drugiej stronie wybierasz inny podkład, tę samą ortofotomapę z innego roku albo zapisany widok.
-  Linia może być pionowa albo pozioma, a obie mapy przesuwają się razem. Okno zwiń do bąbelka, żeby nie zasłaniało mapy; jego zamknięcie kończy porównanie.
+  Linia może być pionowa albo pozioma, a obie mapy przesuwają się razem. Ustawienia są w panelu z prawej; ich zamknięcie kończy porównanie.
 
 ## Układ okna
 
@@ -174,7 +174,8 @@ Do dokładnych pomiarów, np. objętości, pobierz cały arkusz.
 - **Z prawej** jest wstążka z kartami. Strzałka u góry zwija ją do samych ikon.
 - Gdy otwarta jest warstwa z pliku, pod stałymi kartami pojawia się karta **Edycja**: rysowanie, wierzchołki, zmiana obiektów i przyciąganie. Rozpoczęcie rysowania otwiera ją samo,
   a na mapie nic wtedy nie leży: podpowiedź, zakończenie i wpisywanie wymiarów też są na karcie. Bez warstwy karta znika. Na telefonie te narzędzia są w pasku na mapie.
-- Każde otwarte narzędzie ma **bąbelek** przy prawej krawędzi mapy. Kliknięcie otwiera albo zwija jego okno. Zamykasz je krzyżykiem albo przeciągnięciem bąbelka na kosz. Zamknięte obliczenie zostaje w historii.
+- Narzędzia i obliczenia otwierają się jako karta panelu z prawej, więc nie zasłaniają mapy. Strzałki w nagłówku przenoszą je do szerokiego okna nad mapą i tabelą, i z powrotem.
+- Każde otwarte narzędzie ma **bąbelek** przy prawej krawędzi mapy. Kliknięcie otwiera je albo zwija. Gdy bąbelki się nie mieszczą, starsze są na liście pod **+N**, gdzie można też zamknąć wszystkie. Zamykasz je krzyżykiem albo przeciągnięciem bąbelka na kosz. Zamknięte obliczenie zostaje w historii.
 - Okno narzędzia przesuniesz za nagłówek, gdy zasłania potrzebne miejsce; dwuklik odsyła je z powrotem. Przycisk ze strzałkami w nagłówku poszerza okno
   na całą mapę i tabelę (EZiUDP i pobieranie danych są szerokie od razu).
 - **Układ współrzędnych** projektu zmienisz też, klikając jego nazwę na dole wstążki.
