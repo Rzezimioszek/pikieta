@@ -823,7 +823,7 @@ function sketchDrawing(): ReportDrawing | undefined {
 }
 
 export function addReport(entry: ReportEntry) {
-  const drawing = entry.drawing ?? sketchDrawing()
+  const drawing = 'drawing' in entry ? entry.drawing : sketchDrawing()
   project.report.push(drawing ? { ...entry, drawing } : entry)
   notify(T('Zapisano w raporcie jako pozycję {0}.', project.report.length))
 }

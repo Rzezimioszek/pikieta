@@ -29,6 +29,8 @@ pikieta-data = { path = "../../crates/pikieta-data", features = ["gpkg", "dwg-so
 pikieta-engine = { path = "../../crates/pikieta-engine", features = ["gpkg", "rasters"] }
 pikieta-gdal = { path = "../../crates/pikieta-gdal" }
 
-# Hasła do baz danych w systemowym magazynie. Na Androidzie go nie ma, a połączenia z bazą też nie.
+# Hasła do baz danych i poprawek w systemowym magazynie. Na Androidzie go nie ma, a połączenia z bazą też nie.
 [target.'cfg(not(target_os = "android"))'.dependencies]
 keyring = { version = "3.6.3", features = ["windows-native", "apple-native", "async-secret-service", "tokio", "crypto-rust"] }
+# Odbiornik GNSS na porcie szeregowym (USB, Bluetooth). Bez libudev: porty Linuksa z /sys.
+serialport = { version = "4.10.1", default-features = false }

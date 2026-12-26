@@ -48,6 +48,7 @@ pub fn georef(json: &str) -> Result<String, JsError> {
 
 thread_local! {
     static TRANSFORMS: RefCell<HashMap<(u32, u32), Transform>> = RefCell::default();
+    static HEIGHTS: RefCell<HashMap<u32, Transform>> = RefCell::default();
     static REDUCTIONS: RefCell<HashMap<u32, Reductions>> = RefCell::default();
 }
 
@@ -131,4 +132,26 @@ pub fn crs_line(code: u32, xa: f64, ya: f64, xb: f64, yb: f64) -> Option<Vec<f64
 #[wasm_bindgen]
 pub fn crs_area(code: u32, xy: &[f64]) -> Option<f64> {
     with_reductions(code, |r| r.area(&pairs(xy)))
+}
+
+/// Udostępnia siatkę geoidy z pliku GeoTIFF, pod nazwą z PROJ CDN.
+#[wasm_bindgen]
+pub fn geoid_grid(name: &str, bytes: Vec<u8>) {
+    pikieta_geo::register_grid(name, bytes);
+    HEIGHTS.with_borrow_mut(HashMap::clear);
+}
+
+/// Wysokość normalna z elipsoidalnej (GRS80) w układzie `code`, np. 9651 (PL-EVRF2007-NH).
+#[wasm_bindgen]
+pub fn normal_height(code: u32, lon: f64, lat: f64, h: f64) -> Result<f64, JsError> {
+    HEIGHTS.with_borrow_mut(|m| {
+        if !m.contains_key(&code) {
+            let to = Crs::parse(&format!("EPSG:4258+{code}")).map_err(err)?;
+            m.insert(
+                code,
+                Transform::new(&Crs::epsg(4937).map_err(err)?, &to).map_err(err)?,
+            );
+        }
+        Ok(m[&code].point_h(lon, lat, h).map_err(err)?.2)
+    })
 }

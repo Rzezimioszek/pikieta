@@ -1,6 +1,8 @@
 mod engine;
 mod postgis;
 mod raster;
+mod receiver;
+mod secrets;
 
 #[derive(serde::Serialize)]
 struct Startup {
@@ -46,6 +48,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .manage(engine::Layers::default())
         .manage(postgis::Passwords::default())
+        .manage(receiver::Receiver::default())
         .invoke_handler(tauri::generate_handler![
             engine::engine_open,
             engine::engine_open_bytes,
@@ -73,6 +76,13 @@ pub fn run() {
             engine::sparse_insert,
             engine::sparse_close,
             raster::raster_read,
+            receiver::receiver_ports,
+            receiver::receiver_open,
+            receiver::receiver_close,
+            receiver::ntrip_sources,
+            receiver::ntrip_start,
+            receiver::ntrip_stop,
+            receiver::ntrip_forget,
             startup_project,
         ])
         .setup(|app| {

@@ -336,8 +336,32 @@ Przycisk **GPS** na mapie (przeglądarka na telefonie i aplikacja na Androida) p
 - **Zapisuj ślad** robi z przebytej drogi warstwę z linią.
 - **Zapisz wykaz i zdjęcia (ZIP)**: plik CSV i folder ze zdjęciami. Zapisy leżą tylko w pamięci urządzenia, więc zrób to po powrocie.
 
-Telefon ma dokładność kilku metrów. To pomoc w odnajdywaniu punktów i notatkach, a nie pomiar geodezyjny. Uśrednianie zmniejsza drgania, ale nie usuwa
-błędu całej serii. Wysokości program nie zapisuje, bo telefon podaje elipsoidalną. Pozycja GPS jest w WGS 84 i program przyjmuje ją jako ETRS89.
+Telefon sam z siebie ma dokładność kilku metrów. To pomoc w odnajdywaniu punktów i notatkach, a nie pomiar geodezyjny. Uśrednianie zmniejsza drgania, ale nie usuwa
+błędu całej serii. Wysokości z telefonu program nie zapisuje, bo jest elipsoidalna. Pozycja GPS jest w WGS 84 i program przyjmuje ją jako ETRS89.
+
+### Odbiornik RTK
+
+W oknie GPS wybierz **Odbiornik GNSS (RTK)** (najpierw wyłącz GPS, jeśli działa) i połącz się:
+
+| Gdzie | Jak |
+|---|---|
+| Aplikacja na komputer | port szeregowy (USB, Bluetooth sparowany w systemie) albo sieć (TCP) |
+| Aplikacja na Androida | sieć (TCP), np. Wi-Fi odbiornika |
+| Chrome albo Edge | port szeregowy albo Bluetooth; przeglądarka zapyta, z którym portem się połączyć |
+
+Odbiornik musi nadawać zdania NMEA: **GGA** (pozycja), a najlepiej też **GST** (błędy), **GSA** (PDOP) i **RMC** (kierunek ruchu). Bez GST błędy są tylko szacowane.
+
+- **Poprawki RTK (NTRIP)**, tylko w aplikacji: podaj serwer, port, użytkownika i strumień (listę pobierzesz przyciskiem), np. z ASG-EUPOS. Program wysyła
+  poprawki do odbiornika, a serwerowi pozycję co 10 s. Zerwane połączenie wraca samo.
+- **Wysokości**: normalne PL-EVRF2007-NH (PL-geoid-2021) albo PL-KRON86-NH (PL-geoid-2011) liczone z wysokości elipsoidalnej, albo wprost z geoidy odbiornika.
+  Modele geoidy: © GUGiK, licencja CC BY 4.0. Wpisz **wysokość anteny** nad punktem, a program ją odejmie.
+- **Mierz tylko z rozwiązaniem fixed** pomija epoki float i autonomiczne w trakcie uśredniania.
+- **Zapisz jako kontrolę** porównuje pomiar z punktem projektu i zapisuje różnice, a punktu nie zmienia. **Uśrednij z poprzednim** ustawia punkt na średniej
+  ze wszystkich jego pomiarów.
+- **Prowadź do punktu** pokazuje milimetry i różnicę wysokości.
+- **Dziennik GNSS do raportu** zapisuje w raporcie współrzędne, rozwiązanie, błędy, satelity, PDOP, liczbę epok, antenę, czas i wyniki kontroli.
+
+Poprawki muszą być w układzie ETRF2000 (PL-ETRF2000), tak jak w ASG-EUPOS: program nie przelicza współrzędnych z innych realizacji układu.
 
 ## Przekrój
 

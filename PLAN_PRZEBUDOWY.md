@@ -787,3 +787,11 @@ Kolejność uzgodniona 25.12.2026 po porównaniu z QGIS i ArcGIS; doszło zaznac
 | Redakcja mapy | znaki z biblioteki i z plików SVG/PNG (`symbolart.ts`, tekstury w `glrender.ts`), wielkości w metrach, właściwości z danych (`vars` w `look.rs`, grupowanie po wartościach, obrót w buforze punktów), przesuwanie etykiet z linią do obiektu (`labelmove.svelte.ts`, przesunięcia w stylu); odczyt z QML; znaki w legendzie wydruku |
 | Widoki i kompozycje | nazwane widoki w projekcie (`views.ts`, `views.svelte.ts`, `ViewsPanel.svelte`): miejsce, warstwy ze stylem albo oba; kompozycja osobno dla każdej mapy i legendy na wydruku (style liczone obok ekranowych: `look` z `aside`, `window` z `looks`) |
 | Złączenia i relacje | powiązanie warstw po wspólnej wartości (`links.ts`, `links.svelte.ts`, `LinksDesign.svelte`, `Related.svelte`): lista powiązanych w formularzu w obie strony, dołączone pola liczone na bieżąco w silniku (`join.rs`, polecenia `lookup` i `join`), bez nowej warstwy |
+
+### Etap 31. Teren, usługi, sieci i automatyzacja (rozpoczęty 26.12.2026)
+
+Kolejność uzgodniona 26.12.2026: odbiornik RTK, MBTiles i WFS-T, trasy i kriging, skrypty.
+
+| Krok | Stan |
+|---|---|
+| Odbiornik RTK | `nmea.ts` (GGA, GST, GSA, RMC, VTG), `receiver.svelte.ts` i `ReceiverPanel.svelte`: Web Serial w Chrome i Edge, w aplikacji `receiver.rs` (port szeregowy, TCP, klient NTRIP 1 i 2 z odsyłaniem GGA); wysokości normalne z siatek GUGiK, antena, tylko fixed, kontrola na punkcie, średnia z pomiarów, dziennik do raportu |

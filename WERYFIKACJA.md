@@ -706,6 +706,13 @@ krycie działa.
 - [ ] **[D]** Powiązania na Twoich danych, np. działki EGiB (GML) z tabelą CSV: polskie numery działek, dopasowanie, styl i etykieta z dołączonego pola.
 - [ ] **[D]** Powiązania przy dużej warstwie (ponad 100 000 obiektów): czas dołączenia pól i listy powiązanych po kliknięciu.
 
+## Etap 31: teren, usługi, sieci, skrypty
+
+- [ ] **[D]** Prawdziwy odbiornik RTK w aplikacji na komputer (USB albo Bluetooth): lista portów, rozwiązanie, wysokość na znanym reperze.
+- [ ] **[D]** Poprawki NTRIP z Twojego konta (np. ASG-EUPOS): lista strumieni, przejście z float na fixed, powrót po zerwaniu internetu.
+- [ ] **[P]** Odbiornik przez Bluetooth w Chrome na telefonie i przez Wi-Fi (TCP) w APK. Sprawdzone tylko z udawanym portem i serwerem.
+- [ ] **[P]** Tyczenie z odbiornikiem: czy milimetry i różnica wysokości są czytelne w terenie.
+
 ## Błędy znalezione przez testy
 
 - 25.12.2026 (Twój zrzut): zapis ortofotomapy z Geoportalu do EVR kończył się błędem „TIFF: JPEG: no JPEG frame header”.

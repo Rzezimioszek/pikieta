@@ -333,8 +333,32 @@ The **GPS** button on the map (phone browser and the Android app) shows where yo
 - **Record a track** turns your route into a line layer.
 - **Save the list and photos (ZIP)**: a CSV file and a folder of photos. The records are stored only on the device, so do this when you are back.
 
-A phone is accurate to a few metres. Use it to find points and take notes, not as a survey. Averaging reduces jitter but does not remove the error of the whole
-series. Heights are not saved because a phone gives ellipsoidal ones. The GPS position is in WGS 84 and the program takes it as ETRS89.
+A phone alone is accurate to a few metres. Use it to find points and take notes, not as a survey. Averaging reduces jitter but does not remove the error of the whole
+series. Heights from a phone are not saved because they are ellipsoidal. The GPS position is in WGS 84 and the program takes it as ETRS89.
+
+### RTK receiver
+
+In the GPS window choose **GNSS receiver (RTK)** (turn GPS off first if it is running) and connect:
+
+| Where | How |
+|---|---|
+| Desktop app | serial port (USB, Bluetooth paired in the system) or network (TCP) |
+| Android app | network (TCP), e.g. the receiver's Wi-Fi |
+| Chrome or Edge | serial port or Bluetooth; the browser asks which port to connect to |
+
+The receiver must send NMEA sentences: **GGA** (position), and preferably **GST** (errors), **GSA** (PDOP) and **RMC** (direction of movement). Without GST the errors are only estimated.
+
+- **RTK corrections (NTRIP)**, app only: enter the server, port, user and mountpoint (a button fetches the list), e.g. ASG-EUPOS. The program passes corrections
+  to the receiver and sends the server a position every 10 s. A lost connection comes back by itself.
+- **Heights**: normal PL-EVRF2007-NH (PL-geoid-2021) or PL-KRON86-NH (PL-geoid-2011) computed from the ellipsoidal height, or taken straight from the receiver geoid.
+  Geoid models: © GUGiK, CC BY 4.0 licence. Enter the **antenna height** above the point and the program subtracts it.
+- **Measure only with a fixed solution** skips float and autonomous epochs while averaging.
+- **Save as a check** compares the measurement with a project point and stores the differences without changing the point. **Average with the previous one** sets
+  the point to the mean of all its measurements.
+- **Guide to a point** shows millimetres and the height difference.
+- **GNSS log to report** puts coordinates, solution, errors, satellites, PDOP, number of epochs, antenna, time and check results in the report.
+
+Corrections must be in ETRF2000 (PL-ETRF2000), as in ASG-EUPOS: the program does not convert coordinates from other realizations.
 
 ## Cross-section
 

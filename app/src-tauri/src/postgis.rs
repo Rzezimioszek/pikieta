@@ -11,6 +11,10 @@ use std::sync::atomic::Ordering;
 use tauri::State;
 
 use crate::engine::{Layers, Progress};
+use crate::secrets;
+
+/// Nazwa programu w systemowym magazynie haseł.
+const STORE: &str = "Pikieta PostGIS";
 
 /// Hasła podane w tym uruchomieniu programu.
 #[derive(Default)]
@@ -18,42 +22,6 @@ pub struct Passwords(Mutex<HashMap<String, String>>);
 
 fn key(c: &Connection) -> String {
     format!("{}@{}:{}/{}", c.user, c.host, c.port, c.database)
-}
-
-/// Systemowy magazyn haseł: Menedżer poświadczeń (Windows), Secret Service (Linux), pęk kluczy (macOS).
-#[cfg(not(target_os = "android"))]
-mod store {
-    use keyring::{Entry, Error};
-
-    fn entry(key: &str) -> Result<Entry, String> {
-        Entry::new("Pikieta PostGIS", key).map_err(|e| e.to_string())
-    }
-    pub fn read(key: &str) -> Option<String> {
-        entry(key).ok()?.get_password().ok()
-    }
-    pub fn write(key: &str, password: &str) -> Result<(), String> {
-        entry(key)?
-            .set_password(password)
-            .map_err(|e| e.to_string())
-    }
-    pub fn remove(key: &str) -> Result<(), String> {
-        match entry(key)?.delete_credential() {
-            Ok(()) | Err(Error::NoEntry) => Ok(()),
-            Err(e) => Err(e.to_string()),
-        }
-    }
-}
-#[cfg(target_os = "android")]
-mod store {
-    pub fn read(_: &str) -> Option<String> {
-        None
-    }
-    pub fn write(_: &str, _: &str) -> Result<(), String> {
-        Err("brak magazynu haseł".into())
-    }
-    pub fn remove(_: &str) -> Result<(), String> {
-        Ok(())
-    }
 }
 
 impl Passwords {
@@ -113,16 +81,18 @@ pub async fn postgis_tables(
         let used = if typed {
             password
         } else {
-            known.or_else(|| store::read(&id)).unwrap_or_default()
+            known
+                .or_else(|| secrets::read(STORE, &id))
+                .unwrap_or_default()
         };
         let tables = gdal()?.postgis_tables(&connection, &used)?;
         let mut problem = None;
         if remember && !used.is_empty() {
-            problem = store::write(&id, &used).err();
+            problem = secrets::write(STORE, &id, &used).err();
         } else if typed {
-            let _ = store::remove(&id);
+            let _ = secrets::remove(STORE, &id);
         }
-        let saved = store::read(&id).is_some();
+        let saved = secrets::read(STORE, &id).is_some();
         Ok((
             Found {
                 tables,
@@ -154,7 +124,9 @@ pub async fn postgis_copy(
     let known = passwords.get(&k);
     state
         .run(job, progress, move |_, j| {
-            let password = known.or_else(|| store::read(&k)).unwrap_or_default();
+            let password = known
+                .or_else(|| secrets::read(STORE, &k))
+                .unwrap_or_default();
             let notes = gdal()?.postgis_copy(
                 &connection,
                 &password,
@@ -223,7 +195,9 @@ pub async fn postgis_changes(
     blocking(move || {
         let d = origin::delta(&path, &from.table.name)?;
         if save {
-            let password = known.or_else(|| store::read(&k)).unwrap_or_default();
+            let password = known
+                .or_else(|| secrets::read(STORE, &k))
+                .unwrap_or_default();
             gdal()?.postgis_save(&from.connection, &password, &from.table, &d)?;
         }
         Ok(Count {
@@ -254,7 +228,7 @@ pub async fn postgis_create(
     let known = passwords.get(&k);
     state
         .run(job, progress, move |e, j| {
-            let password = known.or_else(|| store::read(&k)).unwrap_or_default();
+            let password = known.or_else(|| secrets::read(STORE, &k)).unwrap_or_default();
             let g = gdal()?;
             let args = serde_json::json!({ "format": "gpkg", "epsg": epsg, "hidden": [], "name": "warstwa" });
             let Reply::Bytes(b) = e.call(&id, "export", &args, &Job::NONE)? else {
@@ -288,7 +262,7 @@ pub async fn postgis_forget(
 ) -> Result<(), String> {
     let k = key(&connection);
     passwords.set(&k, None);
-    blocking(move || store::remove(&k)).await
+    blocking(move || secrets::remove(STORE, &k)).await
 }
 
 #[cfg(test)]

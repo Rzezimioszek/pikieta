@@ -7,5 +7,6 @@ export default defineConfig({
   plugins: [svelte()],
   // Wątek roboczy GML importuje moduł WASM, więc musi być modułem ES.
   worker: { format: 'es' },
-  server: { port: 5173, strictPort: true },
+  // Siatki geoidy leżą obok kodu Rusta (`crates/pikieta-geo/grids`).
+  server: { port: 5173, strictPort: true, fs: { allow: ['..'] } },
 })
