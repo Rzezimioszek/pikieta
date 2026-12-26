@@ -17,6 +17,7 @@
     setGmlProperty,
     type GmlLayer,
   } from './gml.svelte'
+  import { featureItems } from './mapmenu'
   import { notify } from './project.svelte'
   import type { SelectSource } from './SelectDialog.svelte'
   import type { Column } from './table'
@@ -259,6 +260,7 @@
         onsort={(s) => (sort = s)}
         onrange={fill}
         selection={gmlSelection}
+        onmenu={(i) => featureItems(featureKey(layer.id, i))}
         onactivate={(i) => onzoom([featureKey(layer.id, i)])}
         empty={search || onlySelected ? T('Żaden obiekt nie pasuje do filtra.') : T('Brak obiektów tej klasy.')}
       />

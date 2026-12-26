@@ -146,6 +146,12 @@ export interface MapHandle {
   setPadding(padding: [number, number, number, number]): void
   /** Przesuwa mapę, gdy miejsce jest zasłonięte (margines z `setPadding`) albo poza widokiem. */
   ensureVisible(p: GeoPoint): void
+  /** Miejsce na mapie pod punktem ekranu. */
+  pointAt(clientX: number, clientY: number): GeoPoint
+  /** Numer punktu projektu w tym miejscu. */
+  pickPoint(p: GeoPoint, touch: boolean): string | null
+  /** Zaczyna rysowanie (pomiar) od tego miejsca. */
+  startAt(p: GeoPoint): void
   /** Kończy rysowanie bez dwukliku; `false`, gdy wierzchołków jest za mało. */
   finishDrawing(): boolean
   /** Usuwa ostatni narysowany wierzchołek. */

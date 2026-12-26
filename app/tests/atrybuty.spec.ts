@@ -152,8 +152,11 @@ test('karta „Edycja” pojawia się z warstwą, rysuje i znika; przyciski z na
   await expect(line).toBeVisible()
   await page.waitForTimeout(400)
   if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/edycja.png` })
-  // Pasek na mapie jest niski: narzędzia są obok, a nie na mapie.
-  expect((await line.boundingBox())!.height).toBeLessThan(80)
+  // Nic z rysowania nie leży na mapie: podpowiedź, zakończenie i wymiary są na karcie.
+  await expect(page.locator('.mapcard').getByRole('toolbar')).toHaveCount(0)
+  await expect(page.locator('.mapcard').getByRole('group', { name: 'Następny wierzchołek' })).toHaveCount(0)
+  await expect(page.locator('.ribbon').getByRole('group', { name: 'Następny wierzchołek' })).toBeVisible()
+  expect(await page.locator('.ribbon .body').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
   const b = (await page.locator('.map').boundingBox())!
   for (const d of [60, 110]) {
     await page.touchscreen.tap(b.x + b.width / 2 + d, b.y + b.height / 2 + d / 2)

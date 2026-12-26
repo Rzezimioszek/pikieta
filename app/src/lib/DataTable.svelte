@@ -3,6 +3,8 @@
   import LinkText from './LinkText.svelte'
   import { tick } from 'svelte'
   import type { SvelteSet } from 'svelte/reactivity'
+  import { copyText } from './copy'
+  import { menuFor, type MenuList } from './menu.svelte'
   import { env, phone, picker } from './project.svelte'
   import type { Column } from './table'
 
@@ -36,6 +38,8 @@
     ontailcommit?: (explicit: boolean) => boolean
     /** Wysokość tabeli dopasowana do treści, ale nie większa niż podana (CSS). */
     maxHeight?: string
+    /** Pozycje menu podręcznego wiersza, przed kopiowaniem. */
+    onmenu?: (row: R) => MenuList
   }
 
   let {
@@ -57,6 +61,7 @@
     tail,
     ontailcommit,
     maxHeight,
+    onmenu,
   }: Props = $props()
 
   /** Wiersz wyższy na ekranie dotykowym, żeby dało się w niego trafić palcem. */
@@ -125,6 +130,18 @@
     const move = (ev: PointerEvent) => (widths[c.key] = Math.max(48, Math.round(w0 + ev.clientX - x0)))
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', () => window.removeEventListener('pointermove', move), { once: true })
+  }
+
+  function rowMenu(e: MouseEvent, row: R, key: string) {
+    if (key === '#tail') return
+    const c = columns[Array.prototype.indexOf.call((e.currentTarget as HTMLElement).children, (e.target as HTMLElement).closest('td')) - 1]
+    const value = c?.value(row) ?? ''
+    menuFor(e, () => [
+      ...(onmenu?.(row) ?? []),
+      null,
+      { icon: 'copy', label: T('Kopiuj wartość'), disabled: !value, run: () => copyText(value) },
+      { icon: 'duplicate', label: T('Kopiuj wiersz'), run: () => copyText(columns.map((x) => x.value(row)).join('\t')) },
+    ])
   }
 
   function select(pos: number, key: string, e: MouseEvent) {
@@ -319,6 +336,7 @@
           class:drop-below={drag && drag.to === it.pos && drag.to > drag.from}
           style:height={`${ROW_H}px`}
           onclick={(e) => select(it.pos, it.key, e)}
+          oncontextmenu={(e) => rowMenu(e, it.row, it.key)}
           class:tail={it.key === '#tail'}
           ondblclick={(e) => !(e.target as HTMLElement).closest('input') && it.key !== '#tail' && onactivate?.(it.row)}
           onfocusout={it.key === '#tail'

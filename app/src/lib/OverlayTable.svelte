@@ -235,6 +235,10 @@
     rowKey={(r) => r.id}
     sortable
     {selection}
+    onmenu={(r) => [
+      { icon: 'cursor', label: T('Zaznacz tylko ten'), run: () => (selection.clear(), selection.add(r.id)) },
+      { icon: 'fit', label: T('Przybliż'), run: () => map?.zoomToOverlay(entry.id, [r.id]) },
+    ]}
     onactivate={(r) => map?.zoomToOverlay(entry.id, [r.id])}
     empty={all.length ? T('Żaden obiekt nie pasuje do wyszukiwania.') : (st?.text ?? T('W widoku nie ma wczytanych obiektów. Przybliż mapę albo przesuń widok.'))}
   />

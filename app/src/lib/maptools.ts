@@ -67,6 +67,7 @@ type Methods =
   | 'setShapeTool'
   | 'showArea'
   | 'finishDrawing'
+  | 'startAt'
   | 'undoVertex'
   | 'refreshSnap'
   | 'setVertexRemoval'
@@ -226,6 +227,9 @@ export function createTools(map: Map, pointSource: VectorSource, gmlLayers: GmlM
       if (n < (g instanceof Polygon ? 3 : 2)) return false
       drawing.tool.finishDrawing()
       return true
+    },
+    startAt(p) {
+      drawing?.tool.appendCoordinates([[p.y, p.x]])
     },
     refreshSnap() {
       if (editTools.length) fillSnap()

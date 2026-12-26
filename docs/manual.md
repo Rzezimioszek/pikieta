@@ -143,7 +143,7 @@ requests from other sites (CORS), in the app it need not.
 - **Below the map** is the table, with three buttons above it: hide the table, map and table half and half, table only. You can also drag the border. The button on the map or **Map → Table** brings a hidden table back.
 - **On the right** is the ribbon with tabs. The arrow at the top collapses it to icons.
 - When a file layer is open, an **Editing** tab appears below the fixed tabs: drawing, vertices, changing objects and snapping. Starting to draw opens it by itself,
-  and only a narrow bar with a hint and the finish button stays on the map. Without a layer the tab disappears. On a phone these tools are in the bar on the map.
+  and nothing covers the map: the hint, the finish button and exact dimensions are on the tab too. Without a layer the tab disappears. On a phone these tools are in the bar on the map.
 - Every open tool has a **bubble** at the right edge of the map. Clicking it opens or minimises the tool window. Close it with the cross or by dragging the bubble to the bin. A closed calculation stays in the history.
 - Drag a tool window by its header when it covers the place you need; a double click sends it back. The arrows button in the header widens the window
   over the whole map and table (EZiUDP and data download are wide from the start).
@@ -157,6 +157,16 @@ requests from other sites (CORS), in the app it need not.
 - Panels, windows, tabs and layers appear and disappear smoothly, and the 3D view starts from above, like the map, and tilts.
   **Project → Appearance → Animations** has three settings: **smooth**, **smooth, without background blur** (when panning
   the map stutters, for example on weaker graphics) and **off**. The system "reduce motion" setting also turns animations off.
+
+### Right-click menu
+
+On a touch screen, press and hold. Text fields and links keep the browser menu.
+
+- **Map**: copy coordinates, add a point here, measure distance from here, "what is here?" and open the place in a portal.
+- **Object or point**: also attributes, select only this, zoom, edit geometry and delete. When there are several objects, you first choose one from a list.
+- **While drawing and measuring** (mouse): finish the object, undo a vertex and end.
+- **Layer tree**: zoom, table, drawing, style, new group, release from memory and delete.
+- **Table**: actions on the row's object, and copying a value or the whole row (to paste into a spreadsheet).
 
 ## Selecting
 
@@ -294,7 +304,7 @@ The adjustment is horizontal: no heights come from GNSS.
   - **Close gap**: click between the ends of two lines. The end in the edited layer reaches the other end (also from another visible layer).
   - **Array**: select features, enter the spacing and click a line or polygon edge in any layer. Copies stand on the line from the nearer end, or beside it at the original's distance; they can turn with the line (on the line: a feature drawn horizontally aligns with it). Works for points too. One Ctrl+Z undoes the whole array.
   - Every line and polygon in the visible file layers counts as an edge.
-- Exact dimensions go into the **Next vertex** bar at the bottom of the map (on a phone: in the drawing bar):
+- Exact dimensions go into the **Next vertex** part of this tab (on a phone: in the drawing bar):
   - **length and angle** (azimuth, or the clockwise angle from the previous point; 200 g is straight ahead), **coordinates** or **offsets**;
   - Enter adds the vertex. An empty field takes the value under the cursor, so after typing only a length you click the direction;
   - a digit typed on the map goes straight to the first field, and the grey numbers show the current values;
@@ -335,9 +345,9 @@ Select an object and choose **Edit geometry**. The **Editing** tab opens in the 
 - **Delete**: the clicked vertex is removed;
 - **Move object**: drag the whole object;
 - **Snapping**, on or off; choose the targets next to it: vertices and points, intersections, segment midpoints, perpendicular to edge, edges. A pink mark shows what the cursor caught;
-- **Delete object**; **Finish editing** on the map or Esc ends the editing.
+- **Delete object**; **Finish editing** at the top of the tab or Esc ends the editing.
 
-The same tab is used for drawing and sets vertex heights of a 3D layer. The bar on the map then undoes a vertex and finishes the object.
+The same tab is used for drawing and sets vertex heights of a 3D layer. The buttons at its top then undo a vertex and finish the object.
 
 **Shared** on the tab (and **Shared vertices** in the layer panel) decides what happens to the objects that have the same vertex (within 2 mm):
 

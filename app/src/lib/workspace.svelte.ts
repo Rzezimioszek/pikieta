@@ -118,6 +118,16 @@ export function onLocatePick(pick: PinPick) {
   ).finally(() => (locate.busy = false))
 }
 
+/** Nowy punkt projektu z kolejnym numerem; zostaje zaznaczony. */
+export function addPointAt(p: XY) {
+  const id = nextId()
+  addPoints([{ id, x: p.x, y: p.y, h: null, code: '' }])
+  selection.clear()
+  selection.add(id)
+  ui.tableTab = 'points'
+  tables.points?.reveal(id)
+}
+
 export function onMapClick(p: XY, pointId: string | null, additive: boolean, gmlKey: string | null, touch: boolean) {
   // Narzędzie CAD: kliknięcie wskazuje linię albo stronę, a nie wybiera obiekt.
   if (cad.op && editing.layer) return void import('./cadops').then((m) => m.cadClick(p, touch))
@@ -140,12 +150,7 @@ export function onMapClick(p: XY, pointId: string | null, additive: boolean, gml
     return
   }
   if (ui.addByClick) {
-    const id = nextId()
-    addPoints([{ id, x: p.x, y: p.y, h: null, code: '' }])
-    selection.clear()
-    selection.add(id)
-    ui.tableTab = 'points'
-    tables.points?.reveal(id)
+    addPointAt(p)
     return
   }
   if (!additive) {
@@ -300,10 +305,18 @@ export function chooseFeature(key: string) {
   showGmlFeature(key, false)
 }
 
+/** Zaznacza sam ten obiekt i pokazuje go w tabeli, bez otwierania atrybutów. */
+export function pickOnly(key: string) {
+  clearSelection()
+  gmlSelection.add(key)
+  revealGml(key)
+}
+
 /** Wybór obiektu usługi: jego atrybuty w tym samym oknie i wyróżnienie na mapie. */
 export function chooseOverlay(label: string, f: InfoFeature) {
   ++asked
   gmlSelection.clear()
+  if (!env.phone) showProps()
   identify.items = [{ id: f.over!.layer, label, state: 'done', features: [f], source: T('z mapy') }]
   workspace.map?.markOverlay(f.over!)
 }

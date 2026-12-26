@@ -20,6 +20,7 @@
     selection,
   } from './project.svelte'
   import { epsgOf } from './crs'
+  import { pointItems } from './mapmenu'
   import SelectButtons from './SelectButtons.svelte'
   import type { SelectSource } from './SelectDialog.svelte'
   import type { Column } from './table'
@@ -242,6 +243,7 @@
     {editing}
     sortable
     {selection}
+    onmenu={(p) => pointItems(p.id)}
     onactivate={(p) => onzoom([p])}
     empty={project.points.length
       ? T('Żaden punkt nie pasuje do filtra.')

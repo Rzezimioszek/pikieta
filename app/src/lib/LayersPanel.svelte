@@ -33,6 +33,8 @@
   import { env, layerDoc, notify, openLayerDoc, openSheet, project, showNetLog, ui, type OverlayEntry } from './project.svelte'
   import { grouped, KIND_LABEL, type WmsService } from './services'
   import { newLayer } from './newlayer.svelte'
+  import { startNew } from './geomedit.svelte'
+  import { menuFor, type MenuItem, type MenuList } from './menu.svelte'
   import { addFiles } from './addfile'
   import { describe, persistRaster, rasters, removeRaster, type RasterLayer } from './raster.svelte'
   import { legend } from './style'
@@ -108,6 +110,52 @@
   const focusAll = (el: HTMLInputElement) => {
     el.focus()
     el.select()
+  }
+
+  /** Menu podręczne warstwy albo grupy. */
+  function treeMenu(n: TreeNode): MenuList {
+    const [file, entry, grid] = [files.get(n.ref), services.get(n.ref), grids.get(n.ref)]
+    const s = entry && serviceOf(entry.id)
+    const group: MenuItem = { icon: 'folder', label: T('Nowa grupa z tą warstwą'), run: () => newGroup(n.ref) }
+    if (n.items)
+      return [
+        { icon: 'pencil', label: T('Zmień nazwę'), run: () => (renaming = n.ref) },
+        { icon: 'x', label: T('Rozwiąż grupę (warstwy zostają)'), run: () => ungroup(n.ref) },
+      ]
+    if (file) {
+      const remove: MenuItem = { icon: 'trash', label: T('Usuń warstwę'), danger: true, run: () => removeLayer(file) }
+      if (file.released) return [{ icon: 'reload', label: T('Wczytaj do pamięci'), run: () => reloadLayer(file) }, null, remove]
+      if (file.status !== 'ready') return [remove]
+      const tab = (id: typeof layerTab.id) => () => ((layerTab.id = id), openGml(file))
+      return [
+        { icon: 'fit', label: T('Przybliż'), run: () => onzoomgml({ layer: file.id }) },
+        { icon: 'table', label: T('Pokaż tabelę'), run: () => openTable(file.id) },
+        ...(file.isGml ? [] : [{ icon: 'pencil', label: T('Rysuj obiekty'), run: () => (openGml(file), startNew(file, file.classes[0]?.[0] ?? file.name)) } as MenuItem]),
+        { icon: 'palette', label: T('Styl'), run: tab('style') },
+        { icon: 'download', label: T('Zapis i właściwości'), run: tab('data') },
+        null,
+        group,
+        { icon: 'release', label: T('Zwolnij z pamięci'), disabled: !!cannotRelease(file), run: () => releaseLayer(file) },
+        remove,
+      ]
+    }
+    if (entry && s)
+      return [
+        ...((s.kind ?? 'wms') === 'xyz' ? [] : [{ icon: 'fit', label: T('Przybliż'), run: () => zoomService(s) } as MenuItem]),
+        ...(hasTable(s) ? [{ icon: 'table', label: T('Pokaż tabelę'), run: () => openTable(`ov:${entry.id}`) } as MenuItem] : []),
+        null,
+        group,
+        { icon: 'x', label: T('Usuń z mapy'), danger: true, run: () => removeOverlay(entry.id) },
+      ]
+    if (grid)
+      return [
+        { icon: 'fit', label: T('Przybliż'), run: () => fitTo(grid.extent, grid.crs) },
+        { icon: 'palette', label: T('Styl i operacje'), run: () => openRaster(grid) },
+        null,
+        group,
+        { icon: 'x', label: T('Usuń z mapy'), danger: true, run: () => removeRaster(grid) },
+      ]
+    return n.ref === 'p' ? [{ icon: 'table', label: T('Pokaż tabelę'), run: () => openTable('points') }, group] : []
   }
 
   // --- Przeciąganie za uchwyt: mysz, pióro i palec tak samo ---
@@ -403,6 +451,8 @@
         <div
           class="node"
           data-ref={n.ref}
+          role="presentation"
+          oncontextmenu={(e) => menuFor(e, () => treeMenu(n), n.name ?? file?.name ?? service?.label ?? grid?.name ?? T('Punkty projektu'))}
           class:active={isActive(n.ref)}
           class:released={file?.released}
           class:before={drag?.target === n.ref && drag.place === 'before'}

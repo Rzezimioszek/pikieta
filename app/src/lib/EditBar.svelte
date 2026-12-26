@@ -1,9 +1,9 @@
 <script lang="ts">
-  // Pasek edycji geometrii na górze mapy: podpowiedź i zakończenie, a na telefonie także narzędzia wierzchołków, przesuwanie obiektu, przyciąganie, wspólne
-  // wierzchołki, cofanie, a przy rysowaniu wierzchołki, wysokości i zakończenie obiektu.
+  // Pasek edycji na mapie. Na telefonie ma wszystkie narzędzia, a poza nim pojawia się tylko przy zwiniętej karcie
+  // „Edycja”: powrót do narzędzi i zakończenie.
   import { T } from './i18n'
   import CadParams from './CadParams.svelte'
-  import { MODES, opsOf, shapesOf, SNAPS } from './editlists'
+  import { MODES, opHint, opsOf, shapesOf, SNAPS } from './editlists'
   import Icon from './Icon.svelte'
   import type { MapHandle } from './mapapi'
   import { deleteFeatures, findLayer, gmlSelection } from './gml.svelte'
@@ -21,7 +21,7 @@
   const base = $derived(cad.base === 'Point' ? null : cad.base)
   const SHAPES = $derived(layer ? shapesOf(layer, base, !editing.cls) : [])
   const OPS_HERE = $derived(editing.cls && layer ? opsOf(layer, base) : [])
-  /** Poza telefonem narzędzia są na karcie „Edycja” wstążki, a na mapie tylko podpowiedź i zakończenie. */
+  /** Poza telefonem wszystko jest na karcie „Edycja” wstążki; pasek na mapie tylko wtedy, gdy jej nie widać. */
   const full = $derived(env.phone)
   const tab = $derived(contextTab() === 'edit' && !ui.ribbonCollapsed)
   // Kształt innego rodzaju niż rysowana geometria (po przejściu do innej warstwy) wraca do zwykłego.
@@ -30,37 +30,7 @@
     if (shapeKind(cad.shape) !== editing.draw || !SHAPES.some(([k]) => k === cad.shape)) cad.shape = editing.draw === 'Polygon' ? 'polygon' : 'polyline'
   })
 
-  /** Co teraz kliknąć przy zmianie obiektów. */
-  const count = $derived(layer ? [...gmlSelection].filter((k) => k.startsWith(`${layer.id}:`)).length : 0)
-  const chosen = $derived(count === 1)
-  const hint = $derived(
-    cad.op === 'offset'
-      ? chosen
-        ? cad.distance > 0
-          ? T('Kliknij stronę, po której ma powstać kopia, albo inny obiekt')
-          : T('Kliknij miejsce, przez które ma przejść kopia, albo inny obiekt')
-        : T('Kliknij linię albo wielobok do odsunięcia')
-      : cad.op === 'trim'
-        ? T('Kliknij część linii, która ma zniknąć')
-        : cad.op === 'extend'
-          ? T('Kliknij linię bliżej końca, który ma się wydłużyć')
-          : cad.op === 'close'
-            ? T('Kliknij lukę między końcami dwóch linii')
-          : cad.op === 'array'
-            ? count
-              ? T('Kliknij linię albo brzeg wieloboku, wzdłuż których mają stanąć kopie ({0} zaznaczonych)', count)
-              : T('Kliknij obiekt do powielenia')
-          : cad.op === 'fillet' || cad.op === 'chamfer'
-            ? cad.first
-              ? T('Kliknij drugą linię, po stronie, która ma zostać')
-              : T('Kliknij narożnik albo pierwszą z dwóch linii')
-            : full
-              ? ''
-              : drawing
-                ? (SHAPES.find(([k]) => k === cad.shape)?.[3] ?? '')
-                : MODES.find(([m]) => m === editTools.mode)![3],
-  )
-
+  const hint = $derived(layer ? opHint(layer) : '')
   let choosing = $state(false)
 
   function finish() {
@@ -75,11 +45,17 @@
   }
 </script>
 
-{#if layer}
+<svelte:window
+  onkeydown={(e) => {
+    if (full || tab || !drawing || cad.op || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).closest('input, select, textarea, button, dialog')) return
+    if (e.key === 'Enter') finish()
+    else if (e.key === 'Backspace') map?.undoVertex()
+  }}
+/>
+
+{#if layer && (full || !tab)}
   <div class="editbar" class:touch={env.touch || env.phone} role="toolbar" aria-label={drawing ? T('Rysowanie obiektu') : T('Edycja geometrii')}>
-    <!-- Nazwę warstwy pokazuje już otwarta karta „Edycja”. -->
-    {#if full || !tab}<span class="name" title={layer.name}><Icon name="pencil" size={15} /> {drawing ? (cad.op ? T('Edycja') : T('Nowy obiekt')) : T('Edycja')}: {layer.name}</span>{/if}
-    {#if !full && hint}<span class="hint short" role="status">{hint}</span>{/if}
+    <span class="name" title={layer.name}><Icon name="pencil" size={15} /> {drawing ? (cad.op ? T('Edycja') : T('Nowy obiekt')) : T('Edycja')}: {layer.name}</span>
     {#if drawing}
       {#if full && SHAPES.length}
         <div class="seg" role="group" aria-label={T('Kształt')}>
@@ -137,7 +113,7 @@
     {#if !drawing}
       <button class="danger" title={T('Usuń cały obiekt z warstwy (Ctrl+Z przywraca)')} onclick={remove}><Icon name="trash" size={16} /> {T('Usuń obiekt')}</button>
     {/if}
-    {:else if !tab}
+    {:else}
       <button onclick={() => openContext('edit')}><Icon name="sliders" size={16} /> {T('Narzędzia')}</button>
     {/if}
     <button class="primary" title="Esc" onclick={stopEditing}>{drawing ? T('Koniec rysowania') : T('Zakończ edycję')}</button>
@@ -151,9 +127,6 @@
     {#if env.phone && drawing && !cad.op}<PreciseBar {map} point={editing.draw === 'Point'} corners={cad.shape === 'rectangle' && editing.draw === 'Polygon'} onfinish={finish} />{/if}
     {#if full && hint}<p class="hint" role="status">{hint}</p>{/if}
   </div>
-  {#if !env.phone && drawing && !cad.op}
-    <div class="next"><PreciseBar {map} point={editing.draw === 'Point'} corners={cad.shape === 'rectangle' && editing.draw === 'Polygon'} onfinish={finish} /></div>
-  {/if}
 {/if}
 
 <style>
@@ -171,22 +144,6 @@
     justify-content: center;
     gap: 6px;
     padding: 5px 8px;
-    border-radius: 14px;
-    border: 1px solid var(--accent);
-    background: var(--menu-bg);
-    box-shadow: 0 6px 18px var(--glass-shadow);
-    font-size: 0.78rem;
-  }
-  /* Wartości następnego wierzchołka na dole mapy, nad współrzędnymi kursora: góra zostaje dla narzędzi. */
-  .next {
-    position: absolute;
-    z-index: 4;
-    bottom: 52px;
-    left: 10px;
-    right: 10px;
-    width: fit-content;
-    margin: 0 auto;
-    padding: 5px 10px;
     border-radius: 14px;
     border: 1px solid var(--accent);
     background: var(--menu-bg);
@@ -230,12 +187,6 @@
     margin: 0;
     text-align: center;
     color: var(--ink-soft);
-  }
-  .hint.short {
-    flex: 0 1 auto;
-    max-width: 330px;
-    padding: 0 4px;
-    text-align: left;
   }
   .line {
     flex-basis: 100%;

@@ -14,6 +14,7 @@
   import MapTools from './MapTools.svelte'
   import { measure } from './measure.svelte'
   import ModeBar from './ModeBar.svelte'
+  import { mapBusy } from './modes.svelte'
   import { printing, setPrintMap } from './print.svelte'
   import { env, picker, project, selection, stepHistory, toggleLayersSide, ui } from './project.svelte'
   import { hasHeights, heightsAt, type Height } from './raster.svelte'
@@ -51,12 +52,46 @@
   /** Liczba zaznaczonych: punkty, obiekty warstw z plików i nakładek. */
   const selectedCount = $derived(selection.size + gmlSelection.size + tableOverlays().reduce((n, l) => n + overlaySelection(l.id).size, 0))
 
+  /** Palec przytrzymany na mapie otworzył menu: puszczenie go nie jest już kliknięciem. */
+  let held = false
+  function openMenuAt(x: number, y: number, touch: boolean) {
+    if (view3d.open || !workspace.map) return
+    held = touch
+    const [at, busy] = [workspace.map.pointAt(x, y), mapBusy()]
+    void import('./mapmenu').then((m) => m.openMapMenu(x, y, at, touch, busy))
+  }
+  function onMenuKey(e: MouseEvent) {
+    if (view3d.open) return
+    e.preventDefault()
+    // Palec obsługuje `press`: nie każda przeglądarka zgłasza to zdarzenie po przytrzymaniu.
+    if ((e as PointerEvent).pointerType === 'touch') return
+    // Klawisz menu nie ma położenia: bierze środek mapy.
+    const b = mapEl!.getBoundingClientRect()
+    const inside = e.clientX > b.left && e.clientX < b.right && e.clientY > b.top && e.clientY < b.bottom
+    openMenuAt(inside ? e.clientX : b.left + b.width / 2, inside ? e.clientY : b.top + b.height / 2, false)
+  }
+  /** Przytrzymanie jednego palca w miejscu. */
+  let holding: { id: number; x: number; y: number; timer: ReturnType<typeof setTimeout> } | null = null
+  const release = () => {
+    if (holding) clearTimeout(holding.timer)
+    holding = null
+  }
+  function press(e: PointerEvent) {
+    held = false
+    const second = !!holding
+    release()
+    if (e.pointerType !== 'touch' || second || !(e.target as HTMLElement).closest('.ol-viewport') || (e.target as HTMLElement).closest('.ol-control')) return
+    const [x, y] = [e.clientX, e.clientY]
+    holding = { id: e.pointerId, x, y, timer: setTimeout(() => (release(), openMenuAt(x, y, true)), 550) }
+  }
+  const drift = (e: PointerEvent) => holding?.id === e.pointerId && Math.hypot(e.clientX - holding.x, e.clientY - holding.y) > 8 && release()
+
   syncMap()
 
   onMount(() => {
     const h = createMap(mapEl!, project.crs, {
       onPointer: (p) => (cursor = p),
-      onClick: onMapClick,
+      onClick: (...a) => (held ? (held = false) : onMapClick(...a)),
       onMoveEnd: viewChanged,
       onLayerStatus: (id, st) => (layerStatus[id] = st),
     })
@@ -107,6 +142,11 @@
     aria-label={T('Mapa. Strzałki przesuwają widok, plus i minus zmieniają skalę. Punkty są też w tabeli punktów.')}
     tabindex="0"
     bind:this={mapEl}
+    onpointerdowncapture={press}
+    onpointermovecapture={drift}
+    onpointerupcapture={release}
+    onpointercancelcapture={release}
+    oncontextmenu={onMenuKey}
   ></div>
   {#if printing.active}
     <header class="printhead">

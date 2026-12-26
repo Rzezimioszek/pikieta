@@ -4,6 +4,10 @@
   import type { Snippet } from 'svelte'
   import { T } from './i18n'
   import CadParams from './CadParams.svelte'
+  import EditNow from './EditNow.svelte'
+  import { finishShape } from './mapmenu'
+  import PreciseBar from './PreciseBar.svelte'
+  import { workspace } from './workspace.svelte'
   import { MODES, opsOf, shapesOf, SNAPS } from './editlists'
   import { className, deleteFeatures, gmlSelection, type GmlLayer } from './gml.svelte'
   import { cad, drawHeight, editing, editTools, explodeFeatures, joinFeatures, layerKind, pickOp, pickShape, startDrawing, startGeometryEdit, startNew, startOp, stopEditing, wantsZ, type CadOp } from './geomedit.svelte'
@@ -58,6 +62,7 @@
   }
 </script>
 
+{#if editing.layer === layer.id}<EditNow {layer} />{/if}
 <div class="tools" role="toolbar" aria-label={T('Narzędzia edycji')} aria-orientation="vertical">
   <p class="layer" title={layer.name}>{layer.name}</p>
 
@@ -86,6 +91,11 @@
       {/if}
     {/snippet}
     {@render group(T('Rysuj'), drawTools)}
+  {/if}
+
+  {#if drawing && !cad.op}
+    {#snippet next()}<div class="next"><PreciseBar map={workspace.map} point={editing.draw === 'Point'} corners={cad.shape === 'rectangle' && editing.draw === 'Polygon'} onfinish={finishShape} /></div>{/snippet}
+    {@render group(T('Następny wierzchołek'), next)}
   {/if}
 
   {#snippet object()}
@@ -156,6 +166,35 @@
     min-width: 0;
     padding: 5px 8px;
     font-size: 0.8rem;
+  }
+  /* Pasek wartości w wąskiej karcie: pole pod polem, na całą szerokość. */
+  .next {
+    grid-column: 1 / -1;
+    padding: 2px;
+  }
+  .next :global(.line) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .next :global(:is(.line > select, .line > button)) {
+    grid-column: 1 / -1;
+    justify-content: center;
+    width: 100%;
+  }
+  .next :global(label) {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+    font-size: 0.72rem;
+  }
+  .next :global(label:has(input[type='checkbox'], select)) {
+    grid-column: 1 / -1;
+    display: flex;
+  }
+  .next :global(label :is(input:not([type='checkbox']), select)) {
+    width: 100%;
+    min-width: 0;
   }
   .checks {
     grid-column: 2 / -1;

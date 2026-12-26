@@ -1,8 +1,8 @@
 // Narzędzia rysowania i edycji geometrii: te same na karcie „Edycja” i na pasku telefonu.
 import { T } from './i18n'
 import type { IconName } from './icons'
-import { takesMixed, type CadOp, type editTools } from './geomedit.svelte'
-import type { DrawKind, GmlLayer } from './gml.svelte'
+import { cad, editing, editTools, takesMixed, type CadOp } from './geomedit.svelte'
+import { gmlSelection, type DrawKind, type GmlLayer } from './gml.svelte'
 import type { CadShape } from './maptools'
 import type { SnapKind } from './precise'
 
@@ -52,3 +52,31 @@ export function shapesOf(layer: GmlLayer, base: DrawKind | null, template: boole
 }
 /** Zmiany obiektów: punkty można tylko powielić w szyku. */
 export const opsOf = (layer: GmlLayer, base: DrawKind | null): Item<CadOp>[] => (layer.isGml ? [] : base && base !== 'Point' ? OPS : OPS.filter(([k]) => k === 'array'))
+
+/** Co teraz kliknąć przy zmianie obiektów; pusty tekst poza nią. */
+export function opHint(layer: GmlLayer): string {
+  const count = [...gmlSelection].filter((k) => k.startsWith(`${layer.id}:`)).length
+  switch (cad.op) {
+    case 'offset':
+      if (count !== 1) return T('Kliknij linię albo wielobok do odsunięcia')
+      return cad.distance > 0 ? T('Kliknij stronę, po której ma powstać kopia, albo inny obiekt') : T('Kliknij miejsce, przez które ma przejść kopia, albo inny obiekt')
+    case 'trim':
+      return T('Kliknij część linii, która ma zniknąć')
+    case 'extend':
+      return T('Kliknij linię bliżej końca, który ma się wydłużyć')
+    case 'close':
+      return T('Kliknij lukę między końcami dwóch linii')
+    case 'array':
+      return count ? T('Kliknij linię albo brzeg wieloboku, wzdłuż których mają stanąć kopie ({0} zaznaczonych)', count) : T('Kliknij obiekt do powielenia')
+    case 'fillet':
+    case 'chamfer':
+      return cad.first ? T('Kliknij drugą linię, po stronie, która ma zostać') : T('Kliknij narożnik albo pierwszą z dwóch linii')
+  }
+  return ''
+}
+/** Podpowiedź bieżącej czynności: zmiany obiektów, rysowanego kształtu albo edycji wierzchołków. */
+export function editHint(layer: GmlLayer): string {
+  if (!editing.draw) return MODES.find(([m]) => m === editTools.mode)![3]
+  if (editing.draw === 'Point' && !cad.op) return T('Kliknij miejsce nowego punktu')
+  return opHint(layer) || ([...LINES, ...AREAS].find(([k]) => k === cad.shape)?.[3] ?? '')
+}

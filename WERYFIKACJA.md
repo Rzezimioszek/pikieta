@@ -728,6 +728,8 @@ krycie działa.
 - [ ] **[P]** Kliknięcie działki pod skorowidzem z usługi: lista z obiema warstwami, wybór skorowidza pokazuje jego atrybuty.
 - [ ] **[P]** Tablet: karta „Edycja” pod kartami wstążki; rysowanie i zmiana obiektów bez zasłaniania mapy, wygoda dotykiem.
 - [ ] **[P]** Tablet: karta „Adnotacje” na wstążce; rysowanie, pisanie treści i przeciąganie na mapie.
+- [ ] **[P]** Tablet: przytrzymanie palca na mapie, warstwie i wierszu tabeli otwiera menu; zwykłe dotknięcie i przesuwanie działają jak dotąd.
+- [ ] **[D]** Prawy przycisk w aplikacji na komputerze: menu Pikiety zamiast systemowego.
 - [ ] **[P]** Ikony narzędzi analizy w bąbelkach i na liście: czy są czytelne.
 - [ ] **[D]** Adres w atrybutach otwiera przeglądarkę systemową (aplikacja na komputerze i Android).
 - [ ] **[D]** Instalator z CI: narzędzia terenu i wczytywanie dużych plików na Twoim komputerze.

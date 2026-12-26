@@ -101,6 +101,12 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks, o: Ma
     controls: o.still ? [] : defaultControls().extend([new ScaleLine({ units: 'metric', bar: true, steps: 4, text: false, minWidth: 110 })]),
   })
 
+  // Prawy przycisk otwiera menu: nie przesuwa mapy ani nie stawia wierzchołka.
+  for (const type of ['pointerdown', 'pointerdrag', 'pointerup'] as const)
+    map.on(type as 'pointerdrag', (e) => {
+      const ev = e.originalEvent as PointerEvent | undefined
+      if (ev?.button === 2 || ev?.buttons === 2) return false
+    })
   map.on('pointermove', (e) => cb.onPointer(toGeo(e.coordinate)))
   // Gest przerwany przez system (pointercancel) OpenLayers zgłasza jak kliknięcie; to nie jest wybór obiektu.
   let cancelledAt = 0
@@ -111,14 +117,13 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks, o: Ma
     if (tools.busy()) return
     const ev = e.originalEvent as PointerEvent
     const touch = ev.pointerType === 'touch'
-    const hit = map.forEachFeatureAtPixel(e.pixel, (f) => f.get('pid') as string | undefined, {
-      layerFilter: (l) => l === pointLayer,
-      hitTolerance: touch ? 14 : 8,
-    })
+    const hit = pointAtPixel(e.pixel, touch)
     const res = map.getView().getResolution()!
     const gmlHit = hit ? null : gmlLayers.pick(e.coordinate, (touch ? 10 : 5) * res, res)
     cb.onClick(toGeo(e.coordinate), hit ?? null, ev.ctrlKey || ev.metaKey || ev.shiftKey, gmlHit ?? null, touch)
   })
+  const pointAtPixel = (pixel: number[], touch: boolean) =>
+    map.forEachFeatureAtPixel(pixel, (f) => f.get('pid') as string | undefined, { layerFilter: (l) => l === pointLayer, hitTolerance: touch ? 14 : 8 })
   target.addEventListener('pointerleave', () => cb.onPointer(null))
   const gmlLayers = new GmlMapLayers(map)
   map.on('moveend', () => cb.onMoveEnd())
@@ -271,6 +276,11 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks, o: Ma
     keepGmlLayers: (ids) => gmlLayers.keep(ids),
     setGmlSelection: (keys) => gmlLayers.setSelection(keys),
     gmlExtent: (keys) => (keys.length ? gmlLayers.extent(keys) : null),
+    pointAt(clientX, clientY) {
+      const b = target.getBoundingClientRect()
+      return toGeo(map.getCoordinateFromPixel([clientX - b.left, clientY - b.top]) ?? map.getView().getCenter()!)
+    },
+    pickPoint: (p, touch) => pointAtPixel(map.getPixelFromCoordinate(toOl(p)), touch) ?? null,
     pickGml(p, touch, layers, hidden) {
       const res = map.getView().getResolution() ?? 1
       return gmlLayers.pickAll(toOl(p), (touch ? 10 : 5) * res, res, layers && new Set(layers), hidden)

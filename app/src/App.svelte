@@ -17,6 +17,7 @@
   import LayerDoc from './lib/LayerDoc.svelte'
   import LayersPanel from './lib/LayersPanel.svelte'
   import MapPane from './lib/MapPane.svelte'
+  import { contextMenu } from './lib/menu.svelte'
   import { mapBusy, stopModes } from './lib/modes.svelte'
   import { perfEnabled } from './lib/perf'
   import PhoneShell from './lib/PhoneShell.svelte'
@@ -323,6 +324,8 @@
   {#if !env.phone}<Ribbon {crsLabel} onzoom={zoomTo} onchangecrs={changeCrs} />{/if}
 
   {#if env.phone}<PhoneShell content={sheet} oncover={(p) => (cover = p)} onclosed={(s) => s === 'info' && closeIdentify()} />{/if}
+
+  {#if contextMenu.now}{#await import('./lib/ContextMenu.svelte') then { default: ContextMenu }}{#if contextMenu.now}<ContextMenu />{/if}{/await}{/if}
 
   <div class="toasts" role="status" aria-live="polite">
     {#each toasts as t (t.id)}

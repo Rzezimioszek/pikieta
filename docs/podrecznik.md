@@ -146,7 +146,7 @@ Bez polskich usług działa po odznaczeniu **Polska** na dole wstążki.
 - **Pod mapą** jest tabela. Trzy przyciski nad nią: ukryj tabelę, mapa i tabela pół na pół, sama tabela. Granicę możesz też przeciągnąć. Ukrytą tabelę przywraca przycisk na mapie albo **Mapa → Tabela**.
 - **Z prawej** jest wstążka z kartami. Strzałka u góry zwija ją do samych ikon.
 - Gdy otwarta jest warstwa z pliku, pod stałymi kartami pojawia się karta **Edycja**: rysowanie, wierzchołki, zmiana obiektów i przyciąganie. Rozpoczęcie rysowania otwiera ją samo,
-  a na mapie zostaje wąski pasek z podpowiedzią i zakończeniem. Bez warstwy karta znika. Na telefonie te narzędzia są w pasku na mapie.
+  a na mapie nic wtedy nie leży: podpowiedź, zakończenie i wpisywanie wymiarów też są na karcie. Bez warstwy karta znika. Na telefonie te narzędzia są w pasku na mapie.
 - Każde otwarte narzędzie ma **bąbelek** przy prawej krawędzi mapy. Kliknięcie otwiera albo zwija jego okno. Zamykasz je krzyżykiem albo przeciągnięciem bąbelka na kosz. Zamknięte obliczenie zostaje w historii.
 - Okno narzędzia przesuniesz za nagłówek, gdy zasłania potrzebne miejsce; dwuklik odsyła je z powrotem. Przycisk ze strzałkami w nagłówku poszerza okno
   na całą mapę i tabelę (EZiUDP i pobieranie danych są szerokie od razu).
@@ -160,6 +160,16 @@ Bez polskich usług działa po odznaczeniu **Polska** na dole wstążki.
 - Panele, okna, karty i warstwy pojawiają się i znikają płynnie, a widok 3D zaczyna się z góry, jak mapa, i przechyla.
   **Projekt → Wygląd → Animacje** ma trzy ustawienia: **płynne**, **płynne, bez rozmycia tła** (gdy przesuwanie mapy się
   zacina, np. na słabszej grafice) i **wyłączone**. Systemowe „ogranicz ruch” też wyłącza animacje.
+
+### Menu pod prawym przyciskiem
+
+Na ekranie dotykowym otwiera je przytrzymanie palca. Pola tekstowe i odnośniki mają zwykłe menu przeglądarki.
+
+- **Mapa**: kopiuj współrzędne, dodaj tu punkt, mierz odległość stąd, „co tu jest?” i otwórz miejsce w portalu.
+- **Obiekt albo punkt**: dodatkowo atrybuty, zaznacz tylko ten, przybliż, edytuj geometrię i usuń. Gdy obiektów jest kilka, najpierw wybierasz jeden z listy.
+- **W czasie rysowania i pomiaru** (mysz): zakończ obiekt, cofnij wierzchołek i koniec.
+- **Drzewo warstw**: przybliż, tabela, rysowanie, styl, nowa grupa, zwolnienie z pamięci i usunięcie.
+- **Tabela**: czynności na obiekcie wiersza oraz kopiowanie wartości i całego wiersza (do wklejenia w arkuszu).
 
 ## Zaznaczanie
 
@@ -297,7 +307,7 @@ Wyrównanie jest poziome: z GNSS nie powstają wysokości.
   - **Domknij lukę**: kliknij między końcami dwóch linii. Koniec w edytowanej warstwie dochodzi do drugiego końca (także z innej widocznej warstwy).
   - **Szyk**: zaznacz obiekty, podaj odstęp i kliknij linię albo brzeg wieloboku w dowolnej warstwie. Kopie stają na linii od bliższego końca albo obok niej w tej samej odległości co pierwowzór; mogą obracać się razem z linią (na linii: obiekt narysowany poziomo ustawia się wzdłuż niej). Działa też dla punktów. Cały szyk cofa jeden Ctrl+Z.
   - Krawędzią jest każda linia i wielobok z widocznych warstw z plików.
-- Dokładne wymiary wpisujesz na pasku **Następny wierzchołek** na dole mapy (na telefonie: na pasku rysowania):
+- Dokładne wymiary wpisujesz w części **Następny wierzchołek** tej karty (na telefonie: na pasku rysowania):
   - **długość i kąt** (azymut albo kąt w prawo od poprzedniego punktu; 200 g to na wprost), **współrzędne** albo **przyrosty**;
   - Enter dodaje wierzchołek. Puste pole bierze wartość spod kursora, więc po wpisaniu samej długości kierunek wskazujesz kliknięciem;
   - cyfra wpisana na mapie trafia od razu do pierwszego pola, a szare liczby pokazują bieżące wartości;
@@ -338,9 +348,9 @@ Zaznacz obiekt i wybierz **Edytuj geometrię**. Na wstążce otwiera się karta 
 - **Usuwanie**: kliknięty wierzchołek znika;
 - **Przesuń obiekt**: przeciągasz cały obiekt;
 - **Przyciąganie**, włączane i wyłączane; obok wybierasz do czego: wierzchołki i punkty, przecięcia, środki odcinków, prostopadle do krawędzi, krawędzie. Różowy znak pokazuje, co złapał kursor;
-- **Usuń obiekt**; edycję kończy **Zakończ edycję** na mapie albo Esc.
+- **Usuń obiekt**; edycję kończy **Zakończ edycję** na górze karty albo Esc.
 
-Ta sama karta służy do rysowania i ustawia wysokość wierzchołków warstwy 3D. Pasek na mapie cofa wtedy wierzchołek i kończy obiekt.
+Ta sama karta służy do rysowania i ustawia wysokość wierzchołków warstwy 3D. Przyciski na jej górze cofają wtedy wierzchołek i kończą obiekt.
 
 Pole **Wspólne** na karcie (i **Wspólne wierzchołki** w panelu warstwy) mówi, co się wtedy stanie z obiektami, które mają ten sam wierzchołek (z dokładnością do 2 mm):
 
