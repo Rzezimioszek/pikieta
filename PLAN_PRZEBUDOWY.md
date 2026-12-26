@@ -820,7 +820,7 @@ Kolejność uzgodniona 26.12.2026: odbiornik RTK, MBTiles i WFS-T, trasy i krigi
 | Ikony narzędzi analizy | `toolicons.ts`: wstążka, lista i bąbelki |
 | Wiersz poleceń i MCP | rodzaj wyniku w spływie, krigingu i zasięgu w sieci: `rodzaj_wyniku` (`wynik` to plik) |
 
-### Etap 33. Czas, godła i drobne dodatki (zaplanowany 26.12.2026)
+### Etap 33. Czas, godła i drobne dodatki (zrobiony 26.12.2026)
 
 Wybrane po przeglądzie mojgeoportal.pl. Dane wyłącznie z usług GUGiK i z urządzenia, bez serwerów tamtego serwisu.
 
@@ -836,7 +836,7 @@ Wybrane po przeglądzie mojgeoportal.pl. Dane wyłącznie z usług GUGiK i z urz
 
 Odnośnik do widoku mapy (miejsce, podkład, usługi) już jest: **Mapa → Odnośnik** (`viewlink.svelte.ts`).
 
-### Etap 34. Obliczenia geodezyjne (26.12.2026)
+### Etap 34. Obliczenia geodezyjne (zrobiony 26.12.2026)
 
 Zaległości z PLAN.md („Obliczenia do uzupełnienia”). Rdzeń w `pikieta-calc`, te same funkcje na JSON w programie (moduł układów, pobierany przy użyciu) i w serwerze MCP.
 
@@ -849,3 +849,34 @@ Zaległości z PLAN.md („Obliczenia do uzupełnienia”). Rdzeń w `pikieta-ca
 | Wykaz zmian danych ewidencyjnych | `pikieta-gml/register.rs`: działki z klasoużytkami prosto z elementów XML, zmiany atrybutów i granic, podziały i połączenia po położeniu, kontrola sum; dwa pliki albo ten sam przed edycją i po niej. Na pliku z 9899 działkami porównanie trwa 0,2 s |
 
 **Ograniczenia:** formaty GSI i SDR napisane z opisu, bez plików z prawdziwych instrumentów; bez Trimble i Topcon; w GSI numer stanowiska musi być w bloku ze współrzędnymi (84–86) albo wysokością instrumentu (88).
+
+### Etap 35. Widok 3D do pracy, a nie tylko do oglądania (zaplanowany 26.12.2026)
+
+**Co jest nie tak.** Pomiar 26.12.2026: 4000 budynków jako bryły, NMT 2400 × 2400, Chrome na laptopie z Intel UHD 630. Tablet nie był mierzony.
+
+| Objaw | Pomiar i przyczyna |
+|---|---|
+| Wejście w 3D szarpie | przelot kamery zaczyna się po 0,3 s, gdy jest sam teren w barwach wysokości; obraz mapy dochodzi 1,2 s później (z usługami sieciowymi dłużej), więc mapa znika i wraca w połowie ruchu |
+| Obracanie | 60 klatek/s (17 ms), więc sama scena nie jest za ciężka dla komputera |
+| Scena się kończy | jeden kwadrat terenu z chwili otwarcia; dalej trzeba wrócić do 2D albo kliknąć „Obszar z mapy” |
+| Rysowanie w ciemno | nie ma linii do kursora, długości, kąta ani przyciągania; karta „Edycja” w 3D znika, więc nie ma też kształtów ani poprawiania wierzchołków |
+| Narysowany budynek się nie pojawia | w warstwie z wysokością z pola nowy obiekt ma puste pole, więc zamiast bryły zostaje sam obrys |
+| Mało miejsca | ustawienia i pasek rysowania zasłaniają około połowy sceny |
+
+**Kroki.** Każdy osobno do wydania; kolejność od tego, co najbardziej przeszkadza.
+
+| Krok | Zakres | Gotowe, gdy | Rozmiar |
+|---|---|---|---|
+| 1. Płynne wejście i powrót | na start obraz z mapy 2D, która już jest na ekranie, a ostry podmieniany w tle; przelot dopiero, gdy teren i obraz są gotowe; powrót do 2D tą samą drogą, do miejsca oglądanego w 3D | mapa nie znika ani na klatkę; ruch zaczyna się do 0,5 s od kliknięcia; test porównuje kolejne klatki | S |
+| 2. Sterowanie jak na mapie | przeciąganie przesuwa, prawy przycisk albo dwa palce obracają i pochylają, bezwładność, przybliżanie do kursora, przycisk północy, klawisze; pasek ustawień jako karta wstążki | te same gesty co w 2D, na tablecie da się pracować jedną ręką | M |
+| 3. Rysowanie | karta „Edycja” w 3D; linia do kursora z długością, kierunkiem i ΔH; przyciąganie do wierzchołków, krawędzi, punktów projektu i chmury; wpisywanie wartości; blokada na poziomie, w pionie i wzdłuż kierunku | działkę i dach narysujesz z tą samą dokładnością co w 2D; wierzchołek przyciągnięty ma dokładnie współrzędne celu | L |
+| 4. Bryły | obrys, a potem wyciągnięcie wysokości myszą albo wpisaniem; wysokość trafia do pola warstwy; nowy obiekt od razu widoczny | budynek z obrysu i wysokości w trzech czynnościach, z cofaniem | M |
+| 5. Poprawianie | przeciąganie wierzchołków w planie i osobnym uchwytem w pionie, dodawanie i usuwanie, przesuwanie obiektu; te same polecenia silnika i historia co w 2D | zmiana wierzchołka dachu nie rusza pozostałych, Ctrl+Z ją cofa | M |
+| 6. Teren bez końca | kafle terenu i obrazu doczytywane przy ruchu, gęste blisko i rzadkie daleko | przejazd przez kilka kilometrów bez „Obszar z mapy”, pamięć bez wzrostu | XL |
+| 7. Tablet | pomiar na Twoim tablecie, rozdzielczość dobierana do szybkości, przebudowa samego zmienionego obiektu zamiast całej warstwy, szybkie trafianie w bryły (drzewo BVH) | 30 klatek/s na tablecie z 4000 budynków | M |
+
+**Zostaje three.js i dane z silnika.** Zmienia się sterowanie, rysowanie i sposób doczytywania, a nie biblioteka: pomiar nie wskazuje jej jako przyczyny.
+
+**Do decyzji autora:** krok 2 odwraca dzisiejsze przeciąganie (lewy przycisk obraca). Zalecane, bo w 2D ten sam ruch przesuwa mapę.
+
+**Ryzyka:** przyciąganie do chmury wymaga szukania najbliższego punktu w milionach punktów (indeks w silniku, nie w przeglądarce); krok 6 to osobny system kafli i może przesunąć się za krok 7.

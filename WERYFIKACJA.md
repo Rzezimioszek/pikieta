@@ -750,6 +750,7 @@ krycie działa.
 - [ ] **[P]** Dziennik pomiarów: prawdziwy plik GSI albo SDR z Twojego instrumentu (numery, kąty, odległości, wysokość lustra). Mam tylko pliki ułożone z opisu formatu, więc to najważniejszy punkt.
 - [ ] **[P]** Średnie z RTK, porównanie z pomiarem kontrolnym i punkt ukryty na jednym Twoim przykładzie, zgodnie z C-Geo lub WinKalk.
 - [ ] **[P]** Wykaz zmian na dwóch prawdziwych plikach EGiB (przed i po podziale). Odczyt działek sprawdzony na pliku z 9899 działkami, a podziały tylko na danych wymyślonych.
+- [ ] **[P]** Widok 3D na tablecie: ile trwa wejście i czy obracanie się zacina (potrzebne do etapu 35, kroku 7).
 - [ ] **[P]** Porównanie z zapisanym widokiem, w którym warstwa z pliku ma inny styl.
 
 ## Błędy znalezione przez testy
