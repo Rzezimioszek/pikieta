@@ -549,6 +549,8 @@ Ustawienia terenu, światła i warstw są na karcie **Widok 3D** wstążki, a na
 - **Rysowanie** jest na karcie **Edycja**, z tymi samymi kształtami i wpisywaniem wartości co na mapie. Wierzchołki trafiają na teren, dach albo inną bryłę.
   Przy kursorze widać długość, azymut i różnicę wysokości, a znacznik robi się pomarańczowy, gdy punkt przyciągnął się do wierzchołka, krawędzi, środka, punktu projektu albo punktu chmury.
   W warstwie z wysokościami lista **Rysuj** wybiera: **na powierzchni** (z podanym odstępem nad nią), **na poziomie** o stałej wysokości albo **w pionie** nad ostatnim wierzchołkiem.
+  **Bryła**: po narysowaniu obrysu wskaż wysokość kursorem (przyciąga się np. do dachu sąsiada) albo ją wpisz. W warstwie z wysokościami powstają podłoga, ściany i dach.
+  W warstwie płaskiej ustaw najpierw **Widok 3D → bryły z obrysów** i **Wysokość z pola**: wysokość zapisze się w tym polu. Obiekt z pustym polem leży na terenie. W Shapefile bryły nie da się zapisać.
   Na tablecie przesuń scenę pod celownik i dotknij **Postaw tu wierzchołek** albo po prostu dotknij miejsca.
 - **Pomiar** podaje długość w przestrzeni, w poziomie i różnicę wysokości; przyciąga się tak samo jak rysowanie.
 - **Ustawienia → Słońce i cienie** oświetla scenę jak o wybranej dacie i godzinie (czas urządzenia). Przesuwając suwak godziny, zobaczysz, kiedy budynek zacienia sąsiednią działkę.

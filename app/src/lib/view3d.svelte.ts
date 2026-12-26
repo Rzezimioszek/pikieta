@@ -46,6 +46,10 @@ export const view3d = $state({
   plane: 'surface' as 'surface' | 'level' | 'vertical',
   /** Wpisany poziom [m] albo wysokość ponad ostatnim wierzchołkiem; pusty: według kursora. */
   level: null as number | null,
+  /** Wielobok po narysowaniu obrysu dostaje wysokość i staje się bryłą. */
+  solid: true,
+  /** Wpisana wysokość bryły [m]; pusta: według kursora. */
+  rise: null as number | null,
   /** Stan budowania: etap, liczba ukończonych i żądanych przebiegów. */
   busy: '',
   built: 0,

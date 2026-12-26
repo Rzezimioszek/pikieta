@@ -150,7 +150,7 @@ const flatten = (geojson: string) => {
 }
 
 /** Nowy obiekt z narysowanej geometrii; zostaje zaznaczony. */
-export async function addDrawn(layer: GmlLayer, cls: string, geojson: string): Promise<number | null> {
+export async function addDrawn(layer: GmlLayer, cls: string, geojson: string, fields: [string, string][] = []): Promise<number | null> {
   drawnKey.at = Date.now()
   let text = geojson
   if (!wantsZ(layer)) text = flatten(geojson)
@@ -159,10 +159,11 @@ export async function addDrawn(layer: GmlLayer, cls: string, geojson: string): P
     text = r.text
     if (r.missing) notify(T('Wierzchołki poza rastrem wysokościowym ({0}): obiekt nie ma wysokości.', r.missing), 'error')
   }
-  const first = Object.entries(layer.forms[cls] ?? {}).filter(([, r]) => r.initial)
+  const own = new Set(fields.map(([k]) => k))
+  const first: [string, string][] = [...Object.entries(layer.forms[cls] ?? {}).filter(([k, r]) => r.initial && !own.has(k)).map(([k, r]): [string, string] => [k, initialOf(r)]), ...fields]
   const add = async () => {
     const n = await addFeature(layer, cls, text)
-    if (n !== null) for (const [k, r] of first) await setGmlProperty(layer, n, k, initialOf(r))
+    if (n !== null) for (const [k, v] of first) await setGmlProperty(layer, n, k, v)
     return n
   }
   // Nowy obiekt z wartościami początkowymi to jeden krok cofania.
@@ -181,14 +182,14 @@ export function geometryChanged(geojson: string) {
   if (layer) void editGeometry(layer, editing.feature, geojson)
 }
 
-/** Narysowana geometria: kopia obiektu wzorcowego z nową geometrią (jeden krok cofania). */
-export async function drawn(geojson: string) {
+/** Narysowana geometria: kopia obiektu wzorcowego z nową geometrią (jeden krok cofania). `fields`: wartości pól, np. wysokość bryły. */
+export async function drawn(geojson: string, fields: [string, string][] = []) {
   const layer = editing.layer ? findLayer(editing.layer) : undefined
   if (!layer) return
   const [template, cls] = [editing.feature, editing.cls]
   if (cls) {
     // Rysowanie trwa dalej: kolejne obiekty bez klikania przycisku, Esc kończy.
-    if ((await addDrawn(layer, cls, geojson)) === null) stopEditing()
+    if ((await addDrawn(layer, cls, geojson, fields)) === null) stopEditing()
     else if (editing.layer === layer.id && editing.draw) {
       const kind = editing.draw
       editing.draw = null
@@ -206,7 +207,11 @@ export async function drawn(geojson: string) {
     if (!l || l.status !== 'ready' || l.released) throw new Error(T('Warstwa nie jest wczytana; tej zmiany nie da się cofnąć.'))
     if ((await featureOp(l, n, o)) === null) throw new Error(T('Nie udało się cofnąć zmiany obiektu.'))
   }
-  record({ layer: id, label: T('nowy obiekt ({0})', layer.name), size: geojson.length + 128, undo: () => op('delete'), redo: () => op('restore') })
+  await grouped(T('nowy obiekt ({0})', layer.name), async () => {
+    record({ layer: id, label: T('nowy obiekt ({0})', layer.name), size: geojson.length + 128, undo: () => op('delete'), redo: () => op('restore') })
+    for (const [k, v] of fields) await setGmlProperty(layer, n, k, v)
+  })
+  if (fields.length) layer.attrRev++
   gmlSelection.clear()
   drawnKey.key = featureKey(layer.id, n)
   gmlSelection.add(drawnKey.key)

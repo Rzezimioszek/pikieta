@@ -536,6 +536,8 @@ A scanned map, sketch or a photo of a document (PNG, JPEG, TIFF, PDF) can be pla
 - **Drawing** is on the **Edit** tab, with the same shapes and typed values as on the map. Vertices land on the terrain, a roof or another solid.
   The cursor shows the length, azimuth and height difference, and the marker turns orange when it snaps to a vertex, edge, midpoint, project point or cloud point.
   In a layer with heights, the **Draw** list chooses **on the surface** (with an offset above it), **on a level** of constant height, or **vertically** above the last vertex.
+  **Solid**: after the footprint, point at the height with the cursor (it snaps, e.g. to a neighbour's roof) or type it. In a layer with heights this makes the floor, walls and roof.
+  In a flat layer, first set **3D view → solids from footprints** and **Height from field**: the height is saved in that field. A feature with an empty field lies on the terrain. Shapefile cannot store solids.
   On a tablet, move the scene under the crosshair and tap **Place vertex here**, or just tap the place.
 - **Measure** gives the length in space, the horizontal length and the height difference; it snaps like drawing does.
 - **Settings → Sun and shadows** lights the scene for a chosen date and time (device time), so you can see when a building shades its neighbour. Terrain, solids and models cast shadows; point clouds do not.

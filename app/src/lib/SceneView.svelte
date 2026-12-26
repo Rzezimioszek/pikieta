@@ -4,7 +4,7 @@
   import { onMount, tick, untrack } from 'svelte'
   import { LOCALE, T } from './i18n'
   import { featureKey, findLayer, gmlSelection, type GmlLayer } from './gml.svelte'
-  import { cad, drawn, editing, editTools, pickShape, stopEditing, wantsZ } from './geomedit.svelte'
+  import { cad, drawn, editing, editTools, pickShape, stopEditing, takesMixed, wantsZ } from './geomedit.svelte'
   import Icon from './Icon.svelte'
   import { env, notify, project, ui } from './project.svelte'
   import { saveBytes } from './files.svelte'
@@ -18,6 +18,8 @@
   import { finishShape } from './mapmenu'
   import { Pen } from './scene/pen.svelte'
   import { Builder } from './scene/scene.svelte'
+  import { modeOf } from './scene/modes'
+  import { block } from './scene/solid'
   import { Stage } from './scene/stage'
   import { sunDirection } from './scene/sun'
   import type { P3 } from './scene/terrain'
@@ -36,6 +38,13 @@
 
   const target = $derived(editing.layer && editing.draw ? findLayer(editing.layer) : undefined)
   const drawing = $derived(!!target)
+  /** Wielobok może być bryłą: warstwa stoi jako bryły z wysokością w polu albo sama ma wysokości (poza Shapefile). */
+  const solid = $derived.by((): { field: string } | null => {
+    if (!target || editing.draw !== 'Polygon' || target.isGml) return null
+    const field = view3d.looks[target.id]?.field ?? ''
+    if (modeOf(target) === 'block') return field ? { field } : null
+    return wantsZ(target) && takesMixed(target) ? { field: '' } : null
+  })
   const taking = $derived(drawing || view3d.tool === 'measure')
 
   onMount(() => {
@@ -52,9 +61,14 @@
       return
     }
     const st = stage
-    pen = new Pen(st, builder, env.touch || env.phone, (kind, c) => {
+    pen = new Pen(st, builder, env.touch || env.phone, (kind, c, rise) => {
       const coordinates = kind === 'Point' ? c[0] : kind === 'LineString' ? c : [[...c, c[0]]]
-      void drawn(JSON.stringify({ type: kind, coordinates }))
+      const flat = { type: kind, coordinates }
+      if (rise === null || !solid) return void drawn(JSON.stringify(flat))
+      if (solid.field) return void drawn(JSON.stringify(flat), [[solid.field, String(rise)]])
+      const low = Math.min(...c.map((p) => p[2]))
+      const faces = block([[...c, c[0]]], low, low + rise).map((s) => (s.t === 'polygon' ? s.rings : []))
+      void drawn(JSON.stringify({ type: 'MultiPolygon', coordinates: faces }))
     })
     // Zmiany wskazywane na płaskiej mapie nie mają odpowiednika w 3D.
     cad.op = null
@@ -175,7 +189,11 @@
     })
   })
   $effect(() => {
-    void [view3d.plane, view3d.level, view3d.above, cad.shape, editTools.snap, ui.snaps.length]
+    const on = !!solid && view3d.solid
+    untrack(() => pen && (pen.solid = on))
+  })
+  $effect(() => {
+    void [view3d.rise, view3d.plane, view3d.level, view3d.above, cad.shape, editTools.snap, ui.snaps.length]
     untrack(() => taking && pen?.next && pen.refresh())
   })
   // Płaszczyzny pracy mają sens tylko tam, gdzie zapisuje się wysokość.
@@ -254,12 +272,16 @@
     e.preventDefault()
   }
 
+  /** Na komputerze wartość wpisuje się od razu; na dotyku klawiatura zasłoniłaby scenę. */
+  const focusNow = (e: HTMLInputElement) => void (!centred && e.focus())
+
   // --- Opis przy kursorze ---
 
   const shapes = $derived(target ? shapesOf(target, cad.base, !editing.cls) : [])
   const label = $derived.by(() => {
     const n = taking ? pen?.next : null
     if (!n?.px) return null
+    if (pen?.base) return { x: n.px[0], y: n.px[1], text: [T('wysokość {0} m', m(n.dh ?? 0)), ...(n.snap ? [SNAP_NAMES[n.snap]] : [])].join(' · ') }
     const { distance: d, azimuth: az } = n.live
     const dh = n.dh ?? 0
     const parts = [
@@ -324,7 +346,15 @@
   {#if taking && centred && !placing.pair}<div class="cross" class:snapped={!!pen?.next?.snap} aria-hidden="true"></div>{/if}
   {#if label}<div class="live" class:above={centred} style:left="{label.x}px" style:top="{label.y}px" aria-hidden="true">{label.text}</div>{/if}
 
-  {#if drawing && target}
+  {#if drawing && target && pen?.base}
+    <div class="status" role="status">
+      <span>{T('{0}: wskaż wysokość bryły albo ją wpisz', target.name)}</span>
+      <label>{T('Wysokość [m]')} <input type="number" step="any" min="0" placeholder={(pen.next?.dh ?? 0).toFixed(2)} bind:value={view3d.rise} use:focusNow onkeydown={(e) => e.key === 'Enter' && (e.stopPropagation(), pen?.finishDrawing())} /></label>
+      <button class="primary" onclick={() => pen?.finishDrawing()}><Icon name="check" size={16} /> {T('Gotowe')}</button>
+      <button onclick={() => pen?.undoVertex()}><Icon name="undo" size={16} /> {T('Wróć do obrysu')}</button>
+      <button onclick={stopEditing}>{T('Koniec rysowania')}</button>
+    </div>
+  {:else if drawing && target}
     <div class="status" role="status">
       <span>{editing.draw === 'Point' ? T('{0}: kliknij miejsce', target.name) : T('{0}: wierzchołki {1}', target.name, line.length)}</span>
       {#if env.phone && shapes.length}
@@ -345,6 +375,7 @@
           <label>{view3d.plane === 'level' ? 'H [m]' : 'ΔH [m]'} <input type="number" step="any" placeholder={levelHint} bind:value={view3d.level} onkeydown={(e) => e.key === 'Enter' && pen?.placeVertex() && e.stopPropagation()} /></label>
         {/if}
       {/if}
+      {#if solid}<label title={T('Po obrysie wskaż wysokość: powstanie bryła')}><input type="checkbox" bind:checked={view3d.solid} /> {T('Bryła')}</label>{/if}
       {#if centred}
         <button class="primary" onclick={() => pen?.placeVertex()}><Icon name="plus" size={16} /> {T('Postaw tu wierzchołek')}</button>
         {#if editing.draw !== 'Point'}<button disabled={!line.length} onclick={() => pen?.undoVertex()}><Icon name="undo" size={16} /> {T('Cofnij wierzchołek')}</button>{/if}
@@ -469,7 +500,7 @@
     border-radius: 14px;
     font-size: 0.85rem;
   }
-  .status input {
+  .status input:not([type='checkbox']) {
     width: 5rem;
   }
   .pill {

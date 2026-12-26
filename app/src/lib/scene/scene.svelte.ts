@@ -262,7 +262,11 @@ export class Builder {
           // Dół w najniższym narożniku: bryła nie wisi nad stokiem.
           const base = Math.min(...s.rings[0].map((p) => (Number.isFinite(p[2]) ? p[2] : heightAt(g, p[0], p[1]))).filter(Number.isFinite))
           const top = h.get(b.n)
-          return Number.isFinite(base) && top ? block(s.rings, base + up, base + up + top) : []
+          if (!Number.isFinite(base)) return []
+          if (top) return block(s.rings, base + up, base + up + top)
+          // Bez wysokości w polu: obiekt leży na terenie, zamiast zniknąć.
+          const rings = s.rings.map((r) => r.map((p): P3 => [p[0], p[1], (Number.isFinite(p[2]) ? p[2] : heightAt(g, p[0], p[1])) + up + 0.05]))
+          return [{ t: 'polygon', rings }]
         })
         return { ...b, shapes }
       })

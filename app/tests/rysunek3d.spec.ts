@@ -196,3 +196,84 @@ test('rysowanie 3D na płaskiej warstwie: wierzchołki działki dokładnie, pros
   await page.keyboard.press('Control+z')
   await expect.poll(async () => (await app.classes()).Obrys ?? 0).toBe(0)
 })
+
+test('bryła z obrysu i wysokości: ściany w warstwie 3D, pole w warstwie płaskiej, jeden krok cofania', async ({ app, page }) => {
+  const c: [number, number] = [637205, 486704]
+  const view = App.view(c[0], c[1], 0.1, 2180)
+  await app.open({ crs: 'EPSG:2180' }, view)
+  const corners = async (list: [number, number][]) => {
+    for (const p of list) {
+      const [x, y] = await place(app, c, p, 0.1)
+      await page.mouse.move(x, y)
+      await page.waitForTimeout(120)
+      await page.mouse.click(x, y)
+      await page.waitForTimeout(120)
+    }
+  }
+  await newLayer(app, 'Budynki', 'wieloboki', true)
+  await go(app, view)
+  await open3d(app)
+  const s = page.locator('.scene')
+  await corners([[637200, 486700], [637210, 486700], [637210, 486708]])
+  await s.getByRole('button', { name: 'Zakończ obiekt' }).click()
+  // Kursor i wpisana wartość; pole ma fokus od razu.
+  await expect(s.locator('.status')).toContainText('wskaż wysokość bryły')
+  await page.keyboard.type('6.5')
+  if (process.env.ZRZUT) {
+    await page.getByRole('button', { name: 'Z boku' }).click()
+    await app.settled()
+    await page.screenshot({ path: `${process.env.ZRZUT}/bryla.png` })
+    await page.getByRole('button', { name: 'Z góry' }).click()
+    await app.settled()
+  }
+  await s.getByLabel('Wysokość [m]').press('Enter')
+  await expect.poll(async () => (await app.classes()).Budynki).toBe(1)
+  // Bryła stoi w scenie od razu.
+  await expect(scene(app)).toHaveAttribute('data-objects', '1')
+  await page.keyboard.press('Escape')
+  const wkt = await saved(app)
+  const rings = [...wkt.matchAll(/\(\(([^()]*)\)\)?/g)].map((m) => m[1].split(',').map((p) => p.trim().split(' ').map(Number)))
+  expect(wkt).toContain('MULTIPOLYGON Z')
+  // Podłoga, dach i trzy ściany.
+  expect(rings.length).toBe(5)
+  const z = rings.flat().map((p) => p[2])
+  expect(Math.max(...z) - Math.min(...z)).toBeCloseTo(6.5, 6)
+  await page.keyboard.press('Control+z')
+  await expect.poll(async () => (await app.classes()).Budynki ?? 0).toBe(0)
+})
+
+test('bryła z pola: wysokość trafia do atrybutu, a obiekt bez niej leży na terenie', async ({ app, page }) => {
+  const c: [number, number] = [637205, 486704]
+  const view = App.view(c[0], c[1], 0.1, 2180)
+  await app.open({ crs: 'EPSG:2180' }, view)
+  await newLayer(app, 'Obrysy', 'wieloboki', false)
+  await go(app, view)
+  await open3d(app)
+  await page.getByRole('button', { name: 'Ustawienia', exact: true }).click()
+  const set = page.getByRole('region', { name: 'Ustawienia widoku 3D' })
+  await set.getByLabel('Sposób pokazania: Obrysy').selectOption({ label: 'bryły z obrysów' })
+  await set.getByRole('combobox', { name: 'Wysokość z pola', exact: true }).selectOption('nazwa')
+  await page.waitForTimeout(500)
+  const s = page.locator('.scene')
+  const draw = async (at: number) => {
+    for (const p of [[at, 486700], [at + 6, 486700], [at + 6, 486706]] as [number, number][]) {
+      const [x, y] = await place(app, c, p, 0.1)
+      await page.mouse.move(x, y)
+      await page.waitForTimeout(120)
+      await page.mouse.click(x, y)
+      await page.waitForTimeout(120)
+    }
+    await s.getByRole('button', { name: 'Zakończ obiekt' }).click()
+  }
+  await draw(637196)
+  await s.getByLabel('Wysokość [m]').fill('4')
+  await s.getByRole('button', { name: 'Gotowe' }).click()
+  await expect.poll(async () => (await app.classes()).Obrysy).toBe(1)
+  await s.getByRole('checkbox', { name: 'Bryła' }).uncheck()
+  await draw(637206)
+  await expect.poll(async () => (await app.classes()).Obrysy).toBe(2)
+  await expect(scene(app)).toHaveAttribute('data-objects', '2')
+  await page.keyboard.press('Escape')
+  const csv = await saved(app)
+  expect(csv.split('\n').filter((l) => /POLYGON/.test(l)).map((l) => /(^|[;,"])4([;,"]|\r?$)/.test(l))).toEqual([true, false])
+})
