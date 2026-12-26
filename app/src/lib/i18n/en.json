@@ -396,7 +396,7 @@
  "Funkcje sklejane (dokładnie przez punkty)": "Thin plate spline (exactly through the points)",
  "GML z usługi, bez zmian": "GML from the service, unchanged",
  "GPX (odbiorniki GNSS, WGS 84)": "GPX (GNSS receivers, WGS 84)",
- "Gdy to okno jest otwarte, końce strzałek, opisy i wierzchołki przesuniesz, przeciągając je na mapie. Adnotacje zapisują się z projektem i drukują z mapą. Wymiar to długość w układzie mapy.": "While this window is open, drag arrow ends, texts and vertices on the map to move them. Annotations are saved with the project and printed with the map. A dimension is the length in the map CRS.",
+ "Gdy adnotacje są otwarte, końce strzałek, opisy i wierzchołki przesuniesz, przeciągając je na mapie. Adnotacje zapisują się z projektem i drukują z mapą. Wymiar to długość w układzie mapy.": "While the annotations are open, drag arrow ends, texts and vertices on the map to move them. Annotations are saved with the project and printed with the map. A dimension is the length in the map CRS.",
  "Gdzie stoję, zapis punktów i zdjęć w terenie": "Where I stand, saving points and photos in the field",
  "GeoJSON (WGS 84)": "GeoJSON (WGS 84)",
  "GeoPackage (układ projektu)": "GeoPackage (project CRS)",

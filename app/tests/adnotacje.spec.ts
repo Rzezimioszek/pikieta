@@ -14,6 +14,9 @@ test('opis ze strzałką i wymiar: rysowanie, przesunięcie, cofnięcie, przeła
   const w = page.locator('.notes')
   const click = async (p: [number, number]) => page.mouse.click(...(await app.at(C, p, 0.25)))
   await app.settled()
+  // Karta wstążki zamiast okna, które zasłaniałoby mapę.
+  await expect(page.getByRole('tab', { name: 'Adnotacje' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('.bubble')).toHaveCount(0)
 
   await w.getByRole('button', { name: 'Opis ze strzałką' }).click()
   await click([C[0] - 60, C[1] + 20])
@@ -49,6 +52,27 @@ test('opis ze strzałką i wymiar: rysowanie, przesunięcie, cofnięcie, przeła
   await app.reload()
   list = await notes()
   expect(list).toHaveLength(2)
+  await app.tab('Adnotacje')
   await w.getByTitle('Usuń adnotację 1').click()
   await expect.poll(async () => (await notes()).length).toBe(1)
+
+  // Bez adnotacji karta znika po przejściu na inną.
+  await w.getByTitle('Usuń adnotację 1').click()
+  await expect(page.getByRole('tab', { name: 'Adnotacje' })).toBeVisible()
+  await app.tab('Projekt')
+  await expect(page.getByRole('tab', { name: 'Adnotacje' })).toHaveCount(0)
+})
+
+test('okno adnotacji z zapisanego stanu przechodzi na kartę, obok karty edycji', async ({ app, page }) => {
+  await app.open({ ui: { active: { kind: 'notes' }, bubbles: ['notes'] } }, App.view(...C, 0.25))
+  await expect(page.getByRole('tab', { name: 'Adnotacje' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('.bubble')).toHaveCount(0)
+  await expect(page.locator('.notes')).toHaveCount(1)
+  await app.loadLayer('dzialki.geojson')
+  await page.locator('#ribbon-tab-map').click()
+  await page.locator('#ribbon-panel').getByRole('button', { name: 'Adnotacje' }).click()
+  const [a, b] = [(await page.getByRole('tab', { name: 'Edycja' }).boundingBox())!, (await page.getByRole('tab', { name: 'Adnotacje' }).boundingBox())!]
+  expect(Math.abs(a.y - b.y)).toBeLessThan(2)
+  expect(a.x + a.width).toBeLessThanOrEqual(b.x + 1)
+  if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/karty.png` })
 })

@@ -36,7 +36,7 @@
     if (key === 'section') return { icon: 'mountain', label: T('Przekrój') }
     if (key === 'scripts') return { icon: 'code', label: T('Skrypty') }
     if (key === 'offline') return { icon: 'save', label: T('Mapa offline') }
-    if (key === 'notes') return { icon: 'pencil', label: T('Adnotacje') }
+    if (key === 'notes') return { icon: 'leader', label: T('Adnotacje') }
     if (key === 'download') return { icon: 'download', label: T('Pobierz dane GUGiK') }
     return { icon: 'search', label: T('Usługi powiatów i gmin') }
   }

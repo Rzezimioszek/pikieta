@@ -1,13 +1,22 @@
 <script lang="ts">
-  // Adnotacje: rysowanie, treść, kolor i wielkość pisma. Wierzchołki przeciąga się na mapie, gdy okno jest otwarte.
+  // Adnotacje: rysowanie, treść, kolor i wielkość pisma. Wierzchołki przeciąga się na mapie, gdy widok jest otwarty:
+  // jako karta wstążki (dostaje jej przyciski i grupy) albo na telefonie jako okno.
   import { T } from './i18n'
-  import { onMount } from 'svelte'
+  import { onMount, type Snippet } from 'svelte'
   import Icon from './Icon.svelte'
+  import type { IconName } from './icons'
   import { fitTo } from './layers.svelte'
   import { mapDraw } from './mapdraw.svelte'
   import { noteId, NOTE_KINDS, type MapNote, type NoteKind } from './notes'
   import { notesState, project } from './project.svelte'
 
+  interface Props {
+    big?: Snippet<[IconName, string, () => void, { on?: boolean; disabled?: boolean; title?: string }?]>
+    group?: Snippet<[string, Snippet]>
+  }
+  let { big, group }: Props = $props()
+
+  const ICONS: Record<NoteKind, IconName> = { text: 'leader', arrow: 'arrow', line: 'polyline', area: 'area', dim: 'dimension' }
   const NAMES: Record<NoteKind, string> = { text: T('Opis ze strzałką'), arrow: T('Strzałka'), line: T('Linia'), area: T('Obszar'), dim: T('Wymiar') }
   const HINTS: Record<NoteKind, string> = {
     text: T('Opis: kliknij miejsce, a potem położenie tekstu'),
@@ -51,10 +60,17 @@
   })
 </script>
 
-<div class="calc notes">
-  <div class="kinds" role="group" aria-label={T('Nowa adnotacja')}>
-    {#each NOTE_KINDS as k (k)}<button aria-pressed={mapDraw.now?.text === HINTS[k]} onclick={() => draw(k)}>{NAMES[k]}</button>{/each}
-  </div>
+<div class="notes" class:calc={!group} class:tab={!!group}>
+  {#if big && group}
+    {#snippet kinds()}
+      {#each NOTE_KINDS as k (k)}{@render big(ICONS[k], NAMES[k], () => draw(k), { on: mapDraw.now?.text === HINTS[k], title: HINTS[k] })}{/each}
+    {/snippet}
+    {@render group(T('Nowa adnotacja'), kinds)}
+  {:else}
+    <div class="kinds" role="group" aria-label={T('Nowa adnotacja')}>
+      {#each NOTE_KINDS as k (k)}<button aria-pressed={mapDraw.now?.text === HINTS[k]} onclick={() => draw(k)}>{NAMES[k]}</button>{/each}
+    </div>
+  {/if}
   <div class="opts">
     <label>{T('Kolor nowych')}<input type="color" bind:value={color} /></label>
     <label>{T('Pismo [px]')}<input type="number" min="6" max="60" bind:value={size} /></label>
@@ -75,7 +91,7 @@
         </li>
       {/each}
     </ul>
-    <p class="hint">{T('Gdy to okno jest otwarte, końce strzałek, opisy i wierzchołki przesuniesz, przeciągając je na mapie. Adnotacje zapisują się z projektem i drukują z mapą. Wymiar to długość w układzie mapy.')}</p>
+    <p class="hint">{T('Gdy adnotacje są otwarte, końce strzałek, opisy i wierzchołki przesuniesz, przeciągając je na mapie. Adnotacje zapisują się z projektem i drukują z mapą. Wymiar to długość w układzie mapy.')}</p>
   {:else}
     <p class="hint">{T('Opisy, strzałki i wymiary na mapie: do szkicu, uzgodnień i wydruku. Nie zmieniają warstw.')}</p>
   {/if}
@@ -90,6 +106,21 @@
   }
   .notes p {
     margin: 0;
+  }
+  /* Karta wstążki jest wąska: przyciski adnotacji nad jej treścią. */
+  .tab li {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    padding: 8px;
+    border-radius: 12px;
+    background: var(--field-bg);
+  }
+  .tab .text {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .tab .hint {
+    padding: 0 4px;
+    font-size: 0.74rem;
   }
   .kinds,
   .opts {

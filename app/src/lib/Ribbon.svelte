@@ -35,6 +35,7 @@
   import { CRS_LIST, ensureCrs, recentCrs } from './crs'
   import { history } from './history.svelte'
   import {
+    closeBubble,
     env,
     layerDoc,
     notify,
@@ -62,7 +63,7 @@
   import type { XY } from './core'
   import type { Snippet } from 'svelte'
   import { editing } from './geomedit.svelte'
-  import { context, contextTab, editable, openContext } from './ribbontabs.svelte'
+  import { context, contextTab, contextTabs, editable, openContext, type ContextTab } from './ribbontabs.svelte'
   import { toolIcon } from './toolicons'
 
   interface Props {
@@ -122,6 +123,23 @@
   const fixed = $derived(env.phone && ui.ribbonTab === 'calc' ? 'project' : ui.ribbonTab)
   const tab = $derived(contextTab() ?? fixed)
   const editLayer = $derived(editable())
+  const CONTEXT: Record<ContextTab, { icon: IconName; label: string }> = { edit: { icon: 'pencil', label: T('Edycja') }, notes: { icon: 'leader', label: T('Adnotacje') } }
+  const NOTES_HINT = T('Opisy ze strzałką, strzałki, obszary i wymiary na mapie')
+  /** Adnotacje: na telefonie okno, poza nim karta. */
+  function openNotes() {
+    if (env.phone) return showNotes()
+    view3d.open = false
+    openContext('notes')
+  }
+  // Okno adnotacji zapisane przez starszą wersję albo otwarte przed obrotem ekranu przechodzi na kartę.
+  $effect(() => {
+    if (env.phone || !ui.bubbles.includes('notes')) return
+    untrack(() => {
+      const open = ui.active?.kind === 'notes'
+      closeBubble('notes')
+      if (open) openNotes()
+    })
+  })
   // Początek rysowania albo edycji otwiera kartę z narzędziami; zwinięta wstążka po zakończeniu znów się zwija.
   let folded = false
   $effect(() => {
@@ -275,21 +293,22 @@
           <Icon name={TAB_ICONS[id]} size={19} /><span>{env.phone ? label : id === 'net' ? T('Usługi') : id === 'calc' ? T('Oblicz') : label}</span>
         </button>
       {/each}
-      {#if editLayer}
+      {#each contextTabs() as id (id)}
+        {@const c = CONTEXT[id]}
         <button
           role="tab"
-          id="ribbon-tab-edit"
-          aria-label={T('Edycja')}
-          title={T('Rysowanie i zmiana obiektów warstwy {0}', editLayer.name)}
-          aria-selected={tab === 'edit'}
+          id="ribbon-tab-{id}"
+          aria-label={c.label}
+          title={id === 'edit' && editLayer ? T('Rysowanie i zmiana obiektów warstwy {0}', editLayer.name) : NOTES_HINT}
+          aria-selected={tab === id}
           aria-controls={collapsed ? undefined : 'ribbon-panel'}
-          tabindex={tab === 'edit' ? 0 : -1}
+          tabindex={tab === id ? 0 : -1}
           class="context"
-          class:on={tab === 'edit' && !collapsed}
-          onclick={() => (tab === 'edit' && !collapsed ? (ui.ribbonCollapsed = true) : openContext('edit'))}>
-          <Icon name="pencil" size={19} /><span>{T('Edycja')}</span>
+          class:on={tab === id && !collapsed}
+          onclick={() => (tab === id && !collapsed ? (ui.ribbonCollapsed = true) : openContext(id))}>
+          <Icon name={c.icon} size={19} /><span>{c.label}</span>
         </button>
-      {/if}
+      {/each}
     </div>
     <label class="crs" title={T('Układ współrzędnych projektu: kliknij, żeby zmienić')}>
       <Icon name="globe" size={14} />
@@ -319,6 +338,8 @@
     <div class="body" id="ribbon-panel" role="tabpanel" aria-labelledby="ribbon-tab-{tab}" in:fadeIn={{ duration: MOTION.fast }}>
       {#if tab === 'edit' && editLayer}
         {#await import('./EditTools.svelte') then { default: EditTools }}{#key editLayer.id}<EditTools layer={editLayer} {big} group={ribbonGroup} />{/key}{/await}
+      {:else if tab === 'notes'}
+        {#await import('./NotesView.svelte') then { default: NotesView }}<NotesView {big} group={ribbonGroup} />{/await}
       {:else if tab === 'project'}
         <div class="group">
           <div class="btns">
@@ -528,7 +549,7 @@
             {/if}
             {@render big('cube', T('Widok 3D'), () => (view3d.open = !view3d.open), { on: view3d.open, title: T('Teren, bryły, chmury punktów i warstwy w trzech wymiarach') })}
             {@render big('mountain', T('Przekrój'), showSection, { on: ui.active?.kind === 'section', title: T('Przekrój pionowy wzdłuż linii: teren, chmury punktów, przewody z rzędnymi, budynki i działki') })}
-            {@render big('pencil', T('Adnotacje'), showNotes, { on: ui.active?.kind === 'notes', title: T('Opisy ze strzałką, strzałki, obszary i wymiary na mapie') })}
+            {@render big('leader', T('Adnotacje'), openNotes, { on: ui.active?.kind === 'notes', title: NOTES_HINT })}
             {@render big('printer', T('Wydruki'), openPrints, {
               title: T('Arkusze do druku i PDF: mapa w skali, siatka, legenda, tabelka, seria arkuszy'),
             })}
@@ -814,7 +835,7 @@
     grid-row: 2;
     grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(10, minmax(0, 1fr));
     padding: 3px;
     border-radius: 14px;
     border: 1px solid var(--field-edge);
@@ -829,7 +850,10 @@
     font-size: 0.62rem;
     font-weight: 600;
   }
-  /* Karta zależna od otwartej warstwy: własny wiersz pod stałymi. */
+  :global(html:not(.phone)) .tabs button {
+    grid-column: span 2;
+  }
+  /* Karty zależne od tego, co jest otwarte: własny wiersz pod stałymi; dwie dzielą go na pół. */
   :global(html:not(.phone)) .tabs button.context {
     grid-column: 1 / -1;
     display: flex;
@@ -942,7 +966,12 @@
     grid-template-columns: 1fr;
     align-content: start;
   }
+  :global(html:not(.phone)) .tabs button.context:has(~ .context),
+  :global(html:not(.phone)) .tabs .context ~ .context {
+    grid-column: span 5;
+  }
   :global(html:not(.phone)) .ribbon.collapsed .tabs button {
+    grid-column: 1;
     padding: 9px 0;
   }
   :global(html:not(.phone)) .ribbon.collapsed .tabs span {

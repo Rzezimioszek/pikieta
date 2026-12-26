@@ -442,7 +442,7 @@ Obliczenie **Profil terenu** zostaje do raportu ze spadkami między punktami.
 
 ## Adnotacje
 
-**Mapa → Adnotacje**: opis ze strzałką, strzałka, linia, obszar i wymiar. Nie zmieniają warstw, zapisują się z projektem, drukują z mapą i cofają się Ctrl+Z. Gdy okno jest otwarte,
+**Mapa → Adnotacje**: opis ze strzałką, strzałka, linia, obszar i wymiar. Nie zmieniają warstw, zapisują się z projektem, drukują z mapą i cofają się Ctrl+Z. Otwierają się na karcie **Adnotacje** pod stałymi kartami wstążki (na telefonie w oknie). Gdy jest otwarta,
 końce strzałek i opisy przeciągniesz na mapie. Rysowanie przyciąga do punktów projektu i wierzchołków warstw, więc wymiar między nimi jest dokładny. Wymiar to długość w układzie
 mapy, bez redukcji.
 

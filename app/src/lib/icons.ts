@@ -71,6 +71,11 @@ export const ICONS = {
   cube: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9',
   point: circle(12, 12, 3),
   /** Narzędzia analizy. */
+  /** Adnotacje. */
+  leader: 'M3 4h12v8H3zM6 8h6M12 12l8 8M20 20v-5M20 20h-5',
+  arrow: 'M5 19 19 5M19 5h-7M19 5v7',
+  polyline: 'M4 18l5-9 5 5 6-9',
+  dimension: 'M4 6v12M20 6v12M4 12h16M7 9l-3 3 3 3M17 9l3 3-3 3',
   union: 'M4 4h11v5h5v11H9v-5H4z',
   difference: 'M4 4h11v5H9v6H4zM15 9h5v11H9v-5',
   symdiff: 'M4 4h11v5H9v6H4zM20 20H9v-5h6V9h5z',

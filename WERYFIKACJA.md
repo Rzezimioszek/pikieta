@@ -727,6 +727,7 @@ krycie działa.
 - [ ] **[P]** Tablet: kosz w tabeli usuwa zaznaczone punkty, strzałka cofania je przywraca; pasek tabeli i pasek na mapie nic nie ucinają.
 - [ ] **[P]** Kliknięcie działki pod skorowidzem z usługi: lista z obiema warstwami, wybór skorowidza pokazuje jego atrybuty.
 - [ ] **[P]** Tablet: karta „Edycja” pod kartami wstążki; rysowanie i zmiana obiektów bez zasłaniania mapy, wygoda dotykiem.
+- [ ] **[P]** Tablet: karta „Adnotacje” na wstążce; rysowanie, pisanie treści i przeciąganie na mapie.
 - [ ] **[P]** Ikony narzędzi analizy w bąbelkach i na liście: czy są czytelne.
 - [ ] **[D]** Adres w atrybutach otwiera przeglądarkę systemową (aplikacja na komputerze i Android).
 - [ ] **[D]** Instalator z CI: narzędzia terenu i wczytywanie dużych plików na Twoim komputerze.

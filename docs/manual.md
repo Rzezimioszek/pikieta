@@ -440,7 +440,7 @@ on the map. The **Terrain profile** calculation remains for reports with slopes 
 ## Annotations
 
 **Map → Annotations**: a text with a leader, an arrow, a line, an area and a dimension. They do not change layers, are saved with the project, printed with the map and undone with
-Ctrl+Z. While the window is open, drag arrow ends and texts on the map. Drawing snaps to project points and layer vertices, so a dimension between them is exact. A dimension is the
+Ctrl+Z. They open on the **Annotations** tab below the fixed ribbon tabs (in a window on a phone). While it is open, drag arrow ends and texts on the map. Drawing snaps to project points and layer vertices, so a dimension between them is exact. A dimension is the
 length in the map CRS, without reductions.
 
 ## Georeferencing a scan
