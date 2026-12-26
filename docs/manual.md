@@ -547,6 +547,7 @@ The 1965 system with the grid: `PIKIETA_TRANSPOL=/path/PL_grid_001.bin pikieta t
 
 ## Troubleshooting
 
+- **A tool opens empty:** a new version of the page was published in the meantime. The program then shows a **Refresh** button; the project stays.
 - **A service does not show:** **Web services → Debugger** shows the request and the server response.
 - **A layer is in the wrong place:** the file may not state its coordinate system. Change it in the layer properties or change the project system.
 - **A service is missing from a layout:** the server does not allow the image to be saved from a browser. Use the desktop version.

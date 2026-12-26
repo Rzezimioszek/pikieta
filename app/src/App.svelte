@@ -18,6 +18,7 @@
   import LayersPanel from './lib/LayersPanel.svelte'
   import MapPane from './lib/MapPane.svelte'
   import { contextMenu } from './lib/menu.svelte'
+  import { reload, update, watchUpdates } from './lib/update.svelte'
   import { mapBusy, stopModes } from './lib/modes.svelte'
   import { perfEnabled } from './lib/perf'
   import PhoneShell from './lib/PhoneShell.svelte'
@@ -163,6 +164,7 @@
   $effect(trackProject)
   $effect(saveUi)
 
+  onMount(watchUpdates)
   onMount(() => {
     // Narzędzia pomiarowe w konsoli (tylko z włączonymi pomiarami): `pikieta.project` itd.
     if (perfEnabled) Object.assign(window, { pikieta: { project, selection, addPoints, pointsChanged, gml, addLayer } })
@@ -327,6 +329,14 @@
 
   {#if contextMenu.now}{#await import('./lib/ContextMenu.svelte') then { default: ContextMenu }}{#if contextMenu.now}<ContextMenu />{/if}{/await}{/if}
 
+  {#if update.state}
+    <div class="update" role="alert">
+      <span>{update.state === 'new' ? T('Jest nowa wersja Pikiety. Odśwież stronę, żeby wszystkie narzędzia działały; projekt zostaje.') : T('Brak połączenia: nie udało się pobrać tego narzędzia. Spróbuj ponownie, gdy wróci zasięg.')}</span>
+      {#if update.state === 'new'}<button class="primary" onclick={reload}>{T('Odśwież')}</button>{/if}
+      <button onclick={() => (update.state = null)}>{update.state === 'new' ? T('Później') : T('Zamknij')}</button>
+    </div>
+  {/if}
+
   <div class="toasts" role="status" aria-live="polite">
     {#each toasts as t (t.id)}
       <div class="toast surface" class:error={t.kind === 'error'} in:toastIn out:fadeIn={{ duration: MOTION.fast }} animate:flip={flipOpts()}>
@@ -337,6 +347,34 @@
 </div>
 
 <style>
+  .update {
+    position: fixed;
+    top: calc(12px + env(safe-area-inset-top));
+    left: 50%;
+    z-index: 80;
+    transform: translateX(-50%);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px 10px;
+    width: max-content;
+    max-width: min(620px, calc(100vw - 24px));
+    padding: 10px 14px;
+    border-radius: 16px;
+    border: 1px solid var(--accent);
+    background: var(--menu-bg);
+    box-shadow: 0 10px 30px rgb(15 23 42 / 0.3);
+    font-size: 0.86rem;
+  }
+  .update span {
+    flex: 1 1 260px;
+  }
+  .update button {
+    min-height: 38px;
+    padding: 6px 14px;
+    border-radius: 11px;
+  }
   .convert {
     position: fixed;
     left: 50%;

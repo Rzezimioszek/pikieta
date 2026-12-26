@@ -549,6 +549,7 @@ Przeliczenie układu 1965 z siatką: `PIKIETA_TRANSPOL=/ścieżka/PL_grid_001.bi
 
 ## Gdy coś nie działa
 
+- **Narzędzie otwiera się puste:** w międzyczasie ukazała się nowa wersja strony. Program pokaże wtedy przycisk **Odśwież**; projekt zostaje.
 - **Usługa się nie wyświetla:** **Usługi sieciowe → Debuger** pokazuje zapytanie i odpowiedź serwera.
 - **Warstwa jest w złym miejscu:** plik może nie podawać układu. Zmień go we właściwościach warstwy albo układ projektu.
 - **Na wydruku brakuje usługi:** serwer nie pozwala na zapis obrazu z przeglądarki. Użyj wersji na komputer.

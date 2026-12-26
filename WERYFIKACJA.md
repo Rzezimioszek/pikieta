@@ -740,6 +740,7 @@ krycie działa.
 
 ## Błędy znalezione przez testy
 
+- 26.12.2026 (Twoje zgłoszenie): w karcie otwartej podczas aktualizacji strony narzędzia (EZiUDP, Pobierz dane) otwierały się puste. Teraz program proponuje odświeżenie.
 - 26.12.2026: atrybuty z usług GUGiK w formacie `text/xml` (`<Attribute Name=…>`, m.in. KIEG) były odczytywane jak pusta odpowiedź. Naprawione.
 - 26.12.2026 (Twoje zdjęcie): na dotyku małe przyciski z napisem, np. „Wszystkie”, miały szerokość samej ikony i nachodziły na tekst. Naprawione.
 - 26.12.2026 (Twoje zdjęcia): lista „Który obiekt?” pomijała obiekty usług, gdy pod kursorem był też obiekt z pliku. Naprawione.
