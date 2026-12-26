@@ -11,7 +11,8 @@ import { shootMap } from '../print/shot.svelte'
 import { notify, project } from '../project.svelte'
 import { hasHeights, rasters, type CloudStyle } from '../raster.svelte'
 import { styler } from '../style'
-import { view3d, type Mode3d } from '../view3d.svelte'
+import { view3d } from '../view3d.svelte'
+import { draped, modeOf, surfaces, usable } from './modes'
 import { block, decodeSolid, triangulate, type Body, type Shape } from './solid'
 import { emptyContent, type Content, type Rgb, type Stage } from './stage'
 import { follow, heightAt, newGrid, range, rasterize, type HeightGrid, type P3 } from './terrain'
@@ -25,19 +26,6 @@ const MAX_CLOUD = 1_500_000
 const MAX_EDGES = 300_000
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
-
-/** Czy warstwa może stać w 3D sama: ma wysokości albo wieloboki do podniesienia. */
-export function modeOf(l: GmlLayer): Exclude<Mode3d, 'auto'> {
-  const m = view3d.looks[l.id]?.mode ?? 'auto'
-  if (m !== 'auto') return m
-  if (view3d.terrain === `g:${l.id}`) return 'hide'
-  return l.index?.z ? 'own' : 'drape'
-}
-/** Warstwa leży na terenie jako obraz. GML ma wysokości zwykle tylko w części obiektów, więc jego mapa zostaje też wtedy, gdy one stoją w 3D. */
-const draped = (l: GmlLayer) => modeOf(l) === 'drape' || (l.isGml && modeOf(l) === 'own')
-export const usable = (l: GmlLayer) => l.on && !l.released && l.status === 'ready' && !!l.index
-/** Warstwy, które mogą być terenem: wieloboki z wysokościami (TIN, bryły). */
-export const surfaces = () => gml.layers.filter((l) => usable(l) && l.index!.z && [3, 4].some((k) => Object.values(l.index!.geom).includes(k)))
 
 export class Builder {
   readonly stage: Stage
@@ -57,6 +45,12 @@ export class Builder {
   destroy() {
     this.closed = true
   }
+
+  /**
+   * Otwarcie: `image` to mapa 2D z ekranu (`null`, gdy jej nie wolno odczytać), a `enter` pokazuje scenę zamiast mapy
+   * i czeka na koniec przelotu. Do tego czasu mapa jest widoczna, więc nic nie miga.
+   */
+  opening: { image: HTMLCanvasElement | null; enter: () => Promise<void> } | null = null
 
   /** Obszar sceny z widoku mapy. */
   takeView(): boolean {
@@ -101,21 +95,26 @@ export class Builder {
       const changed = (k: string) => this.keys.get(k) !== want[k]
       this.stage.keepLayers(new Set(Object.keys(want)))
       for (const k of [...this.keys.keys()]) if (!(k in want)) (this.keys.delete(k), this.bodies.delete(k.slice(2)))
-      const first = !this.grid
       if (changed('teren')) {
         view3d.busy = T('Buduję scenę: teren…')
         await this.terrain()
         if (this.closed) return
         this.keys.set('teren', want.teren)
         for (const k of Object.keys(want)) if (k !== 'teren' && k !== 'obraz') this.keys.delete(k)
-        // Pierwszy widok: z góry, jak mapa 2D, a potem kamera przechyla się na widok z boku.
-        if (first) {
-          this.stage.view('top', false)
-          this.stage.view('side')
+      }
+      const opening = this.opening
+      this.opening = null
+      if (opening && want.obraz) {
+        if (opening.image) await this.stage.setImage(opening.image)
+        else {
+          this.keys.set('obraz', want.obraz)
+          await this.image(true)
         }
       }
-      for (const k of Object.keys(want)) {
-        if (k === 'teren' || k === 'obraz' || !changed(k)) continue
+      // Bryły, które zbudują się szybko, są w scenie od pierwszej klatki; na resztę wejście nie czeka.
+      const until = opening ? performance.now() + 250 : Infinity
+      const parts = Object.keys(want).filter((k) => k !== 'teren' && k !== 'obraz' && changed(k))
+      const build = async (k: string) => {
         try {
           const name = k.startsWith('g:') ? findLayer(k.slice(2))?.name : rasters.layers.find((r) => r.id === k.slice(2))?.name
           view3d.busy = T('Buduję scenę: {0}…', name ?? '')
@@ -124,8 +123,20 @@ export class Builder {
         } catch (e) {
           notify(T('Widok 3D: {0}', message(e)), 'error')
         }
-        if (this.closed) return
         this.keys.set(k, want[k])
+      }
+      while (parts.length && performance.now() < until) {
+        await build(parts.shift()!)
+        if (this.closed) return
+      }
+      if (opening) {
+        view3d.busy = ''
+        await opening.enter()
+        if (this.closed) return
+      }
+      for (const k of parts) {
+        await build(k)
+        if (this.closed) return
       }
       if (changed('obraz')) {
         this.keys.set('obraz', want.obraz)

@@ -317,3 +317,88 @@ test('cień budynku: pada na północ i znika po wyłączeniu słońca', async (
   await page.waitForTimeout(300)
   expect(await light()).toEqual(plain)
 })
+
+test('wejście i powrót: pierwsza klatka 3D to mapa 2D, a powrót trafia w oglądane miejsce', async ({ app, page }) => {
+  await app.open({ crs: 'EPSG:2180' }, VIEW)
+  await loadRaster(app, 'teren.tif')
+  await app.loadLayer('grunty.fgb')
+  await app.classes()
+  await page.getByPlaceholder(/Działka, adres/).fill(App.view(E, N, 0.5, 2180))
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(1200)
+  // Mapa 2D i pierwsza klatka sceny, odczytane w chwili zamiany.
+  await page.evaluate(() => {
+    const w = window as unknown as { first: ImageData }
+    const seen = new MutationObserver(() => {
+      const s = document.querySelector('.scene')
+      if (!s || s.classList.contains('waiting') || w.first) return
+      const c = s.querySelector('canvas')!
+      const g = new OffscreenCanvas(c.width, c.height).getContext('2d')!
+      g.drawImage(c, 0, 0)
+      w.first = g.getImageData(0, 0, c.width, c.height)
+    })
+    seen.observe(document.querySelector('.mapcard')!, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] })
+  })
+  const box = (await page.locator('.map').boundingBox())!
+  const at = [[0.4, 0.3], [0.5, 0.5], [0.62, 0.7], [0.75, 0.4], [0.55, 0.85]]
+  const flat = await page.evaluate(async (d) => {
+    const img = await createImageBitmap(await (await fetch(`data:image/png;base64,${d}`)).blob())
+    const g = new OffscreenCanvas(img.width, img.height).getContext('2d')!
+    g.drawImage(img, 0, 0)
+    ;(window as unknown as { flat: ImageData }).flat = g.getImageData(0, 0, img.width, img.height)
+    return [img.width, img.height]
+  }, (await page.screenshot({ clip: box })).toString('base64'))
+  await app.tab('Mapa')
+  await page.locator('#ribbon-panel').getByRole('button', { name: 'Widok 3D', exact: true }).click()
+  await built(app)
+  const pairs = await page.evaluate(
+    ([at, flat]) => {
+      const w = window as unknown as { first: ImageData; flat: ImageData }
+      // Średnia z kwadratu 5 × 5: krawędzie wygładzają się w obu widokach trochę inaczej.
+      const px = (d: ImageData, fx: number, fy: number) => {
+        const sum = [0, 0, 0]
+        for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (let k = 0; k < 3; k++) sum[k] += d.data[(Math.round(fy * d.height + j) * d.width + Math.round(fx * d.width + i)) * 4 + k]
+        return sum.map((v) => v / 25)
+      }
+      return at.map(([x, y]) => [px(w.flat, x, y), px(w.first, x, y)]).concat([[flat, [w.first.width, w.first.height]]])
+    },
+    [at, flat] as const,
+  )
+  for (const [a, b] of pairs.slice(0, -1)) for (let k = 0; k < 3; k++) expect(Math.abs(a[k] - b[k]), JSON.stringify(pairs)).toBeLessThan(12)
+  await app.settled()
+
+  // Przesunięcie w 3D i powrót: mapa 2D pokazuje to, na co patrzyła kamera.
+  const [x, y] = await middle(app)
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x - 200, y, { steps: 8 })
+  await page.mouse.up()
+  await page.waitForTimeout(700)
+  // Prawy przycisk obraca, a przycisk północy wraca do północy; z kłódką obrót nie działa.
+  const north = page.locator('.scene').getByRole('button', { name: /^Północ do góry/ })
+  const turned = () => north.evaluate((b) => b.classList.contains('turned'))
+  const rotate = async () => {
+    await page.mouse.move(x, y)
+    await page.mouse.down({ button: 'right' })
+    await page.mouse.move(x + 150, y, { steps: 8 })
+    await page.mouse.up({ button: 'right' })
+    await page.waitForTimeout(700)
+  }
+  await rotate()
+  expect(await turned()).toBe(true)
+  await north.click()
+  await expect.poll(turned).toBe(false)
+  await north.click({ button: 'right' })
+  await rotate()
+  expect(await turned()).toBe(false)
+  await north.click({ button: 'right' })
+  await page.getByRole('button', { name: 'Mapa 2D' }).click()
+  await expect(scene(app)).toHaveCount(0)
+  const f = await app.save(() => page.keyboard.press('Control+s'))
+  const v = JSON.parse(f.bytes.toString()).map.view
+  // Kamera przesunęła się na wschód, a skala została.
+  expect(v.center[0]).toBeGreaterThan(E + 60)
+  expect(Math.abs(v.center[1] - N)).toBeLessThan(10)
+  expect(v.resolution).toBeGreaterThan(0.45)
+  expect(v.resolution).toBeLessThan(0.56)
+})

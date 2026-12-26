@@ -29,7 +29,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three'
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { MapControls } from 'three/addons/controls/MapControls.js'
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
@@ -67,8 +67,8 @@ const ORANGE = 0xf97316
 export class Stage {
   private readonly renderer: WebGLRenderer
   private readonly scene = new Scene()
-  private readonly camera = new PerspectiveCamera(50, 1, 0.5, 100_000)
-  readonly controls: OrbitControls
+  readonly camera = new PerspectiveCamera(50, 1, 0.5, 100_000)
+  readonly controls: MapControls
   /** Wszystko poza światłami; skala Z to przewyższenie. */
   private readonly world = new Group()
   private readonly layers = new Map<string, Object3D>()
@@ -90,17 +90,27 @@ export class Stage {
 
   constructor(el: HTMLElement) {
     this.el = el
-    // Bufor zostaje do zapisu obrazu.
-    this.renderer = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
-    this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio))
+    this.renderer = new WebGLRenderer({ antialias: true, alpha: true })
+    this.sharp = Math.min(2, window.devicePixelRatio)
+    this.ratio = this.sharp
+    this.renderer.setPixelRatio(this.ratio)
     el.append(this.renderer.domElement)
     this.camera.up.set(0, 0, 1)
-    this.controls = new OrbitControls(this.camera, this.renderer.domElement)
-    this.controls.maxPolarAngle = Math.PI * 0.495
+    // Gesty jak na mapie 2D: lewy przycisk i jeden palec przesuwają, prawy i dwa palce obracają i pochylają.
+    this.controls = new MapControls(this.camera, this.renderer.domElement)
+    this.controls.maxPolarAngle = Math.PI * 0.49
     this.controls.zoomToCursor = true
-    this.controls.addEventListener('change', () => this.render())
-    // Własny ruch użytkownika przerywa przelot kamery.
-    this.controls.addEventListener('start', () => this.land())
+    this.controls.minDistance = 1
+    this.controls.enableDamping = dur(1) > 0
+    this.controls.dampingFactor = 0.14
+    this.controls.addEventListener('change', () => this.wake())
+    this.controls.addEventListener('start', () => {
+      // Własny ruch użytkownika przerywa przelot kamery.
+      this.land()
+      this.held = true
+      this.wake()
+    })
+    this.controls.addEventListener('end', () => (this.held = false))
     // Cienie zmieniają się tylko razem z treścią i światłem, a nie przy ruchu kamery.
     this.renderer.shadowMap.type = PCFShadowMap
     this.renderer.shadowMap.autoUpdate = false
@@ -121,13 +131,82 @@ export class Stage {
   }
 
   render() {
-    if (this.queued) return
+    if (this.queued || this.moving) return
     this.queued = true
     requestAnimationFrame(() => {
       this.queued = false
-      this.renderer.render(this.scene, this.camera)
-      this.onrender?.()
+      if (!this.moving) this.draw()
     })
+  }
+
+  /** Rozdzielczość pełna i bieżąca: w ruchu spada, gdy karta graficzna nie nadąża. */
+  private readonly sharp: number
+  private ratio: number
+  private held = false
+  private moving = false
+  private still = 0
+  private pace = 16
+  private last = 0
+  /** Ruch kamery: klatka po klatce, aż wygaśnie bezwładność. */
+  private wake() {
+    this.still = 0
+    if (this.moving) return
+    this.moving = true
+    this.last = 0
+    this.pace = 16
+    const step = (now: number) => {
+      if (this.closed) return
+      if (this.last) this.adapt(now - this.last)
+      this.last = now
+      const moved = this.controls.update()
+      // Bez ruchu przez kilka klatek: koniec, z obrazem w pełnej rozdzielczości.
+      if (moved || this.held) this.still = 0
+      else if (++this.still > 3) {
+        this.moving = false
+        this.setRatio(this.sharp)
+        this.draw()
+        this.onrest?.()
+        return
+      }
+      this.draw()
+      requestAnimationFrame(step)
+    }
+    requestAnimationFrame(step)
+  }
+  /** Dobiera rozdzielczość do czasu klatki; wraca do pełnej po zatrzymaniu. */
+  private adapt(ms: number) {
+    // Przerwa w ruchu albo praca w tle to nie wolna karta graficzna.
+    if (ms > 250) return
+    this.pace += (ms - this.pace) * 0.2
+    if (this.pace > 30 && this.ratio > 0.6) {
+      this.setRatio(Math.max(0.6, this.ratio * 0.75))
+      this.pace = 20
+    }
+  }
+  private setRatio(r: number) {
+    if (r === this.ratio) return
+    this.ratio = r
+    this.renderer.setPixelRatio(r)
+    this.world.traverse((o) => {
+      if (o instanceof Points) (o.material as PointsMaterial).size = (o.userData as { size: number }).size * r
+    })
+  }
+  private closed = false
+  /** Kamera się zatrzymała. */
+  onrest: (() => void) | null = null
+
+  private draw() {
+    const { camera, controls } = this
+    // Kamera nie wchodzi pod teren.
+    const g = this.grid
+    const floor = g ? (heightAt(g, camera.position.x + this.origin[0], camera.position.y + this.origin[1]) - this.origin[2]) * this.world.scale.z : NaN
+    if (camera.position.z < floor + 0.5) camera.position.z = floor + 0.5
+    const d = camera.position.distanceTo(controls.target)
+    camera.near = Math.max(0.05, d / 400)
+    camera.far = Math.max(d * 40, this.size * 12)
+    camera.updateProjectionMatrix()
+    this.renderer.render(this.scene, camera)
+    this.onrender?.()
   }
 
   /** Treść sceny się zmieniła: cienie do przeliczenia. */
@@ -165,7 +244,9 @@ export class Stage {
       // Oświetlenie z północnego zachodu, jak w cieniowaniu rzeźby.
       sun.position.set(-1, 1, 1.6)
       sun.target.position.set(0, 0, 0)
-      sun.intensity = sky.intensity = 2
+      // Suma na poziomej powierzchni to dokładnie barwa obrazu: płaski teren wygląda jak mapa 2D.
+      sun.intensity = 1.9
+      sky.intensity = Math.PI - (1.9 * 1.6) / Math.hypot(1, 1, 1.6)
       return
     }
     const up = day[2]
@@ -227,9 +308,6 @@ export class Stage {
   setOrigin(bbox: number[], z: number) {
     this.origin = [(bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2, z]
     this.size = Math.max(bbox[2] - bbox[0], bbox[3] - bbox[1])
-    this.camera.near = Math.max(0.05, this.size / 5000)
-    this.camera.far = this.size * 30
-    this.camera.updateProjectionMatrix()
   }
 
   setTerrain(g: HeightGrid) {
@@ -279,9 +357,10 @@ export class Stage {
     this.changed()
   }
 
-  /** Obraz mapy na terenie; `null` zostawia barwy wysokości. */
-  async setImage(href: string | null) {
-    const texture: Texture | null = href ? await new TextureLoader().loadAsync(href) : null
+  /** Obraz mapy na terenie (adres albo gotowe płótno); `null` zostawia barwy wysokości. */
+  async setImage(image: string | HTMLCanvasElement | null) {
+    const texture: Texture | null = typeof image === 'string' ? await new TextureLoader().loadAsync(image) : image ? new Texture(image) : null
+    if (texture) texture.needsUpdate = true
     if (texture) {
       texture.colorSpace = SRGBColorSpace
       texture.anisotropy = this.renderer.capabilities.getMaxAnisotropy()
@@ -450,8 +529,8 @@ export class Stage {
       color.set([c.r, c.g, c.b], i)
     }
     g.setAttribute('color', new BufferAttribute(color, 3))
-    const p = new Points(g, new PointsMaterial({ size: size * this.renderer.getPixelRatio(), sizeAttenuation: false, vertexColors: true }))
-    p.userData = data
+    const p = new Points(g, new PointsMaterial({ size: size * this.ratio, sizeAttenuation: false, vertexColors: true }))
+    p.userData = { ...data, size }
     return p
   }
 
@@ -487,52 +566,139 @@ export class Stage {
     this.render()
   }
 
+  /** Przewyższenie i jego część widoczna w trakcie przelotu (0: teren płaski jak na mapie). */
+  private exaggeration = 1
+  private relief = 1
+  private stretch() {
+    this.world.scale.z = Math.max(1e-3, this.exaggeration * this.relief)
+  }
   setExaggeration(k: number) {
-    this.world.scale.z = k
+    this.exaggeration = k
+    this.stretch()
     this.changed()
   }
 
   private flight = 0
-  /** `top`: z góry, północ na górze; `side`: z południa pod kątem. `smooth`: kamera dolatuje płynnie. */
-  view(kind: 'top' | 'side', smooth = true) {
-    const g = this.grid
-    const mid = g ? heightAt(g, this.origin[0], this.origin[1]) : NaN
-    const z = (Number.isFinite(mid) ? mid - this.origin[2] : 0) * this.world.scale.z
-    const target = new Vector3(0, 0, z)
-    const w = g ? g.bbox[2] - g.bbox[0] : this.size
-    const h = g ? g.bbox[3] - g.bbox[1] : this.size
-    // Cały obszar w kadrze.
-    const d = Math.max(h, w / this.camera.aspect) / 2 / Math.tan((this.camera.fov * Math.PI) / 360)
-    const to = kind === 'top' ? new Vector3(0, -d * 1e-4, z + d * 1.02) : new Vector3(0, -d * 0.85, z + d * 0.6)
-    this.land()
-    const ms = smooth ? dur(MOTION.slow * 2) : 0
-    if (!ms) {
-      this.controls.target.copy(target)
-      this.camera.position.copy(to)
-      this.controls.update()
-      return this.render()
-    }
-    const [p0, t0] = [this.camera.position.clone(), this.controls.target.clone()]
-    const start = performance.now()
-    // Znacznik przelotu dla testów (czekają z kliknięciem na koniec ruchu kamery).
-    this.renderer.domElement.dataset.flying = ''
-    const step = () => {
-      const k = Math.min(1, (performance.now() - start) / ms)
-      // Łagodny start i koniec ruchu kamery.
-      const e = k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2
-      this.camera.position.lerpVectors(p0, to, e)
-      this.controls.target.lerpVectors(t0, target, e)
-      this.controls.update()
-      this.render()
-      if (k < 1) this.flight = requestAnimationFrame(step)
-      else this.land()
-    }
-    this.flight = requestAnimationFrame(step)
+  /** Odległość kamery, z której widać `height` metrów w pionie ekranu. */
+  private away = (height: number) => height / 2 / Math.tan((this.camera.fov * Math.PI) / 360)
+  private ground0(x: number, y: number): number {
+    const z = this.grid ? heightAt(this.grid, x + this.origin[0], y + this.origin[1]) : NaN
+    return Number.isFinite(z) ? z - this.origin[2] : 0
   }
+
+  /** Kierunek, w który patrzy kamera: azymut w układzie mapy [rad]. */
+  heading(): number {
+    const e = this.camera.matrixWorld.elements
+    // Oś Y ekranu: z góry pokazuje kierunek na mapie, a przy pochyleniu wystarcza jej rzut.
+    return Math.atan2(e[4], e[5])
+  }
+
+  /** Z góry i płasko, dokładnie jak mapa 2D o tym środku, wysokości widoku [m] i kierunku. */
+  asMap(center: number[], height: number, heading: number) {
+    const [x, y] = [center[0] - this.origin[0], center[1] - this.origin[1]]
+    const d = this.away(height)
+    this.land()
+    this.relief = 0
+    this.stretch()
+    this.controls.target.set(x, y, 0)
+    this.camera.position.set(x - Math.sin(heading) * d * 1e-4, y - Math.cos(heading) * d * 1e-4, d)
+    this.controls.update()
+    this.draw()
+  }
+  /** Mapa 2D, która pokaże to samo miejsce: środek, metry na piksel i kierunek. */
+  mapView(): { center: [number, number]; res: number; heading: number } {
+    const t = this.controls.target
+    const height = 2 * this.camera.position.distanceTo(t) * Math.tan((this.camera.fov * Math.PI) / 360)
+    return { center: [t.x + this.origin[0], t.y + this.origin[1]], res: height / Math.max(1, this.el.clientHeight), heading: this.heading() }
+  }
+
+  /** Przelot do widoku z góry (`top`), z boku (`side`, z pochyleniem) albo do mapy (`map`: z góry i na płasko). */
+  view(kind: 'top' | 'side' | 'map', smooth = true, north = kind !== 'map'): Promise<void> {
+    const t0 = this.controls.target.clone()
+    const d = this.camera.position.distanceTo(t0)
+    const a = north ? 0 : this.heading()
+    const relief = kind === 'map' ? 0 : 1
+    const target = new Vector3(t0.x, t0.y, relief * this.exaggeration * this.ground0(t0.x, t0.y))
+    const [out, up] = kind === 'side' ? [0.8, 0.6] : [1e-4, 1]
+    const to = new Vector3(target.x - Math.sin(a) * d * out, target.y - Math.cos(a) * d * out, target.z + d * up)
+    return this.fly(to, target, relief, smooth ? dur(MOTION.slow * 2.5) : 0)
+  }
+  /** Przybliża (`k` mniejsze od 1) albo oddala od środka widoku. */
+  zoom(k: number) {
+    const t = this.controls.target
+    void this.fly(this.camera.position.clone().sub(t).multiplyScalar(k).add(t), t.clone(), this.relief, dur(MOTION.base))
+  }
+  turnNorth() {
+    const [t, p] = [this.controls.target, this.camera.position]
+    const [flat, up] = [Math.hypot(p.x - t.x, p.y - t.y), p.z - t.z]
+    void this.fly(new Vector3(t.x, t.y - Math.max(flat, 1e-3), t.z + up), t.clone(), this.relief, dur(MOTION.slow))
+  }
+  /** Blokuje obracanie: zostaje przesuwanie, przybliżanie i pochylanie. */
+  lockTurn(on: boolean) {
+    const a = this.controls.getAzimuthalAngle()
+    this.controls.minAzimuthAngle = on ? a : -Infinity
+    this.controls.maxAzimuthAngle = on ? a : Infinity
+  }
+
+  private fly(to: Vector3, target: Vector3, relief: number, ms: number): Promise<void> {
+    this.land()
+    const { camera, controls } = this
+    const [p0, t0, r0] = [camera.position.clone(), controls.target.clone(), this.relief]
+    // Gest w trakcie narastania terenu przerwałby je skokiem; zwykły przelot wolno przerwać.
+    controls.enabled = relief === r0
+    const put = (e: number) => {
+      controls.target.lerpVectors(t0, target, e)
+      // Kamera po łuku wokół celu: odległość i kąty zmieniają się równo, więc obraz się nie „zapada”.
+      const [a, b] = [new Vector3().subVectors(p0, t0), new Vector3().subVectors(to, target)]
+      const [ra, rb] = [a.length(), b.length()]
+      const az = (v: Vector3) => Math.atan2(v.x, v.y)
+      let turn = az(b) - az(a)
+      if (turn > Math.PI) turn -= 2 * Math.PI
+      if (turn < -Math.PI) turn += 2 * Math.PI
+      const [ia, ib] = [Math.acos(Math.min(1, a.z / ra)), Math.acos(Math.min(1, b.z / rb))]
+      const [r, i, z] = [ra + (rb - ra) * e, ia + (ib - ia) * e, az(a) + turn * e]
+      camera.position.set(Math.sin(i) * Math.sin(z) * r, Math.sin(i) * Math.cos(z) * r, Math.cos(i) * r).add(controls.target)
+      this.relief = r0 + (relief - r0) * e
+      this.stretch()
+      controls.update()
+    }
+    return new Promise((done) => {
+      this.landed = done
+      if (!ms) {
+        put(1)
+        this.changed()
+        this.land()
+        return
+      }
+      const start = performance.now()
+      // Znacznik przelotu dla testów (czekają z kliknięciem na koniec ruchu kamery).
+      this.renderer.domElement.dataset.flying = ''
+      const step = () => {
+        const k = Math.min(1, (performance.now() - start) / ms)
+        // Łagodny start i koniec ruchu kamery.
+        put(k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2)
+        this.wake()
+        if (k < 1) this.flight = requestAnimationFrame(step)
+        else {
+          if (this.sunDir) this.light()
+          this.land()
+        }
+      }
+      this.flight = requestAnimationFrame(step)
+    })
+  }
+  private landed: (() => void) | null = null
   /** Koniec przelotu kamery (także przerwanego). */
   private land() {
     cancelAnimationFrame(this.flight)
+    if (this.landed && this.relief !== 1 && this.relief !== 0) {
+      this.relief = 1
+      this.stretch()
+    }
+    this.controls.enabled = true
     delete this.renderer.domElement.dataset.flying
+    this.landed?.()
+    this.landed = null
   }
 
   private ray(x: number, y: number): Raycaster {
@@ -600,6 +766,7 @@ export class Stage {
   }
 
   destroy() {
+    this.closed = true
     this.land()
     this.watch.disconnect()
     this.controls.dispose()

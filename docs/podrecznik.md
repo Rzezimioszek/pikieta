@@ -537,12 +537,14 @@ Skan mapy, szkic, wyrys albo zdjęcie dokumentu (PNG, JPEG, TIFF, PDF) ustawisz 
 
 ## Widok 3D
 
-**Mapa → Widok 3D** albo przycisk **3D** na pasku z lewej strony mapy pokazuje obszar, który widać na mapie.
+**Mapa → Widok 3D** albo przycisk **3D** na pasku z lewej strony mapy pokazuje obszar, który widać na mapie: mapa przechyla się i nabiera rzeźby. **Mapa 2D** wraca w miejsce, na które patrzysz.
+Ustawienia terenu, światła i warstw są na karcie **Widok 3D** wstążki, a na telefonie pod przyciskiem **Ustawienia**.
 
 - **Teren** pochodzi z widocznego rastra wysokościowego albo z warstwy TIN. Bez nich jest płaszczyzną.
 - Mapa 2D (podkład, usługi, warstwy) leży na terenie jak obraz.
 - Dla każdej warstwy wybierasz sposób pokazania: na terenie, z własnymi wysokościami albo jako bryły z obrysów o stałej wysokości lub z pola.
-- Przeciąganie obraca, prawy przycisk przesuwa, kółko przybliża. Kliknięcie zaznacza obiekt.
+- Gesty są jak na mapie: przeciąganie przesuwa, prawy przycisk (na tablecie dwa palce) obraca i pochyla, kółko albo szczypanie przybliża do kursora. Kliknięcie zaznacza obiekt.
+- Przycisk północy obraca widok północą do góry, a przytrzymany albo kliknięty prawym przyciskiem blokuje obracanie. Klawisze: strzałki przesuwają, z Shift obracają, plus i minus zmieniają odległość.
 - **Rysuj obiekty** działa też tutaj: wierzchołki trafiają na teren, dach albo inną bryłę. Enter kończy obiekt.
 - **Pomiar** podaje długość w przestrzeni, w poziomie i różnicę wysokości.
 - **Ustawienia → Słońce i cienie** oświetla scenę jak o wybranej dacie i godzinie (czas urządzenia). Przesuwając suwak godziny, zobaczysz, kiedy budynek zacienia sąsiednią działkę.

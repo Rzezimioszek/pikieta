@@ -181,6 +181,8 @@ export interface MapHandle {
   /** Ustawia środek (w układzie `crs`) i rozdzielczość widoku. */
   /** Obrót mapy w prawo [rad] (wydruk). */
   setTurn(turn: number): void
+  /** Bieżący obrót mapy w prawo [rad]. */
+  turnNow(): number
   /** Obraca mapę północą do góry. */
   turnNorth(): void
   /** Blokuje obracanie mapy palcami i myszą; bieżący obrót zostaje. */

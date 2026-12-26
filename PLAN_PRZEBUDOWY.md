@@ -867,8 +867,8 @@ Zaległości z PLAN.md („Obliczenia do uzupełnienia”). Rdzeń w `pikieta-ca
 
 | Krok | Zakres | Gotowe, gdy | Rozmiar |
 |---|---|---|---|
-| 1. Płynne wejście i powrót | na start obraz z mapy 2D, która już jest na ekranie, a ostry podmieniany w tle; przelot dopiero, gdy teren i obraz są gotowe; powrót do 2D tą samą drogą, do miejsca oglądanego w 3D | mapa nie znika ani na klatkę; ruch zaczyna się do 0,5 s od kliknięcia; test porównuje kolejne klatki | S |
-| 2. Sterowanie jak na mapie | przeciąganie przesuwa, prawy przycisk albo dwa palce obracają i pochylają, bezwładność, przybliżanie do kursora, przycisk północy, klawisze; pasek ustawień jako karta wstążki | te same gesty co w 2D, na tablecie da się pracować jedną ręką | M |
+| 1. Płynne wejście i powrót (zrobiony 26.12.2026: ruch po 0,32–0,37 s, przelot 60 klatek/s) | na start obraz z mapy 2D, która już jest na ekranie, a ostry podmieniany w tle; przelot dopiero, gdy teren i obraz są gotowe; powrót do 2D tą samą drogą, do miejsca oglądanego w 3D | mapa nie znika ani na klatkę; ruch zaczyna się do 0,5 s od kliknięcia; test porównuje kolejne klatki | S |
+| 2. Sterowanie jak na mapie (zrobiony 26.12.2026) | przeciąganie przesuwa, prawy przycisk albo dwa palce obracają i pochylają, bezwładność, przybliżanie do kursora, przycisk północy, klawisze; pasek ustawień jako karta wstążki | te same gesty co w 2D, na tablecie da się pracować jedną ręką | M |
 | 3. Rysowanie | karta „Edycja” w 3D; linia do kursora z długością, kierunkiem i ΔH; przyciąganie do wierzchołków, krawędzi, punktów projektu i chmury; wpisywanie wartości; blokada na poziomie, w pionie i wzdłuż kierunku | działkę i dach narysujesz z tą samą dokładnością co w 2D; wierzchołek przyciągnięty ma dokładnie współrzędne celu | L |
 | 4. Bryły | obrys, a potem wyciągnięcie wysokości myszą albo wpisaniem; wysokość trafia do pola warstwy; nowy obiekt od razu widoczny | budynek z obrysu i wysokości w trzech czynnościach, z cofaniem | M |
 | 5. Poprawianie | przeciąganie wierzchołków w planie i osobnym uchwytem w pionie, dodawanie i usuwanie, przesuwanie obiektu; te same polecenia silnika i historia co w 2D | zmiana wierzchołka dachu nie rusza pozostałych, Ctrl+Z ją cofa | M |
@@ -877,6 +877,6 @@ Zaległości z PLAN.md („Obliczenia do uzupełnienia”). Rdzeń w `pikieta-ca
 
 **Zostaje three.js i dane z silnika.** Zmienia się sterowanie, rysowanie i sposób doczytywania, a nie biblioteka: pomiar nie wskazuje jej jako przyczyny.
 
-**Do decyzji autora:** krok 2 odwraca dzisiejsze przeciąganie (lewy przycisk obraca). Zalecane, bo w 2D ten sam ruch przesuwa mapę.
+**Decyzja:** przeciąganie przesuwa, prawy przycisk albo dwa palce obracają, bo w 2D ten sam ruch przesuwa mapę.
 
 **Ryzyka:** przyciąganie do chmury wymaga szukania najbliższego punktu w milionach punktów (indeks w silniku, nie w przeglądarce); krok 6 to osobny system kafli i może przesunąć się za krok 7.

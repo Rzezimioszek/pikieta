@@ -785,6 +785,12 @@ krycie działa.
 - 22.12.2026, naprawiony (znaleziony w kodzie, nie odtwarzany w starej wersji): silnik na komputerze przyjmował tylko
   ścieżkę do GML, więc Shapefile, DXF, GeoJSON i ZIP nie powinny się tam były wczytywać.
 
+## Widok 3D do pracy (etap 35)
+
+- [x] **(automat)** Pierwsza klatka 3D zgadza się z mapą 2D, powrót trafia w oglądane miejsce, prawy przycisk obraca, przycisk północy i kłódka działają.
+- [ ] **[P]** Tablet: jeden palec przesuwa, dwa obracają i pochylają, szczypanie przybliża; ruch jest płynny.
+- [ ] **[P]** Wejście w 3D z włączoną ortofotomapą i kilkoma usługami: mapa nie znika, a po chwili robi się ostra.
+
 ## Znane braki
 
 - ULDK nie ma zapytania o jednostkę ewidencyjną: dla kodu `120907_4` zwraca całą gminę (`120907_3`), więc

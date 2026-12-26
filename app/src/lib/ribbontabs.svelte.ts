@@ -5,12 +5,12 @@ import { editing } from './geomedit.svelte'
 import { env, layerDoc, project, ui } from './project.svelte'
 import { view3d } from './view3d.svelte'
 
-export type ContextTab = 'edit' | 'notes'
+export type ContextTab = 'edit' | 'notes' | 'scene'
 export const context = $state<{ open: ContextTab | null }>({ open: null })
 
-/** Warstwa, której dotyczy karta „Edycja”: edytowana, a bez edycji otwarta w panelu. Telefon i 3D mają własne paski. */
+/** Warstwa, której dotyczy karta „Edycja”: edytowana, a bez edycji otwarta w panelu. Telefon ma własny pasek. */
 export function editable(): GmlLayer | undefined {
-  if (env.phone || view3d.open) return undefined
+  if (env.phone) return undefined
   const doc = layerDoc()
   const l = editing.layer ? findLayer(editing.layer) : doc?.kind === 'gml' ? findLayer(doc.id) : undefined
   return l && l.status === 'ready' && !l.released ? l : undefined
@@ -19,6 +19,7 @@ export function editable(): GmlLayer | undefined {
 export function contextTabs(): ContextTab[] {
   const out: ContextTab[] = []
   if (editable()) out.push('edit')
+  if (!env.phone && view3d.open) out.push('scene')
   if (!env.phone && !view3d.open && (context.open === 'notes' || project.notes.length)) out.push('notes')
   return out
 }

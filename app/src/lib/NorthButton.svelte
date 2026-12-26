@@ -6,7 +6,7 @@
   import type { MapHandle } from './mapapi'
   import { notify, ui } from './project.svelte'
 
-  let { map, turn }: { map: MapHandle | undefined; turn: number } = $props()
+  let { map, turn }: { map: Pick<MapHandle, 'lockTurn' | 'turnNorth'> | null | undefined; turn: number } = $props()
 
   $effect(() => map?.lockTurn(ui.northLock))
   const degrees = $derived(((Math.round((turn * 180) / Math.PI) % 360) + 360) % 360)

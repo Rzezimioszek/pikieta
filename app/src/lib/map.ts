@@ -385,6 +385,7 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks, o: Ma
       v.setResolution(resolution)
     },
     setTurn: (turn) => map.getView().setRotation(turn),
+    turnNow: () => map.getView().getRotation(),
     turnNorth() {
       const view = map.getView()
       view.cancelAnimations()

@@ -23,6 +23,10 @@ const old = stored()
 
 export const view3d = $state({
   open: false,
+  /** Scena zastąpiła mapę 2D (do tej chwili mapa jest widoczna). */
+  shown: false,
+  /** Obrót widoku w prawo [rad], jak na mapie 2D. */
+  turn: 0,
   /** `auto`: widoczne rastry wysokościowe, `flat`: płaszczyzna, `g:…`: warstwa 3D (TIN). */
   terrain: 'auto',
   /** Mapa 2D jako obraz na terenie. */
@@ -50,6 +54,8 @@ export const view3d = $state({
   date: '',
   /** Minuty od północy. */
   minutes: 720,
+  /** Położenie słońca w środku sceny [°]. */
+  sunAt: null as { altitude: number; azimuth: number } | null,
 })
 
 export function keepView3d() {
@@ -65,3 +71,25 @@ export function setLook(id: string, change: Partial<Look3d>) {
   view3d.looks[id] = { ...now, ...change }
   keepView3d()
 }
+
+/** Uchwyt otwartej sceny: ustawienia we wstążce i rysowanie nie pobierają przez to biblioteki 3D. */
+export interface SceneHandle {
+  takeView(): void
+  png(): Promise<void>
+  glb(): Promise<void>
+  turnNorth(): void
+  lockTurn(on: boolean): void
+  /** Przelot do mapy 2D; po nim scenę można zamknąć. */
+  leave(): Promise<void>
+}
+class Now {
+  v = $state.raw<SceneHandle | null>(null)
+}
+export const scene3d = new Now()
+
+/** Zamyka widok 3D przelotem do mapy 2D w to samo miejsce. */
+export async function close3d() {
+  if (view3d.shown) await scene3d.v?.leave()
+  view3d.open = false
+}
+export const toggle3d = () => (view3d.open ? void close3d() : void (view3d.open = true))

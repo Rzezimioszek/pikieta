@@ -26,7 +26,7 @@
   import { openPrints } from './print/open.svelte'
   import { printView } from './print.svelte'
   import { openTool } from './toolpick.svelte'
-  import { view3d } from './view3d.svelte'
+  import { close3d, toggle3d, view3d } from './view3d.svelte'
   import { copyViewLink } from './viewlink.svelte'
   import { nativeHttp, netLog } from './net.svelte'
   import { choosePortal, openExternal, pin, PORTALS } from './portals.svelte'
@@ -126,12 +126,12 @@
   const fixed = $derived(env.phone && ui.ribbonTab === 'calc' ? 'project' : ui.ribbonTab)
   const tab = $derived(contextTab() ?? fixed)
   const editLayer = $derived(editable())
-  const CONTEXT: Record<ContextTab, { icon: IconName; label: string }> = { edit: { icon: 'pencil', label: T('Edycja') }, notes: { icon: 'leader', label: T('Adnotacje') } }
+  const CONTEXT: Record<ContextTab, { icon: IconName; label: string }> = { edit: { icon: 'pencil', label: T('Edycja') }, notes: { icon: 'leader', label: T('Adnotacje') }, scene: { icon: 'cube', label: T('Widok 3D') } }
   const NOTES_HINT = T('Opisy ze strzałką, strzałki, obszary i wymiary na mapie')
   /** Adnotacje: na telefonie okno, poza nim karta. */
   function openNotes() {
     if (env.phone) return showNotes()
-    view3d.open = false
+    if (view3d.open) void close3d()
     openContext('notes')
   }
   // Okno adnotacji zapisane przez starszą wersję albo otwarte przed obrotem ekranu przechodzi na kartę.
@@ -302,7 +302,7 @@
           role="tab"
           id="ribbon-tab-{id}"
           aria-label={c.label}
-          title={id === 'edit' && editLayer ? T('Rysowanie i zmiana obiektów warstwy {0}', editLayer.name) : NOTES_HINT}
+          title={id === 'edit' && editLayer ? T('Rysowanie i zmiana obiektów warstwy {0}', editLayer.name) : id === 'scene' ? T('Teren, warstwy i światło w widoku 3D') : NOTES_HINT}
           aria-selected={tab === id}
           aria-controls={collapsed ? undefined : 'ribbon-panel'}
           tabindex={tab === id ? 0 : -1}
@@ -341,6 +341,8 @@
     <div class="body" id="ribbon-panel" role="tabpanel" aria-labelledby="ribbon-tab-{tab}" in:fadeIn={{ duration: MOTION.fast }}>
       {#if tab === 'edit' && editLayer}
         {#await import('./EditTools.svelte') then { default: EditTools }}{#key editLayer.id}<EditTools layer={editLayer} {big} group={ribbonGroup} />{/key}{/await}
+      {:else if tab === 'scene'}
+        {#await import('./SceneSettings.svelte') then { default: SceneSettings }}<SceneSettings />{/await}
       {:else if tab === 'notes'}
         {#await import('./NotesView.svelte') then { default: NotesView }}<NotesView {big} group={ribbonGroup} />{/await}
       {:else if tab === 'project'}
@@ -550,7 +552,7 @@
             {#if !env.phone}
               {@render big('table', T('Tabela'), () => (ui.tableMode = ui.tableMode === 'hidden' ? 'half' : 'hidden'), { on: ui.tableMode !== 'hidden', title: T('Pokaż albo ukryj tabelę atrybutów pod mapą') })}
             {/if}
-            {@render big('cube', T('Widok 3D'), () => (view3d.open = !view3d.open), { on: view3d.open, title: T('Teren, bryły, chmury punktów i warstwy w trzech wymiarach') })}
+            {@render big('cube', T('Widok 3D'), toggle3d, { on: view3d.open, title: T('Teren, bryły, chmury punktów i warstwy w trzech wymiarach') })}
             {@render big('mountain', T('Przekrój'), showSection, { on: ui.active?.kind === 'section', title: T('Przekrój pionowy wzdłuż linii: teren, chmury punktów, przewody z rzędnymi, budynki i działki') })}
             {@render big('split', T('Porównanie'), showCompare, { on: ui.active?.kind === 'compare', title: T('Dwie mapy obok siebie, rozdzielone przesuwaną linią: inny podkład, inna data albo zapisany widok') })}
             {@render big('leader', T('Adnotacje'), openNotes, { on: ui.active?.kind === 'notes', title: NOTES_HINT })}

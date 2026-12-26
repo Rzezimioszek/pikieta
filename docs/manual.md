@@ -529,7 +529,9 @@ A scanned map, sketch or a photo of a document (PNG, JPEG, TIFF, PDF) can be pla
 - The **terrain** comes from the visible elevation raster or from a TIN layer. Without them it is a plane.
 - The 2D map (basemap, services, layers) lies on the terrain as an image.
 - For each layer you choose how it is shown: on the terrain, with its own heights, or as solids from footprints with a constant height or one from a field.
-- Dragging rotates, the right button moves, the wheel zooms. A click selects a feature.
+- Gestures work as on the map: dragging moves, the right button (two fingers on a tablet) rotates and tilts, the wheel or a pinch zooms to the cursor. A click selects a feature.
+- The north button turns the view north up; held or right-clicked, it locks rotation. Keys: arrows move, with Shift they rotate, plus and minus change the distance.
+- Terrain, light and layer settings are on the **3D view** ribbon tab. **2D map** returns to the place you are looking at.
 - **Draw features** works here too: vertices land on the terrain, a roof or another solid. Enter finishes a feature.
 - **Measure** gives the length in space, the horizontal length and the height difference.
 - **Settings → Sun and shadows** lights the scene for a chosen date and time (device time), so you can see when a building shades its neighbour. Terrain, solids and models cast shadows; point clouds do not.
