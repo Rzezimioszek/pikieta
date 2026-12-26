@@ -1,6 +1,8 @@
 // „Pokaż w portalu” (jak wtyczka QGIS Power Pin): wskazane miejsce otwiera się w Geoportalu,
 // Google Maps, StreetView i innych serwisach. Szablony adresów jak w `portals.json` wtyczki.
 import { T } from './i18n'
+import { nativeHttp } from './net.svelte'
+import { notify } from './project.svelte'
 import { POLAND } from './poland'
 import { transform, transformExtent } from 'ol/proj'
 
@@ -131,6 +133,14 @@ export async function openExternal(url: string) {
   } else {
     window.open(url, '_blank', 'noopener,noreferrer')
   }
+}
+
+/** Kliknięcie adresu: w aplikacji otwiera przeglądarkę systemową, na stronie działa sam odnośnik. */
+export function followLink(e: MouseEvent, href: string) {
+  e.stopPropagation()
+  if (!nativeHttp) return
+  e.preventDefault()
+  openExternal(href).catch((x) => notify(x instanceof Error ? x.message : String(x), 'error'))
 }
 
 /**

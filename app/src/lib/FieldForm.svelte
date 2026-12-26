@@ -4,6 +4,10 @@
   import { broken } from './forms'
   import { engine, type FieldKind } from './gml-engine'
   import { setGmlProperty, type GmlLayer } from './gml.svelte'
+  import Icon from './Icon.svelte'
+  import LinkText from './LinkText.svelte'
+  import { followLink } from './portals.svelte'
+  import { firstUrl } from './weblinks'
 
   interface Props {
     layer: GmlLayer
@@ -41,10 +45,11 @@
   {#each attrs as [key, value, editable] (key)}
     {@const r = rules[key]}
     {@const why = wrong[key] || broken(r, value)}
+    {@const url = editable ? firstUrl(value) : undefined}
     <label class:need={r?.required}>
       <span title={key}>{r?.label ?? key}</span>
       {#if !editable}
-        <output>{r?.list?.find(([v]) => v === value)?.[1] ?? value}</output>
+        <output><LinkText text={r?.list?.find(([v]) => v === value)?.[1] ?? value} /></output>
       {:else if r?.list?.length}
         <select {value} onchange={(e) => put(e, key, value)} aria-invalid={!!why}>
           {#if !r.required || value === ''}<option value=""></option>{/if}
@@ -63,6 +68,7 @@
           autocomplete="off"
         />
       {/if}
+      {#if url}<a class="open" href={url} target="_blank" rel="noopener noreferrer" title={url} onclick={(e) => followLink(e, url)}><Icon name="globe" size={14} /> {T('Otwórz w przeglądarce')}</a>{/if}
       {#if why}<small role="alert">{why}</small>{/if}
     </label>
   {/each}
@@ -105,6 +111,19 @@
   }
   output {
     overflow-wrap: anywhere;
+  }
+  .open {
+    grid-column: 2;
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 0;
+    font-size: 0.78rem;
+    color: var(--accent);
+  }
+  :global(:is(html.phone, html.touch)) .open {
+    min-height: 40px;
   }
   [aria-invalid='true'] {
     border-color: var(--danger);

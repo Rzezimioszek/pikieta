@@ -1143,6 +1143,7 @@
  "Otwórz geobazę Esri (katalog .gdb) przez GDAL zainstalowany w systemie": "Open an Esri geodatabase (.gdb folder) through GDAL installed in the system",
  "Otwórz projekt z pliku (Ctrl+O)": "Open a project from a file (Ctrl+O)",
  "Otwórz stronę": "Open page",
+ "Otwórz w przeglądarce": "Open in browser",
  "Otwórz warstwę (panel Warstwy), żeby zapisać ją jako DXF": "Open a layer (Layers panel) to save it as DXF",
  "Oznaczenie": "Label",
  "Oznaczenie (użytek, część)": "Label (land use, part)",

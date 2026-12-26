@@ -152,6 +152,7 @@ Bez polskich usług działa po odznaczeniu **Polska** na dole wstążki.
 - Pasek z lewej strony mapy wybiera, co robi kliknięcie: **Przesuń**, **Zaznacz** albo **Atrybuty**. Przy **Atrybutach** wybierasz zakres: obiekty pod kursorem (gdy jest ich kilka, najpierw lista do wyboru, przy jednym od razu jego właściwości),
   wszystkie widoczne warstwy, wszystkie wczytane albo bieżąca warstwa. Przy szerszym zakresie okno **Informacje** pokazuje listę obiektów w klikniętym miejscu,
   pogrupowaną według warstw, z wartościami rastrów. Każdy obiekt rozwiniesz, a **Pokaż** zaznacza go i przybliża mapę. Przycisk **3D** otwiera widok 3D.
+- Adresy stron w atrybutach (np. plik do pobrania w skorowidzu) są odnośnikami: w oknie informacji, w tabeli i na karcie **Obiekt**. W polu, które można zmieniać, adres otwiera przycisk **Otwórz w przeglądarce** pod nim.
 - Właściwości warstwy z pliku mają karty: **Obiekt** (atrybuty i edycja zaznaczonego obiektu; zaznaczenie przełącza na nią samo),
   **Warstwa** (zapis, układ, klasy, rysowanie), **Styl** i **Kontrola** (walidacja i kontrola jakości).
 - Panele, okna, karty i warstwy pojawiają się i znikają płynnie, a widok 3D zaczyna się z góry, jak mapa, i przechyla.

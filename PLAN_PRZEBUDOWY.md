@@ -808,4 +808,5 @@ Kolejność uzgodniona 26.12.2026: odbiornik RTK, MBTiles i WFS-T, trasy i krigi
 | Moduł danych | jeden `pikieta-data-wasm` dla warstw, rastrów i analiz (7,3 MB po kompresji zamiast 5,5 + 6,1 MB); `pikieta-grid-wasm` usunięty; dwa wątki robocze zostają |
 | Profile kompilacji | aplikacja i program wiersza poleceń pod szybkość (`release`), moduły przeglądarki pod rozmiar (`wasm`, `scripts/wasm.mjs`) |
 | CI | moduły WASM buduje jedno zadanie, reszta bierze gotowe; instalatory do prób z lżejszą optymalizacją; strona wychodzi po testach w przeglądarce (`pages.yml` włączone do `ci.yml`) |
+| Atrybuty | przewijana lista w panelu bocznym, adresy stron jako odnośniki (`weblinks.ts`, `LinkText.svelte`) |
 | Wiersz poleceń i MCP | rodzaj wyniku w spływie, krigingu i zasięgu w sieci: `rodzaj_wyniku` (`wynik` to plik) |

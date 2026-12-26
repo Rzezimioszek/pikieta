@@ -3,6 +3,7 @@
   import { T } from './i18n'
   import Icon from './Icon.svelte'
   import { identify } from './layers.svelte'
+  import LinkText from './LinkText.svelte'
   import { ui } from './project.svelte'
   import { gmlSelection } from './gml.svelte'
   import { chooseFeature, pointGml } from './workspace.svelte'
@@ -67,16 +68,16 @@
               </summary>
               <table>
                 <tbody>
-                  {#each f.props as [k, v] (k)}<tr><th scope="row">{k}</th><td>{v}</td></tr>{/each}
+                  {#each f.props as [k, v] (k)}<tr><th scope="row">{k}</th><td><LinkText text={v} /></td></tr>{/each}
                 </tbody>
               </table>
             </details>
           {/each}
-          {#if item.text}<pre>{item.text}</pre>{/if}
+          {#if item.text}<pre><LinkText text={item.text} /></pre>{/if}
           {#if item.html}
-            <iframe title={T('Odpowiedź usługi: {0}', item.label)} sandbox="" srcdoc={item.html}></iframe>
+            <iframe title={T('Odpowiedź usługi: {0}', item.label)} sandbox="allow-popups allow-popups-to-escape-sandbox" srcdoc={`<base target="_blank">${item.html}`}></iframe>
           {:else if item.htmlUrl}
-            <iframe title={T('Odpowiedź usługi: {0}', item.label)} sandbox="" src={item.htmlUrl}></iframe>
+            <iframe title={T('Odpowiedź usługi: {0}', item.label)} sandbox="allow-popups allow-popups-to-escape-sandbox" src={item.htmlUrl}></iframe>
             <p class="muted">{T('Serwer nie zezwala na odczyt danych, więc pokazuję jego odpowiedź w oryginalnej postaci.')}</p>
           {/if}
         {/if}
@@ -90,10 +91,12 @@
 
 <style>
   .identify {
-    display: grid;
-    grid-template-rows: auto auto auto 1fr;
+    /* Kolumna: liczba wierszy nad listą się zmienia, a resztę wysokości zajmuje i przewija lista. */
+    display: flex;
+    flex-direction: column;
     gap: 6px;
     width: min(360px, 100%);
+    min-height: 0;
     max-height: 100%;
     padding: 12px;
     border-radius: 16px;
@@ -166,8 +169,10 @@
     display: grid;
     align-content: start;
     gap: 10px;
+    flex: 1;
     min-height: 0;
     overflow: auto;
+    overscroll-behavior: contain;
   }
   .layer {
     display: grid;

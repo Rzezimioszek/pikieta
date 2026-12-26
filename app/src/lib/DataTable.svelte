@@ -1,5 +1,6 @@
 <script lang="ts" generics="R">
   import { T } from './i18n'
+  import LinkText from './LinkText.svelte'
   import { tick } from 'svelte'
   import type { SvelteSet } from 'svelte/reactivity'
   import { env, phone, picker } from './project.svelte'
@@ -365,7 +366,7 @@
                   onfocus={() => arm(c, it.row, it.pos, ci)}
                 />
               {:else}
-                <span class="cell" title={c.value(it.row)}>{c.value(it.row)}</span>
+                <span class="cell" title={c.value(it.row)}><LinkText text={c.value(it.row)} /></span>
               {/if}
             </td>
           {/each}

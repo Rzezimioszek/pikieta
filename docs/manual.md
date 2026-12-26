@@ -149,6 +149,7 @@ requests from other sites (CORS), in the app it need not.
 - The bar on the left of the map chooses what a click does: **Pan**, **Select** or **Attributes**. With **Attributes** you choose the scope: objects under the cursor (when there are several, a list to choose from first; with one, its properties right away),
   all visible layers, all loaded layers or the current layer. With a wider scope the **Information** window lists the objects at the clicked place,
   grouped by layer, with raster values. Expand any object; **Show** selects it and zooms the map. The **3D** button opens the 3D view.
+- Web addresses in attributes (e.g. the download file in an index sheet) are links in the information panel, in the table and on the **Object** tab. For a field you can edit, use **Open in browser** below it.
 - File layer properties have tabs: **Object** (attributes and editing of the selected object; selecting switches to it),
   **Layer** (saving, coordinate system, classes, drawing), **Style** and **Checks** (validation and quality control).
 - Panels, windows, tabs and layers appear and disappear smoothly, and the 3D view starts from above, like the map, and tilts.
