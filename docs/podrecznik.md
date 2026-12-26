@@ -145,6 +145,8 @@ Bez polskich usług działa po odznaczeniu **Polska** na dole wstążki.
 - **Z lewej** są warstwy i historia obliczeń, a pod nimi **Właściwości**. Kliknięty na mapie obiekt pokazuje tam atrybuty. Szerokość panelu i podział zmienisz, przeciągając granice.
 - **Pod mapą** jest tabela. Trzy przyciski nad nią: ukryj tabelę, mapa i tabela pół na pół, sama tabela. Granicę możesz też przeciągnąć. Ukrytą tabelę przywraca przycisk na mapie albo **Mapa → Tabela**.
 - **Z prawej** jest wstążka z kartami. Strzałka u góry zwija ją do samych ikon.
+- Gdy otwarta jest warstwa z pliku, pod stałymi kartami pojawia się karta **Edycja**: rysowanie, wierzchołki, zmiana obiektów i przyciąganie. Rozpoczęcie rysowania otwiera ją samo,
+  a na mapie zostaje wąski pasek z podpowiedzią i zakończeniem. Bez warstwy karta znika. Na telefonie te narzędzia są w pasku na mapie.
 - Każde otwarte narzędzie ma **bąbelek** przy prawej krawędzi mapy. Kliknięcie otwiera albo zwija jego okno. Zamykasz je krzyżykiem albo przeciągnięciem bąbelka na kosz. Zamknięte obliczenie zostaje w historii.
 - Okno narzędzia przesuniesz za nagłówek, gdy zasłania potrzebne miejsce; dwuklik odsyła je z powrotem. Przycisk ze strzałkami w nagłówku poszerza okno
   na całą mapę i tabelę (EZiUDP i pobieranie danych są szerokie od razu).
@@ -281,12 +283,12 @@ Wyrównanie jest poziome: z GNSS nie powstają wysokości.
 
 **Mapa → Nowa** albo **Utwórz plik** w panelu warstw. Wybierz nazwę, rodzaj geometrii, pola i format zapisu, a potem rysuj.
 
-- Narzędzia jak w CAD na pasku rysowania: w warstwie liniowej **Polilinia**, **Linia** (dwa punkty), **Łuk** (przez trzy punkty) i
-  **Okrąg**, w wielobokowej **Wielobok**, **Prostokąt** i **Okrąg**. Zaznaczone obiekty w karcie **Obiekt**: **Rozbij** (polilinię na
+- Narzędzia jak w CAD na karcie **Edycja**: w warstwie liniowej **Polilinia**, **Linia** (dwa punkty), **Łuk** (przez trzy punkty) i
+  **Okrąg**, w wielobokowej **Wielobok**, **Prostokąt** i **Okrąg**. Zaznaczone obiekty: **Rozbij** (polilinię na
   odcinki, wieloczęściowy na części, atrybuty w każdej) i **Połącz** (linie stykające się końcami w jedną).
 - W warstwie linii (rysunek DXF, DWG, GeoPackage…) narysujesz też **Wielobok** i **Prostokąt**. Wyjątkiem jest Shapefile, bo ma jeden
   rodzaj geometrii.
-- Zmiana obiektów na tym samym pasku (i w karcie **Obiekt**), każda cofa się jednym Ctrl+Z:
+- Zmiana obiektów na tej samej karcie, każda cofa się jednym Ctrl+Z:
   - **Odsuń**: kliknij linię albo wielobok, potem stronę. Odległość 0 prowadzi kopię przez kliknięte miejsce.
   - **Przytnij**: kliknięta część linii znika do najbliższych krawędzi.
   - **Wydłuż**: koniec linii bliższy kliknięciu sięga do najbliższej krawędzi.
@@ -330,17 +332,17 @@ i pola wymagane ze stylu QGIS. Kalkulator pól zasad nie sprawdza. Zasady są w 
 
 ## Edycja wspólnych granic
 
-Zaznacz obiekt i wybierz **Edytuj geometrię**. Na górze mapy pojawia się pasek edycji:
+Zaznacz obiekt i wybierz **Edytuj geometrię**. Na wstążce otwiera się karta **Edycja** (na telefonie: pasek na mapie):
 
 - **Wierzchołki**: przeciągnij wierzchołek albo krawędź (nowy wierzchołek); Alt i kliknięcie usuwa wierzchołek;
 - **Usuwanie**: kliknięty wierzchołek znika;
 - **Przesuń obiekt**: przeciągasz cały obiekt;
-- **Przyciąganie**, włączane i wyłączane; strzałka obok wybiera do czego: wierzchołki i punkty, przecięcia, środki odcinków, prostopadle do krawędzi, krawędzie. Różowy znak pokazuje, co złapał kursor;
-- cofnij i ponów, **Usuń obiekt** i **Zakończ edycję** (albo Esc).
+- **Przyciąganie**, włączane i wyłączane; obok wybierasz do czego: wierzchołki i punkty, przecięcia, środki odcinków, prostopadle do krawędzi, krawędzie. Różowy znak pokazuje, co złapał kursor;
+- **Usuń obiekt**; edycję kończy **Zakończ edycję** na mapie albo Esc.
 
-Ten sam pasek pojawia się przy rysowaniu nowego obiektu: cofa wierzchołek, kończy obiekt i ustawia wysokość wierzchołków warstwy 3D.
+Ta sama karta służy do rysowania i ustawia wysokość wierzchołków warstwy 3D. Pasek na mapie cofa wtedy wierzchołek i kończy obiekt.
 
-Pole **Wspólne** na pasku (i **Wspólne wierzchołki** w panelu warstwy) mówi, co się wtedy stanie z obiektami, które mają ten sam wierzchołek (z dokładnością do 2 mm):
+Pole **Wspólne** na karcie (i **Wspólne wierzchołki** w panelu warstwy) mówi, co się wtedy stanie z obiektami, które mają ten sam wierzchołek (z dokładnością do 2 mm):
 
 - **w tej warstwie** (domyślnie): zmieniają się razem ze zmienianym obiektem, np. sąsiednie działki, kontury i punkty graniczne z jednego pliku EGiB;
 - **we wszystkich widocznych warstwach**: także w innych plikach;

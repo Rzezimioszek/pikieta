@@ -131,3 +131,50 @@ test('obiekt z pliku nad obiektem usługi: lista do wyboru z obiema warstwami', 
   await expect(panel).toContainText('godlo')
   await expect(panel.getByRole('link', { name: URL1 })).toHaveAttribute('href', URL1)
 })
+
+test('karta „Edycja” pojawia się z warstwą, rysuje i znika; przyciski z napisem mieszczą się na dotyku', async ({ app, page }) => {
+  test.slow()
+  await app.open({}, App.view(E, N, 0.05))
+  const edit = page.getByRole('tab', { name: 'Edycja', exact: true })
+  await expect(edit).toHaveCount(0)
+  await app.tab('Projekt')
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Wczytaj warstwę', exact: true }).click()
+  await (await chooser).setFiles({ name: 'dzialki.geojson', mimeType: 'application/json', buffer: Buffer.from(layer) })
+  await app.classes()
+  await expect(edit).toHaveAttribute('aria-selected', 'false')
+  await edit.tap()
+  const tools = page.getByRole('toolbar', { name: 'Narzędzia edycji' })
+  await expect(tools.getByRole('button', { name: 'Usuń obiekt' })).toBeDisabled()
+  await tools.getByRole('button', { name: 'Prostokąt' }).tap()
+  await expect(tools.getByRole('button', { name: 'Prostokąt' })).toHaveAttribute('aria-pressed', 'true')
+  const line = page.getByRole('toolbar', { name: 'Rysowanie obiektu' })
+  await expect(line).toBeVisible()
+  await page.waitForTimeout(400)
+  if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/edycja.png` })
+  // Pasek na mapie jest niski: narzędzia są obok, a nie na mapie.
+  expect((await line.boundingBox())!.height).toBeLessThan(80)
+  const b = (await page.locator('.map').boundingBox())!
+  for (const d of [60, 110]) {
+    await page.touchscreen.tap(b.x + b.width / 2 + d, b.y + b.height / 2 + d / 2)
+    await page.waitForTimeout(400)
+  }
+  await expect(page.locator('.tabledock footer')).toContainText('obiekty: 2')
+  await line.getByRole('button', { name: 'Koniec rysowania' }).tap()
+
+  // Narzędzie analizy: własna ikona w bąbelku, powrót „Wszystkie” nie nachodzi na tytuł.
+  await app.tab('Analiza')
+  await expect(tools).toHaveCount(0)
+  await page.getByRole('button', { name: 'Siatka TIN' }).tap()
+  const view = page.locator('.analysis')
+  const back = (await view.getByRole('button', { name: 'Wszystkie' }).boundingBox())!
+  const head = (await view.getByRole('heading').first().boundingBox())!
+  expect(back.x + back.width).toBeLessThanOrEqual(head.x)
+  await expect(page.locator('.bubble')).toHaveCount(1)
+  await expect(page.locator('.bubble .badge')).toHaveCount(0)
+  if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/narzedzie.png` })
+  await page.locator('.analysis').getByRole('button', { name: 'Wszystkie' }).tap()
+  // Opisy na liście zawijają się, zamiast wystawać poza okno.
+  expect(await page.locator('.analysis').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
+  if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/lista.png` })
+})

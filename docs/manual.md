@@ -142,6 +142,8 @@ requests from other sites (CORS), in the app it need not.
 - **On the left** are the layers and the calculation history, with **Properties** below them. A feature clicked on the map shows its attributes there. Drag the borders to change the panel width and split.
 - **Below the map** is the table, with three buttons above it: hide the table, map and table half and half, table only. You can also drag the border. The button on the map or **Map → Table** brings a hidden table back.
 - **On the right** is the ribbon with tabs. The arrow at the top collapses it to icons.
+- When a file layer is open, an **Editing** tab appears below the fixed tabs: drawing, vertices, changing objects and snapping. Starting to draw opens it by itself,
+  and only a narrow bar with a hint and the finish button stays on the map. Without a layer the tab disappears. On a phone these tools are in the bar on the map.
 - Every open tool has a **bubble** at the right edge of the map. Clicking it opens or minimises the tool window. Close it with the cross or by dragging the bubble to the bin. A closed calculation stays in the history.
 - Drag a tool window by its header when it covers the place you need; a double click sends it back. The arrows button in the header widens the window
   over the whole map and table (EZiUDP and data download are wide from the start).
@@ -278,12 +280,12 @@ The adjustment is horizontal: no heights come from GNSS.
 
 **Map → New**, or **Create file** in the layer panel. Choose the name, geometry type, fields and file format, then draw.
 
-- CAD-like tools on the drawing bar: in a line layer **Polyline**, **Line** (two points), **Arc** (through three points) and **Circle**,
-  in a polygon layer **Polygon**, **Rectangle** and **Circle**. Selected objects in the **Object** tab: **Explode** (a polyline into
+- CAD-like tools on the **Editing** tab: in a line layer **Polyline**, **Line** (two points), **Arc** (through three points) and **Circle**,
+  in a polygon layer **Polygon**, **Rectangle** and **Circle**. Selected objects: **Explode** (a polyline into
   segments, a multi-part object into parts, attributes in each) and **Join** (lines touching at their ends into one).
 - In a line layer (DXF, DWG, GeoPackage… drawing) you can also draw a **Polygon** and a **Rectangle**. Shapefile is the exception, as it
   holds one geometry type.
-- Modifying objects on the same bar (and in the **Object** tab), each undone with one Ctrl+Z:
+- Modifying objects on the same tab, each undone with one Ctrl+Z:
   - **Offset**: click a line or polygon, then the side. Distance 0 makes the copy pass through the clicked place.
   - **Trim**: the clicked part of the line disappears up to the nearest edges.
   - **Extend**: the line end nearer the click reaches the nearest edge.
@@ -327,17 +329,17 @@ aliases, ranges and required fields from a QGIS style. The field calculator does
 
 ## Editing shared boundaries
 
-Select an object and choose **Edit geometry**. An editing bar appears at the top of the map:
+Select an object and choose **Edit geometry**. The **Editing** tab opens in the ribbon (on a phone: a bar on the map):
 
 - **Vertices**: drag a vertex or an edge (new vertex); Alt and click removes a vertex;
 - **Delete**: the clicked vertex is removed;
 - **Move object**: drag the whole object;
-- **Snapping**, on or off; the arrow next to it chooses the targets: vertices and points, intersections, segment midpoints, perpendicular to edge, edges. A pink mark shows what the cursor caught;
-- undo and redo, **Delete object** and **Finish editing** (or Esc).
+- **Snapping**, on or off; choose the targets next to it: vertices and points, intersections, segment midpoints, perpendicular to edge, edges. A pink mark shows what the cursor caught;
+- **Delete object**; **Finish editing** on the map or Esc ends the editing.
 
-The same bar appears when drawing a new object: it undoes a vertex, finishes the object and sets vertex heights of a 3D layer.
+The same tab is used for drawing and sets vertex heights of a 3D layer. The bar on the map then undoes a vertex and finishes the object.
 
-**Shared** on the bar (and **Shared vertices** in the layer panel) decides what happens to the objects that have the same vertex (within 2 mm):
+**Shared** on the tab (and **Shared vertices** in the layer panel) decides what happens to the objects that have the same vertex (within 2 mm):
 
 - **in this layer** (default): they change with the edited object, e.g. neighbouring parcels, contours and boundary points of one EGiB file;
 - **in all visible layers**: also in other files;

@@ -462,9 +462,17 @@ html.phone textarea {
 html.phone button {
   touch-action: manipulation;
 }
-:is(html.phone, html.touch) button:is(.ib, .mini) {
+:is(html.phone, html.touch) button.ib {
   width: 40px !important;
   height: 40px !important;
+  flex: none;
+}
+/* Mały przycisk bywa z napisem: rośnie z nim, a sam z ikoną ma pełne pole dotyku. */
+:is(html.phone, html.touch) button.mini {
+  width: auto !important;
+  min-width: 40px !important;
+  height: auto !important;
+  min-height: 40px !important;
   flex: none;
 }
 :is(html.phone, html.touch) input:is([type='checkbox'], [type='radio']) {

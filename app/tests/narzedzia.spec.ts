@@ -81,8 +81,11 @@ test('pasek edycji: przesunięcie całego obiektu, przyciąganie i usunięcie', 
     await expect(page.getByRole('button', { name: 'Edytuj geometrię' })).toBeVisible({ timeout: 1000 })
   }).toPass()
   await page.getByRole('button', { name: 'Edytuj geometrię' }).click()
-  const bar = page.getByRole('toolbar', { name: 'Edycja geometrii' })
-  await expect(bar).toBeVisible()
+  const line = page.getByRole('toolbar', { name: 'Edycja geometrii' })
+  await expect(line).toBeVisible()
+  // Narzędzia otwierają się same na karcie wstążki.
+  const bar = page.getByRole('toolbar', { name: 'Narzędzia edycji' })
+  await expect(page.getByRole('tab', { name: 'Edycja' })).toHaveAttribute('aria-selected', 'true')
   await bar.getByRole('button', { name: 'Przyciąganie' }).click()
   await expect(bar.getByRole('button', { name: 'Przyciąganie' })).toHaveAttribute('aria-pressed', 'false')
   await bar.getByRole('button', { name: 'Przesuń obiekt' }).click()
@@ -93,7 +96,7 @@ test('pasek edycji: przesunięcie całego obiektu, przyciąganie i usunięcie', 
   await app.layerTab('Warstwa')
   await expect(page.getByText('zmiany niezapisane').first()).toBeVisible()
   await bar.getByRole('button', { name: 'Usuń obiekt' }).click()
-  await expect(bar).toHaveCount(0)
+  await expect(line).toHaveCount(0)
   // Usunięty ostatni obiekt nie zostaje w tabeli.
   await expect(page.locator('.tabledock')).not.toContainText('wielobok')
 })

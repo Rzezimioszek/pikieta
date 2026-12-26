@@ -1,53 +1,29 @@
 <script lang="ts">
-  // Pasek edycji geometrii na górze mapy: narzędzia wierzchołków, przesuwanie obiektu, przyciąganie, wspólne
+  // Pasek edycji geometrii na górze mapy: podpowiedź i zakończenie, a na telefonie także narzędzia wierzchołków, przesuwanie obiektu, przyciąganie, wspólne
   // wierzchołki, cofanie, a przy rysowaniu wierzchołki, wysokości i zakończenie obiektu.
   import { T } from './i18n'
+  import CadParams from './CadParams.svelte'
+  import { MODES, opsOf, shapesOf, SNAPS } from './editlists'
   import Icon from './Icon.svelte'
-  import type { IconName } from './icons'
   import type { MapHandle } from './mapapi'
   import { deleteFeatures, findLayer, gmlSelection } from './gml.svelte'
-  import { cad, drawHeight, editTools, editing, pickOp, pickShape, shapeKind, stopEditing, takesMixed, wantsZ, type CadOp } from './geomedit.svelte'
-  import type { CadShape } from './maptools'
+  import { cad, drawHeight, editTools, editing, pickOp, pickShape, shapeKind, stopEditing, wantsZ } from './geomedit.svelte'
   import { history } from './history.svelte'
   import PreciseBar from './PreciseBar.svelte'
-  import type { SnapKind } from './precise'
   import { env, notify, stepHistory, ui } from './project.svelte'
+  import { contextTab, openContext } from './ribbontabs.svelte'
 
   let { map }: { map: MapHandle | undefined } = $props()
 
   const layer = $derived(editing.layer ? findLayer(editing.layer) : undefined)
   const drawing = $derived(!!editing.draw)
-  const MODES: [typeof editTools.mode, IconName, string, string][] = [
-    ['vertex', 'pencil', T('Wierzchołki'), T('Przeciągnij wierzchołek albo krawędź (nowy wierzchołek); Alt+klik usuwa wierzchołek')],
-    ['delete', 'trash', T('Usuwanie'), T('Kliknięty wierzchołek znika')],
-    ['move', 'pan', T('Przesuń obiekt'), T('Przeciągnij obiekt w nowe miejsce')],
-  ]
-
-  /** Kształty CAD: w warstwie linii (rysunku) także wieloboki, chyba że format pliku ich nie łączy. */
-  const LINES: [CadShape, IconName, string, string][] = [
-    ['polyline', 'pencil', T('Polilinia'), T('Kolejne wierzchołki; dwuklik albo Enter kończy')],
-    ['line', 'ruler', T('Linia'), T('Odcinek z dwóch punktów: kończy się sam')],
-    ['arc', 'arc', T('Łuk'), T('Łuk przez trzy punkty: początek, punkt na łuku, koniec')],
-    ['circle', 'circle', T('Okrąg'), T('Środek, a potem punkt na okręgu')],
-  ]
-  const AREAS: [CadShape, IconName, string, string][] = [
-    ['polygon', 'area', T('Wielobok'), T('Kolejne wierzchołki; dwuklik albo Enter kończy')],
-    ['rectangle', 'rectangle', T('Prostokąt'), T('Dwa przeciwległe narożniki')],
-    ['disc', 'circle', T('Koło'), T('Środek, a potem punkt na okręgu')],
-  ]
-  const OPS: [CadOp, IconName, string, string][] = [
-    ['offset', 'parallel', T('Odsuń'), T('Równoległa kopia: kliknij obiekt, potem stronę')],
-    ['trim', 'cut', T('Przytnij'), T('Kliknięta część linii znika do najbliższych krawędzi')],
-    ['extend', 'extend', T('Wydłuż'), T('Koniec linii bliższy kliknięciu sięga do najbliższej krawędzi')],
-    ['fillet', 'fillet', T('Zaokrąglij'), T('Kliknij narożnik albo dwie linie, które mają się w nim spotkać')],
-    ['chamfer', 'chamfer', T('Zetnij'), T('Ścięcie narożnika odcinkiem: kliknij narożnik albo dwie linie')],
-    ['close', 'close', T('Domknij lukę'), T('Kliknij między końcami dwóch linii: jedna dojdzie do końca drugiej')],
-    ['array', 'array', T('Szyk'), T('Kopie zaznaczonych obiektów co podany odstęp wzdłuż klikniętej linii')],
-  ]
   /** Rodzaj warstwy z chwili rozpoczęcia rysowania: sam wybór wieloboku nie zabiera linii z listy. */
   const base = $derived(cad.base === 'Point' ? null : cad.base)
-  const SHAPES = $derived(!base || !layer ? [] : base === 'Polygon' ? AREAS : editing.cls && takesMixed(layer) ? [...LINES, ...AREAS.slice(0, 2)] : LINES)
-  const OPS_HERE = $derived(!editing.cls || !layer || layer.isGml ? [] : base ? OPS : OPS.filter(([k]) => k === 'array'))
+  const SHAPES = $derived(layer ? shapesOf(layer, base, !editing.cls) : [])
+  const OPS_HERE = $derived(editing.cls && layer ? opsOf(layer, base) : [])
+  /** Poza telefonem narzędzia są na karcie „Edycja” wstążki, a na mapie tylko podpowiedź i zakończenie. */
+  const full = $derived(env.phone)
+  const tab = $derived(contextTab() === 'edit' && !ui.ribbonCollapsed)
   // Kształt innego rodzaju niż rysowana geometria (po przejściu do innej warstwy) wraca do zwykłego.
   $effect(() => {
     if (!editing.draw || editing.draw === 'Point') return
@@ -78,16 +54,13 @@
             ? cad.first
               ? T('Kliknij drugą linię, po stronie, która ma zostać')
               : T('Kliknij narożnik albo pierwszą z dwóch linii')
-            : '',
+            : full
+              ? ''
+              : drawing
+                ? (SHAPES.find(([k]) => k === cad.shape)?.[3] ?? '')
+                : MODES.find(([m]) => m === editTools.mode)![3],
   )
 
-  const SNAPS: [SnapKind, string][] = [
-    ['vertex', T('wierzchołki i punkty')],
-    ['cross', T('przecięcia')],
-    ['middle', T('środki odcinków')],
-    ['perp', T('prostopadle do krawędzi')],
-    ['edge', T('krawędzie')],
-  ]
   let choosing = $state(false)
 
   function finish() {
@@ -104,16 +77,18 @@
 
 {#if layer}
   <div class="editbar" class:touch={env.touch || env.phone} role="toolbar" aria-label={drawing ? T('Rysowanie obiektu') : T('Edycja geometrii')}>
-    <span class="name" title={layer.name}><Icon name="pencil" size={15} /> {drawing ? (cad.op ? T('Edycja') : T('Nowy obiekt')) : T('Edycja')}: {layer.name}</span>
+    <!-- Nazwę warstwy pokazuje już otwarta karta „Edycja”. -->
+    {#if full || !tab}<span class="name" title={layer.name}><Icon name="pencil" size={15} /> {drawing ? (cad.op ? T('Edycja') : T('Nowy obiekt')) : T('Edycja')}: {layer.name}</span>{/if}
+    {#if !full && hint}<span class="hint short" role="status">{hint}</span>{/if}
     {#if drawing}
-      {#if SHAPES.length}
+      {#if full && SHAPES.length}
         <div class="seg" role="group" aria-label={T('Kształt')}>
           {#each SHAPES as [k, icon, label, title] (k)}
             <button aria-pressed={!cad.op && cad.shape === k} class:on={!cad.op && cad.shape === k} {title} onclick={() => pickShape(k)}><Icon name={icon} size={16} /> {label}</button>
           {/each}
         </div>
       {/if}
-      {#if OPS_HERE.length}
+      {#if full && OPS_HERE.length}
         <span class="sep" aria-hidden="true"></span>
         <div class="seg" role="group" aria-label={T('Zmiana obiektów')}>
           {#each OPS_HERE as [k, icon, label, title] (k)}
@@ -121,34 +96,19 @@
           {/each}
         </div>
       {/if}
-      {#if cad.op === 'offset'}
-        <label class="pick" title={T('0: kopia przechodzi przez kliknięte miejsce')}>{T('Odległość [m]')}<input type="number" min="0" step="any" bind:value={cad.distance} /></label>
-      {:else if cad.op === 'fillet'}
-        <label class="pick" title={T('0: dwie linie spotykają się w ostrym narożniku')}>{T('Promień [m]')}<input type="number" min="0" step="any" bind:value={cad.radius} /></label>
-      {:else if cad.op === 'chamfer'}
-        <label class="pick" title={T('Odległość od narożnika na obu ramionach; 0: ostry narożnik z dwóch linii')}>{T('Ścięcie [m]')}<input type="number" min="0" step="any" bind:value={cad.radius} /></label>
-      {:else if cad.op === 'array'}
-        <label class="pick">{T('Odstęp [m]')}<input type="number" min="0" step="any" bind:value={cad.step} /></label>
-        <label class="pick">
-          {T('Kopie')}
-          <select bind:value={cad.beside}>
-            <option value={false}>{T('na linii, od bliższego końca')}</option>
-            <option value={true}>{T('obok linii, jak zaznaczony obiekt')}</option>
-          </select>
-        </label>
-        <label class="pick"><input type="checkbox" bind:checked={cad.turn} /> {T('obracaj z linią')}</label>
-      {/if}
+      {#if full}<CadParams />{/if}
       {#if !cad.op && ['polyline', 'polygon', 'arc'].includes(cad.shape) && base}
         <button title={T('Usuń ostatni wierzchołek (Backspace)')} onclick={() => map?.undoVertex()}><Icon name="undo" size={16} /> {T('Cofnij wierzchołek')}</button>
         {#if cad.shape !== 'arc'}<button class="primary" title={T('Zakończ obiekt (dwuklik albo Enter)')} onclick={finish}><Icon name="check" size={16} /> {T('Zakończ obiekt')}</button>{/if}
       {/if}
-    {:else}
+    {:else if full}
       <div class="seg" role="group" aria-label={T('Narzędzie edycji')}>
         {#each MODES as [m, icon, label, title] (m)}
           <button aria-pressed={editTools.mode === m} class:on={editTools.mode === m} {title} onclick={() => (editTools.mode = m)}><Icon name={icon} size={16} /> {label}</button>
         {/each}
       </div>
     {/if}
+    {#if full}
     <span class="sep" aria-hidden="true"></span>
     <button aria-pressed={editTools.snap} class:on={editTools.snap} title={T('Przyciąganie do punktów projektu i wierzchołków obiektów')} onclick={() => (editTools.snap = !editTools.snap)}><Icon name="pin" size={16} /> {T('Przyciąganie')}</button>
     <button class="ib" aria-expanded={choosing} title={T('Do czego przyciągać')} aria-label={T('Do czego przyciągać')} onclick={() => (choosing = !choosing)}><Icon name={choosing ? 'chevronUp' : 'chevronDown'} size={16} /></button>
@@ -177,6 +137,9 @@
     {#if !drawing}
       <button class="danger" title={T('Usuń cały obiekt z warstwy (Ctrl+Z przywraca)')} onclick={remove}><Icon name="trash" size={16} /> {T('Usuń obiekt')}</button>
     {/if}
+    {:else if !tab}
+      <button onclick={() => openContext('edit')}><Icon name="sliders" size={16} /> {T('Narzędzia')}</button>
+    {/if}
     <button class="primary" title="Esc" onclick={stopEditing}>{drawing ? T('Koniec rysowania') : T('Zakończ edycję')}</button>
     {#if choosing}
       <div class="line" role="group" aria-label={T('Do czego przyciągać')}>
@@ -186,7 +149,7 @@
       </div>
     {/if}
     {#if env.phone && drawing && !cad.op}<PreciseBar {map} point={editing.draw === 'Point'} corners={cad.shape === 'rectangle' && editing.draw === 'Polygon'} onfinish={finish} />{/if}
-    {#if drawing && hint}<p class="hint" role="status">{hint}</p>{/if}
+    {#if full && hint}<p class="hint" role="status">{hint}</p>{/if}
   </div>
   {#if !env.phone && drawing && !cad.op}
     <div class="next"><PreciseBar {map} point={editing.draw === 'Point'} corners={cad.shape === 'rectangle' && editing.draw === 'Polygon'} onfinish={finish} /></div>
@@ -267,6 +230,12 @@
     margin: 0;
     text-align: center;
     color: var(--ink-soft);
+  }
+  .hint.short {
+    flex: 0 1 auto;
+    max-width: 330px;
+    padding: 0 4px;
+    text-align: left;
   }
   .line {
     flex-basis: 100%;

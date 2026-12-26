@@ -150,8 +150,9 @@ test('ścięcie, domknięcie luki i szyk na mapie', async ({ app, page }) => {
   }
   await click(0, 21)
   await app.layerTab('Obiekt')
-  await page.getByRole('button', { name: 'Szyk', exact: true }).click()
-  const bar = page.getByRole('toolbar', { name: 'Rysowanie obiektu' })
+  await app.tab('Edycja')
+  const bar = page.getByRole('toolbar', { name: 'Narzędzia edycji' })
+  await bar.getByRole('button', { name: 'Szyk', exact: true }).click()
   await bar.getByLabel('Odstęp [m]').fill('12')
   await click(10, -40)
   await expect.poll(count).toBe(7)
@@ -180,7 +181,8 @@ test('rysowanie łuku, linii i polilinii, rozbicie polilinii i połączenie z po
   await d.getByLabel('Geometria').selectOption({ label: 'linie' })
   await d.getByLabel('Format zapisu').selectOption('geojson')
   await d.getByRole('button', { name: 'Utwórz i rysuj' }).click()
-  const bar = page.getByRole('toolbar', { name: 'Rysowanie obiektu' })
+  await expect(page.getByRole('toolbar', { name: 'Rysowanie obiektu' })).toBeVisible()
+  const bar = page.getByRole('toolbar', { name: 'Narzędzia edycji' })
   await expect(bar).toBeVisible()
   const click = async (e: number, n: number, twice = false) => {
     const [x, y] = await app.at([E, N], [e, n], 0.5)
@@ -264,7 +266,8 @@ test('odsunięcie, przycięcie, wydłużenie i zaokrąglenie na mapie; wielobok 
     return mine.map((r) => [...r.matchAll(/([\d.]+) ([\d.]+)/g)].map((m) => [Math.round((+m[1] - E) * 100) / 100 + 0, Math.round((+m[2] - N) * 100) / 100 + 0]))
   }
   await page.getByRole('button', { name: 'Rysuj obiekty' }).click()
-  const bar = page.getByRole('toolbar', { name: 'Rysowanie obiektu' })
+  const bar = page.getByRole('toolbar', { name: 'Narzędzia edycji' })
+  const line = page.getByRole('toolbar', { name: 'Rysowanie obiektu' })
   const tool = (name: string) => bar.getByRole('button', { name, exact: true }).click()
 
   // Część poziomej na prawo od pionowej znika; potem wydłużona sięga prawej linii.
@@ -307,7 +310,7 @@ test('odsunięcie, przycięcie, wydłużenie i zaokrąglenie na mapie; wielobok 
   await click(-50, 30)
   await click(-20, 30)
   await click(-20, 50)
-  await tool('Zakończ obiekt')
+  await line.getByRole('button', { name: 'Zakończ obiekt' }).click()
   await expect.poll(count).toBe(8)
   const made = await shapes('')
   expect(made.map((r) => r.length)).toEqual([5, 4])
@@ -318,5 +321,7 @@ test('odsunięcie, przycięcie, wydłużenie i zaokrąglenie na mapie; wielobok 
   expect((await shapes(''))[0].length).toBeGreaterThan(8)
   await page.screenshot({ path: 'test-results/cad.png' })
   await page.keyboard.press('Escape')
-  await expect(bar).toHaveCount(0)
+  await expect(line).toHaveCount(0)
+  // Karta zostaje, dopóki jest otwarta warstwa do edycji.
+  await expect(bar).toBeVisible()
 })

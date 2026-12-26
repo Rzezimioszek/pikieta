@@ -726,11 +726,14 @@ krycie działa.
 - [ ] **[P]** Tablet: atrybuty skorowidza NMT przewijają się palcem do końca, a adres pliku otwiera się w nowej karcie.
 - [ ] **[P]** Tablet: kosz w tabeli usuwa zaznaczone punkty, strzałka cofania je przywraca; pasek tabeli i pasek na mapie nic nie ucinają.
 - [ ] **[P]** Kliknięcie działki pod skorowidzem z usługi: lista z obiema warstwami, wybór skorowidza pokazuje jego atrybuty.
+- [ ] **[P]** Tablet: karta „Edycja” pod kartami wstążki; rysowanie i zmiana obiektów bez zasłaniania mapy, wygoda dotykiem.
+- [ ] **[P]** Ikony narzędzi analizy w bąbelkach i na liście: czy są czytelne.
 - [ ] **[D]** Adres w atrybutach otwiera przeglądarkę systemową (aplikacja na komputerze i Android).
 - [ ] **[D]** Instalator z CI: narzędzia terenu i wczytywanie dużych plików na Twoim komputerze.
 
 ## Błędy znalezione przez testy
 
+- 26.12.2026 (Twoje zdjęcie): na dotyku małe przyciski z napisem, np. „Wszystkie”, miały szerokość samej ikony i nachodziły na tekst. Naprawione.
 - 26.12.2026 (Twoje zdjęcia): lista „Który obiekt?” pomijała obiekty usług, gdy pod kursorem był też obiekt z pliku. Naprawione.
 - 26.12.2026 (Twoje zdjęcie): długa lista w „Informacjach o obiektach” w panelu bocznym była ucięta i nie dawała się przewinąć. Naprawione.
 - 26.12.2026: w wierszu poleceń i MCP spływ, kriging i zasięg w sieci liczyły tylko domyślny rodzaj wyniku, bo parametr

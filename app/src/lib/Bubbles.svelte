@@ -5,6 +5,7 @@
   import { CALCS, calcTitle } from './calcs'
   import Icon from './Icon.svelte'
   import type { IconName } from './icons'
+  import { toolIcon } from './toolicons'
   import { closeBubble, docKey, docOf, findCalc, project, show, ui } from './project.svelte'
 
   /** Nazwy narzędzi analizy: opisy pobierają się dopiero, gdy któreś jest otwarte. */
@@ -12,7 +13,6 @@
   $effect(() => {
     if (!tools && ui.bubbles.some((k) => k.startsWith('tools:'))) import('./tools.svelte').then((m) => (tools = m))
   })
-  const GROUPS: Record<string, IconName> = { bufor: 'polar', sql: 'table', historia: 'clock', model: 'sliders', '': 'gear' }
 
   function look(key: string): { icon: IconName; label: string; badge?: string } {
     if (key.startsWith('calc:')) {
@@ -24,7 +24,9 @@
       if (name === '') return { icon: 'gear', label: T('Narzędzia analizy') }
       if (name === 'historia') return { icon: 'clock', label: T('Historia') }
       const t = tools?.findTool(name)
-      return { icon: GROUPS[name] ?? (t?.output === 'raster' ? 'mountain' : 'gear'), label: t?.title ?? T('Narzędzia analizy'), badge: t?.title.slice(0, 2) }
+      // Model użytkownika nie ma własnej ikony: odróżniają go litery nazwy.
+      const icon = toolIcon(name)
+      return { icon: icon ?? 'sliders', label: t?.title ?? T('Narzędzia analizy'), badge: icon ? undefined : t?.title.slice(0, 2) }
     }
     if (key === 'report') return { icon: 'report', label: T('Raport obliczeń'), badge: project.report.length ? String(project.report.length) : undefined }
     if (key === 'net') return { icon: 'pulse', label: T('Debuger usług') }

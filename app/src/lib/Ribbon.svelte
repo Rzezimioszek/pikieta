@@ -1,5 +1,6 @@
 <script lang="ts">
   import { lang, LANGUAGES, setLanguage, T, type Lang } from './i18n'
+  import { untrack } from 'svelte'
   import { rovingKeys } from './a11y'
   import { fadeIn, MOTION, segmented } from './motion'
   import Icon from './Icon.svelte'
@@ -59,6 +60,10 @@
     type RibbonTab,
   } from './project.svelte'
   import type { XY } from './core'
+  import type { Snippet } from 'svelte'
+  import { editing } from './geomedit.svelte'
+  import { context, contextTab, editable, openContext } from './ribbontabs.svelte'
+  import { toolIcon } from './toolicons'
 
   interface Props {
     crsLabel: string
@@ -114,7 +119,23 @@
 
   /** Na telefonie obliczenia mają własną kartę paska, więc nie powtarzają się w menu. */
   const tabs = $derived(env.phone ? TABS.filter(([id]) => id !== 'calc') : TABS)
-  const tab = $derived(env.phone && ui.ribbonTab === 'calc' ? 'project' : ui.ribbonTab)
+  const fixed = $derived(env.phone && ui.ribbonTab === 'calc' ? 'project' : ui.ribbonTab)
+  const tab = $derived(contextTab() ?? fixed)
+  const editLayer = $derived(editable())
+  // Początek rysowania albo edycji otwiera kartę z narzędziami; zwinięta wstążka po zakończeniu znów się zwija.
+  let folded = false
+  $effect(() => {
+    const on = !!editing.layer
+    untrack(() => {
+      if (on && editable()) {
+        folded ||= ui.ribbonCollapsed
+        openContext('edit')
+      } else if (!on && folded) {
+        folded = false
+        ui.ribbonCollapsed = true
+      }
+    })
+  })
   const collapsed = $derived(ui.ribbonCollapsed && !env.phone)
 
   function togglePin() {
@@ -135,8 +156,9 @@
   }
 
   function pickTab(t: RibbonTab) {
-    if (!env.phone && ui.ribbonTab === t && !ui.ribbonCollapsed) ui.ribbonCollapsed = true
+    if (!env.phone && tab === t && !ui.ribbonCollapsed) ui.ribbonCollapsed = true
     else {
+      context.open = null
       ui.ribbonTab = t
       if (!env.phone) ui.ribbonCollapsed = false
     }
@@ -220,6 +242,13 @@
   </button>
 {/snippet}
 
+{#snippet ribbonGroup(cap: string, items: Snippet)}
+  <div class="group">
+    <div class="btns">{@render items()}</div>
+    <span class="cap">{cap}</span>
+  </div>
+{/snippet}
+
 <header class="ribbon surface" class:collapsed>
   <div class="strip">
     <button class="burger" title={T('Panel boczny: historia obliczeń i warstwy')} aria-label={T('Panel boczny')} aria-pressed={ui.sidebar} onclick={() => (ui.sidebar = !ui.sidebar)}>
@@ -246,6 +275,21 @@
           <Icon name={TAB_ICONS[id]} size={19} /><span>{env.phone ? label : id === 'net' ? T('Usługi') : id === 'calc' ? T('Oblicz') : label}</span>
         </button>
       {/each}
+      {#if editLayer}
+        <button
+          role="tab"
+          id="ribbon-tab-edit"
+          aria-label={T('Edycja')}
+          title={T('Rysowanie i zmiana obiektów warstwy {0}', editLayer.name)}
+          aria-selected={tab === 'edit'}
+          aria-controls={collapsed ? undefined : 'ribbon-panel'}
+          tabindex={tab === 'edit' ? 0 : -1}
+          class="context"
+          class:on={tab === 'edit' && !collapsed}
+          onclick={() => (tab === 'edit' && !collapsed ? (ui.ribbonCollapsed = true) : openContext('edit'))}>
+          <Icon name="pencil" size={19} /><span>{T('Edycja')}</span>
+        </button>
+      {/if}
     </div>
     <label class="crs" title={T('Układ współrzędnych projektu: kliknij, żeby zmienić')}>
       <Icon name="globe" size={14} />
@@ -273,7 +317,9 @@
   {#if !collapsed}
     {#key tab}
     <div class="body" id="ribbon-panel" role="tabpanel" aria-labelledby="ribbon-tab-{tab}" in:fadeIn={{ duration: MOTION.fast }}>
-      {#if tab === 'project'}
+      {#if tab === 'edit' && editLayer}
+        {#await import('./EditTools.svelte') then { default: EditTools }}{#key editLayer.id}<EditTools layer={editLayer} {big} group={ribbonGroup} />{/key}{/await}
+      {:else if tab === 'project'}
         <div class="group">
           <div class="btns">
             {@render big('file', T('Nowy'), newProject, { title: T('Nowy projekt') })}
@@ -497,19 +543,19 @@
         </div>
       {:else if tab === 'tools'}
         {#each [
-          [T('Narzędzia'), [['list', T('Wszystkie'), ''], ['clock', T('Historia'), 'historia'], ['code', T('Skrypty'), 'skrypty']]],
-          [T('Warstwy'), [['polar', T('Bufor'), 'bufor'], ['intersect', T('Część wspólna'), 'czesc_wspolna'], ['division', T('Przycięcie'), 'przytnij']]],
-          [T('Tabela i położenie'), [['link', T('Złączenie'), 'zlacz_przestrzennie'], ['filter', T('Wybór'), 'wybierz'], ['table', 'SQL', 'sql']]],
-          [T('Geometria'), [['point', T('Punkty na linię'), 'punkty_na_linie'], ['layers', T('Połączenie'), 'polacz_warstwy'], ['check', T('Topologia'), 'topologia'], ['join', T('Nakładki i luki'), 'czyszczenie']]],
-          [T('Wysokości'), [['mesh', T('Siatka TIN'), 'tin'], ['mountain', T('Nadaj'), 'wysokosci']]],
-          [T('Rastry'), [['sigma', T('Statystyki'), 'statystyki_strefowe'], ['point', T('Wartości'), 'probkuj'], ['mountain', T('Teren'), 'teren'], ['mesh', T('Kriging'), 'kriging']]],
-          [T('Sieci i trasy'), [['route', T('Trasa'), 'trasa'], ['polar', T('Zasięg'), 'zasieg_sieci'], ['pin', T('Najbliższy cel'), 'najblizszy_cel']]],
-          [T('Woda i widoczność'), [['drop', T('Cieki'), 'cieki'], ['area', T('Zlewnie'), 'zlewnie'], ['info', T('Widoczność'), 'widocznosc']]],
-        ] as [string, [IconName, string, string][]][] as [cap, list] (cap)}
+          [T('Narzędzia'), [[T('Wszystkie'), ''], [T('Historia'), 'historia'], [T('Skrypty'), 'skrypty']]],
+          [T('Warstwy'), [[T('Bufor'), 'bufor'], [T('Część wspólna'), 'czesc_wspolna'], [T('Przycięcie'), 'przytnij']]],
+          [T('Tabela i położenie'), [[T('Złączenie'), 'zlacz_przestrzennie'], [T('Wybór'), 'wybierz'], ['SQL', 'sql']]],
+          [T('Geometria'), [[T('Punkty na linię'), 'punkty_na_linie'], [T('Połączenie'), 'polacz_warstwy'], [T('Topologia'), 'topologia'], [T('Nakładki i luki'), 'czyszczenie']]],
+          [T('Wysokości'), [[T('Siatka TIN'), 'tin'], [T('Nadaj'), 'wysokosci']]],
+          [T('Rastry'), [[T('Statystyki'), 'statystyki_strefowe'], [T('Wartości'), 'probkuj'], [T('Teren'), 'teren'], [T('Kriging'), 'kriging']]],
+          [T('Sieci i trasy'), [[T('Trasa'), 'trasa'], [T('Zasięg'), 'zasieg_sieci'], [T('Najbliższy cel'), 'najblizszy_cel']]],
+          [T('Woda i widoczność'), [[T('Cieki'), 'cieki'], [T('Zlewnie'), 'zlewnie'], [T('Widoczność'), 'widocznosc']]],
+        ] as [string, [string, string][]][] as [cap, list] (cap)}
           <div class="group">
             <div class="btns">
-              {#each list as [icon, label, name] (name)}
-                {@render big(icon, label, () => (name === 'skrypty' ? showScripts() : openTool(name)), { title: name === 'skrypty' ? T('Powtarzalna praca zapisana jako polecenia') : toolTitle(name) })}
+              {#each list as [label, name] (name)}
+                {@render big(name === 'skrypty' ? 'code' : name ? toolIcon(name)! : 'list', label, () => (name === 'skrypty' ? showScripts() : openTool(name)), { title: name === 'skrypty' ? T('Powtarzalna praca zapisana jako polecenia') : toolTitle(name) })}
               {/each}
             </div>
             <span class="cap">{cap}</span>
@@ -782,6 +828,17 @@
     padding: 6px 0 4px;
     font-size: 0.62rem;
     font-weight: 600;
+  }
+  /* Karta zależna od otwartej warstwy: własny wiersz pod stałymi. */
+  :global(html:not(.phone)) .tabs button.context {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 2px;
+    font-size: 0.74rem;
+    color: var(--accent);
   }
   :global(html:not(.phone)) .tabs button span {
     max-width: 100%;

@@ -811,4 +811,6 @@ Kolejność uzgodniona 26.12.2026: odbiornik RTK, MBTiles i WFS-T, trasy i krigi
 | Atrybuty | przewijana lista w panelu bocznym, adresy stron jako odnośniki (`weblinks.ts`, `LinkText.svelte`) |
 | Tabela na tablecie | nazwa warstwy tylko na karcie, wybór klasy przy kilku klasach, kosz, menu „Zaznaczanie” w wąskim pasku; pasek mapy w dwóch kolumnach na niskiej mapie |
 | Wybór pod kursorem | także obiekty usług wektorowych wczytane na mapie (`overlaysAt`) |
+| Karty zależne od kontekstu | `ribbontabs.svelte.ts`: karta „Edycja” (`EditTools.svelte`) pod stałymi, gdy jest warstwa do edycji; pasek na mapie tylko z podpowiedzią i zakończeniem; telefon i 3D bez zmian |
+| Ikony narzędzi analizy | `toolicons.ts`: wstążka, lista i bąbelki |
 | Wiersz poleceń i MCP | rodzaj wyniku w spływie, krigingu i zasięgu w sieci: `rodzaj_wyniku` (`wynik` to plik) |

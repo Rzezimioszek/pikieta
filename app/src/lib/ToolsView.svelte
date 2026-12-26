@@ -12,6 +12,7 @@
   import ExprInput from './ExprInput.svelte'
   import { findLayer } from './gml.svelte'
   import Icon from './Icon.svelte'
+  import { toolIcon } from './toolicons'
   import ModelEditor from './ModelEditor.svelte'
   import { exportModel, fromHistory, importModel, models, modelTools, removeModel } from './models.svelte'
   import { notify } from './project.svelte'
@@ -474,7 +475,7 @@
       <section>
         <h3>{g.name}</h3>
         {#each g.tools as t (t.name)}
-          <button class="item" onclick={() => (picked.tool = t.name)}><strong>{t.title}</strong><span class="hint">{t.about}</span></button>
+          <button class="item" onclick={() => (picked.tool = t.name)}><strong><Icon name={toolIcon(t.name) ?? 'sliders'} size={16} /> {t.title}</strong><span class="hint">{t.about}</span></button>
         {/each}
       </section>
     {:else}<p class="hint">{T('Nie ma takiego narzędzia.')}</p>{/each}
@@ -586,6 +587,7 @@
     resize: vertical;
   }
   .item {
+    white-space: normal;
     display: grid;
     gap: 2px;
     padding: 8px 12px;

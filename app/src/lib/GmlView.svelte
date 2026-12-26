@@ -34,7 +34,7 @@
     layerTab,
     type GmlLayer,
   } from './gml.svelte'
-  import { project, ui } from './project.svelte'
+  import { env, project, ui } from './project.svelte'
   import { dxfTextHeight } from './files.svelte'
   import QualityCheck from './QualityCheck.svelte'
   import { rovingKeys } from './a11y'
@@ -178,7 +178,8 @@
           >
             <Icon name="plus" /> {T('Nowy jak ten')}
           </button>
-          {#if !layer.isGml}
+          <!-- Poza telefonem te narzędzia ma karta „Edycja” wstążki. -->
+          {#if env.phone && !layer.isGml}
             <button title={T('Polilinię na odcinki, obiekt wieloczęściowy na części; atrybuty zostają w każdej części')} onclick={() => explodeFeatures(layer, selected)}>
               <Icon name="explode" /> {T('Rozbij')}
             </button>
