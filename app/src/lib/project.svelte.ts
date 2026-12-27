@@ -169,6 +169,8 @@ interface Ui {
   shared: 'off' | 'layer' | 'all'
   /** Do czego przyciąga rysowanie i edycja. */
   snaps: SnapKind[]
+  /** Kolejność współrzędnych przy kopiowaniu i wklejaniu: X Y geodezyjnie albo E N jak w GIS. */
+  coordOrder: 'xy' | 'en'
 }
 
 const PROJECT_KEY = 'pikieta.project.v1'
@@ -395,6 +397,7 @@ const UI_DEFAULTS: Ui = {
   wide: {},
   shared: 'layer',
   snaps: ['vertex', 'cross', 'edge'],
+  coordOrder: 'xy',
 }
 const savedUi = read<Ui & { overlays?: unknown }>(UI_KEY)
 // Starsza wersja zapisywała same identyfikatory włączonych nakładek.
@@ -430,6 +433,7 @@ if (!['full', 'lite', 'off'].includes(ui.motion)) ui.motion = 'full'
 if (typeof document !== 'undefined') document.documentElement.dataset.motion = ui.motion
 if (!ui.wide || typeof ui.wide !== 'object') ui.wide = {}
 if (!['off', 'layer', 'all'].includes(ui.shared)) ui.shared = UI_DEFAULTS.shared
+if (!['xy', 'en'].includes(ui.coordOrder)) ui.coordOrder = UI_DEFAULTS.coordOrder
 if (!Array.isArray(ui.snaps)) ui.snaps = [...UI_DEFAULTS.snaps]
 if (!['hidden', 'half', 'full'].includes(ui.tableMode)) ui.tableMode = UI_DEFAULTS.tableMode
 if (!(ui.mapShare >= 0.15 && ui.mapShare <= 0.85)) ui.mapShare = UI_DEFAULTS.mapShare

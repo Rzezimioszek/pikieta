@@ -7,7 +7,7 @@ import { POLAND } from './poland'
 import { request } from './net.svelte'
 
 export interface SearchHit {
-  kind: 'działka' | 'jednostka' | 'adres' | 'miejscowość' | 'arkusz'
+  kind: 'działka' | 'jednostka' | 'adres' | 'miejscowość' | 'arkusz' | 'miejsce'
   title: string
   detail: string
   /** WKT w EPSG:2180 (obrys działki albo punkt adresu); `null` dla jednostki. */

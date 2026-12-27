@@ -62,7 +62,7 @@
     searchState.hit = null
   }
 
-  const KINDS = { działka: T('działka'), jednostka: T('jednostka'), adres: T('adres'), miejscowość: T('miejscowość'), arkusz: T('arkusz') }
+  const KINDS = { działka: T('działka'), jednostka: T('jednostka'), adres: T('adres'), miejscowość: T('miejscowość'), arkusz: T('arkusz'), miejsce: T('miejsce') }
 </script>
 
 <div class="search">

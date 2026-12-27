@@ -30,6 +30,16 @@ TRANSPOL 2.06 program from the [GUGiK website](https://www.gov.pl/web/gugik/mode
 `PL_grid_001.bin` file from the `PROGRAMY` folder in the same window. The file stays on your computer. The TRANSPOL terms allow
 non-commercial use. Results are in PL-ETRF2000; for old work in PL-ETRF89 change the reference frame in that window.
 
+### Coordinates and scale
+
+The bottom-left corner of the map always shows the cursor coordinates (without a cursor, e.g. on a tablet, the view centre) and the scale. Clicking them opens a menu:
+
+- **Pick on the map and copy coordinates**: the next click on the map copies that place, with the height when an elevation raster is loaded.
+- **Copy coordinates of the view centre** and **Copy view extent (bbox)**.
+- **Go to coordinates or extent…**: two numbers are a point (optionally at a given scale), four are an extent. The window shows how it read the text. Degrees from a web map (latitude, longitude) are converted automatically.
+- **Go to coordinates from the clipboard**: the same window with the clipboard text.
+- **Order**: X Y (north, east, as in surveying) or E N (east, north, as in GIS). In the E N order the extent is copied with commas, as QGIS and GDAL take it.
+
 ## Layers
 
 **Project → Load layer** opens GML, GeoPackage, Shapefile, GeoJSON, DXF, DWG, KML, GPX, FlatGeobuf, GeoParquet, MapInfo and CSV with WKT, also inside a ZIP archive. In the browser select a Shapefile together with its `.dbf` and `.prj` files.

@@ -3,7 +3,8 @@
   // i nagłówek wydruku. Stan programu przenosi na mapę `mapsync.svelte.ts`.
   import { T } from './i18n'
   import { onMount } from 'svelte'
-  import { epsgOf, toGeodetic, type XY } from './core'
+  import CoordBar from './CoordBar.svelte'
+  import type { XY } from './core'
   import { gmlSelection, mapView, viewChanged } from './gml.svelte'
   import { gugik, setSelectionSource, setViewSource } from './pl/gugik.svelte'
   import { history } from './history.svelte'
@@ -28,7 +29,8 @@
   let mapEl = $state<HTMLDivElement>()
   let cursor = $state<XY | null>(null)
   let turn = $state(0)
-  const cursorGeo = $derived(env.core && cursor ? toGeodetic(epsgOf(project.crs), cursor) : null)
+  /** Środek widoku i rozdzielczość po każdym zatrzymaniu mapy. */
+  let view = $state.raw<{ center: number[]; resolution: number } | null>(null)
   /** Wysokość pod kursorem z rastra wysokościowego (gdy jest wczytany). */
   let cursorH = $state.raw<Height | null>(null)
   let asking = false
@@ -95,11 +97,15 @@
     const h = createMap(mapEl!, project.crs, {
       onPointer: (p) => (cursor = p),
       onClick: (...a) => (held ? (held = false) : onMapClick(...a)),
-      onMoveEnd: viewChanged,
+      onMoveEnd: () => {
+        viewChanged()
+        view = h.viewState()
+      },
       onTurn: (t) => (turn = t),
       onLayerStatus: (id, st) => (layerStatus[id] = st),
     })
     workspace.map = h
+    view = h.viewState()
     setViewSource(() => h.viewExtent())
     mapView.get = () => ({ extent: h.viewExtent().extent, res: h.viewState().resolution })
     setSelectionSource(() => {
@@ -190,18 +196,7 @@
     <NorthButton map={workspace.map} {turn} />
   {/if}
 
-  {#if cursor && !env.phone && !view3d.open}
-    <div class="pill cursor" aria-hidden="true">
-      <span>X {cursor.x.toFixed(2)}</span>
-      <span>Y {cursor.y.toFixed(2)}</span>
-      {#if cursorH}<span title={T('Wysokość z {0}', cursorH.layer.name)}>H {cursorH.h.toFixed(2)}</span>{/if}
-      {#if cursorGeo}
-        <span class="sep"></span>
-        <span>B {cursorGeo.lat.toFixed(6)}°</span>
-        <span>L {cursorGeo.lon.toFixed(6)}°</span>
-      {/if}
-    </div>
-  {/if}
+  {#if !view3d.open}<CoordBar {cursor} height={cursorH} {view} />{/if}
 </div>
 
 <style>
@@ -267,32 +262,9 @@
   .layersbtn :global(svg) {
     color: var(--accent);
   }
-  .pill {
-    position: absolute;
-    z-index: 2;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 6px 14px;
-    border-radius: 999px;
-    background: var(--glass-bg);
-    -webkit-backdrop-filter: blur(18px) saturate(170%);
-    backdrop-filter: blur(18px) saturate(170%);
-    border: 1px solid var(--glass-edge);
-    box-shadow: 0 6px 18px var(--glass-shadow);
-    font-size: 0.78rem;
-    white-space: nowrap;
-    pointer-events: none;
-  }
-  .cursor {
-    left: 10px;
-    bottom: 10px;
-    font-variant-numeric: tabular-nums;
-  }
-  .sep {
-    width: 1px;
-    height: 14px;
-    background: var(--field-edge);
+  /* Podziałka nad paskiem współrzędnych. */
+  .map :global(.ol-scale-bar) {
+    bottom: 50px;
   }
 
   /* Kontrolki OpenLayers w tym samym stylu. */
@@ -385,10 +357,10 @@
   }
   :global(.phone) .map :global(.ol-scale-bar) {
     left: calc(12px + var(--cover-left));
-    bottom: calc(12px + var(--cover-bottom));
+    bottom: calc(50px + var(--cover-bottom));
   }
   /* Pasek trybu zajmuje dół mapy. */
-  .mapcard:has(> :global(.modebar.touch)) .map :global(.ol-scale-bar) {
+  .mapcard:has(> :global(.modebar.touch)) :is(.map :global(.ol-scale-bar), :global(.coordbar)) {
     visibility: hidden;
   }
   :global(.phone) .map :global(.ol-attribution) {
@@ -397,14 +369,5 @@
   :global(.landscape) .tl {
     left: calc(8px + var(--cover-left));
     width: min(420px, calc(100% - 16px - var(--cover-left)));
-  }
-
-  @media (max-width: 900px) {
-    .cursor {
-      flex-wrap: wrap;
-      max-width: calc(100% - 80px);
-      gap: 2px 8px;
-      border-radius: 14px;
-    }
   }
 </style>

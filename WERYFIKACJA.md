@@ -809,6 +809,12 @@ krycie działa.
 - [ ] **[P]** Tablet: celownik na środku i **Postaw tu wierzchołek**; opis nad celownikiem jest czytelny.
 - [ ] **[P]** Rysowanie po prawdziwej chmurze punktów: wierzchołek trafia w punkt chmury, a ruch kursora nie zacina się.
 
+## Pasek współrzędnych i skali (27.12.2026, Twój pomysł)
+
+- [x] **(automat)** Skala i środek widoku bez kursora, przejście do punktu w skali, do zasięgu ze schowka, wskazanie i kopia, obie kolejności.
+- [ ] **[P]** Tablet: pasek nie zasłania niczego ważnego, a menu i okno dają się obsłużyć palcem.
+- [ ] **[P]** Wklejenie współrzędnych z Geoportalu, Google Maps i QGIS (kopiowanie zasięgu): okno rozpoznaje je właściwie.
+
 ## Obrys widocznych pikseli rastra (27.12.2026, Twój pomysł)
 
 - [x] **(automat)** Obrys z brakiem danych: otwory zostają, mała dziura się wypełnia, wynik ma pole w polu `pole_m2`. Raster 2400 × 2400 z kolorem przezroczystym: 2,2 s.

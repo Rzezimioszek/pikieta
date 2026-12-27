@@ -8,6 +8,7 @@ import { shapeTool } from './layers.svelte'
 import { rasterTools } from './rastertools.svelte'
 import { measure } from './measure.svelte'
 import { placing, stopPlacing } from './placing.svelte'
+import { coordPick } from './coordbar.svelte'
 import { locate } from './pl/locate.svelte'
 import { pin } from './portals.svelte'
 import { mapDraw } from './mapdraw.svelte'
@@ -27,6 +28,7 @@ export interface Mode {
 
 export function currentMode(): Mode | null {
   const tap = env.touch || env.phone
+  if (coordPick.on) return { text: T('{0} miejsce: jego współrzędne trafią do schowka', tap ? T('Dotknij') : T('Kliknij')), done: T('Anuluj') }
   if (placing.pair) return { text: T('{0} punkt warstwy {1}, który odpowiada punktowi {2}', tap ? T('Dotknij') : T('Kliknij'), placing.layer?.name ?? '', placing.pair.id || '?'), done: T('Anuluj') }
   if (mapDraw.now) return { text: mapDraw.now.text, vertices: mapDraw.now.kind !== 'Point', done: T('Anuluj') }
   if (labelMove.on) return { text: tap ? T('Przeciągnij etykietę w nowe miejsce') : T('Przeciągnij etykietę w nowe miejsce; Alt+klik przywraca automatyczne'), done: T('Gotowe') }
@@ -77,6 +79,7 @@ export const mapBusy = () => !!currentMode() && (!picker.fill || phone.picking |
 export function stopModes() {
   picker.fill = null
   phone.picking = false
+  coordPick.on = false
   ui.addByClick = false
   pin.active = false
   stopPlacing()

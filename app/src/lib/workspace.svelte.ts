@@ -13,6 +13,7 @@ import { hasTable, identify, overlaySelection, serviceOf } from './layers.svelte
 import type { MapHandle, Sketch } from './mapapi'
 import { untilFrame } from './perf'
 import { placing } from './placing.svelte'
+import { coordPick, copyPicked } from './coordbar.svelte'
 import { mapDraw } from './mapdraw.svelte'
 import { scanMap } from './scanmap.svelte'
 import { locate, whatIsHere } from './pl/locate.svelte'
@@ -130,6 +131,7 @@ export function addPointAt(p: XY) {
 
 export function onMapClick(p: XY, pointId: string | null, additive: boolean, gmlKey: string | null, touch: boolean) {
   // Narzędzie CAD: kliknięcie wskazuje linię albo stronę, a nie wybiera obiekt.
+  if (coordPick.on) return void copyPicked(p)
   if (cad.op && editing.layer) return void import('./cadops').then((m) => m.cadClick(p, touch))
   if (pin.active || eziudp.picking || locate.picking || placing.pair || scanMap.picking || mapDraw.now || Date.now() - mapDraw.at < 800 || Date.now() - scanMap.at < 800 || rasterTools.pickColor || Date.now() - colorPicked.at < 800 || Date.now() - drawnKey.at < 1500 || Date.now() - placing.at < 800 || Date.now() - pinPickedAt < 800) return
   workspace.tapped = null

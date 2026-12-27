@@ -74,7 +74,7 @@ test('skan z krzyżami: punkty wpisane, wskazane na mapie i numerem, wynik w dob
   const read = async (dx: number, dy: number) => {
     await page.mouse.move(b.x + b.width / 2 + dx, b.y + b.height / 2 + dy)
     await page.waitForTimeout(100)
-    const t = await page.locator('.pill.cursor').innerText()
+    const t = await page.locator('.coordbar').innerText()
     return [Number(/Y ([\d.]+)/.exec(t)![1]), Number(/X ([\d.]+)/.exec(t)![1])]
   }
   await page.waitForTimeout(600)

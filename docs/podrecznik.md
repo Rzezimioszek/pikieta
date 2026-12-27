@@ -30,6 +30,16 @@ program TRANSPOL 2.06 ze [strony GUGiK](https://www.gov.pl/web/gugik/modele-dany
 `PL_grid_001.bin` z katalogu `PROGRAMY`. Plik zostaje na Twoim komputerze. Regulamin TRANSPOL-u dopuszcza użytek niekomercyjny.
 Wyniki są w PL-ETRF2000; dla starych opracowań w PL-ETRF89 zmień układ odniesienia w tym oknie.
 
+### Współrzędne i skala
+
+W lewym dolnym rogu mapy są zawsze współrzędne kursora (bez kursora, np. na tablecie: środka widoku) i skala. Kliknięcie otwiera menu:
+
+- **Wskaż na mapie i kopiuj współrzędne**: następne kliknięcie mapy kopiuje współrzędne tego miejsca, z wysokością, gdy wczytany jest raster wysokościowy.
+- **Kopiuj współrzędne środka widoku** i **Kopiuj zasięg widoku (bbox)**.
+- **Przejdź do współrzędnych albo zasięgu…**: dwie liczby to punkt (opcjonalnie w podanej skali), cztery to zasięg. Okno pokazuje, jak odczytało tekst. Stopnie z mapy internetowej (szerokość, długość) przelicza samo.
+- **Przejdź do współrzędnych ze schowka**: to samo okno z tekstem ze schowka.
+- **Kolejność**: X Y (północ, wschód, jak w geodezji) albo E N (wschód, północ, jak w GIS). Zasięg w kolejności E N kopiuje się z przecinkami, tak jak przyjmują go QGIS i GDAL.
+
 ## Warstwy
 
 **Projekt → Wczytaj warstwę** otwiera GML (EGiB, GESUT, BDOT500), GeoPackage, Shapefile, GeoJSON, DXF, DWG, KML, GPX, FlatGeobuf, GeoParquet, MapInfo i CSV z WKT, także w archiwum ZIP. Shapefile w przeglądarce wybierz razem z plikami `.dbf` i `.prj`.
