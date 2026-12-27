@@ -6,6 +6,7 @@ import { crsCode, type ServiceKind } from './services'
 import { request, type NetResponse } from './net.svelte'
 import { fetchAtom, probeCsw, type AtomFeed } from './sources'
 import { probeWcs, type WcsService } from './wcs'
+import { jsonSchemaFields, sampleFields, schemaFields, type OfferField } from './offerfields'
 
 export interface Offer {
   /** Identyfikator warstwy w usłudze (WMS: Name, WMTS: Identifier, WFS: typeName, OGC API: id kolekcji). */
@@ -18,6 +19,16 @@ export interface Offer {
   /** WMS: daty, dla których są obrazy, i data domyślna. */
   time?: string
   timeDefault?: string
+  abstract?: string
+  keywords?: string[]
+  /** Mianowniki skali, w których serwer rysuje warstwę: `[najmniejszy, największy]`; bez granicy 0 albo Infinity. */
+  scale?: [number, number]
+  /** Adres obrazu legendy. */
+  legend?: string
+  /** OGC API: dokumenty z listą pól (`/schema`, `/queryables`). */
+  schemas?: string[]
+  /** Pola znane już z opisu usługi (TileJSON). */
+  fields?: OfferField[]
 }
 
 export interface Probe {
@@ -167,20 +178,86 @@ function wmsTime(layer: Element): Pick<Offer, 'time' | 'timeDefault'> | undefine
   return { time: el.textContent!.replace(/\s+/g, ''), timeDefault: el.getAttribute('default') || undefined }
 }
 
+/** Opis bez zbędnych odstępów i pustych wierszy. */
+const tidy = (t: unknown) =>
+  typeof t === 'string'
+    ? t
+        .split('\n')
+        .map((l) => l.replace(/\s+/g, ' ').trim())
+        .filter(Boolean)
+        .join('\n') || undefined
+    : undefined
+
+/** Słowa kluczowe: `KeywordList/Keyword` (WMS), `Keywords/Keyword` (OWS) albo tekst z przecinkami (WFS 1.0). */
+function keywordsOf(el: Element): string[] | undefined {
+  const lists = [...kids(el, 'KeywordList'), ...kids(el, 'Keywords')]
+  const words = lists.flatMap((l) => (l.children.length ? kids(l, 'Keyword').map((k) => k.textContent ?? '') : (l.textContent ?? '').split(',')))
+  const out = [...new Set(words.map((w) => w.replace(/\s+/g, ' ').trim()).filter(Boolean))]
+  return out.length ? out : undefined
+}
+
+/** Zakres skal: mianowniki (1.3.0) albo `ScaleHint`, czyli przekątna piksela w metrach (1.1.1). */
+function wmsScale(layer: Element): { min?: number; max?: number } {
+  const num = (n: string) => {
+    const v = Number(text(layer, n) || NaN)
+    return Number.isFinite(v) ? v : undefined
+  }
+  const hint = kid(layer, 'ScaleHint')
+  const old = (a: string) => {
+    const v = Number(hint?.getAttribute(a) || NaN)
+    return Number.isFinite(v) ? v / Math.SQRT2 / 0.00028 : undefined
+  }
+  return { min: num('MinScaleDenominator') ?? old('min'), max: num('MaxScaleDenominator') ?? old('max') }
+}
+const scaleRange = (s: { min?: number; max?: number }): [number, number] | undefined => {
+  const out: [number, number] = [s.min ?? 0, s.max || Infinity]
+  return out[0] > 0 || Number.isFinite(out[1]) ? out : undefined
+}
+
+/** Legenda pierwszego stylu. Geoportal podaje adres z `%26` zamiast `&`, a serwer pod https bywa opisany jako http. */
+function legendUrl(href: string | null | undefined, from: string): string | undefined {
+  if (!href?.trim()) return undefined
+  try {
+    const u = new URL(href.trim().replace(/%26(?=\w+=)/g, '&'), from)
+    const base = new URL(from)
+    if (u.protocol === 'http:' && base.protocol === 'https:' && u.hostname === base.hostname) u.protocol = 'https:'
+    return /^https?:$/.test(u.protocol) ? u.toString() : undefined
+  } catch {
+    return undefined
+  }
+}
+function wmsLegend(layer: Element, url: string): string | undefined {
+  const res = kids(layer, 'Style').flatMap((s) => kids(s, 'LegendURL')).flatMap((l) => kids(l, 'OnlineResource'))[0]
+  return legendUrl(res?.getAttributeNS('http://www.w3.org/1999/xlink', 'href') ?? res?.getAttribute('xlink:href'), url)
+}
+
 function parseWms(doc: Document, url: string): Probe {
   const root = doc.documentElement
   const service = kid(root, 'Service')
   const cap = kid(root, 'Capability')
   if (!cap) throw new ProbeError(T('To nie jest opis usługi WMS.'))
   const offers: Offer[] = []
-  const walk = (layer: Element, inherited: string[], parentBox: number[] | undefined, parentTime?: ReturnType<typeof wmsTime>) => {
+  const walk = (layer: Element, inherited: string[], parentBox: number[] | undefined, parentTime?: ReturnType<typeof wmsTime>, parentScale: ReturnType<typeof wmsScale> = {}) => {
     const own = [...kids(layer, 'CRS'), ...kids(layer, 'SRS')].flatMap((e) => (e.textContent ?? '').split(/\s+/))
     const crs = [...new Set([...inherited, ...known(own)])]
     const bbox = wmsBbox(layer) ?? parentBox
     const name = text(layer, 'Name')
     const time = wmsTime(layer) ?? parentTime
-    if (name) offers.push({ name, title: text(layer, 'Title') || name, crs: sortCrs(crs), bbox, ...time })
-    for (const sub of kids(layer, 'Layer')) walk(sub, crs, bbox, time)
+    const mine = wmsScale(layer)
+    const scale = { min: mine.min ?? parentScale.min, max: mine.max ?? parentScale.max }
+    if (name)
+      offers.push({
+        name,
+        title: text(layer, 'Title') || name,
+        crs: sortCrs(crs),
+        bbox,
+        ...time,
+        abstract: tidy(text(layer, 'Abstract')),
+        keywords: keywordsOf(layer),
+        scale: scaleRange(scale),
+        legend: wmsLegend(layer, url),
+      })
+    for (const sub of kids(layer, 'Layer')) walk(sub, crs, bbox, time, scale)
   }
   for (const l of kids(cap, 'Layer')) walk(l, [], undefined)
   const getMap = kid(kid(cap, 'Request') ?? cap, 'GetMap')
@@ -244,6 +321,8 @@ async function probeWmts(url: string): Promise<Probe> {
     title: l.Title || l.Identifier,
     crs: sortCrs(Object.keys(wmtsMatrixSets(caps, l.Identifier))),
     bbox: Array.isArray(l.WGS84BoundingBox) ? okBbox(l.WGS84BoundingBox.map(Number)) : undefined,
+    abstract: tidy(l.Abstract),
+    legend: legendUrl(l.Style?.find((s: WmtsCaps) => s.LegendURL?.length)?.LegendURL[0].href, url),
   }))
   return { kind: 'wmts', url, title: caps.ServiceIdentification?.Title || T('Usługa WMTS'), offers, cors: corsOf(url) }
 }
@@ -257,7 +336,7 @@ function parseWfs(doc: Document, url: string): Probe {
       kids(ft, n).map((e) => e.textContent ?? ''),
     )
     const name = text(ft, 'Name')
-    return { name, title: text(ft, 'Title') || name, crs: sortCrs(known(crs)), bbox: wfsBbox(ft) }
+    return { name, title: text(ft, 'Title') || name, crs: sortCrs(known(crs)), bbox: wfsBbox(ft), abstract: tidy(text(ft, 'Abstract')), keywords: keywordsOf(ft) }
   })
   // Format GeoJSON: parametr outputFormat operacji GetFeature albo lista formatów warstw.
   const values = [...doc.getElementsByTagNameNS('*', 'Value'), ...doc.getElementsByTagNameNS('*', 'Format')].map(
@@ -280,6 +359,9 @@ interface Collection {
   id: string
   title?: string
   crs?: string[]
+  description?: string
+  keywords?: string[]
+  links?: OgcLink[]
   extent?: { spatial?: { bbox?: number[][] } }
 }
 
@@ -288,6 +370,15 @@ function colBbox(c: Collection): number[] | undefined {
   const b = c.extent?.spatial?.bbox?.[0]
   if (!Array.isArray(b)) return undefined
   return okBbox(b.length === 6 ? [b[0], b[1], b[3], b[4]] : b.slice(0, 4))
+}
+
+/** Opis, słowa kluczowe i adresy schematów kolekcji OGC API. */
+function colInfo(c: Collection, base: string): Pick<Offer, 'abstract' | 'keywords' | 'schemas'> {
+  const links = (c.links ?? []).filter((l) => /\/(schema|queryables)$/.test(l.rel) && !/html/.test(`${l.type} ${l.href}`))
+  // Pełny schemat przed listą pól do filtrowania.
+  links.sort((a, b) => Number(/schema$/.test(b.rel)) - Number(/schema$/.test(a.rel)))
+  const schemas = [...new Set(links.map((l) => new URL(l.href, `${base}/`).toString()).map((u) => (/[?&]f=/.test(u) ? u : withParams(u, { f: 'json' }))))]
+  return { abstract: tidy(c.description), keywords: Array.isArray(c.keywords) && c.keywords.length ? c.keywords.map(String) : undefined, schemas }
 }
 
 async function probeOapif(url: string): Promise<Probe> {
@@ -309,7 +400,7 @@ async function probeOapif(url: string): Promise<Probe> {
     url: base,
     title: one ? cols[0].title || cols[0].id : 'OGC API Features',
     // Obiekty pobieramy zawsze w WGS 84 (CRS84), więc każda kolekcja jest dostępna w każdym układzie.
-    offers: cols.map((c) => ({ name: c.id, title: c.title || c.id, crs: ['EPSG:4326'], bbox: colBbox(c) })),
+    offers: cols.map((c) => ({ name: c.id, title: c.title || c.id, crs: ['EPSG:4326'], bbox: colBbox(c), ...colInfo(c, base) })),
     cors: true,
   }
 }
@@ -363,7 +454,7 @@ const ogcTemplate = (href: string, base: string) =>
 /** Kafle z TileJSON (`tiles`, `vector_layers`, `maxzoom`, `bounds`). */
 function fromTileJson(j: Record<string, unknown>, url: string): Probe {
   const tiles = (j.tiles as string[])[0]
-  const layers = (j.vector_layers as { id: string; description?: string }[] | undefined) ?? []
+  const layers = (j.vector_layers as { id: string; description?: string; fields?: Record<string, string> }[] | undefined) ?? []
   const vector = layers.length > 0 || /\.(pbf|mvt)\b/i.test(tiles)
   const b = j.bounds as number[] | undefined
   const bbox = b && b.length === 4 && b.every(Number.isFinite) ? b : undefined
@@ -371,7 +462,7 @@ function fromTileJson(j: Record<string, unknown>, url: string): Probe {
     kind: vector ? 'mvt' : 'xyz',
     url: new URL(tiles, url).toString().replace(/%7B/gi, '{').replace(/%7D/gi, '}'),
     title: (j.name as string) || new URL(url).hostname,
-    offers: layers.map((l) => ({ name: l.id, title: l.description || l.id, crs: ['EPSG:3857'], bbox })),
+    offers: layers.map((l) => ({ name: l.id, title: l.description || l.id, crs: ['EPSG:3857'], bbox, fields: Object.entries(l.fields ?? {}).map(([name, type]) => ({ name, type: String(type) })) })),
     cors: corsOf(url),
     maxZoom: typeof j.maxzoom === 'number' ? j.maxzoom : undefined,
   }
@@ -444,16 +535,15 @@ async function probeMaps(raw: string): Promise<Probe> {
   const url = baseUrl(raw.trim()).replace(/\/map\/?$/, '').replace(/\/$/, '')
   const one = /\/collections\/[^/]+$/.test(url)
   const base = one ? url.replace(/\/collections\/[^/]+$/, '') : url.replace(/\/collections$/, '')
-  type Col = Collection & { links?: OgcLink[] }
-  let cols: Col[]
+  let cols: Collection[]
   if (one) {
     const d = await getJson(url)
     if (!d) throw new ProbeError(T('Odpowiedź serwera nie jest opisem kolekcji OGC API (JSON).'))
-    cols = [d.data as unknown as Col]
+    cols = [d.data as unknown as Collection]
   } else {
     const d = await getJson(`${base}/collections`)
     if (!d) throw new ProbeError(T('Odpowiedź serwera nie jest opisem OGC API (JSON).'))
-    cols = (d.data.collections as Col[]) ?? []
+    cols = (d.data.collections as Collection[]) ?? []
   }
   const maps = cols.filter((c) => hasMap(c.links))
   if (!maps.length) throw new ProbeError(T('Usługa nie udostępnia map (OGC API Maps) dla żadnej kolekcji.'))
@@ -462,7 +552,7 @@ async function probeMaps(raw: string): Promise<Probe> {
     url: base,
     title: one ? maps[0].title || maps[0].id : 'OGC API Maps',
     // Obraz zamawiany w Web Mercatorze albo CRS84 i przeliczany do układu mapy.
-    offers: maps.map((c) => ({ name: c.id, title: c.title || c.id, crs: ['EPSG:3857', 'EPSG:4326'], bbox: colBbox(c) })),
+    offers: maps.map((c) => ({ name: c.id, title: c.title || c.id, crs: ['EPSG:3857', 'EPSG:4326'], bbox: colBbox(c), ...colInfo(c, base) })),
     cors: corsOf(base),
     format: 'image/png',
   }
@@ -558,10 +648,32 @@ export interface OfferStats {
   fields?: number
 }
 
+const schemaUrl = (p: Probe, o: Offer) => {
+  const v = p.version ?? '2.0.0'
+  return withParams(p.url, { SERVICE: 'WFS', VERSION: v, REQUEST: 'DescribeFeatureType', [v.startsWith('2') ? 'TYPENAMES' : 'TYPENAME']: o.name })
+}
+const sampleUrl = (p: Probe, o: Offer) => withParams(`${p.url}/collections/${o.name}/items`, { f: 'json', limit: '1' })
+
+/** Pola warstwy z typami; pusta lista, gdy serwer ich nie podaje. */
+export async function offerFields(p: Probe, o: Offer): Promise<OfferField[]> {
+  if (o.fields) return o.fields
+  if (p.kind === 'wfs') return schemaFields(await getText(schemaUrl(p, o)), o.name)
+  if (p.kind !== 'oapif') return []
+  for (const u of o.schemas ?? []) {
+    try {
+      const list = jsonSchemaFields(JSON.parse(await getText(u)))
+      if (list.length) return list
+    } catch {
+      /* następny dokument albo przykładowy obiekt */
+    }
+  }
+  return sampleFields(JSON.parse(await getText(sampleUrl(p, o))).features?.[0]?.properties ?? {})
+}
+
 /** Liczba obiektów i pól warstwy WFS albo kolekcji OGC API; puste pola, gdy serwer ich nie podaje. */
 export async function offerStats(p: Probe, o: Offer): Promise<OfferStats> {
   if (p.kind === 'oapif') {
-    const j = JSON.parse(await getText(withParams(`${p.url}/collections/${o.name}/items`, { f: 'json', limit: '1' })))
+    const j = JSON.parse(await getText(sampleUrl(p, o)))
     return {
       count: typeof j.numberMatched === 'number' ? j.numberMatched : undefined,
       fields: j.features?.[0]?.properties ? Object.keys(j.features[0].properties).length : undefined,
@@ -572,7 +684,7 @@ export async function offerStats(p: Probe, o: Offer): Promise<OfferStats> {
   const v2 = v.startsWith('2')
   const [hits, schema] = await Promise.allSettled([
     getText(withParams(p.url, { SERVICE: 'WFS', VERSION: v, REQUEST: 'GetFeature', [v2 ? 'TYPENAMES' : 'TYPENAME']: o.name, RESULTTYPE: 'hits' })),
-    getText(withParams(p.url, { SERVICE: 'WFS', VERSION: v, REQUEST: 'DescribeFeatureType', [v2 ? 'TYPENAMES' : 'TYPENAME']: o.name })),
+    getText(schemaUrl(p, o)),
   ])
   const out: OfferStats = {}
   if (hits.status === 'fulfilled') {
@@ -580,9 +692,7 @@ export async function offerStats(p: Probe, o: Offer): Promise<OfferStats> {
     if (m) out.count = Number(m[1])
   }
   if (schema.status === 'fulfilled') {
-    // Elementy typu obiektu poza geometrią (typy gml:…PropertyType).
-    const els = [...schema.value.matchAll(/<(?:\w+:)?element\b[^>]*>/g)].map((m) => m[0]).filter((e) => /\bname=/.test(e) && !/substitutionGroup/.test(e))
-    out.fields = els.filter((e) => !/gml:\w*PropertyType|GeometryPropertyType/.test(e)).length || undefined
+    out.fields = schemaFields(schema.value, o.name).filter((f) => !f.geometry).length || undefined
   }
   return out
 }

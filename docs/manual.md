@@ -150,6 +150,8 @@ requests from other sites (CORS), in the app it need not.
 - **From address**: paste the address of any service (WMS, WMTS, WFS, WCS, OGC API, ATOM, CSW, tiles). After the check, **What to add** lists the layers and **About the service** tells what the service supports:
   paging, filters, object information, editing, legend, limits, formats, coordinate systems, operations with parameters, provider, fees and constraints. A ✓ means it is supported; “not declared” means the server says nothing about it.
   You can copy the description or open the source document. For a layer already on the map, the same description is in its settings, under the information icon.
+  The information icon next to a layer opens its details before you add it: description, extent, scales at which the server draws it, a preview image and legend, and for WFS and OGC API the fields with their types.
+  From there **Zoom in** shows the extent on the map (the check result waits in the window), and you can copy the layer name and a ready request address. An empty preview usually means there is nothing at that place.
 - **My services**: addresses saved with **Save address**, without adding a layer. Each has a name, group and note, and a click checks the service at once. Move the list to another device as a file; you can also load connections
   exported from QGIS (XML) and a plain list of addresses in lines. A user name and password in the address are not saved, and the program warns about access keys.
 - **Download data**: parcels, buildings, transactions and boundaries from GUGiK services. The **Result** is a layer in the program with no file (fastest) or a GeoPackage, FlatGeobuf,

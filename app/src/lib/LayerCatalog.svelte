@@ -19,6 +19,7 @@
   import { forgetTexts, offerStats, type OfferStats } from './ogc'
   import ServiceInfo from './ServiceInfo.svelte'
   import MyServices from './MyServices.svelte'
+  import LayerInfo from './LayerInfo.svelte'
   import { saveAddress, savedAs } from './addresses.svelte'
   import { AUTO_LABEL, probe, unionBbox, probeAuto, ProbeError, type AutoFound, type AutoKind, type Offer, type Probe } from './ogc'
   import { fetchAtom, probeCsw, type AtomFeed } from './sources'
@@ -115,8 +116,12 @@
   /** Pod adresem: warstwy do dodania albo opis usługi. */
   let view = $state<'layers' | 'about'>('layers')
 
+  /** Warstwa z rozwiniętymi szczegółami. */
+  let opened = $state<string | null>(null)
+
   function reset() {
     view = 'layers'
+    opened = null
     found = []
     failed = []
     shown = null
@@ -192,6 +197,7 @@
 
   function show(f: AutoFound) {
     shown = f.kind
+    opened = null
     result = null
     atom = null
     csw = null
@@ -208,7 +214,7 @@
       name = r.kind === 'xyz' ? r.title : r.kind === 'wms' || r.offers.length === 1 ? called : ''
       color = nextColor()
       if (r.offers.length === 1) picked = [r.offers[0].name]
-      loadStats(r)
+      loadStats(result)
       if (r.kind === 'xyz' && !r.cors) {
         error =
           T('Serwer kafli nie zezwala na odczyt z przeglądarki (brak CORS). Kafle XYZ są w układzie Web Mercator i bez tego nie da się ich przeliczyć do układu mapy.')
@@ -506,9 +512,10 @@
               {#if result.offers.length > 8}
                 <input class="filter" placeholder={T('Filtruj warstwy')} aria-label={T('Filtruj warstwy')} bind:value={filter} />
               {/if}
-              <div class="offers" role="group" aria-label={T('Warstwy usługi')}>
+              <div class="offers" class:tall={opened} role="group" aria-label={T('Warstwy usługi')}>
                 {#each offers as o (o.name)}
                   {@const fit = fitText(o)}
+                  <div class="line">
                   <label class="offer" class:off={!fit.ok}>
                     <input type="checkbox" value={o.name} bind:group={picked} disabled={!fit.ok} />
                     <span>
@@ -516,6 +523,9 @@
                       <small>{o.name !== o.title ? `${o.name} · ` : ''}<span class:why={!fit.ok}>{fit.text}</span>{statText(stats[o.name]) ? ` · ${statText(stats[o.name])}` : ''}{o.crs.length ? ' ' + T('· układy: {0}', o.crs.map((c) => c.replace('EPSG:', '')).join(', ')) : ''}</small>
                     </span>
                   </label>
+                  <button class="ib" aria-expanded={opened === o.name} title={T('Szczegóły warstwy')} aria-label={T('Szczegóły warstwy {0}', o.title)} onclick={() => (opened = opened === o.name ? null : o.name)}><Icon name={opened === o.name ? 'chevronUp' : 'info'} size={15} /></button>
+                  {#if opened === o.name}<LayerInfo source={result} offer={o} service={draft([o])} onzoom={close} />{/if}
+                  </div>
                 {/each}
               </div>
               <p class="hint">
@@ -729,10 +739,19 @@
     border-radius: 10px;
     background: var(--surface);
   }
-  .offer {
+  .offers.tall {
+    max-height: 480px;
+  }
+  .line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
     border-bottom: 1px solid var(--field-edge);
   }
-  .offer:last-child {
+  .line > :global(.info) {
+    grid-column: 1 / -1;
+  }
+  .line:last-child {
     border-bottom: none;
   }
   .opts {

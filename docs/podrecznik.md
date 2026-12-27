@@ -144,6 +144,8 @@ Karta **Usługi sieciowe**:
 - **Z adresu**: wklej adres dowolnej usługi (WMS, WMTS, WFS, WCS, OGC API, ATOM, CSW, kafle). Po sprawdzeniu **Co dodać** pokazuje warstwy, a **O usłudze** mówi, co usługa potrafi:
   stronicowanie, filtry, informacja o obiekcie, edycja, legenda, limity, formaty, układy, operacje z parametrami, dostawca, opłaty i ograniczenia. Znak ✓ oznacza, że działa, a „nie podano”, że serwer o tym milczy.
   Opis możesz skopiować albo otworzyć dokument źródłowy. Dla warstwy już na mapie ten sam opis jest w jej ustawieniach, pod ikoną informacji.
+  Ikona informacji przy warstwie rozwija jej szczegóły, zanim ją dodasz: opis, zasięg, skale, w których serwer ją rysuje, podgląd obrazu i legendę, a dla WFS i OGC API pola z typami.
+  Stamtąd **Przybliż** pokaże zasięg na mapie (wynik sprawdzenia czeka w oknie), a nazwę warstwy i gotowy adres zapytania skopiujesz. Pusty podgląd zwykle znaczy, że w tym miejscu nic nie ma.
 - **Moje usługi**: adresy zapisane przyciskiem **Zapisz adres**, bez dodawania warstwy. Mają nazwę, grupę i notatkę, a kliknięcie od razu sprawdza usługę. Listę przeniesiesz na inne urządzenie plikiem; wczytasz też połączenia
   wyeksportowane z QGIS (XML) i zwykłą listę adresów w wierszach. Nazwa użytkownika i hasło w adresie nie są zapisywane, a przy kluczu dostępu program ostrzega.
 - **EZiUDP**: usługi powiatów i gmin, jak we wtyczce Power EZiUDP. Z lewej lista zbiorów z filtrem, rodzajem usługi i sortowaniem, z prawej usługi wybranego zbioru

@@ -130,6 +130,18 @@ async function wmsLayer(s: WmsService, crs: string, mapCrs: string, base: boolea
 const crsUri = (crs: string) =>
   crs === 'EPSG:4326' ? 'http://www.opengis.net/def/crs/OGC/1.3/CRS84' : `http://www.opengis.net/def/crs/EPSG/0/${crs.split(':')[1]}`
 
+/** Adres obrazu OGC API Maps. */
+export const mapImageUrl = (s: WmsService, crs: string, ext: number[], width: number, height: number, base: boolean) =>
+  withParams(`${s.url.replace(/\/$/, '')}/collections/${encodeURIComponent(s.layers)}/map`, {
+    bbox: ext.join(','),
+    'bbox-crs': crsUri(crs),
+    crs: crsUri(crs),
+    width: String(Math.min(width, 4096)),
+    height: String(Math.min(height, 4096)),
+    f: s.format === 'image/jpeg' ? 'jpeg' : 'png',
+    transparent: base ? 'false' : 'true',
+  })
+
 /**
  * OGC API Maps: obraz mapy kolekcji (`/collections/{id}/map`) dla widoku. Zasięg zawsze w Web Mercatorze
  * albo CRS84 (kolejność osi wschód, północ), obraz przeliczany do układu mapy jak WMS.
@@ -147,15 +159,7 @@ function mapsLayer(s: WmsService, crs: string, mapCrs: string, base: boolean, st
       const ext = [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2]
       const width = Math.max(1, Math.round((w / resolution) * pixelRatio))
       const height = Math.max(1, Math.round((h / resolution) * pixelRatio))
-      const url = withParams(`${s.url.replace(/\/$/, '')}/collections/${encodeURIComponent(s.layers)}/map`, {
-        bbox: ext.join(','),
-        'bbox-crs': crsUri(req),
-        crs: crsUri(req),
-        width: String(Math.min(width, 4096)),
-        height: String(Math.min(height, 4096)),
-        f: s.format === 'image/jpeg' ? 'jpeg' : 'png',
-        transparent: base ? 'false' : 'true',
-      })
+      const url = mapImageUrl(s, req, ext, width, height, base)
       const image = new Image()
       if (s.cors) image.crossOrigin = 'anonymous'
       return loadImage(image, url).then((img) => ({ image: img, extent: ext, pixelRatio }))
@@ -175,7 +179,8 @@ function sameScheme(url: string, from: string): string {
   return /^https:/i.test(from) && host(url) === host(from) ? url.replace(/^http:/i, 'https:') : url
 }
 
-async function wmtsLayer(s: WmsService, crs: string, status: StatusFn) {
+/** Źródło kafli WMTS w układzie `crs`, zbudowane z opisu usługi. */
+export async function wmtsSource(s: WmsService, crs: string): Promise<WMTS> {
   const caps: WmtsCaps = await wmtsCapabilities(s.url)
   const setId = wmtsMatrixSets(caps, s.layers)[crs]
   const set = caps.Contents.TileMatrixSet.find((x: WmtsCaps) => x.Identifier === setId)
@@ -213,7 +218,7 @@ async function wmtsLayer(s: WmsService, crs: string, status: StatusFn) {
     (r: WmtsCaps) => r.resourceType === 'tile' && (r.format === format || !r.format),
   )
   const kvp = caps.OperationsMetadata?.GetTile?.DCP?.HTTP?.Get?.[0]?.href ?? s.url
-  const source = new WMTS({
+  return new WMTS({
     url: sameScheme(rest ? rest.template : kvp, s.url),
     requestEncoding: rest ? 'REST' : 'KVP',
     layer: layer.Identifier,
@@ -227,6 +232,10 @@ async function wmtsLayer(s: WmsService, crs: string, status: StatusFn) {
     wrapX: false,
     ...tileLoad(s),
   })
+}
+
+async function wmtsLayer(s: WmsService, crs: string, status: StatusFn) {
+  const source = await wmtsSource(s, crs)
   const t = tracker(status)
   source.on('tileloadstart', () => t.start())
   source.on('tileloadend', () => t.end(true))

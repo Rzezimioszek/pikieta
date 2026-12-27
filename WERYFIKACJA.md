@@ -20,7 +20,8 @@ Zapis zawsze **na kopii pliku**.
 - [ ] **1.6 ★ Wydruk w skali.** Wydrukuj arkusz PDF w 100% i **zmierz linijką** krzyże siatki (co 10 cm) i podziałkę. W programie na komputer sprawdź też druk raportu.
 - [ ] **1.7 Pobieranie z GUGiK.** Działki obrębu `120907_4.0001` i NMT 1 m dla tego obrębu (NMT tylko w programie na komputer).
 - [ ] **1.8 EZiUDP.** Kod TERYT Twojego powiatu, potem dodanie usługi WMS i WFS na mapę.
-- [ ] **1.8a Opis usługi i Moje usługi** (nowe). Sprawdź adres usługi swojego powiatu, zajrzyj na kartę **O usłudze** i porównaj z Power OGC. Zapisz adres, potem wczytaj połączenia wyeksportowane z Twojego QGIS.
+- [x] **1.8a Opis usługi i Moje usługi** (nowe). Sprawdź adres usługi swojego powiatu, zajrzyj na kartę **O usłudze** i porównaj z Power OGC. Zapisz adres, potem wczytaj połączenia wyeksportowane z Twojego QGIS.
+- [ ] **1.8b Szczegóły warstwy przed dodaniem** (nowe). Na usłudze swojego powiatu rozwiń kilka warstw ikoną informacji. Czy podgląd, skale i pola zgadzają się z tym, co widać po dodaniu?
 - [ ] **1.9 Zrozumiałość.** Wybierz trzy narzędzia analizy, których jeszcze nie używałeś. Czy bez podręcznika wiadomo, co zrobią i co wpisać?
 - [ ] **1.10 Obrys skanu.** Skan mapy z białym tłem jako kolorem przezroczystym, **Utwórz warstwę z obrysem**, zapis do DXF.
 
