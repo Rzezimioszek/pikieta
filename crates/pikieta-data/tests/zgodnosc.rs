@@ -245,6 +245,26 @@ fn export_round_trip() {
     assert_eq!(kinds(&back), kinds(&t), "typy pól");
 }
 
+/// Pola o nazwach zajętych przez GeoPackage: `fid` jako liczba rzeczywista (Shapefile z QGIS) i `geom`.
+#[test]
+fn geopackage_keeps_fields_named_like_its_columns() {
+    let csv = "fid,geom,nr,wkt\n1.5,a,7,POINT(600000 500000)\n1.5,b,8,POINT(600010 500000)\n";
+    let t = load(Input::Files(vec![(
+        "punkty.csv".into(),
+        csv.as_bytes().to_vec(),
+    )]));
+    let e = export::export(&t, "gpkg", 2180, &[], "punkty").unwrap();
+    assert_eq!(e.notes.len(), 2, "{:?}", e.notes);
+    let back = load(Input::Files(vec![("punkty.gpkg".into(), e.bytes)]));
+    assert_eq!(back.len(), 2);
+    let names: Vec<_> = back.classes()[0]
+        .fields
+        .iter()
+        .map(|f| f.name.as_str())
+        .collect();
+    assert_eq!(names, ["fid_1", "geom_1", "nr"]);
+}
+
 /// Kafle wektorowe: te same obiekty i atrybuty po ponownym odczycie, położenie z dokładnością siatki kafla.
 #[test]
 fn vector_tiles_round_trip() {

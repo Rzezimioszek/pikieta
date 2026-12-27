@@ -880,3 +880,34 @@ Zaległości z PLAN.md („Obliczenia do uzupełnienia”). Rdzeń w `pikieta-ca
 **Decyzja:** przeciąganie przesuwa, prawy przycisk albo dwa palce obracają, bo w 2D ten sam ruch przesuwa mapę.
 
 **Ryzyka:** przyciąganie do chmury wymaga szukania najbliższego punktu w milionach punktów (indeks w silniku, nie w przeglądarce); krok 6 to osobny system kafli i może przesunąć się za krok 7.
+
+### Etap 36. Weryfikacja i pierwsze wydanie (rozpoczęty 27.12.2026)
+
+Kolejność ustalona przez autora: weryfikacja, poprawki, potem Google Play i instalatory na GitHubie, a Microsoft Store opcjonalnie.
+
+| Krok | Kto | Zakres | Gotowe, gdy |
+|---|---|---|---|
+| 1. Weryfikacja | autor | [WERYFIKACJA.md](WERYFIKACJA.md), najpierw punkty z ★ | każdy punkt z ★ ma odpowiedź |
+| 2. Poprawki | Claude | błędy i wnioski z kroku 1 | punkty z ★ działają |
+| 3. Instalatory | Claude | naprawa kompilacji na Windows, ikony i nazwy, szkic wydania ze znacznika `v…`: `.exe`, `.msi`, `.deb`, `.rpm`, `.AppImage`, podpisany APK | instalatory uruchomione na czystym Windows i Linuksie |
+| 4. Google Play | obaj | niżej | wydanie produkcyjne przyjęte |
+| 5. Microsoft Store (opcja) | obaj | niżej | pakiet MSIX przyjęty |
+
+**Google Play.** Stan wymagań na 27.12.2026:
+
+- Konto dewelopera zakłada i opłaca autor. Konto osobiste założone po 13.11.2023 musi przed wydaniem przeprowadzić test zamknięty: co najmniej
+  12 osób zapisanych bez przerwy przez 14 dni ([Google](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en)). To najdłuższy krok, więc testerów warto szukać już w czasie poprawek.
+- Program musi być przeznaczony dla Androida 16 (API 36) ([Google](https://support.google.com/googleplay/android-developer/answer/11926878?hl=en)) i działać ze stronami pamięci 16 KB
+  ([Android](https://developer.android.com/guide/practices/page-sizes?hl=en)): biblioteki z NDK r28 albo nowszego, do sprawdzenia `zipalign -P 16`.
+- Do sklepu idzie podpisany plik AAB; pierwszy wgrywa się ręcznie ([Tauri](https://v2.tauri.app/distribute/google-play/)). Klucz tworzy i przechowuje autor, poza repozytorium.
+- Identyfikatora `org.pikieta.pikieta` nie da się zmienić po publikacji.
+- Do przygotowania: polityka prywatności (położenie, aparat, usługi mapowe), formularz bezpieczeństwa danych, opisy PL i EN, ikona 512 px, grafika 1024 × 500, zrzuty z telefonu i tabletu.
+
+**Microsoft Store.** Dwie drogi:
+
+- **MSIX (zalecane):** sklep sam podpisuje pakiet, bez opłat i certyfikatu; Microsoft opisuje pakowanie programów Tauri
+  ([instrukcja](https://learn.microsoft.com/en-us/windows/apps/dev-tools/winapp-cli/guides/tauri), [podpisy](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options)). Rejestracja osoby prywatnej jest bezpłatna
+  ([Microsoft](https://blogs.windows.com/windowsdeveloper/2025/09/10/free-developer-registration-for-individual-developers-on-microsoft-store/)). Do sprawdzenia: GDAL i pliki obok wskazanego pliku w pakiecie MSIX, skojarzenie `.pikieta`.
+- **Zwykły instalator `.exe` albo `.msi`:** musi być podpisany płatnym certyfikatem i zawierać WebView2 ([Tauri](https://v2.tauri.app/distribute/microsoft-store/)).
+
+Instalator na GitHubie bez podpisu pokaże ostrzeżenie SmartScreen. Dla projektów open source podpis bywa darmowy (SignPath Foundation, trzeba złożyć wniosek); certyfikat kosztuje 150–300 USD rocznie.

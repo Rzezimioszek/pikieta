@@ -527,6 +527,41 @@ fn zooms(
     }
 }
 
+/// Kolumny, które GeoPackage zakłada sam. Pole `fid` z niepowtarzalnymi liczbami całkowitymi jest kluczem, a inne
+/// (np. liczba rzeczywista po zapisie z QGIS do Shapefile) dostaje nową nazwę, bo inaczej plik by nie powstał.
+fn free_key(l: &mut Layer, notes: &mut Vec<String>) {
+    let mut schema = terrio::vector::Schema::new();
+    for (i, f) in l.schema.fields().iter().enumerate() {
+        let mut f = f.clone();
+        let low = f.name.to_lowercase();
+        let mut seen = std::collections::HashSet::new();
+        let key = low == "fid"
+            && l.features.iter().all(|x| match x.attributes.get(i) {
+                Some(FieldValue::Integer(v)) => seen.insert(*v),
+                _ => false,
+            });
+        if (low == "fid" && !key) || low == "geom" {
+            let taken = |n: &str| {
+                l.schema
+                    .fields()
+                    .iter()
+                    .any(|x| x.name.eq_ignore_ascii_case(n))
+            };
+            let new = (1..)
+                .map(|k| format!("{}_{k}", f.name))
+                .find(|n| !taken(n))
+                .unwrap_or_default();
+            notes.push(format!(
+                "Pole {} zapisane jako {new}: tę nazwę GeoPackage rezerwuje dla siebie",
+                f.name
+            ));
+            f.name = new;
+        }
+        schema.add_field(f);
+    }
+    l.schema = schema;
+}
+
 /// Zapisuje warstwę w formacie `format` (kody z `pikieta_formats::EXPORT_FORMATS`); `epsg` to układ
 /// projektu, a GeoJSON, KML i GPX są zawsze w WGS 84.
 pub fn export(
@@ -585,6 +620,11 @@ pub fn export(
                         build(table, c, n, r, to, merged)
                     })
                     .collect();
+                if format == "gpkg" {
+                    for l in &mut layers {
+                        free_key(l, &mut notes);
+                    }
+                }
                 if merged {
                     layers = vec![merge(layers, &title, to)];
                 }
