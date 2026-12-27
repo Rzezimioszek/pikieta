@@ -609,7 +609,7 @@ W narzędziach **Raster spływu**, **Kriging** i **Zasięg w sieci** pole **Wyni
 pikieta narzedzie splyw --raster nmt.tif --rodzaj_wyniku kierunek --wynik kierunek.tif
 ```
 
-`pikieta mcp` to serwer MCP: te same obliczenia i analizy dla Claude Code i innych agentów. Konfiguracja jest w [README](../README.md).
+`pikieta mcp` to serwer MCP: te same obliczenia i analizy dla Claude Code i innych agentów. Konfiguracja jest w [README](../README.pl.md).
 
 Przeliczenie układu 1965 z siatką: `PIKIETA_TRANSPOL=/ścieżka/PL_grid_001.bin pikieta transformuj 2172 2178 X Y`.
 

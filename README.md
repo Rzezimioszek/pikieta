@@ -1,88 +1,117 @@
 # Pikieta
 
-Otwarty kalkulator geodezyjny z mapą, pisany w Ruście. Działa w przeglądarce, na Windows, Linux i Androidzie z jednego kodu.
+[Wersja polska](README.pl.md)
 
-**[Uruchom w przeglądarce](https://rzezimioszek.github.io/pikieta/)** · [Podręcznik](docs/podrecznik.md) · [Manual in English](docs/manual.md)
+A free, open-source GIS and surveying calculator that runs in your browser. Written in Rust (WebAssembly) and TypeScript. The same code also builds for Windows, Linux and Android.
 
-- **Obliczenia geodezyjne:** 20 zadań z raportem, od azymutu po ciąg poligonowy, ścisłe wyrównanie sieci (tachimetria i GNSS razem), transformacje i podział działki.
-- **Mapa i warstwy:** GML (EGiB, GESUT, BDOT500) z zapisem bajt w bajt, GeoPackage, Shapefile, DXF i inne formaty, usługi GUGiK i powiatów, rastry i chmury punktów.
-- **3D:** teren z mapą, bryły (CityGML, CityJSON, OBJ, DXF, LandXML), modele z teksturami (OBJ, glTF, GLB, PLY), chmury punktów (LAS, LAZ, E57, PLY) z wpasowaniem skanów na punkty, rysowanie i pomiar na powierzchni, TIN i objętości.
-- **Analiza:** 61 narzędzi na warstwach i rastrach, własne modele z kilku kroków i praca na wielu plikach; także w wierszu poleceń i jako serwer MCP dla agentów AI.
-- **Wydruki:** arkusze w skali z legendą, siatką i tabelką, seria arkuszy, PDF.
-- Interfejs po polsku i po angielsku.
+**[Open Pikieta in the browser](https://rzezimioszek.github.io/pikieta/)** · [Manual](docs/manual.md) · [Report a problem](https://github.com/Rzezimioszek/pikieta/issues)
 
-Projekt jest przed pierwszym wydaniem. Plan i stan prac: [PLAN_PRZEBUDOWY.md](PLAN_PRZEBUDOWY.md), lista rzeczy do sprawdzenia: [WERYFIKACJA.md](WERYFIKACJA.md).
+No installation and no account. Files you open stay on your device; the network is used only for the map services and search you turn on.
 
-## Struktura
+![Map with a terrain raster and building footprints, and the list of raster tools](docs/img/map.png)
 
-| Katalog | Zawartość | Licencja |
-|---|---|---|
-| `crates/pikieta-core` | typy podstawowe: punkty, kąty | MIT OR Apache-2.0 |
-| `crates/pikieta-calc` | obliczenia geodezyjne | MIT OR Apache-2.0 |
-| `crates/pikieta-crs` | układy PL-2000, PL-1992, UTM (Gauss-Krüger) | MIT OR Apache-2.0 |
-| `crates/pikieta-io` | tekstowe wykazy współrzędnych | MIT OR Apache-2.0 |
-| `crates/pikieta-report` | raport obliczeń: TXT i HTML do druku | MIT OR Apache-2.0 |
-| `crates/pikieta-gml` | bezstratny odczyt i zapis GML 3.2, profil EGiB, walidacja | MIT OR Apache-2.0 |
-| `crates/pikieta-geo` | dowolne układy EPSG i wysokości (terrio-crs) | MIT OR Apache-2.0 |
-| `crates/pikieta-formats` | GeoParquet, zapis warstw GML do formatów wymiany, kontrola działek | MIT OR Apache-2.0 |
-| `crates/pikieta-data` | warstwy z plików: terrio, GeoPackage z dysku, zmiany i zapis | MIT OR Apache-2.0 |
-| `crates/pikieta-expr` | wyrażenia na atrybutach i geometrii (składnia QGIS) | MIT OR Apache-2.0 |
-| `crates/pikieta-grid` | rastry i chmury punktów: kafle, analizy terenu | MIT OR Apache-2.0 |
-| `crates/pikieta-engine` | silnik warstw: jeden protokół dla komputera i przeglądarki | MIT OR Apache-2.0 |
-| `crates/pikieta-tools` | narzędzia analizy z rejestrem: warstwy, rastry, SQL | MIT OR Apache-2.0 |
-| `crates/pikieta-print` | zapis arkuszy do PDF | MIT OR Apache-2.0 |
-| `crates/pikieta-gdal` | zamiana formatów programami GDAL z systemu | MIT OR Apache-2.0 |
-| `crates/pikieta-cli` | polecenie `pikieta` | MIT OR Apache-2.0 |
-| `crates/pikieta-wasm` | wiązania WebAssembly rdzenia | MIT OR Apache-2.0 |
-| `crates/pikieta-data-wasm`, `crates/pikieta-print-wasm` | moduły formatów i rastrów z analizą oraz PDF dla przeglądarki, pobierane na żądanie | MIT OR Apache-2.0 |
-| `app` | interfejs (TypeScript, Svelte, OpenLayers) | GPL-3.0-or-later |
-| `app/src-tauri` | powłoka Tauri 2 (desktop, Android) | GPL-3.0-or-later |
+![3D view: buildings extruded from footprints on terrain, with shadows](docs/img/3d.png)
 
-## Uruchomienie
+## Project status
 
-Wymagane: Rust (stable) z celem `wasm32-unknown-unknown` oraz Node.js 22.
+Pikieta is before its first release and **needs testers**.
+
+- **Built with AI.** Most of the code was written with an AI coding assistant (Claude Code). The author decides what is built and how it should work.
+- **Tested mostly by machine.** Automated tests cover the calculations, file formats and interface, but many features have not been checked by a person on real data. Compare important results with another program.
+- **Browser first.** There are no installers to download yet. The desktop and Android versions have to be built from source.
+
+## Features
+
+- **Layers:** GeoPackage, Shapefile, GeoJSON, GML, DXF, DWG, KML, GPX, FlatGeobuf, GeoParquet, MapInfo, CSV with WKT. Editing with snapping and undo, attribute tables, styles from QML and SLD.
+- **Rasters and point clouds:** GeoTIFF, COPC, LAS, LAZ, E57, PLY.
+- **Web services:** WMS, WMTS, WFS, OGC API Features, XYZ tiles.
+- **Analysis:** 72 tools, including overlays, topology checks, SQL, contours, watersheds, viewshed, kriging and routing. Several steps can be saved as a model.
+- **3D:** terrain with the map draped on it, buildings from footprints, textured models and point clouds. You can draw, edit and measure directly in the 3D view.
+- **Surveying:** 25 calculations with reports, such as traverses, least-squares network adjustment (total station and GNSS together), intersections, transformations and parcel division.
+- **Layouts:** scaled PDF sheets with legend, grid and title block, and map series.
+- **Poland module:** national and county services, parcel search and Polish coordinate systems. It is off by default outside Poland; turn it on with the **Poland** checkbox.
+
+Interface in English and Polish.
+
+## Good to know
+
+- X is north and Y is east, angles are in gradians and lengths in metres.
+- The browser version loads whole files into memory. The desktop version reads large files from disk.
+- Services that do not allow access from other web pages (CORS) work only in the desktop version.
+
+## Feedback
+
+The most useful reports come from your own data: does a file you know well open correctly and in the right place, and do the results match the program you normally use? [Open an issue](https://github.com/Rzezimioszek/pikieta/issues) with your browser, the steps and, if you can share it, a sample file. Issues are public, so do not attach confidential data.
+
+## Building from source
+
+You need stable Rust with the `wasm32-unknown-unknown` target and Node.js 22.
 
 ```bash
 rustup target add wasm32-unknown-unknown
 cd app
 npm install
-npm run dev          # wersja przeglądarkowa: http://localhost:5173
-npm run tauri dev    # okno desktopowe
+npm run dev          # browser version: http://localhost:5173
+npm run tauri dev    # desktop window
 ```
 
-Testy rdzenia: `cargo test` w katalogu głównym.
+The desktop window also needs the [Tauri system packages](https://v2.tauri.app/start/prerequisites/).
 
-Wiersz poleceń:
+Run the core tests with `cargo test` in the main directory.
+
+Android needs the Android SDK and NDK and JDK 17: `npm run tauri android init`, `node scripts/android.mjs` (location permissions), then `npm run tauri android dev`.
+
+### Command line
+
+Command and tool names are in Polish. `pomoc` shows help and `narzedzia` lists the tools.
 
 ```bash
-cargo run -p pikieta-cli -- transformuj 2178 2180 5788456.49 7500833.51
 cargo run -p pikieta-cli -- pomoc
 cargo run -p pikieta-cli -- narzedzia
-cargo run -p pikieta-cli -- narzedzie bufor --warstwa gaz.gpkg --odleglosc 50 --polacz --wynik strefa.gpkg
-cargo run -p pikieta-cli -- narzedzie centroidy --warstwa dane/*.gpkg --wynik 'wyniki/{nazwa}.gpkg'
+# coordinates from EPSG:2178 to EPSG:2180
+cargo run -p pikieta-cli -- transformuj 2178 2180 5788456.49 7500833.51
+# 50 m buffer, dissolved
+cargo run -p pikieta-cli -- narzedzie bufor --warstwa gas.gpkg --odleglosc 50 --polacz --wynik zone.gpkg
 ```
 
-Serwer MCP dla agentów AI (Claude Code, Claude Desktop, Cursor): obliczenia Pikiety i analizy warstw z plików jako narzędzia
-(przeliczenia układów, azymuty, pola, metoda biegunowa, ciąg poligonowy, transformacja Helmerta i afiniczna,
-wcięcia, wyrównanie sieci poziomej i niwelacyjnej, odczyt wykazu). Klucz API nie jest potrzebny, model daje klient.
+### MCP server for AI agents
+
+The same calculations and layer analyses are available as tools for Claude Code, Claude Desktop, Cursor and other MCP clients. No API key is needed.
 
 ```bash
 cargo build --release -p pikieta-cli
 claude mcp add pikieta -- "$PWD/target/release/pikieta" mcp
 ```
 
-Android wymaga Android SDK i NDK oraz JDK 17: `npm run tauri android init`, `node scripts/android.mjs` (uprawnienia do położenia), potem `npm run tauri android dev`.
+## Repository structure
 
-## Licencje
+| Directory | Contents | License |
+|---|---|---|
+| `crates/pikieta-core` | basic types: points, angles | MIT OR Apache-2.0 |
+| `crates/pikieta-calc` | surveying calculations | MIT OR Apache-2.0 |
+| `crates/pikieta-crs` | PL-2000, PL-1992 and UTM systems (Gauss-Krüger) | MIT OR Apache-2.0 |
+| `crates/pikieta-io` | coordinate lists as text | MIT OR Apache-2.0 |
+| `crates/pikieta-report` | calculation reports as TXT and printable HTML | MIT OR Apache-2.0 |
+| `crates/pikieta-gml` | lossless GML 3.2 reading and writing, EGiB profile, validation | MIT OR Apache-2.0 |
+| `crates/pikieta-geo` | any EPSG system, and heights | MIT OR Apache-2.0 |
+| `crates/pikieta-formats` | GeoParquet, GML layers to exchange formats, parcel checks | MIT OR Apache-2.0 |
+| `crates/pikieta-data` | layers from files, GeoPackage on disk, edits and saving | MIT OR Apache-2.0 |
+| `crates/pikieta-expr` | attribute and geometry expressions (QGIS syntax) | MIT OR Apache-2.0 |
+| `crates/pikieta-grid` | rasters and point clouds: tiles, terrain analysis | MIT OR Apache-2.0 |
+| `crates/pikieta-engine` | layer engine: one protocol for desktop and browser | MIT OR Apache-2.0 |
+| `crates/pikieta-tools` | analysis tools: layers, rasters, SQL | MIT OR Apache-2.0 |
+| `crates/pikieta-print` | layouts to PDF | MIT OR Apache-2.0 |
+| `crates/pikieta-gdal` | format conversion with the GDAL programs installed on the system | MIT OR Apache-2.0 |
+| `crates/pikieta-cli` | the `pikieta` command | MIT OR Apache-2.0 |
+| `crates/pikieta-wasm` | WebAssembly bindings of the core | MIT OR Apache-2.0 |
+| `crates/pikieta-data-wasm`, `crates/pikieta-geo-wasm`, `crates/pikieta-print-wasm` | browser modules, downloaded on demand | MIT OR Apache-2.0 |
+| `app` | user interface (TypeScript, Svelte, OpenLayers, three.js) | GPL-3.0-or-later |
+| `app/src-tauri` | Tauri 2 shell (desktop, Android) | GPL-3.0-or-later |
 
-Crate'y w `crates/` są dostępne na licencji MIT ([LICENSE-MIT](LICENSE-MIT)) albo Apache 2.0 ([LICENSE-APACHE](LICENSE-APACHE)), do wyboru. Aplikacja w `app/` jest na licencji GPL 3.0 lub nowszej ([app/LICENSE](app/LICENSE)).
+Development notes and the work plan are in Polish: [PLAN_PRZEBUDOWY.md](PLAN_PRZEBUDOWY.md), [WERYFIKACJA.md](WERYFIKACJA.md).
 
-Ortofotomapa pochodzi z usługi WMS Głównego Urzędu Geodezji i Kartografii (geoportal.gov.pl).
+## License
 
-## Wydanie
+The crates in `crates/` are available under [MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE), at your choice. The application in `app/` is licensed under [GPL 3.0 or later](app/LICENSE).
 
-1. Podnieś wersję w `app/src-tauri/tauri.conf.json`, `app/src-tauri/Cargo.toml`, `app/package.json` i `Cargo.toml`.
-2. Wypchnij znacznik, np. `git tag v0.2.0 && git push origin v0.2.0`.
-3. Przepływ „Wydanie” zbuduje instalatory (Windows, Linux) i wersję przeglądarkową w szkicu wydania na GitHubie. Szkic publikuje się ręcznie.
-
-Instalatory nie są podpisane, więc Windows pokaże ostrzeżenie SmartScreen. Podpis wymaga certyfikatu wydawcy.
+The Polish orthophoto comes from the WMS service of the Head Office of Geodesy and Cartography (geoportal.gov.pl).
