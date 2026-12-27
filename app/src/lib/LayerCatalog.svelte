@@ -16,7 +16,10 @@
     removeService,
     whyUnavailable,
   } from './layers.svelte'
-  import { offerStats, type OfferStats } from './ogc'
+  import { forgetTexts, offerStats, type OfferStats } from './ogc'
+  import ServiceInfo from './ServiceInfo.svelte'
+  import MyServices from './MyServices.svelte'
+  import { saveAddress, savedAs } from './addresses.svelte'
   import { AUTO_LABEL, probe, unionBbox, probeAuto, ProbeError, type AutoFound, type AutoKind, type Offer, type Probe } from './ogc'
   import { fetchAtom, probeCsw, type AtomFeed } from './sources'
   import AtomView from './AtomView.svelte'
@@ -105,10 +108,15 @@
     url = p.url
     kind = p.kind
     kindTouched = true
-    check()
+    const about = !!p.about
+    void check().then(() => (view = about && shown ? 'about' : 'layers'))
   })
 
+  /** Pod adresem: warstwy do dodania albo opis usługi. */
+  let view = $state<'layers' | 'about'>('layers')
+
   function reset() {
+    view = 'layers'
     found = []
     failed = []
     shown = null
@@ -125,6 +133,7 @@
 
   async function check() {
     reset()
+    forgetTexts()
     busy = true
     try {
       // Plik rastra albo COPC: czytany z adresu po kawałku, bez usługi.
@@ -205,6 +214,20 @@
           T('Serwer kafli nie zezwala na odczyt z przeglądarki (brak CORS). Kafle XYZ są w układzie Web Mercator i bez tego nie da się ich przeliczyć do układu mapy.')
       }
     }
+  }
+
+  /** Pokazywane źródło: adres i tytuł do karty „O usłudze” i do zapisu. */
+  const source = $derived.by(() => {
+    if (result) return { url: result.url, title: result.title, count: result.offers.length }
+    if (wcs) return { url: wcs.url, title: wcs.title, count: wcs.coverages.length }
+    if (atom) return { url: url.trim(), title: atom.title, count: atom.entries.length }
+    if (csw) return { url: csw.url, title: csw.title, count: 0 }
+    return null
+  })
+  /** Adres zapisuje się razem z rodzajem, z którym go sprawdzono. */
+  const saved = $derived(savedAs(url, kind))
+  function keepAddress() {
+    if (source) saveAddress({ url, kind, name: called || source.title })
   }
 
   const foundText = (f: AutoFound) =>
@@ -340,6 +363,9 @@
       <button role="tab" aria-selected={catalog.tab === 'url'} tabindex={catalog.tab === 'url' ? 0 : -1} onclick={() => (catalog.tab = 'url')}>
         {T('Usługa z adresu')}
       </button>
+      <button role="tab" aria-selected={catalog.tab === 'mine'} tabindex={catalog.tab === 'mine' ? 0 : -1} onclick={() => (catalog.tab = 'mine')}>
+        {T('Moje usługi')}{ui.addresses.length ? ` (${ui.addresses.length})` : ''}
+      </button>
     </div>
 
     <div class="body" role="tabpanel">
@@ -392,6 +418,8 @@
         {:then { default: RegisterView }}
           <RegisterView bind:query onopen={(s) => ((listed = true), (catalog.prefill = { url: s.url, kind: s.kind, name: s.name }), (catalog.tab = 'url'))} />
         {/await}
+      {:else if catalog.tab === 'mine'}
+        <MyServices onopen={(a) => ((listed = false), (catalog.prefill = { url: a.url, kind: a.kind as Mode, name: a.name }), (catalog.tab = 'url'))} />
       {:else}
         {#if listed}<button class="more" onclick={() => (catalog.tab = 'gugik')}><Icon name="chevronLeft" size={15} /> {T('Wróć do wykazu GUGiK')}</button>{/if}
         <form
@@ -440,6 +468,18 @@
           </div>
         {/if}
 
+        {#if source && shown}
+          <div class="views">
+            <div class="pills" role="group" aria-label={T('Widok usługi')}>
+              <button class="pill" class:on={view === 'layers'} aria-pressed={view === 'layers'} onclick={() => (view = 'layers')}>{T('Co dodać')}{source.count ? ` (${source.count})` : ''}</button>
+              <button class="pill" class:on={view === 'about'} aria-pressed={view === 'about'} onclick={() => (view = 'about')}>{T('O usłudze')}</button>
+            </div>
+            <button class="keep" disabled={!!saved} title={saved ? T('Zapisana jako {0}', saved.name) : T('Zapisz adres na liście „Moje usługi”, bez dodawania warstwy')} onclick={keepAddress}><Icon name={saved ? 'check' : 'save'} size={15} /> {saved ? T('Adres zapisany') : T('Zapisz adres')}</button>
+          </div>
+          {#if view === 'about'}{#key `${shown} ${source.url}`}<ServiceInfo kind={shown} url={source.url} title={source.title} maxZoom={result?.maxZoom} layers={source.count} />{/key}{/if}
+        {/if}
+
+        {#if view === 'layers'}
         {#if atom}<AtomView feed={atom} />{/if}
         {#if wcs}{#key wcs.url}<WcsView service={wcs} />{/key}{/if}
         {#if csw}{#key csw.url}<CswView url={csw.url} title={csw.title} onopen={openFromCatalog} />{/key}{/if}
@@ -507,6 +547,7 @@
             </div>
           </section>
         {/if}
+        {/if}
         <p class="hint">{T('Dodane usługi są zapisywane na tym urządzeniu i widoczne w katalogu w grupie „Dodane przez Ciebie”.')}</p>
       {/if}
     </div>
@@ -543,7 +584,8 @@
   }
   .tabs {
     display: flex;
-    gap: 4px;
+    flex-wrap: wrap;
+    gap: 0 4px;
     padding: 0 18px;
     border-bottom: 1px solid var(--field-edge);
   }
@@ -566,6 +608,21 @@
     min-height: 0;
     overflow-y: auto;
     padding: 12px 18px 16px;
+  }
+  .views {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .keep {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 10px;
+    font-size: 0.8rem;
   }
   .more {
     display: inline-flex;

@@ -171,6 +171,8 @@ interface Ui {
   snaps: SnapKind[]
   /** Kolejność współrzędnych przy kopiowaniu i wklejaniu: X Y geodezyjnie albo E N jak w GIS. */
   coordOrder: 'xy' | 'en'
+  /** Zapisane adresy usług. */
+  addresses: import('./addresslist').SavedAddress[]
 }
 
 const PROJECT_KEY = 'pikieta.project.v1'
@@ -398,6 +400,7 @@ const UI_DEFAULTS: Ui = {
   shared: 'layer',
   snaps: ['vertex', 'cross', 'edge'],
   coordOrder: 'xy',
+  addresses: [],
 }
 const savedUi = read<Ui & { overlays?: unknown }>(UI_KEY)
 // Starsza wersja zapisywała same identyfikatory włączonych nakładek.
@@ -422,6 +425,7 @@ export function toggleLayersSide() {
 
 export const ui = $state<Ui>({ ...UI_DEFAULTS, ...savedUi, addByClick: false })
 if (!Array.isArray(ui.services)) ui.services = []
+if (!Array.isArray(ui.addresses)) ui.addresses = []
 if (!Array.isArray(ui.layers)) ui.layers = []
 if (!ui.times || typeof ui.times !== 'object') ui.times = {}
 if (!Array.isArray(ui.rasters)) ui.rasters = []

@@ -1,0 +1,1857 @@
+{
+"wms-prg": {
+"kind": "wms",
+"sections": [
+[
+"Features",
+[
+[
+"Object information (GetFeatureInfo)",
+"52 of 52 layers",
+"yes"
+],
+[
+"Legend",
+"52 of 52 layers",
+"yes"
+],
+[
+"Transparent background",
+"image/png, image/png; mode=8bit, image/vnd.jpeg-png, image/vnd.jpeg-png8",
+"yes"
+],
+[
+"Time dimension",
+"",
+"no"
+],
+[
+"Own styles (SLD)",
+"",
+"yes"
+],
+[
+"Cached tiles (WMS-C)",
+"",
+"no"
+],
+[
+"Scale limits",
+"13 of 52 layers – invisible outside their scale range",
+"warn"
+]
+]
+],
+[
+"Limits and formats",
+[
+[
+"Layers",
+"52",
+""
+],
+[
+"Maximum image size",
+"3840 × 3840 px",
+""
+],
+[
+"Image formats",
+"image/png, image/jpeg, image/png; mode=8bit, image/vnd.jpeg-png, image/vnd.jpeg-png8, application/x-pdf, image/svg+xml, image/tiff, application/x-protobuf, application/json",
+""
+],
+[
+"GetFeatureInfo formats",
+"text/xml, application/vnd.ogc.gml, text/plain",
+""
+],
+[
+"Coordinate systems (7)",
+"EPSG:2180, EPSG:4326, EPSG:3857, EPSG:2176, EPSG:2177, EPSG:2178, EPSG:2179",
+""
+]
+]
+],
+[
+"Operations and request parameters",
+[
+[
+"GetCapabilities",
+"GET / POST · format: text/xml",
+""
+],
+[
+"GetMap",
+"GET / POST · format: image/png, image/jpeg, image/png; mode=8bit, image/vnd.jpeg-png, image/vnd.jpeg-png8, application/x-pdf, image/svg+xml, image/tiff, application/x-protobuf, application/json",
+""
+],
+[
+"GetFeatureInfo",
+"GET / POST · format: text/xml, application/vnd.ogc.gml, text/plain",
+""
+],
+[
+"DescribeLayer",
+"GET / POST · format: text/xml",
+""
+],
+[
+"GetLegendGraphic",
+"GET / POST · format: image/png, image/jpeg, image/png; mode=8bit, image/vnd.jpeg-png, image/vnd.jpeg-png8",
+""
+],
+[
+"GetStyles",
+"GET / POST · format: text/xml",
+""
+]
+]
+],
+[
+"About the service",
+[
+[
+"Version",
+"1.3.0",
+""
+],
+[
+"Description",
+"Usługa WMS publikująca jednostki podziału terytorialnego Polski w tym jednostki administracyjne",
+""
+],
+[
+"Provider",
+"Główny Urząd Geodezji i Kartografii",
+""
+],
+[
+"Contact",
+"Główny Geodeta Kraju",
+""
+],
+[
+"E-mail",
+"gugik@gugik.gov.pl",
+""
+],
+[
+"Phone",
+"+48225322501",
+""
+],
+[
+"Fees",
+"NONE",
+""
+],
+[
+"Access constraints",
+"NONE",
+""
+]
+]
+],
+[
+"INSPIRE",
+[
+[
+"Languages",
+"pol, eng",
+""
+],
+[
+"Metadata record",
+"http://mapy.geoportal.gov.pl/wss/service/CSWINSP/guest/CSWStartup?SERVICE=CSW&REQUEST=GetRecordById&VERSION=2.0.2&ID=acb3e91f-5321-4249-9332-aa3d6cbe0a21&OUTPUTFORMAT=application/xml&OUTPUTSCHEMA=http://www.isotc211.org/2005/gmd&ELEMENTSETNAME=full",
+""
+]
+]
+]
+]
+},
+"wms-orto-czas": {
+"kind": "wms",
+"sections": [
+[
+"Features",
+[
+[
+"Object information (GetFeatureInfo)",
+"1 of 1 layers",
+"yes"
+],
+[
+"Legend",
+"1 of 1 layers",
+"yes"
+],
+[
+"Transparent background",
+"image/png, image/png8, image/png24, image/png32, image/gif",
+"yes"
+],
+[
+"Time dimension",
+"",
+"yes"
+],
+[
+"Own styles (SLD)",
+"",
+"no"
+],
+[
+"Cached tiles (WMS-C)",
+"",
+"no"
+],
+[
+"Scale limits",
+"1 of 1 layers – invisible outside their scale range",
+"warn"
+]
+]
+],
+[
+"Limits and formats",
+[
+[
+"Layers",
+"1",
+""
+],
+[
+"Maximum image size",
+"4096 × 4096 px",
+""
+],
+[
+"Image formats",
+"image/png, image/png8, image/png24, image/png32, image/jpeg, image/tiff, image/bmp, image/gif, image/svg+xml",
+""
+],
+[
+"GetFeatureInfo formats",
+"application/vnd.ogc.wms_xml, application/geojson, text/xml, text/html, text/plain",
+""
+],
+[
+"Time range",
+"1995-01-01T00:00:00.000Z/2026-11-01T00:00:00.000Z/P1M",
+""
+],
+[
+"Coordinate systems (7)",
+"OGC:CRS84, EPSG:4326, EPSG:2180, EPSG:2176, EPSG:2177, EPSG:2178, EPSG:2179",
+""
+]
+]
+],
+[
+"Operations and request parameters",
+[
+[
+"GetCapabilities",
+"GET · format: application/vnd.ogc.wms_xml, text/xml",
+""
+],
+[
+"GetMap",
+"GET · format: image/png, image/png8, image/png24, image/png32, image/jpeg, image/tiff, image/bmp, image/gif, image/svg+xml",
+""
+],
+[
+"GetFeatureInfo",
+"GET · format: application/vnd.ogc.wms_xml, application/geojson, text/xml, text/html, text/plain",
+""
+]
+]
+],
+[
+"About the service",
+[
+[
+"Version",
+"1.3.0",
+""
+],
+[
+"Description",
+"Usługa przeglądania (Web Map Service,WMS) umożliwiająca przeglądanie ortofotomap archiwalnych dla obszaru Polski. Dane udostępniane za pomocą tej usługi stanowią ortofotomapę wykonaną ze zdjęć lotniczych. Usługa oferuje wsparcie dla interfejsu WMS 1.3.0.",
+""
+],
+[
+"Keywords",
+"WMS, infoMapAccessService, Usługa przeglądania, View service, Web Map Service, Aerial ortoimagery, Aerial photography, Dane referencyjne, Fotografia terenu, Land image, Land photography, Obraz terenu, Orthoimagery, Ortofotogram, Ortofotomapa lotnicza, Ortofotomapa, Raster, Rastry, Referential data, Sporządzanie ortoobrazów, Zdjęcie lotnicze",
+""
+],
+[
+"Provider",
+"Główny Urząd Geodezji i Kartografii",
+""
+],
+[
+"Contact",
+"Główny Geodeta Kraju",
+""
+],
+[
+"E-mail",
+"gugik@gugik.gov.pl",
+""
+],
+[
+"Phone",
+"+48225631414",
+""
+],
+[
+"Fees",
+"Brak opłat",
+""
+],
+[
+"Access constraints",
+"Wykorzystanie usługi nie podlega żadnym ograniczeniom z wyłączeniem automatycznego pobierania i kolekcjonowania obrazów (tzw. harvesting). Nie podlega też ograniczeniom wytwarzanie i dalsze wykorzystywanie informacji, która wynika z bezpośredniego użycia usługi lub kompilacji prezentowanych przez nią treści z innymi danymi przestrzennymi.",
+""
+]
+]
+],
+[
+"INSPIRE",
+[
+[
+"Service type",
+"view",
+""
+],
+[
+"Languages",
+"pol",
+""
+],
+[
+"Metadata record",
+"https://mapy.geoportal.gov.pl/wss/service/CSWINSP/guest/CSWStartup?SERVICE=CSW&REQUEST=GetRecordById&VERSION=2.0.2&ID=16de6c5c-ae35-4150-be49-411aab829ec7&OUTPUTFORMAT=application/xml&OUTPUTSCHEMA=http://www.isotc211.org/2005/gmd&ELEMENTSETNAME=full",
+""
+],
+[
+"Conformity",
+"notConformant",
+""
+]
+]
+]
+]
+},
+"wmts-orto": {
+"kind": "wmts",
+"sections": [
+[
+"Features",
+[
+[
+"KVP requests (GetTile)",
+"",
+"yes"
+],
+[
+"REST addresses",
+"",
+"no"
+],
+[
+"Object information (GetFeatureInfo)",
+"",
+"yes"
+],
+[
+"Legend",
+"1 of 1 layers",
+"yes"
+],
+[
+"Dimensions (e.g. time)",
+"",
+"no"
+],
+[
+"Web Mercator (EPSG:3857)",
+"",
+"yes"
+]
+]
+],
+[
+"Limits and formats",
+[
+[
+"Layers",
+"1",
+""
+],
+[
+"Image formats",
+"image/jpeg",
+""
+],
+[
+"GetFeatureInfo formats",
+"text/html, text/xml; subtype=gml/3.2, application/gml+xml; version=3.2",
+""
+],
+[
+"Coordinate systems (3)",
+"EPSG:2180, EPSG:4326, EPSG:3857",
+""
+]
+]
+],
+[
+"Tile matrix sets",
+[
+[
+"EPSG:2180",
+"EPSG:2180 · 17 zoom levels · 512×512 px · 1:30 238 156 – 1:236",
+""
+],
+[
+"EPSG:4326",
+"EPSG:4326 · 17 zoom levels · 512×512 px · 1:30 238 156 – 1:236",
+""
+],
+[
+"EPSG:3857",
+"EPSG:3857 · 20 zoom levels · 256×256 px · 1:559 082 264 – 1:1 066",
+""
+]
+]
+],
+[
+"Operations and request parameters",
+[
+[
+"GetCapabilities",
+"GET / KVP",
+""
+],
+[
+"GetTile",
+"GET / KVP",
+""
+],
+[
+"GetFeatureInfo",
+"GET / KVP",
+""
+]
+]
+],
+[
+"About the service",
+[
+[
+"Version",
+"1.0.0",
+""
+],
+[
+"Supported versions",
+"1.0.0",
+""
+],
+[
+"Description",
+"Usługa przeglądania ortofotomap dla obszaru Polski. Dane udostępniane za pomocą tej usługi stanowią ortofotomapę wykonaną ze zdjęć lotniczych. Usługa wykorzystuje interfejs WMTS OGC w wersji 1.0.0.",
+""
+],
+[
+"Keywords",
+"WMTS, Tiled, Web Map Tile Service, Usługa przeglądania, Aerial ortoimagery, Aerial photography, Dane referencyjne, Fotografia terenu, Land image, Land photography, Obraz terenu, Orthoimagery, Ortofotogram, Ortofotomapa lotnicza, Ortofotomapa, Raster, Rastry, Referential data, Zdjęcie lotnicze, Sporządzanie ortoobrazów",
+""
+],
+[
+"Provider",
+"Główny Urząd Geodezji i Kartografii",
+""
+],
+[
+"Website",
+"www.geoportal.gov.pl",
+""
+],
+[
+"Contact",
+"Dział Geoportalu",
+""
+],
+[
+"E-mail",
+"geoportal@geoportal.gov.pl",
+""
+],
+[
+"Phone",
+"+48225631414",
+""
+],
+[
+"Fees",
+"Korzystanie z usługi danych przestrzennych oznacza akceptację bez ograniczeń i zastrzeżeń Regulaminu dostępnego na stronie internetowej Geoportalu http://www.geoportal.gov.pl/",
+""
+],
+[
+"Access constraints",
+"brak ograniczeń",
+""
+]
+]
+],
+[
+"INSPIRE",
+[
+[
+"Service type",
+"view",
+""
+],
+[
+"Languages",
+"pol",
+""
+],
+[
+"Metadata record",
+"https://mapy.geoportal.gov.pl/wss/service/CSWINSP/guest/CSWStartup?SERVICE=CSW&REQUEST=GetRecordById&VERSION=2.0.2&ID=8b61894c-5e89-4626-8353-9f00b302d2eb&OUTPUTFORMAT=application/xml&OUTPUTSCHEMA=http://www.isotc211.org/2005/gmd&ELEMENTSETNAME=full",
+""
+],
+[
+"Conformity",
+"notConformant",
+""
+]
+]
+]
+]
+},
+"wfs-gdos": {
+"kind": "wfs",
+"sections": [
+[
+"Features",
+[
+[
+"Paging",
+"default page: 1 000 000 features",
+"yes"
+],
+[
+"Attribute filters",
+"<, >, ≤, ≥, =, ≠, Like, Between, Null, Nil",
+"yes"
+],
+[
+"Spatial filters",
+"Disjoint, Equals, DWithin, Beyond, Intersects, Touches, Crosses, Within, Contains, Overlaps, BBOX",
+"yes"
+],
+[
+"Temporal filters",
+"After, Before, Begins, BegunBy, TContains, During, TEquals, TOverlaps, Meets, OverlappedBy, MetBy, EndedBy",
+"yes"
+],
+[
+"Filter functions",
+"abs, abs_2, abs_3, abs_4, acos, AddCoverages, Aggregate, area, area2, AreaGrid, asin, atan, atan2, BarnesSurface, between, boundary, boundaryDimension, Bounds, buffer, BufferFeatureCollection, bufferWithSegments, Categorize, ceil, centroid, classify, Clip, CollectGeometries, Collection_Average, Collection_Bounds, Collection_Count, Collection_Max, Collection_Median, Collection_Min, Collection_Sum, Collection_Unique, Concatenate, contains, Contour, convert, convexHull, cos, Count, CropCoverage, crosses, dateFormat, dateParse, densify, difference, dimension, disjoint, disjoint3D, distance, distance3D, double2bool, endAngle, endPoint, env, envelope, EqualInterval, equalsExact, equalsExactTolerance, equalTo, exp, exteriorRing, Feature, floor, geometryType, geomFromWKT, geomLength, GeorectifyCoverage, GetFullCoverage, getGeometryN, getX, getY, getz, greaterEqualThan, greaterThan, Grid, Heatmap, id, IEEEremainder, if_then_else, Import, in10, in2, in3, in4, in5, in6, in7, in8, in9, InclusionFeatureCollection, int2bbool, int2ddouble, interiorPoint, interiorRingN, Interpolate, intersection, IntersectionFeatureCollection, intersects, intersects3D, isClosed, isCoverage, isEmpty, isLike, isNull, isometric, isRing, isSimple, isValid, isWithinDistance, isWithinDistance3D, Jenks, length, lessEqualThan, lessThan, log, LRSGeocode, LRSMeasure, LRSSegment, max, max_2, max_3, max_4, min, min_2, min_3, min_4, mincircle, minimumdiameter, minrectangle, modulo, MultiplyCoverages, Nearest, not, notEqualTo, numberFormat, numberFormat2, numGeometries, numInteriorRing, numPoints, octagonalenvelope, offset, overlaps, parameter, parseBoolean, parseDouble, parseInt, parseLong, pi, PointBuffers, pointN, PointStacker, PolygonExtraction, polygonize, pow, property, PropertyExists, Quantile, Query, random, RangeLookup, RasterAsPointCollection, RasterZonalStatistics, Recode, RectangularClip, relate, relatePattern, reproject, ReprojectGeometry, rint, round, round_2, roundDouble, ScaleCoverage, sdo_nn, setCRS, simplify, sin, Snap, splitPolygon, sqrt, StandardDeviation, startAngle, startPoint, StoreCoverage, strCapitalize, strConcat, strEndsWith, strEqualsIgnoreCase, strIndexOf, strLastIndexOf, strLength, strMatches, strPosition, strReplace, strStartsWith, strSubstring, strSubstringStart, strToLowerCase, strToUpperCase, strTrim, strTrim2, StyleCoverage, symDifference, tan, toDegrees, toRadians, touches, toWKT, Transform, union, UnionFeatureCollection, Unique, UniqueInterval, VectorToRaster, VectorZonalStatistics, vertices, within",
+"yes"
+],
+[
+"Sorting",
+"",
+"unknown"
+],
+[
+"Joins between layers",
+"attribute, spatial, temporal",
+"yes"
+],
+[
+"Stored queries",
+"",
+"yes"
+],
+[
+"Editing (WFS-T)",
+"",
+"yes"
+],
+[
+"Feature locking",
+"",
+"yes"
+],
+[
+"Feature versions",
+"",
+"no"
+]
+]
+],
+[
+"Limits and formats",
+[
+[
+"Layers",
+"23",
+""
+],
+[
+"Feature limit per request",
+"1 000 000",
+""
+],
+[
+"Protocol versions",
+"1.0.0, 1.1.0, 2.0.0",
+""
+],
+[
+"Output formats",
+"text/xml; subtype=gml/3.2, GML2, SHAPE-ZIP, application/gml+xml; version=3.2, application/json, csv, gml3, gml32, json, text/xml; subtype=gml/2.1.2, text/xml; subtype=gml/3.1.1",
+""
+],
+[
+"Coordinate systems (1)",
+"EPSG:2180",
+""
+]
+]
+],
+[
+"Operations and request parameters",
+[
+[
+"GetCapabilities",
+"GET / POST · AcceptVersions: 1.0.0, 1.1.0, 2.0.0 · AcceptFormats: text/xml",
+""
+],
+[
+"DescribeFeatureType",
+"GET / POST · outputFormat: text/xml; subtype=gml/3.2",
+""
+],
+[
+"GetFeature",
+"GET / POST · resultType: results, hits · outputFormat: text/xml; subtype=gml/3.2, GML2, SHAPE-ZIP, application/gml+xml; version=3.2, application/json, csv, gml3, gml32, json, text/xml; subtype=gml/2.1.2, text/xml; subtype=gml/3.1.1",
+""
+],
+[
+"GetPropertyValue",
+"GET / POST · resolve: none",
+""
+],
+[
+"ListStoredQueries",
+"GET / POST",
+""
+],
+[
+"DescribeStoredQueries",
+"GET / POST",
+""
+],
+[
+"CreateStoredQuery",
+"POST",
+""
+],
+[
+"DropStoredQuery",
+"GET / POST",
+""
+]
+]
+],
+[
+"About the service",
+[
+[
+"Version",
+"2.0.0",
+""
+],
+[
+"Supported versions",
+"2.0.0",
+""
+],
+[
+"Description",
+"Usługa pobierania (Web Feature Service) Generalnej Dyrekcji Ochrony Środowiska. Usługa udostępnia dane przestrzenne form ochrony przyrody.",
+""
+],
+[
+"Keywords",
+"WFS",
+""
+],
+[
+"Provider",
+"Generalna Dyrekcja Ochrony Środowiska",
+""
+],
+[
+"Contact",
+"Jan Kowalski",
+""
+],
+[
+"Fees",
+"brak",
+""
+],
+[
+"Access constraints",
+"brak",
+""
+],
+[
+"Update sequence",
+"367",
+""
+]
+]
+],
+[
+"INSPIRE",
+[
+[
+"Languages",
+"pol",
+""
+],
+[
+"Metadata record",
+"http://sdi.gdos.gov.pl/csw?service=CSW&Request=GetRecordById&Version=2.0.2&outputSchema=http://www.isotc211.org/2005/gmd&elementSetName=full&outputformat=application/xml&id=5eded3ca-5d17-47a3-ad30-3a0c5ff47aa2",
+""
+]
+]
+]
+]
+},
+"wfs-prg-11": {
+"kind": "wfs",
+"sections": [
+[
+"Features",
+[
+[
+"Paging",
+"WFS 1.1.0 does not define paging",
+"no"
+],
+[
+"Attribute filters",
+"<, >, ≤, ≥, =, ≠, Like, Between",
+"yes"
+],
+[
+"Spatial filters",
+"Equals, Disjoint, Touches, Within, Overlaps, Crosses, Intersects, Contains, DWithin, Beyond, BBOX",
+"yes"
+],
+[
+"Temporal filters",
+"",
+"no"
+],
+[
+"Editing (WFS-T)",
+"",
+"no"
+],
+[
+"Feature locking",
+"",
+"no"
+]
+]
+],
+[
+"Limits and formats",
+[
+[
+"Layers",
+"52",
+""
+],
+[
+"Protocol versions",
+"1.0.0, 1.1.0",
+""
+],
+[
+"Output formats",
+"text/xml; subtype=gml/3.1.1",
+""
+],
+[
+"Coordinate systems (4)",
+"EPSG:2180, EPSG:2178, EPSG:3857, EPSG:4326",
+""
+]
+]
+],
+[
+"Operations and request parameters",
+[
+[
+"GetCapabilities",
+"GET / POST · service: WFS · AcceptVersions: 1.0.0, 1.1.0 · AcceptFormats: text/xml",
+""
+],
+[
+"DescribeFeatureType",
+"GET / POST · outputFormat: XMLSCHEMA, text/xml; subtype=gml/2.1.2, text/xml; subtype=gml/3.1.1",
+""
+],
+[
+"GetFeature",
+"GET / POST · resultType: results, hits · outputFormat: text/xml; subtype=gml/3.1.1",
+""
+]
+]
+],
+[
+"About the service",
+[
+[
+"Version",
+"1.1.0",
+""
+],
+[
+"Supported versions",
+"1.1.0",
+""
+],
+[
+"Description",
+"Usługa WFS publikująca jednostki administracyjne Polski",
+""
+],
+[
+"Provider",
+"Główny Urząd Geodezji i Kartografii",
+""
+],
+[
+"Contact",
+"Główny Geodeta Kraju",
+""
+],
+[
+"E-mail",
+"gugik@gugik.gov.pl",
+""
+],
+[
+"Phone",
+"+48225322501",
+""
+],
+[
+"Fees",
+"Brak opłat",
+""
+]
+]
+]
+]
+},
+"wfs-prg": {
+"kind": "wfs",
+"sections": [
+[
+"Features",
+[
+[
+"Paging",
+"",
+"yes"
+],
+[
+"Attribute filters",
+"=, ≠, <, >, ≤, ≥, Like, Between",
+"yes"
+],
+[
+"Spatial filters",
+"Equals, Disjoint, Touches, Within, Overlaps, Crosses, Intersects, Contains, DWithin, Beyond, BBOX",
+"yes"
+],
+[
+"Temporal filters",
+"During",
+"yes"
+],
+[
+"Sorting",
+"",
+"yes"
+],
+[
+"Joins between layers",
+"",
+"no"
+],
+[
+"Stored queries",
+"",
+"yes"
+],
+[
+"Editing (WFS-T)",
+"",
+"no"
+],
+[
+"Feature locking",
+"",
+"no"
+],
+[
+"Feature versions",
+"",
+"no"
+]
+]
+],
+[
+"Limits and formats",
+[
+[
+"Layers",
+"52",
+""
+],
+[
+"Protocol versions",
+"2.0.0, 1.1.0, 1.0.0",
+""
+],
+[
+"Output formats",
+"application/gml+xml; version=3.2, text/xml; subtype=gml/3.2.1, text/xml; subtype=gml/3.1.1, text/xml; subtype=gml/2.1.2",
+""
+],
+[
+"Coordinate systems (4)",
+"EPSG:2180, EPSG:2178, EPSG:3857, EPSG:4326",
+""
+]
+]
+],
+[
+"Operations and request parameters",
+[
+[
+"GetCapabilities",
+"GET / POST · AcceptVersions: 2.0.0, 1.1.0, 1.0.0 · AcceptFormats: text/xml · Sections: ServiceIdentification, ServiceProvider, OperationsMetadata, FeatureTypeList, Filter_Capabilities",
+""
+],
+[
+"DescribeFeatureType",
+"GET / POST · outputFormat: application/gml+xml; version=3.2, text/xml; subtype=gml/3.2.1, text/xml; subtype=gml/3.1.1, text/xml; subtype=gml/2.1.2",
+""
+],
+[
+"GetFeature",
+"GET / POST · outputFormat: application/gml+xml; version=3.2, text/xml; subtype=gml/3.2.1, text/xml; subtype=gml/3.1.1, text/xml; subtype=gml/2.1.2",
+""
+],
+[
+"GetPropertyValue",
+"GET / POST · outputFormat: application/gml+xml; version=3.2, text/xml; subtype=gml/3.2.1, text/xml; subtype=gml/3.1.1, text/xml; subtype=gml/2.1.2",
+""
+],
+[
+"ListStoredQueries",
+"GET / POST",
+""
+],
+[
+"DescribeStoredQueries",
+"GET / POST",
+""
+],
+[
+"All operations",
+"version = 2.0.0, 1.1.0, 1.0.0",
+""
+]
+]
+],
+[
+"About the service",
+[
+[
+"Version",
+"2.0.0",
+""
+],
+[
+"Supported versions",
+"2.0.0",
+""
+],
+[
+"Description",
+"Usługa WFS publikująca jednostki administracyjne Polski",
+""
+],
+[
+"Provider",
+"Główny Urząd Geodezji i Kartografii",
+""
+],
+[
+"Contact",
+"Główny Geodeta Kraju",
+""
+],
+[
+"E-mail",
+"gugik@gugik.gov.pl",
+""
+],
+[
+"Phone",
+"+48225322501",
+""
+],
+[
+"Fees",
+"Brak opłat",
+""
+]
+]
+],
+[
+"INSPIRE",
+[
+[
+"Languages",
+"pol, eng",
+""
+],
+[
+"Metadata record",
+"http://mapy.geoportal.gov.pl/wss/service/CSWINSP/guest/CSWStartup?SERVICE=CSW&REQUEST=GetRecordById&VERSION=2.0.2&ID=21c22c06-41b8-4ae6-aad6-14bf63900202&OUTPUTFORMAT=application/xml&OUTPUTSCHEMA=http://www.isotc211.org/2005/gmd&ELEMENTSETNAME=full",
+""
+]
+]
+]
+]
+},
+"wcs-ras": {
+"kind": "wcs",
+"sections": [
+[
+"Features",
+[
+[
+"Spatial subsetting",
+"",
+"no"
+],
+[
+"Reprojection (output CRS)",
+"",
+"yes"
+],
+[
+"Scaling",
+"",
+"yes"
+],
+[
+"Band selection",
+"",
+"yes"
+],
+[
+"Interpolation",
+"",
+"yes"
+],
+[
+"GeoTIFF",
+"",
+"yes"
+],
+[
+"Processing (WCPS)",
+"",
+"no"
+],
+[
+"Editing (WCS-T)",
+"",
+"yes"
+]
+]
+],
+[
+"Limits and formats",
+[
+[
+"Coverages",
+"40",
+""
+],
+[
+"Output formats",
+"application/gml+xml, image/jpeg, image/jpg, image/png, image/tiff, image/gtiff, image/geotiff, image/tiff;application=geotiff, image/bmp, image/jp2, application/netcdf, application/x-netcdf, text/csv, application/json, application/dem, application/x-ogc-dted, application/x-ogc-ehdr, application/x-ogc-elas, application/x-ogc-envi, application/x-ogc-ers, application/x-ogc-fit, application/x-ogc-fits, image/gif, application/x-netcdf-gmt, application/x-ogc-gs7bg, application/x-ogc-gsag, application/x-ogc-gsbg, application/x-ogc-gta, application/x-ogc-hf2, application/x-erdas-hfa, application/x-ogc-ida, application/x-ogc-ingr, application/x-ogc-isis2, application/x-erdas-lan, application/x-ogc-mff2, application/x-ogc-nitf, application/x-ogc-paux, application/x-ogc-pcidsk, application/x-ogc-pcraster, application/x-ogc-pdf, application/x-ogc-pnm, text/x-r, application/x-ogc-rmf, image/x-sgi, application/x-ogc-vrt, image/xpm, application/x-ogc-zmap, text/html",
+""
+],
+[
+"Coordinate systems (1)",
+"EPSG:4326",
+""
+],
+[
+"Interpolation",
+"near, bilinear, cubic, cubicspline, lanczos, average, mode, max, min, med, q1, q3",
+""
+]
+]
+],
+[
+"Operations and request parameters",
+[
+[
+"GetCapabilities",
+"GET / POST",
+""
+],
+[
+"DescribeCoverage",
+"GET / POST",
+""
+],
+[
+"GetCoverage",
+"GET / POST",
+""
+],
+[
+"ProcessCoverages",
+"GET / POST",
+""
+],
+[
+"InsertCoverage",
+"GET / POST",
+""
+],
+[
+"UpdateCoverage",
+"GET / POST",
+""
+],
+[
+"DeleteCoverage",
+"GET / POST",
+""
+]
+]
+],
+[
+"About the service",
+[
+[
+"Version",
+"2.0.1",
+""
+],
+[
+"Supported versions",
+"2.0.1, 2.1.0",
+""
+],
+[
+"Description",
+"rasdaman server - free download from www.rasdaman.org",
+""
+],
+[
+"Provider",
+"Constructor University Bremen",
+""
+],
+[
+"Website",
+"http://rasdaman.org/",
+""
+],
+[
+"Contact",
+"Prof. Dr. Peter Baumann",
+""
+],
+[
+"E-mail",
+"pbaumann@constructor.university",
+""
+],
+[
+"Phone",
+"+49 421 20040",
+""
+]
+]
+],
+[
+"INSPIRE",
+[
+[
+"Languages",
+"eng",
+""
+],
+[
+"Metadata record",
+"https://ows.rasdaman.org/rasdaman/ows",
+""
+]
+]
+]
+]
+},
+"csw": {
+"kind": "csw",
+"sections": [
+[
+"Features",
+[
+[
+"ISO 19139 records",
+"",
+"yes"
+],
+[
+"CQL queries",
+"",
+"yes"
+],
+[
+"Attribute filters",
+"=, Like, <, >, ≤, ≥, ≠, Between, Null",
+"yes"
+],
+[
+"Spatial filters",
+"BBOX, Equals, Overlaps, Disjoint, Intersects, Touches, Crosses, Within, Contains",
+"yes"
+],
+[
+"Temporal filters",
+"",
+"no"
+],
+[
+"Single record by identifier",
+"",
+"yes"
+],
+[
+"Harvesting",
+"",
+"yes"
+],
+[
+"Editing (CSW-T)",
+"",
+"yes"
+]
+]
+],
+[
+"Limits and formats",
+[
+[
+"Output formats",
+"application/xml",
+""
+],
+[
+"Record schemas",
+"http://www.opengis.net/cat/csw/2.0.2, http://www.isotc211.org/2005/gfc, http://www.w3.org/ns/dcat#, http://www.isotc211.org/2005/gmd",
+""
+],
+[
+"Record types",
+"csw:Record, gfc:FC_FeatureCatalogue, dcat, gmd:MD_Metadata",
+""
+],
+[
+"Searchable fields (48)",
+"CreationDate, GeographicDescriptionCode, OperatesOn, Modified, DistanceUOM, Operation, ResourceIdentifier, Format, Identifier, Language, ServiceType, OrganisationName, KeywordType, AnyText, PublicationDate, AlternateTitle, Abstract, HasSecurityConstraints, Title, CouplingType, TopicCategory, ParentIdentifier, Subject, ResourceLanguage, TempExtent_end, ServiceTypeVersion, Type, RevisionDate, OperatesOnName, Denominator, DistanceValue, TempExtent_begin, OperatesOnIdentifier, SpecificationDate, AccessConstraints, ResponsiblePartyRole, Degree, Lineage, OnlineResourceMimeType, ConditionApplyingToAccessAndUse, Date, MetadataPointOfContact, OnlineResourceType, Relation, SpecificationDateType, Classification, OtherConstraints, SpecificationTitle",
+""
+]
+]
+],
+[
+"Operations and request parameters",
+[
+[
+"GetCapabilities",
+"GET / POST · sections: ServiceIdentification, ServiceProvider, OperationsMetadata, Filter_Capabilities",
+""
+],
+[
+"DescribeRecord",
+"GET / POST · outputFormat: application/xml · schemaLanguage: http://www.w3.org/TR/xmlschema-1/ · outputSchema: http://www.opengis.net/cat/csw/2.0.2, http://www.isotc211.org/2005/gfc, http://www.w3.org/ns/dcat#, http://www.isotc211.org/2005/gmd",
+""
+],
+[
+"GetDomain",
+"GET / POST",
+""
+],
+[
+"GetRecords",
+"GET / POST · resultType: hits, results, validate · outputFormat: application/xml · outputSchema: http://www.opengis.net/cat/csw/2.0.2, http://www.isotc211.org/2005/gfc, http://www.w3.org/ns/dcat#, http://www.isotc211.org/2005/gmd · typeNames: csw:Record, gfc:FC_FeatureCatalogue, dcat, gmd:MD_Metadata · CONSTRAINTLANGUAGE: FILTER, CQL_TEXT",
+""
+],
+[
+"GetRecordById",
+"GET / POST · outputSchema: http://www.opengis.net/cat/csw/2.0.2, http://www.isotc211.org/2005/gfc, http://www.w3.org/ns/dcat#, http://www.isotc211.org/2005/gmd · outputFormat: application/xml · resultType: hits, results, validate · ElementSetName: brief, summary, full",
+""
+],
+[
+"Transaction",
+"GET / POST",
+""
+],
+[
+"Harvest",
+"GET / POST · ResourceType: http://www.isotc211.org/schemas/2005/gmd/",
+""
+],
+[
+"All operations",
+"service = http://www.opengis.net/cat/csw/2.0.2 · version = 2.0.2",
+""
+]
+]
+],
+[
+"About the service",
+[
+[
+"Version",
+"2.0.2",
+""
+],
+[
+"Supported versions",
+"2.0.2",
+""
+],
+[
+"Description",
+"Usługa wyszukiwania umożliwiająca dostęp do metadanych opisujących krajowe zasoby danych przestrzennych. Usługa jest zgodna ze specyfikacją usługi CSW ISO AP w wersji 1.0.",
+""
+],
+[
+"Keywords",
+"infoCatalogueService, CSW, Catalogue, Discovery service, Usługa wyszukiwania, Discovery, Katalog, Catalog service for Web, Metadane, Metadata, Planowanie katastralne, Environment, Umwelt, Hydrography, Boundaries, Położenie, Planning cadastre, Transport networks, Structure, Lokalne, theme",
+""
+],
+[
+"Provider",
+"Główny Urząd Geodezji i Kartografii",
+""
+],
+[
+"Website",
+"http://www.gugik.gov.pl",
+""
+],
+[
+"Contact",
+"admin admin loc",
+""
+],
+[
+"E-mail",
+"geoportal@geoportal.gov.pl",
+""
+],
+[
+"Phone",
+"+48225631444",
+""
+],
+[
+"Fees",
+"Brak warunków dostępu i użytkowania",
+""
+],
+[
+"Access constraints",
+"Brak ograniczeń w publicznym dostępie",
+""
+]
+]
+]
+]
+},
+"pygeoapi": {
+"kind": "oapif",
+"sections": [
+[
+"Features",
+[
+[
+"Paging",
+"default page: 10 features, maximum: 10",
+"yes"
+],
+[
+"Features (vector data)",
+"",
+"yes"
+],
+[
+"Coordinate systems other than WGS84",
+"",
+"yes"
+],
+[
+"Attribute filters (queryables)",
+"",
+"yes"
+],
+[
+"CQL2 filters",
+"",
+"yes"
+],
+[
+"Editing (create / update / delete)",
+"",
+"yes"
+],
+[
+"Sorting",
+"",
+"yes"
+],
+[
+"GeoJSON",
+"",
+"yes"
+],
+[
+"GML",
+"",
+"no"
+],
+[
+"Tiles",
+"",
+"yes"
+],
+[
+"Vector tiles (MVT)",
+"",
+"yes"
+],
+[
+"Maps (images)",
+"",
+"yes"
+],
+[
+"Coverages (raster data)",
+"",
+"yes"
+],
+[
+"Styles",
+"",
+"no"
+],
+[
+"Records (catalogue)",
+"",
+"yes"
+],
+[
+"EDR (environmental data)",
+"",
+"yes"
+],
+[
+"Processes",
+"",
+"yes"
+]
+]
+],
+[
+"Limits and formats",
+[
+[
+"Collections",
+"17",
+""
+],
+[
+"Query parameters",
+"f, lang, bbox, limit, crs, bbox-crs, properties, vendorSpecificParameters, skipGeometry, sortby, offset, id",
+""
+],
+[
+"Coordinate systems (8)",
+"OGC:CRS84, EPSG:4326, EPSG:3857, EPSG:4258, EPSG:28992, EPSG:27700, EPSG:26912, EPSG:32632",
+""
+]
+]
+],
+[
+"About the service",
+[
+[
+"Version",
+"0.26.dev0",
+""
+],
+[
+"Description",
+"pygeoapi provides an API to geospatial data",
+""
+],
+[
+"Keywords",
+"geospatial, data, api",
+""
+],
+[
+"Provider",
+"pygeoapi Development Team",
+""
+],
+[
+"Website",
+"https://pygeoapi.io",
+""
+],
+[
+"License",
+"CC-BY 4.0 license",
+""
+],
+[
+"Terms of use",
+"https://creativecommons.org/licenses/by/4.0/",
+""
+]
+]
+],
+[
+"Conformance classes",
+[
+[
+"cql2 1.0",
+"basic-cql2, cql2-text",
+""
+],
+[
+"ogcapi-common-1 1.0",
+"core, html, json, landing-page, oas30",
+""
+],
+[
+"ogcapi-common-2 1.0",
+"collections",
+""
+],
+[
+"ogcapi-common-3 1.0",
+"advanced-property-roles, schemas",
+""
+],
+[
+"ogcapi-coverages-1 1.0",
+"core, coverage-bbox, coverage-datetime, coverage-rangesubset, coverage-subset, geodata-coverage, html, oas30",
+""
+],
+[
+"ogcapi-edr-1 1.0",
+"core",
+""
+],
+[
+"ogcapi-features-1 1.0",
+"core, geojson, html, oas30",
+""
+],
+[
+"ogcapi-features-2 1.0",
+"crs",
+""
+],
+[
+"ogcapi-features-3 1.0",
+"queryables, queryables-query-parameters",
+""
+],
+[
+"ogcapi-features-4 1.0",
+"create-replace-delete",
+""
+],
+[
+"ogcapi-maps-1 1.0",
+"core",
+""
+],
+[
+"ogcapi-processes-1 1.0",
+"callback, core, json, oas30, ogc-process-description",
+""
+],
+[
+"ogcapi-records-1 1.0",
+"core, html, json, opensearch, sorting",
+""
+],
+[
+"ogcapi-tiles-1 1.0",
+"core, geodata-tilesets, mvt, oas30, tileset, tilesets-list",
+""
+]
+]
+]
+]
+},
+"ldproxy": {
+"kind": "oapif",
+"sections": [
+[
+"Features",
+[
+[
+"Paging",
+"default page: 10 features, maximum: 100000",
+"yes"
+],
+[
+"Features (vector data)",
+"",
+"yes"
+],
+[
+"Coordinate systems other than WGS84",
+"",
+"yes"
+],
+[
+"Attribute filters (queryables)",
+"",
+"yes"
+],
+[
+"CQL2 filters",
+"",
+"yes"
+],
+[
+"Editing (create / update / delete)",
+"",
+"no"
+],
+[
+"Sorting",
+"",
+"yes"
+],
+[
+"GeoJSON",
+"",
+"yes"
+],
+[
+"GML",
+"",
+"no"
+],
+[
+"Tiles",
+"",
+"yes"
+],
+[
+"Vector tiles (MVT)",
+"",
+"yes"
+],
+[
+"Maps (images)",
+"",
+"no"
+],
+[
+"Coverages (raster data)",
+"",
+"no"
+],
+[
+"Styles",
+"",
+"yes"
+],
+[
+"Records (catalogue)",
+"",
+"no"
+],
+[
+"EDR (environmental data)",
+"",
+"no"
+],
+[
+"Processes",
+"",
+"no"
+]
+]
+],
+[
+"Limits and formats",
+[
+[
+"Collections",
+"0",
+""
+],
+[
+"Query parameters",
+"access_token, bbox, bbox-crs, crs, datetime, exclude-properties, f, filter, filter-crs, filter-lang, ids, limit, maxAllowableOffset, offset, pretty, profile, properties, result-type, skipGeometry, zoom-level, F_CODE, ZI001_SDV",
+""
+]
+]
+],
+[
+"About the service",
+[
+[
+"Version",
+"1.0.0",
+""
+],
+[
+"Description",
+"This is a test dataset used in the Open Portrayal Framework thread in the OGC Testbed-15 as well as the OGC Vector Tiles Pilot Phase 2. The data is based on OpenStreetMap data from the region of Daraa, Syria, converted to the Topographic Data Store schema of NGA.",
+""
+],
+[
+"Provider",
+"Clemens Portele",
+""
+],
+[
+"E-mail",
+"portele@interactive-instruments.de",
+""
+],
+[
+"License",
+"The dataset was provided by the US National Geospatial Intelligence Agency (NGA) for development, testing and demonstrations in initiatives of the Open Geospatial Consortium (OGC). For any reuse of the data outside this API, please contact NGA.",
+""
+]
+]
+],
+[
+"Conformance classes",
+[
+[
+"cql2 1.0",
+"advanced-comparison-operators, array-functions, basic-cql2, basic-spatial-functions, basic-spatial-functions-plus, case-insensitive-comparison, cql2-json, cql2-text, functions, property-property, spatial-functions, temporal-functions",
+""
+],
+[
+"json-fg-1 1.0",
+"api",
+""
+],
+[
+"ogcapi-common-1 1.0",
+"core, html, json, oas30",
+""
+],
+[
+"ogcapi-common-3 1.0",
+"advanced-property-roles, profile-codelists, profile-parameter, queryables, references, returnables-and-receivables, schemas, sortables",
+""
+],
+[
+"ogcapi-features-1 1.0",
+"core, geojson, html, oas30",
+""
+],
+[
+"ogcapi-features-1 1.1",
+"ids",
+""
+],
+[
+"ogcapi-features-2 1.0",
+"crs",
+""
+],
+[
+"ogcapi-features-3 1.0",
+"features-filter, filter, queryables, queryables-query-parameters",
+""
+],
+[
+"ogcapi-features-6 0.0",
+"properties, properties-features",
+""
+],
+[
+"ogcapi-features-7 0.0",
+"zoom-level, zoom-level-features",
+""
+],
+[
+"ogcapi-styles-1 0.0",
+"core, manage-styles, mapbox-styles, sld-10",
+""
+],
+[
+"ogcapi-tiles-1 1.0",
+"collection-selection, core, dataset-tilesets, datetime, geodata-tilesets, mvt, tileset, tilesets-list",
+""
+],
+[
+"tms 2.0",
+"json-tilematrixset, json-tilematrixsetlimits, json-tilesetmetadata, tilematrixset, tilematrixsetlimits, tilesetmetadata",
+""
+],
+[
+"ogcapi-common-2 1.0",
+"collections, html, json",
+""
+]
+]
+]
+]
+}
+}

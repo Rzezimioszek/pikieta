@@ -37,7 +37,7 @@ export const identify = $state<{ at: XY | null; items: IdentifyItem[] }>({ at: n
 
 /** Okno dodawania warstw: karta katalogu albo adresu; `null` zamknięte. */
 /** Okno „Dodaj warstwę”; `prefill` otwiera kartę adresu z gotowym adresem i od razu go sprawdza. */
-export const catalog = $state<{ tab: 'catalog' | 'gugik' | 'url' | null; prefill: { url: string; kind: AutoKind; name?: string } | null }>({
+export const catalog = $state<{ tab: 'catalog' | 'gugik' | 'url' | 'mine' | null; prefill: { url: string; kind: AutoKind | 'auto'; name?: string; /** Od razu karta „O usłudze”. */ about?: boolean } | null }>({
   tab: null,
   prefill: null,
 })

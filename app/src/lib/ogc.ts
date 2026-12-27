@@ -69,7 +69,7 @@ export class ProbeError extends Error {}
 
 /** CORS serwera z ostatniego opisu usługi (po nazwie hosta): obrazy i kafle ładuje przeglądarka. */
 const corsByHost = new Map<string, boolean>()
-const corsOf = (url: string) => {
+export const corsOf = (url: string) => {
   try {
     return corsByHost.get(new URL(url).host) ?? true
   } catch {
@@ -77,7 +77,10 @@ const corsOf = (url: string) => {
   }
 }
 
-async function getText(url: string): Promise<string> {
+/** Ostatnie opisy usług: karta „O usłudze” nie pobiera ich drugi raz. */
+const texts = new Map<string, string>()
+
+async function fetchText(url: string): Promise<string> {
   let res: NetResponse
   try {
     res = await request(url, { kind: 'capabilities' })
@@ -90,8 +93,15 @@ async function getText(url: string): Promise<string> {
   } catch {
     /* adres względny */
   }
+  texts.delete(url)
+  texts.set(url, res.text)
+  if (texts.size > 24) texts.delete(texts.keys().next().value!)
   return res.text
 }
+/** Treść opisu: zapamiętana z ostatniego sprawdzenia albo pobrana. */
+export const getText = async (url: string) => texts.get(url) ?? fetchText(url)
+/** Ponowne sprawdzenie usługi pyta serwer od nowa. */
+export const forgetTexts = () => texts.clear()
 
 function xml(text: string): Document {
   const doc = new DOMParser().parseFromString(text, 'text/xml')

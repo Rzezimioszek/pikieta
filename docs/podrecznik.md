@@ -141,6 +141,11 @@ Karta **Usługi sieciowe**:
 - **Z katalogu → Wykaz GUGiK** (także przycisk **Usługa** w panelu warstw): pełny [wykaz usług Geoportalu Krajowego](https://www.geoportal.gov.pl/pl/usluga/wykaz-uslug/),
   ponad 400 usług WMS, WMTS, WFS, WCS, OGC API i ATOM, także geologia, lasy, środowisko, INSPIRE i dane archiwalne. Szukaj po nazwie, wybierz usługę, a potem jej warstwy.
   Wykaz jest wbudowany w program; w aplikacji na komputer odświeża go **Odśwież wykaz**. W przeglądarce część usług nie działa, bo ich serwery nie pozwalają na odczyt z innych stron.
+- **Z adresu**: wklej adres dowolnej usługi (WMS, WMTS, WFS, WCS, OGC API, ATOM, CSW, kafle). Po sprawdzeniu **Co dodać** pokazuje warstwy, a **O usłudze** mówi, co usługa potrafi:
+  stronicowanie, filtry, informacja o obiekcie, edycja, legenda, limity, formaty, układy, operacje z parametrami, dostawca, opłaty i ograniczenia. Znak ✓ oznacza, że działa, a „nie podano”, że serwer o tym milczy.
+  Opis możesz skopiować albo otworzyć dokument źródłowy. Dla warstwy już na mapie ten sam opis jest w jej ustawieniach, pod ikoną informacji.
+- **Moje usługi**: adresy zapisane przyciskiem **Zapisz adres**, bez dodawania warstwy. Mają nazwę, grupę i notatkę, a kliknięcie od razu sprawdza usługę. Listę przeniesiesz na inne urządzenie plikiem; wczytasz też połączenia
+  wyeksportowane z QGIS (XML) i zwykłą listę adresów w wierszach. Nazwa użytkownika i hasło w adresie nie są zapisywane, a przy kluczu dostępu program ostrzega.
 - **EZiUDP**: usługi powiatów i gmin, jak we wtyczce Power EZiUDP. Z lewej lista zbiorów z filtrem, rodzajem usługi i sortowaniem, z prawej usługi wybranego zbioru
   (dodaj, podgląd w Geoportalu, walidator, kopiuj adres). **Zestawy danych i praca bez sieci**: **Wczytaj zestaw** włącza gotową grupę usług dla jednostki, przybliża mapę i w pustym projekcie ustawia strefę PL-2000.
 - **Lokalizator**: adres (UUG), działka, budynek, obręb, gmina, powiat albo województwo (ULDK); gminę i powiat znajdziesz też po nazwie miejscowości. **Co tu jest?** pokazuje

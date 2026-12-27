@@ -147,6 +147,11 @@ requests from other sites (CORS), in the app it need not.
 - **From catalogue → GUGiK register** (also the **Service** button in the layers panel): the full [service register of the Polish national Geoportal](https://www.geoportal.gov.pl/pl/usluga/wykaz-uslug/),
   over 400 WMS, WMTS, WFS, WCS, OGC API and ATOM services, including geology, forests, environment, INSPIRE and archival data. Search by name, choose a service, then its layers.
   The register is built into the program; in the desktop app **Refresh register** updates it. In the browser some services do not work, as their servers do not allow reading from other sites.
+- **From address**: paste the address of any service (WMS, WMTS, WFS, WCS, OGC API, ATOM, CSW, tiles). After the check, **What to add** lists the layers and **About the service** tells what the service supports:
+  paging, filters, object information, editing, legend, limits, formats, coordinate systems, operations with parameters, provider, fees and constraints. A ✓ means it is supported; “not declared” means the server says nothing about it.
+  You can copy the description or open the source document. For a layer already on the map, the same description is in its settings, under the information icon.
+- **My services**: addresses saved with **Save address**, without adding a layer. Each has a name, group and note, and a click checks the service at once. Move the list to another device as a file; you can also load connections
+  exported from QGIS (XML) and a plain list of addresses in lines. A user name and password in the address are not saved, and the program warns about access keys.
 - **Download data**: parcels, buildings, transactions and boundaries from GUGiK services. The **Result** is a layer in the program with no file (fastest) or a GeoPackage, FlatGeobuf,
   GeoParquet, GeoJSON, Shapefile or original GML file. The **Packages** group downloads ready files of a whole county or voivodeship: BDOT10k, BDOO, EGiB and LoD1/LoD2 3D buildings.
 ## Map sheet names

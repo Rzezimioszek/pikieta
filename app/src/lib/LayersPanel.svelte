@@ -348,6 +348,7 @@
     <div class="set">
       <span class="tools">
         {@render moving(ref, s.label)}
+        {@render ib('info', T('O usłudze: co potrafi i kto ją prowadzi'), s.label, () => ((catalog.prefill = { url: s.url, kind: s.kind ?? 'wms', name: s.label, about: true }), (catalog.tab = 'url')))}
         {@render ib('x', T('Usuń z mapy'), s.label, () => removeOverlay(o.id))}
       </span>
       {@render opacity(o.opacity, s.label, (v) => (o.opacity = v))}
