@@ -98,6 +98,10 @@ test('błąd operacji zostaje w panelu', async ({ app, page }) => {
   await app.open({ crs: 'EPSG:2180' }, App.view(0, 0, 1, 2180))
   await add(app, 'teren.tif')
   const r = page.locator('.raster')
+  // Po wczytaniu mapa pokazuje raster: trzeba od niego odjechać.
+  await page.getByPlaceholder(/Działka, adres/).fill(App.view(300000, 300000, 1, 2180))
+  await page.getByPlaceholder(/Działka, adres/).press('Enter')
+  await page.waitForTimeout(600)
   await r.getByLabel('Operacja').selectOption('clip')
   await r.getByRole('button', { name: 'Wykonaj' }).click()
   await expect(r.getByRole('alert')).toContainText('Obszar leży poza rastrem')

@@ -766,6 +766,7 @@ async function pickSources(): Promise<Picked[]> {
 }
 
 function summary(l: GmlLayer) {
+  if (!l.count) return T('{0}: w pliku nie ma obiektów warstwy. Chmurę punktów albo model z archiwum ZIP rozpakuj i wczytaj osobno.', l.name)
   const errors = l.issues.filter((i) => i.severity === 'error').length
   const warnings = l.issues.filter((i) => i.severity === 'warning').length
   const notes = l.isGml ? [] : l.issues.map((i) => i.message)

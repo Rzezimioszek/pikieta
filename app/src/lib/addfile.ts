@@ -5,7 +5,10 @@ import { T } from './i18n'
 import { engine } from './gml-engine'
 import { gdalInfo } from './gdal.svelte'
 import { importFiles, LAYER_EXT, SIDE_EXT, type Picked } from './gml.svelte'
-import { notify } from './project.svelte'
+import { fitTo } from './layers.svelte'
+import { mapView } from './gml.svelte'
+import { notify, project } from './project.svelte'
+import { transformExtent } from 'ol/proj'
 import { addRaster, MODEL_SIDE, PICTURE_EXT, RASTER_EXT, show, WORLD_EXT, type RasterLayer } from './raster.svelte'
 
 const ext = (name: string) => name.split('.').pop()?.toLowerCase() ?? ''
@@ -43,6 +46,18 @@ export async function addFiles() {
   input.click()
 }
 
+/** Wczytany raster albo chmura poza widokiem: mapa do nich przechodzi, zamiast zostać pusta. */
+function reveal(l: RasterLayer) {
+  const v = mapView.get?.()?.extent
+  if (!v?.every(Number.isFinite)) return
+  try {
+    const e = transformExtent(l.extent, l.crs, project.crs)
+    if (e[0] > v[2] || e[2] < v[0] || e[1] > v[3] || e[3] < v[1]) fitTo(l.extent, l.crs)
+  } catch {
+    // Układ bez przeliczenia: mapa zostaje na miejscu.
+  }
+}
+
 /** Rozdziela wskazane pliki według rodzaju; obok modelu w przeglądarce idą jego materiały i tekstury. */
 export async function route(picked: Picked[]) {
   const file = (p: Picked) => ('files' in p.src ? p.src.files[0].file : null)
@@ -70,6 +85,7 @@ export async function route(picked: Picked[]) {
     const f = file(p)
     void import('./scan.svelte').then((m) => m.openPdfScan(p.name, 'path' in p.src ? { path: p.src.path } : { blob: f! }))
   }
+  if (shown) reveal(shown)
   if (worlds.length === picked.length) return notify(T('Plik WLD wskaż razem z obrazem.'), 'error')
   if (layers.length && layers.every((p) => SIDE_EXT.includes(ext(p.name)))) {
     if (!grids.length && !models.length) notify(T('Wybierz też główny plik .shp, .tab albo .mif (pozostałe tylko go uzupełniają).'), 'error')

@@ -491,7 +491,10 @@ export class GmlGpu {
         (t[1] * ox + t[3] * oy + t[5]) * pr,
         1,
       ])
-      const shown = l.groups.filter((g) => !l.hidden.has(g.cls) && res <= g.style.maxRes && res >= (g.style.minRes ?? 0))
+      const on = l.groups.filter((g) => !l.hidden.has(g.cls))
+      let shown = on.filter((g) => res <= g.style.maxRes && res >= (g.style.minRes ?? 0))
+      // Z daleka znaki mapy zasadniczej są za gęste. Gdy nie zostałoby nic, warstwa rysuje się cała: widać, gdzie leży.
+      if (!shown.length) shown = on.filter((g) => g.style.maxRes > 0 && !g.style.limited)
       this.drawFills(l, shown, m, [(t[0] * ox + t[2] * oy + t[4]) * pr, (t[1] * ox + t[3] * oy + t[5]) * pr], w, h, pr)
       this.drawLines(l, shown, m, w, h, pr, res, true)
       this.drawLines(l, shown, m, w, h, pr, res, false)

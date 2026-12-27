@@ -80,6 +80,8 @@ export interface ClassStyle {
   maxRes: number
   /** Obiekt widoczny przy rozdzielczości nie mniejszej niż ta. */
   minRes?: number
+  /** Zakres skal ustawił użytkownik: poza nim klasa ma być niewidoczna, a nie uproszczona. */
+  limited?: boolean
   line?: LineStyle
   fill?: Rgba
   hatch?: Hatch

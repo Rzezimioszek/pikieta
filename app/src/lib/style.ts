@@ -277,7 +277,7 @@ export function styler(s: LayerStyle): Styler {
         leader: !!s.label.leader,
       }
     : undefined
-  const limits = { ...(s.maxScale ? { maxRes: resOf(s.maxScale) } : {}), ...(s.minScale ? { minRes: resOf(s.minScale) } : {}) }
+  const limits = { ...(s.maxScale ? { maxRes: resOf(s.maxScale) } : {}), ...(s.minScale ? { minRes: resOf(s.minScale) } : {}), ...(s.maxScale || s.minScale ? { limited: true } : {}) }
   const autos = new Map<ClassStyle, ClassStyle>()
   const auto = (a: ClassStyle): ClassStyle => {
     let x = autos.get(a)

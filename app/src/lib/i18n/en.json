@@ -3596,6 +3596,7 @@
  "{0}: ten format otwiera GDAL, którego nie ma w systemie. Zainstaluj QGIS albo GDAL i spróbuj ponownie.": "{0}: this format is opened by GDAL, which is not installed. Install QGIS or GDAL and try again.",
  "{0}: ten format otworzysz w wersji na komputer.": "{0}: this format can be opened in the desktop version.",
  "{0}: to nie jest model Pikiety albo używa narzędzi, których ta wersja nie ma.": "{0}: this is not a Pikieta model or it uses tools this version does not have.",
+ "{0}: w pliku nie ma obiektów warstwy. Chmurę punktów albo model z archiwum ZIP rozpakuj i wczytaj osobno.": "{0}: the file has no layer features. Unpack a point cloud or model from a ZIP archive and load it separately.",
  "{0}: w pliku nie ma warstw z geometrią.": "{0}: the file has no layers with geometry.",
  "{0}: wczytano {1} pkt": "{0}: loaded {1} {1|point|points}",
  "{0}: wierzchołki {1}": "{0}: vertices {1}",
