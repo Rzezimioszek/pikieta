@@ -895,12 +895,12 @@ Kolejność ustalona przez autora: weryfikacja, poprawki, potem Google Play i in
 
 **Google Play.** Stan wymagań na 27.12.2026:
 
-- Konto dewelopera zakłada i opłaca autor. Konto osobiste założone po 13.11.2023 musi przed wydaniem przeprowadzić test zamknięty: co najmniej
-  12 osób zapisanych bez przerwy przez 14 dni ([Google](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en)). To najdłuższy krok, więc testerów warto szukać już w czasie poprawek.
+- Konto autora istnieje od 2018 r. i ma już dwie publiczne aplikacje, więc obowiązkowy test zamknięty (12 osób przez 14 dni) go nie dotyczy: wymóg obejmuje
+  konta osobiste założone po 13.11.2023 ([Google](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en)). Przed wydaniem i tak warto wgrać program na ścieżkę testów wewnętrznych.
 - Program musi być przeznaczony dla Androida 16 (API 36) ([Google](https://support.google.com/googleplay/android-developer/answer/11926878?hl=en)) i działać ze stronami pamięci 16 KB
   ([Android](https://developer.android.com/guide/practices/page-sizes?hl=en)): biblioteki z NDK r28 albo nowszego, do sprawdzenia `zipalign -P 16`.
 - Do sklepu idzie podpisany plik AAB; pierwszy wgrywa się ręcznie ([Tauri](https://v2.tauri.app/distribute/google-play/)). Klucz tworzy i przechowuje autor, poza repozytorium.
-- Identyfikatora `org.pikieta.pikieta` nie da się zmienić po publikacji.
+- Identyfikator: `io.github.rzezimioszek.pikieta` (zmieniony 27.12.2026 z `org.pikieta.pikieta`, bo domena pikieta.org nie należy do autora). Po publikacji nie da się go zmienić.
 - Do przygotowania: polityka prywatności (położenie, aparat, usługi mapowe), formularz bezpieczeństwa danych, opisy PL i EN, ikona 512 px, grafika 1024 × 500, zrzuty z telefonu i tabletu.
 
 **Microsoft Store.** Dwie drogi:

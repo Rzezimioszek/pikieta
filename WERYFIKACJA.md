@@ -55,7 +55,9 @@ Tego testy nie zastąpią: udają dotyk, ale nie mierzą wygody ani szybkości. 
 
 ## 4. Program na komputer
 
-Potrzebny instalator. Nie mam żadnego potwierdzenia, że program działał kiedykolwiek na Windows, więc to największa niewiadoma.
+Potrzebny instalator. Na Windows program był uruchomiony ostatnio 29.11.2026, przed przebudową, a sam instalator nigdy, więc to największa niewiadoma.
+
+Od 27.12.2026 program ma nowy identyfikator, więc nowa wersja zaczyna z pustymi ustawieniami, a na telefonie instaluje się obok starej. Zapisz wcześniej projekt do pliku.
 
 - [ ] **4.1 ★ Instalacja na Windows i na Linuksie:** program się uruchamia, dwuklik na pliku `.pikieta` otwiera projekt, a po ponownym uruchomieniu warstwy wracają.
 - [ ] **4.2 ★ Okna systemowe:** otwieranie i zapis plików, menu pod prawym przyciskiem, wygląd przy skalowaniu ekranu 125% i 150%.
