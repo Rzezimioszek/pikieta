@@ -809,6 +809,11 @@ krycie działa.
 - [ ] **[P]** Tablet: celownik na środku i **Postaw tu wierzchołek**; opis nad celownikiem jest czytelny.
 - [ ] **[P]** Rysowanie po prawdziwej chmurze punktów: wierzchołek trafia w punkt chmury, a ruch kursora nie zacina się.
 
+## Obrys widocznych pikseli rastra (27.12.2026, Twój pomysł)
+
+- [x] **(automat)** Obrys z brakiem danych: otwory zostają, mała dziura się wypełnia, wynik ma pole w polu `pole_m2`. Raster 2400 × 2400 z kolorem przezroczystym: 2,2 s.
+- [ ] **[P]** Skan mapy z białym tłem jako kolorem przezroczystym: obrys pasuje do arkusza, a zapis do DXF otwiera się w AutoCAD albo C-Geo.
+
 ## Znane braki
 
 - ULDK nie ma zapytania o jednostkę ewidencyjną: dla kodu `120907_4` zwraca całą gminę (`120907_3`), więc

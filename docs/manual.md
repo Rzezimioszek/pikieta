@@ -56,6 +56,8 @@ outside them; with several "outside" masks you see what lies in any of them. A c
 apply on the map and in print and are saved with the project. They do not change the file, and operations (slope, clip) use
 the whole raster.
 
+**Outline of visible pixels** (below the masks) turns the pixels that are not transparent into a new polygon layer, for example to save as DXF or GeoPackage. Transparent specks inside that are smaller than the given size are filled, and isolated pixel islands of that size are dropped. **Accuracy** is the pixel side of the outline: a larger one gives fewer vertices. Edges follow the pixel steps; the **Simplify** tool makes them smoother.
+
 Drag layers in the panel to change their order. Click a name to see its properties: style, filter, labels and export. Styles can be read from QML and SLD files.
 
 A symbol has **ready patterns**: road with a casing, railway, fence, slope with ticks on one side, boundary, hatch, grid and dots. Each can be changed: a custom dash pattern

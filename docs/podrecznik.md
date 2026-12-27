@@ -55,6 +55,8 @@ obiektów zaznaczonych na mapie (**Z zaznaczonych wieloboków**). Każda maska u
 nimi; przy kilku maskach „poza” widać to, co leży w którejkolwiek z nich. Maskę wyłączysz polem wyboru. Kolory i maski działają na
 mapie i na wydruku i zapisują się z projektem. Nie zmieniają pliku, a operacje (spadki, przycięcie) liczą się z całego rastra.
 
+**Obrys widocznych pikseli** (pod maskami) robi z pikseli, które nie są przezroczyste, nową warstwę wieloboków, np. do zapisu w DXF albo GeoPackage. Przezroczyste plamki w środku mniejsze niż podana wielkość wypełniają się, a takie same samotne wyspy pikseli znikają. **Dokładność** to bok piksela obrysu: większa daje mniej wierzchołków. Krawędzie idą po schodkach pikseli; gładsze da narzędzie **Uproszczenie**.
+
 Kolejność warstw zmienisz, przeciągając je w panelu. Kliknięcie nazwy pokazuje właściwości: styl, filtr, etykiety i eksport. Styl wczytasz też z pliku QML albo SLD.
 
 Symbol ma **gotowe wzory**: droga z obwódką, tory, ogrodzenie, skarpa z kreskami po jednej stronie, granica, szraf, krata i kropki. Każdy da się potem zmienić: własny wzór kresek

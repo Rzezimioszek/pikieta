@@ -44,6 +44,31 @@
   const PLANAR = $derived((void project.crs, KNOWN_CRS.filter((c) => !['EPSG:4326', 'EPSG:4258', 'EPSG:3857'].includes(c))))
   const f = (v: number, d = 2) => v.toLocaleString(LOCALE, { maximumFractionDigits: d })
 
+  // --- Obrys widocznych pikseli ---
+
+  let outlining = $state('')
+  let outCell = $state('')
+  let outMin = $state('')
+  const outlineDefaults = $derived.by(() => {
+    if (info.kind !== 'raster') return { cell: 1, min: 1 }
+    const cell = Math.max(info.cell[0], info.cell[1], Math.sqrt(((info.extent[2] - info.extent[0]) * (info.extent[3] - info.extent[1])) / 16_000_000))
+    return { cell, min: 50 * cell * cell }
+  })
+  async function makeOutline() {
+    const num = (t: string, or: number) => (t.trim() === '' ? or : Number(t.replace(',', '.')))
+    const [cell, min] = [num(outCell, outlineDefaults.cell), num(outMin, outlineDefaults.min)]
+    if (!(cell > 0) || !(min >= 0)) return notify(T('Podaj dodatnią dokładność i nieujemną wielkość plamki.'), 'error')
+    outlining = T('liczę…')
+    try {
+      const { outlineRaster } = await import('./rasteroutline')
+      await outlineRaster(layer, cell, min, (k) => (outlining = T('liczę… {0}%', Math.round(k * 100))))
+    } catch (e) {
+      notify(e instanceof Error ? e.message : String(e), 'error')
+    } finally {
+      outlining = ''
+    }
+  }
+
   // --- Styl ---
 
   const TERRAIN = ['#468c5a', '#82ad66', '#c3c97e', '#d4b77a', '#ba8d62', '#fafafa']
@@ -475,6 +500,15 @@
         <button onclick={() => startMaskDrawing(layer, 'box')}>{T('Narysuj prostokąt')}</button>
       </div>
       <p class="hint">{T('Kolory i maski działają na mapie i na wydruku; operacje liczą się z całego rastra.')}</p>
+      <h3>{T('Obrys widocznych pikseli')}</h3>
+      <p class="hint">{T('Wielobok z pikseli, które nie są przezroczyste (kolory, maski, brak danych), jako nowa warstwa do zapisu w innym formacie.')}</p>
+      <div class="opts">
+        <label>{T('Dokładność [m]')}<input class="num" inputmode="decimal" placeholder={f(outlineDefaults.cell, 3)} bind:value={outCell} /></label>
+        <label title={T('Mniejsze przezroczyste plamki w środku wypełniają się, a mniejsze samotne wyspy pikseli znikają')}>{T('Pomijaj plamki mniejsze niż [m²]')}<input class="num" inputmode="decimal" placeholder={f(outlineDefaults.min, 2)} bind:value={outMin} /></label>
+      </div>
+      <div class="actions start">
+        <button disabled={!!outlining} onclick={makeOutline}><Icon name="area" /> {outlining || T('Utwórz warstwę z obrysem')}</button>
+      </div>
     </section>
   {/if}
 
