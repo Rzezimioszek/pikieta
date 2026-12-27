@@ -338,7 +338,8 @@
   {/if}
 
   <div class="toasts" role="status" aria-live="polite">
-    {#each toasts as t (t.id)}
+    <!-- Paczka z setką plików daje setkę komunikatów: widać ostatnie. -->
+    {#each toasts.slice(-4) as t (t.id)}
       <div class="toast surface" class:error={t.kind === 'error'} in:toastIn out:fadeIn={{ duration: MOTION.fast }} animate:flip={flipOpts()}>
         {#if t.kind === 'error'}<span class="sr-only">{T('Błąd:')} </span>{/if}{t.text}
       </div>
@@ -442,18 +443,24 @@
   }
   .reopen {
     position: absolute;
-    left: 50%;
+    /* Między paskiem współrzędnych a przyciskiem źródeł mapy. */
+    right: 60px;
     bottom: 10px;
     z-index: 5;
     display: flex;
     align-items: center;
     gap: 6px;
     padding: 6px 14px;
-    transform: translateX(-50%);
     border-color: var(--glass-edge);
     background: var(--menu-bg);
     box-shadow: 0 6px 18px var(--glass-shadow);
     font-size: 0.82rem;
+  }
+
+  @media (max-width: 1280px) {
+    .reopen {
+      bottom: 54px;
+    }
   }
 
   .splitter {

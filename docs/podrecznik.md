@@ -32,6 +32,8 @@ Wyniki są w PL-ETRF2000; dla starych opracowań w PL-ETRF89 zmień układ odnie
 
 ### Współrzędne i skala
 
+Na telefonie i na tablecie trzymanym pionowo mapa zajmuje cały ekran, a panele wysuwają się od dołu. Tablet trzymany poziomo ma taki układ jak komputer.
+
 W lewym dolnym rogu mapy są zawsze współrzędne kursora (bez kursora, np. na tablecie: środka widoku) i skala. Kliknięcie otwiera menu:
 
 - **Wskaż na mapie i kopiuj współrzędne**: następne kliknięcie mapy kopiuje współrzędne tego miejsca, z wysokością, gdy wczytany jest raster wysokościowy.

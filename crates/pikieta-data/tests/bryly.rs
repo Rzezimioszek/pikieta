@@ -10,20 +10,20 @@ fn table(name: &str, bytes: &[u8]) -> Table {
     open(f, &[], Some(2180), &Ctl::NONE).unwrap_or_else(|e| panic!("{name}: {e}"))
 }
 
-/// Budynek 10 × 8 × 5 m bez dachu, północ jako pierwsza współrzędna.
+/// Budynek 10 × 8 × 5 m bez dachu, zapisany jak w paczkach GUGiK: wschód pierwszy wbrew `srsName`.
 const CITY: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <core:CityModel xmlns:core="http://www.opengis.net/citygml/2.0" xmlns:bldg="http://www.opengis.net/citygml/building/2.0"
   xmlns:gml="http://www.opengis.net/gml" xmlns:gen="http://www.opengis.net/citygml/generics/2.0">
- <gml:boundedBy><gml:Envelope srsName="urn:ogc:def:crs,crs:EPSG::2180,crs:EPSG::9651" srsDimension="3"><gml:lowerCorner>486000 637000 100</gml:lowerCorner><gml:upperCorner>486010 637010 105</gml:upperCorner></gml:Envelope></gml:boundedBy>
+ <gml:boundedBy><gml:Envelope srsName="urn:ogc:def:crs,crs:EPSG::2180,crs:EPSG::9651" srsDimension="3"><gml:lowerCorner>637000 486000 100</gml:lowerCorner><gml:upperCorner>637010 486010 105</gml:upperCorner></gml:Envelope></gml:boundedBy>
  <core:cityObjectMember><bldg:Building gml:id="B1">
   <gen:stringAttribute name="rodzaj"><gen:value>mieszkalny</gen:value></gen:stringAttribute>
   <bldg:measuredHeight uom="m">5.0</bldg:measuredHeight>
   <bldg:lod1Solid><gml:Solid><gml:exterior><gml:CompositeSurface><gml:surfaceMember><gml:Polygon><gml:exterior><gml:LinearRing>
-   <gml:posList>486000 637000 100 486008 637000 100 486008 637010 100 486000 637000 100</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></gml:surfaceMember></gml:CompositeSurface></gml:exterior></gml:Solid></bldg:lod1Solid>
+   <gml:posList>637000 486000 100 637000 486008 100 637010 486008 100 637000 486000 100</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></gml:surfaceMember></gml:CompositeSurface></gml:exterior></gml:Solid></bldg:lod1Solid>
   <bldg:boundedBy><bldg:GroundSurface><bldg:lod2MultiSurface><gml:MultiSurface><gml:surfaceMember><gml:Polygon><gml:exterior><gml:LinearRing>
-   <gml:posList srsDimension="3">486000 637000 100 486008 637000 100 486008 637010 100 486000 637010 100 486000 637000 100</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></gml:surfaceMember></gml:MultiSurface></bldg:lod2MultiSurface></bldg:GroundSurface></bldg:boundedBy>
+   <gml:posList srsDimension="3">637000 486000 100 637000 486008 100 637010 486008 100 637010 486000 100 637000 486000 100</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></gml:surfaceMember></gml:MultiSurface></bldg:lod2MultiSurface></bldg:GroundSurface></bldg:boundedBy>
   <bldg:boundedBy><bldg:WallSurface><bldg:lod2MultiSurface><gml:MultiSurface><gml:surfaceMember><gml:Polygon><gml:exterior><gml:LinearRing>
-   <gml:pos>486000 637000 100</gml:pos><gml:pos>486000 637010 100</gml:pos><gml:pos>486000 637010 105</gml:pos><gml:pos>486000 637000 105</gml:pos><gml:pos>486000 637000 100</gml:pos></gml:LinearRing></gml:exterior></gml:Polygon></gml:surfaceMember></gml:MultiSurface></bldg:lod2MultiSurface></bldg:WallSurface></bldg:boundedBy>
+   <gml:pos>637000 486000 100</gml:pos><gml:pos>637010 486000 100</gml:pos><gml:pos>637010 486000 105</gml:pos><gml:pos>637000 486000 105</gml:pos><gml:pos>637000 486000 100</gml:pos></gml:LinearRing></gml:exterior></gml:Polygon></gml:surfaceMember></gml:MultiSurface></bldg:lod2MultiSurface></bldg:WallSurface></bldg:boundedBy>
  </bldg:Building></core:cityObjectMember>
 </core:CityModel>"#;
 
@@ -73,6 +73,17 @@ fn citygml_best_level_with_attributes() {
     assert_eq!(get("rodzaj"), Value::Text("mieszkalny".into()));
     assert_eq!(get("measuredHeight"), Value::Real(5.0));
     assert_eq!(get("lod"), Value::Int(2));
+}
+
+/// W strefach PL-2000 kolejność widać ze współrzędnych, więc plik z północą na początku też trafia na miejsce.
+#[test]
+fn citygml_axis_order_from_coordinates() {
+    let text = CITY
+        .replace("EPSG::2180", "EPSG::2178")
+        .replace("637000 486", "5788000 7500")
+        .replace("637010 486", "5788010 7500");
+    let t = table("model.gml", text.as_bytes());
+    assert_eq!(rings(&t, 0)[0][0], [7_500_000.0, 5_788_000.0, 100.0]);
 }
 
 #[test]

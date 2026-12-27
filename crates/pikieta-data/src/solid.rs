@@ -107,22 +107,23 @@ fn classes(items: Vec<Item>) -> Vec<Class> {
 }
 
 /// Pierwsza liczba w pliku bywa północą albo wschodem. Rozstrzygają współrzędne w Polsce, a gdy pasują obie
-/// kolejności (PL-1992) albo żadna, definicja układu.
-fn north_first(sample: Option<P>, crs: Option<&Crs>) -> bool {
+/// kolejności (PL-1992), zwyczaj formatu `both`, a gdy żadna, definicja układu.
+fn north_first(sample: Option<P>, crs: Option<&Crs>, both: Option<bool>) -> bool {
     let Some(p) = sample else { return false };
     let fits = |x: f64, y: f64| pikieta_crs::guess_epsg(x, y).is_some();
     match (fits(p[0], p[1]), fits(p[1], p[0])) {
         (true, false) => false,
         (false, true) => true,
+        (true, true) if both.is_some() => both == Some(true),
         _ => crs.is_some_and(Crs::north_first),
     }
 }
 
-fn turn(items: &mut [Item], crs: Option<&Crs>) {
+fn turn(items: &mut [Item], crs: Option<&Crs>, both: Option<bool>) {
     let first = items
         .iter()
         .find_map(|i| i.geom.as_ref().and_then(Geom::first));
-    if north_first(first, crs) {
+    if north_first(first, crs, both) {
         for g in items.iter_mut().filter_map(|i| i.geom.as_mut()) {
             g.each_mut(&mut |p| p.swap(0, 1));
         }
@@ -296,7 +297,8 @@ pub(crate) fn from_citygml(bytes: &[u8]) -> Result<Loaded, String> {
             });
         }
     }
-    turn(&mut items, crs.as_ref());
+    // Modele 3D budynków GUGiK mają wschód pierwszy, choć `srsName` wskazuje EPSG:2180 (północ, wschód).
+    turn(&mut items, crs.as_ref(), Some(false));
     let mut notes = summary(&items);
     if bad > 0 {
         notes.push(format!("Niepoprawne pierścienie, pominięte: {bad}"));

@@ -32,6 +32,8 @@ non-commercial use. Results are in PL-ETRF2000; for old work in PL-ETRF89 change
 
 ### Coordinates and scale
 
+On a phone and on a tablet held upright, the map fills the screen and the panels slide up from the bottom; a tablet held sideways has the same layout as a computer.
+
 The bottom-left corner of the map always shows the cursor coordinates (without a cursor, e.g. on a tablet, the view centre) and the scale. Clicking them opens a menu:
 
 - **Pick on the map and copy coordinates**: the next click on the map copies that place, with the height when an elevation raster is loaded.

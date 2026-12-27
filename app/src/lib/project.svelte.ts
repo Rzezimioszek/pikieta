@@ -1,4 +1,5 @@
 // Stan projektu (punkty, obliczenia, raport) i interfejsu, zapisywany w pamięci przeglądarki.
+import { isLandscape, isPhone, withoutKeyboard } from './device'
 import type { SnapKind } from './precise'
 import { cleanNotes, type MapNote } from './notes'
 import { cleanViews, type SavedView } from './views'
@@ -470,7 +471,7 @@ export const env = $state({
 /**
  * Rozpoznanie urządzenia z cech ekranu (nie z nazwy przeglądarki), na bieżąco: obrót telefonu albo
  * zmiana szerokości okna przełącza układ. Telefon poziomo jest szeroki, więc decyduje mała wysokość
- * i dotyk; sama orientacja nie wystarcza, bo klawiatura ekranowa skraca okno trzymane pionowo.
+ * i dotyk. Klawiatura ekranowa skraca okno, ale układu nie zmienia (`device.ts`).
  */
 function watchDevice() {
   const on = (query: string, set: (v: boolean) => void) => {
@@ -480,18 +481,24 @@ function watchDevice() {
   }
   const root = document.documentElement.classList
   on('(max-width: 900px)', (v) => (env.narrow = v))
-  on('(max-width: 700px), (pointer: coarse) and (max-height: 500px)', (v) => {
-    env.phone = v
-    root.toggle('phone', v)
-  })
-  on('(pointer: coarse) and (max-height: 500px) and (min-width: 560px)', (v) => {
-    env.landscape = v
-    root.toggle('landscape', v)
-  })
+  const page = document.documentElement
+  const size = () => ({ w: page.clientWidth, h: page.clientHeight })
+  const real = withoutKeyboard(size())
+  const read = () => {
+    const el = document.activeElement
+    const typing = env.touch && el instanceof HTMLElement && (el.isContentEditable || el.matches('textarea, input:not([type=checkbox], [type=radio], [type=range], [type=button], [type=color], [type=file])'))
+    const { w, h } = real(size(), typing, window.screen.height)
+    env.phone = isPhone(w, h, env.touch)
+    env.landscape = isLandscape(w, h, env.touch)
+    root.toggle('phone', env.phone)
+    root.toggle('landscape', env.landscape)
+  }
   on('(pointer: coarse)', (v) => {
     env.touch = v
     root.toggle('touch', v)
+    read()
   })
+  window.addEventListener('resize', read)
 }
 watchDevice()
 
