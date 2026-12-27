@@ -911,3 +911,38 @@ Kolejność ustalona przez autora: weryfikacja, poprawki, potem Google Play i in
 - **Zwykły instalator `.exe` albo `.msi`:** musi być podpisany płatnym certyfikatem i zawierać WebView2 ([Tauri](https://v2.tauri.app/distribute/microsoft-store/)).
 
 Instalator na GitHubie bez podpisu pokaże ostrzeżenie SmartScreen. Dla projektów open source podpis bywa darmowy (SignPath Foundation, trzeba złożyć wniosek); certyfikat kosztuje 150–300 USD rocznie.
+
+### Etap 37. Usługi OGC: co jest pod adresem i zapisane adresy (zaplanowany 27.12.2026)
+
+Wzór: wtyczka autora [Power OGC](https://github.com/Rzezimioszek/Power-OGC) (GPL-3.0, wersja z 16.12.2026). Porównanie kodu wtyczki i Pikiety:
+
+| Możliwość | Power OGC | Pikieta dziś |
+|---|---|---|
+| Rozpoznanie rodzaju usługi, wszystkie próby naraz | jest | jest |
+| Lista warstw z układami, liczbą obiektów i pól | jest (bez liczby obiektów) | jest |
+| **Co usługa potrafi** (karta „Service”: stronicowanie, filtry, sortowanie, informacja o obiekcie, edycja, limity, formaty, operacje, dostawca, opłaty, INSPIRE, klasy zgodności OGC API) | jest | brak: z opisu czytane są tylko dane potrzebne do dodania warstwy |
+| **Zapis adresu** bez dodawania warstwy | połączenia QGIS: lista, zapis, edycja, usuwanie | brak: pamiętana jest tylko warstwa dodana na mapę |
+| Szczegóły warstwy: opis, słowa kluczowe, zasięg, przybliżenie przed dodaniem | jest | brak opisu i przybliżenia |
+| Ta sama warstwa w kilku usługach (WMS i WFS) jako jeden wpis | jest | osobne listy |
+| Sprawdzenie dostępu z przeglądarki (CORS, także POST i HTTPS) | jest | wynik widać dopiero przy warstwie |
+| Kopiowanie adresu, nazwy i opisu usługi, otwarcie dokumentu źródłowego | jest | brak |
+| Logowanie do usługi | przez QGIS | tylko przy edycji WFS-T |
+| Styl kafli wektorowych (`style.json`, ArcGIS VectorTileServer) | jest | jeden kolor, bez stylu |
+| Własne ustawienia: rozmiar strony, limit obiektów, czas oczekiwania, zły adres GetMap | jest | wartości stałe; kolejność osi jest |
+| WCS, ATOM, CSW z doczytywaniem, PostGIS | jest | jest |
+
+**Kroki:**
+
+| Krok | Zakres | Gotowe, gdy | Rozmiar |
+|---|---|---|---|
+| 1. Co jest w usłudze | karta **O usłudze** po sprawdzeniu adresu i w ustawieniach warstwy: co działa (tak, nie, uwaga, nie podano), limity, formaty, układy, operacje z parametrami, dostawca, opłaty i ograniczenia, INSPIRE. WMS, WMTS, WFS, WCS, CSW z GetCapabilities; OGC API z `/conformance` i OpenAPI. **Kopiuj opis**, **Pokaż dokument źródłowy** | dla zapisanych odpowiedzi prawdziwych serwerów (GUGiK, GDOŚ, powiat, pygeoapi, ldproxy) karta zgadza się z tym, co pokazuje wtyczka | M |
+| 2. Zapisane adresy | lista **Moje usługi**: zapis sprawdzonego adresu bez dodawania warstwy, nazwa, grupa, notatka, edycja, usuwanie, wyszukiwanie, ponowne otwarcie jednym kliknięciem; eksport i import listy do pliku, także z połączeń QGIS (plik XML). Adres z hasłem albo kluczem: ostrzeżenie, zapis bez hasła | lista przetrwa ponowne uruchomienie i przeniesienie na inne urządzenie | M |
+| 3. Warstwa przed dodaniem | opis, słowa kluczowe, zasięg z przyciskiem **Przybliż**, zakres skal, legenda z serwera, podgląd; pola warstwy WFS i OGC API z typami; kopiowanie nazwy i gotowego adresu zapytania | z listy widać, co się doda, bez dodawania | M |
+| 4. Jedna lista z kilku usług | warstwy WMS, WMTS, WFS i OGC API o tej samej nazwie jako jeden wpis z wyborem „obraz albo obiekty” | adres powiatu z WMS i WFS daje jedną listę | S |
+| 5. Dostęp z przeglądarki | wynik sprawdzenia CORS na karcie i podpowiedź „zadziała w wersji na komputer”. Strona widzi tylko, czy odczyt się udał; nagłówki i zapytanie OPTIONS czyta wersja na komputer | komunikat odróżnia brak zgody serwera od braku odpowiedzi | S |
+| 6. Ustawienia pobierania i logowanie | dla usługi: rozmiar strony, limit obiektów, czas oczekiwania, pomijanie adresu GetMap z opisu, użytkownik i hasło (komputer: systemowy magazyn haseł) | powiatowy WFS z limitem 1000 wczytuje się w całości albo program mówi, ile brakuje | M |
+| 7. Style kafli wektorowych | `style.json` i ArcGIS VectorTileServer: barwy, linie, opisy w zakresie, który umie renderer | mapa OpenFreeMap wygląda jak u źródła, a uwagi mówią, czego brakuje | L |
+
+Kroki 1 i 2 to życzenie autora i idą pierwsze. Etap nie zależy od weryfikacji (etap 36), więc można go robić równolegle; do pierwszego wydania wystarczą kroki 1–3.
+
+**Nie przenosimy:** wyboru dostawcy danych QGIS, wbudowanej przeglądarki połączeń QGIS i pobierania ATOM do stałego katalogu w przeglądarce.
