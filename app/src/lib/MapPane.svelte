@@ -357,14 +357,14 @@
   }
   :global(.phone) .map :global(.ol-scale-bar) {
     left: calc(12px + var(--cover-left));
-    bottom: calc(50px + var(--cover-bottom));
+    bottom: calc(50px + var(--cover-bottom) + var(--edit-bar, 0px));
   }
   /* Pasek trybu zajmuje dół mapy. */
   .mapcard:has(> :global(.modebar.touch)) :is(.map :global(.ol-scale-bar), :global(.coordbar)) {
     visibility: hidden;
   }
   :global(.phone) .map :global(.ol-attribution) {
-    bottom: calc(8px + var(--cover-bottom));
+    bottom: calc(8px + var(--cover-bottom) + var(--edit-bar, 0px));
   }
   :global(.landscape) .tl {
     left: calc(8px + var(--cover-left));

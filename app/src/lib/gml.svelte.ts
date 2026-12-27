@@ -913,7 +913,8 @@ export async function addLayer(name: string, src: GmlSource, table?: string, sho
     notify(`${name}: ${layer.error}`, 'error')
     return null
   }
-  notify(summary(layer), layer.issues.some((i) => i.severity === 'error') ? 'error' : 'info')
+  // Nowa warstwa do rysowania jest pusta celowo.
+  if (layer.count || !made) notify(summary(layer), layer.issues.some((i) => i.severity === 'error') ? 'error' : 'info')
   const note = note1965(layer.epsg, project.crs)
   if (note) notify(note)
   return layer

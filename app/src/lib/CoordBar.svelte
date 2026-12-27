@@ -247,7 +247,7 @@
   }
   :global(.phone) .coordbar {
     left: calc(8px + var(--cover-left, 0px));
-    bottom: calc(8px + var(--cover-bottom, 0px));
+    bottom: calc(8px + var(--cover-bottom, 0px) + var(--edit-bar, 0px));
     gap: 8px;
     padding: 6px 12px;
   }

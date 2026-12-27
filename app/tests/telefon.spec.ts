@@ -166,3 +166,84 @@ test('przycisk północy na telefonie: palec blokuje obracanie, nic go nie zasł
   await expect(page.locator('.north .lock')).toBeVisible()
   if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/polnoc-telefon.png` })
 })
+
+for (const [w, h] of [[390, 760], [320, 600], [740, 360]])
+  test(`rysowanie na telefonie ${w}×${h}: pasek mieści się na ekranie i zostawia mapę`, async ({ app, page }) => {
+    await page.setViewportSize({ width: w, height: h })
+    await app.open({ points: POINTS }, App.view(...C))
+    await nav(page).getByRole('button', { name: 'Warstwy' }).tap()
+    await page.getByRole('button', { name: 'Utwórz plik' }).tap()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('textbox', { name: 'Nazwa', exact: true }).fill('Szkic')
+    await dialog.getByLabel('Geometria').selectOption('Polygon')
+    await dialog.getByLabel('Format zapisu').selectOption('geojson')
+    await dialog.getByRole('button', { name: 'Utwórz i rysuj' }).tap()
+    const bar = page.getByRole('toolbar', { name: 'Rysowanie obiektu' })
+    await expect(bar).toBeVisible()
+    await expect(page.locator('.toast')).toHaveCount(0)
+    /** Nic nie wystaje z paska, a pasek z ekranu. */
+    const inside = () => bar.evaluate((e) => {
+      const b = e.getBoundingClientRect()
+      return b.left >= 0 && b.right <= innerWidth && [...e.querySelectorAll('button, input, select, label')].every((x) => { const r = x.getBoundingClientRect(); return !r.width || (r.left >= b.left - 1 && r.right <= b.right + 1 && x.scrollWidth <= x.clientWidth + 1) })
+    })
+    expect(await inside()).toBe(true)
+    expect((await bar.boundingBox())!.height).toBeLessThan(150)
+    if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/rys-${w}.png` })
+    // Skala i współrzędne nad paskiem, nie pod nim.
+    const box = async (s: string) => (await page.locator(s).boundingBox())!
+    const coord = await box('.coordbar')
+    expect(coord.y + coord.height).toBeLessThanOrEqual((await bar.boundingBox())!.y)
+    for (const [i, name] of ['Wielobok', 'Wymiary', 'Przyciąganie'].entries()) {
+      await bar.getByRole('button', { name, exact: true }).tap()
+      expect(await inside(), name).toBe(true)
+      if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/rys-${w}-${i}.png` })
+      await bar.locator('[aria-expanded="true"]').tap()
+    }
+    // Narzędzie z listy zwija ją; wielobok z trzech dotknięć.
+    await bar.getByRole('button', { name: 'Wielobok', exact: true }).tap()
+    await bar.getByRole('button', { name: 'Prostokąt' }).tap()
+    await expect(bar.getByRole('group', { name: 'Kształt' })).toHaveCount(0)
+    await bar.getByRole('button', { name: 'Prostokąt' }).tap()
+    await bar.getByRole('button', { name: 'Wielobok' }).tap()
+    const [mx, my] = w > h ? [w * 0.6, 90] : [w / 2, 170]
+    for (const [dx, dy] of [[-60, 0], [60, 10], [10, 70]]) {
+      await page.touchscreen.tap(mx + dx, my + dy)
+      await page.waitForTimeout(400)
+    }
+    await bar.getByRole('button', { name: 'Zakończ obiekt' }).tap()
+    await bar.getByRole('button', { name: 'Koniec rysowania' }).tap()
+    await expect(bar).toHaveCount(0)
+    // Skala i współrzędne nie zostają podniesione.
+    expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--edit-bar'))).toBe('')
+    await expect.poll(async () => page.evaluate(() => document.body.innerText)).toMatch(/1 obiekt/)
+  })
+
+test('edycja obiektu na telefonie: narzędzia, opcje i zakończenie w pasku', async ({ app, page }) => {
+  await page.setViewportSize({ width: 360, height: 700 })
+  await app.open({ crs: 'EPSG:2180' })
+  await nav(page).getByRole('button', { name: 'Warstwy' }).tap()
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Dodaj plik' }).tap()
+  await (await chooser).setFiles({ name: 'plac.geojson', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: { nr: 1 }, geometry: { type: 'Polygon', coordinates: [[[20, 52], [20.001, 52], [20.001, 52.001], [20, 52.001], [20, 52]]] } }] })) })
+  await expect(page.locator('.sheet')).toContainText('plac.geojson')
+  await nav(page).getByRole('button', { name: 'Mapa' }).tap()
+  await page.waitForTimeout(1000)
+  const map = (await page.locator('.map').boundingBox())!
+  const bar0 = (await nav(page).boundingBox())!
+  await page.touchscreen.tap(map.x + map.width / 2, (map.y + 56 + bar0.y) / 2)
+  await page.waitForTimeout(800)
+  if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/przed.png` })
+  await page.getByRole('button', { name: 'Edytuj geometrię' }).first().tap()
+  const bar = page.getByRole('toolbar', { name: 'Edycja geometrii' })
+  await expect(bar).toBeVisible()
+  await page.waitForTimeout(500)
+  if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/edycja.png` })
+  expect(await bar.getByRole('button').evaluateAll((l) => l.every((b) => [...b.querySelectorAll('span')].every((s) => s.offsetWidth <= b.clientWidth - 6)))).toBe(true)
+  await bar.getByRole('button', { name: 'Usuwanie' }).tap()
+  await expect(bar.getByRole('button', { name: 'Usuwanie' })).toHaveAttribute('aria-pressed', 'true')
+  await bar.getByRole('button', { name: 'Przyciąganie' }).tap()
+  await expect(bar.getByLabel('Wspólne')).toBeVisible()
+  expect(await bar.evaluate((e) => [...e.querySelectorAll('button, select, label')].every((x) => x.getBoundingClientRect().right <= e.getBoundingClientRect().right))).toBe(true)
+  await bar.getByRole('button', { name: 'Zakończ edycję' }).tap()
+  await expect(bar).toHaveCount(0)
+})

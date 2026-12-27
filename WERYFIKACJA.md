@@ -51,6 +51,7 @@ Tego testy nie zastąpią: udają dotyk, ale nie mierzą wygody ani szybkości. 
 - [ ] **3.5 Pasek współrzędnych:** niczego nie zasłania, a wklejone współrzędne z Geoportalu, Google Maps i QGIS są dobrze rozpoznane.
 - [ ] **3.6 Rysowanie i edycja palcem:** karta **Edycja**, przeciągnięcie wierzchołka, menu po przytrzymaniu palca.
 - [ ] **3.6a ★ Tablet po poprawkach** (zgłoszone 27.12.2026). Klawiatura ekranowa zostaje otwarta w każdym polu (poziomo i pionowo). Pionowo mapa zajmuje całą szerokość, a panele wysuwają się od dołu; po obrocie wraca układ z panelami po bokach. Budynki 3D powiatu 1208 leżą pod Miechowem.
+- [ ] **3.6b ★ Rysowanie na telefonie po poprawce** (zgłoszone 27.12.2026). Pasek mieści się na ekranie i zostawia mapę. Narysuj wielobok, wpisz jeden wymiar w **Wymiary**, zmień wierzchołek istniejącego obiektu. Sprawdź też telefon trzymany poziomo.
 - [ ] **3.7 ★ Widok 3D na tablecie:** jeden palec przesuwa, dwa obracają. Uchwyty dają się złapać, **Postaw tu wierzchołek** trafia w celownik. Przy kilku tysiącach budynków ruch się nie zacina (jeśli tak, podaj model tabletu).
 - [ ] **3.8 ★ GPS w terenie:** pytanie o zgodę, położenie, zapis punktu ze zdjęciem, ślad.
 - [ ] **3.9 Archiwalna ortofotomapa i porównanie map:** suwak daty i przesuwana linia działają palcem.

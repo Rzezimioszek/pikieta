@@ -111,6 +111,6 @@
   }
   :global(.phone) .north {
     right: calc(8px + env(safe-area-inset-right));
-    bottom: calc(52px + var(--cover-bottom, 0px));
+    bottom: calc(52px + var(--cover-bottom, 0px) + var(--edit-bar, 0px));
   }
 </style>
