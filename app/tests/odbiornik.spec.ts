@@ -47,8 +47,10 @@ test('odbiornik RTK: rozwiązanie, wysokość normalna, pomiar fixed, kontrola i
   await page.getByRole('button', { name: 'GPS', exact: true }).click()
   const gps = page.locator('.gps')
   // Wejście w okno włącza pozycję urządzenia; najpierw trzeba ją wyłączyć, żeby zmienić źródło.
+  // Bez zgody na położenie program sam ją wyłącza, więc przycisk może zniknąć przed kliknięciem.
   const off = gps.getByRole('button', { name: 'Wyłącz GPS' })
-  if (await off.isVisible()) await off.click()
+  if (await off.isVisible()) await off.click({ timeout: 2000 }).catch(() => {})
+  await expect(off).toHaveCount(0)
   await gps.getByLabel('Odbiornik GNSS (RTK)').check()
   await gps.getByLabel('Antena nad punktem [m]').fill('2,000')
   await gps.getByRole('button', { name: 'Połącz odbiornik' }).click()

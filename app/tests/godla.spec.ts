@@ -92,7 +92,6 @@ test('okno arkuszy: lista z nazw plików jako warstwa, siatka dla widoku, układ
   const b = (await page.locator('.map').boundingBox())!
   await page.mouse.click(b.x + b.width / 2, b.y + b.height * 0.5, { button: 'right' })
   const items = page.getByRole('menuitem')
-  if (!(await items.filter({ hasText: 'Godła arkuszy' }).count())) await page.keyboard.press('Escape')
   await expect(items.filter({ hasText: 'Street View' })).toBeVisible()
   await items.filter({ hasText: 'Godła arkuszy' }).click()
   await expect(tool.getByText('Arkusze wskazanego miejsca')).toBeVisible()
