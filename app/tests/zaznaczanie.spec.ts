@@ -9,8 +9,9 @@ test('warstwa z pliku: odwrócenie, warunki, wyrażenie i położenie', async ({
   await app.loadLayer('gaz.fgb')
   await app.openLayer('grunty.fgb')
   const foot = page.locator('.tframe footer')
-  const all = Number((await foot.locator('span').nth(1).textContent())!.replace(/\D/g, ''))
-  expect(all).toBeGreaterThan(5)
+  const total = async () => Number((await foot.locator('span').nth(1).textContent())!.replace(/\D/g, ''))
+  await expect.poll(total).toBeGreaterThan(5)
+  const all = await total()
   const count = (n: number) => expect(foot).toContainText(`zaznaczone: ${n}`)
 
   // Odwrócenie pustego zaznacza wszystko, a drugie odwrócenie nic.

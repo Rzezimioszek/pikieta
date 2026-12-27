@@ -11,6 +11,13 @@ const files = readdirSync('src', { recursive: true })
   .filter((f) => /\.(ts|svelte)$/.test(f) && !/wasm|i18n|(gml|grid)\.worker/.test(f))
   .map((f) => `src/${f}`)
 
+// Windows nie rozróżnia wielkości liter: `CoordBar.svelte` i `coordbar.svelte.ts` byłyby tam tym samym modułem.
+const twins = files.map((f) => f.replace(/\.ts$/, '').toLowerCase()).filter((f, i, all) => all.indexOf(f) !== i)
+if (twins.length) {
+  console.error(`Nazwy różniące się tylko wielkością liter: ${twins.join(', ')}`)
+  process.exit(1)
+}
+
 // Napisy widoczne tylko w dzienniku pomiarów i dla programisty.
 const INTERNAL = /^(timed|note|untilFrame)$/
 // Wybór języka, komentarze w shaderze, nazwy własne, rodzaje wyników wyszukiwania (dane) i wątek roboczy,

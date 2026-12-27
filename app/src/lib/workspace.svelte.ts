@@ -13,7 +13,7 @@ import { hasTable, identify, overlaySelection, serviceOf } from './layers.svelte
 import type { MapHandle, Sketch } from './mapapi'
 import { untilFrame } from './perf'
 import { placing } from './placing.svelte'
-import { coordPick, copyPicked } from './coordbar.svelte'
+import { coordPick, copyPicked } from './coordpick.svelte'
 import { mapDraw } from './mapdraw.svelte'
 import { scanMap } from './scanmap.svelte'
 import { locate, whatIsHere } from './pl/locate.svelte'

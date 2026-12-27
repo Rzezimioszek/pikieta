@@ -3,7 +3,7 @@
   import { get as getProjection, transform } from 'ol/proj'
   import { tick } from 'svelte'
   import { copyText } from './copy'
-  import { coordPick } from './coordbar.svelte'
+  import { coordPick } from './coordpick.svelte'
   import { boxText, pointText, readPlace, resOf, scaleOf, type Place } from './coordtext'
   import { epsgOf, toGeodetic, type XY } from './core'
   import { LOCALE, T } from './i18n'
