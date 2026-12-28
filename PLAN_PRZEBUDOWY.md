@@ -893,6 +893,8 @@ Kolejność ustalona przez autora: weryfikacja, poprawki, potem Google Play i in
 | 4. Google Play | obaj | niżej | wydanie produkcyjne przyjęte |
 | 5. Microsoft Store (opcja) | obaj | niżej | pakiet MSIX przyjęty |
 
+Po wydaniu: kolejna wersja z modułem GML 2021 (etap 40).
+
 **Google Play.** Stan wymagań na 27.12.2026:
 
 - Konto autora istnieje od 2018 r. i ma już dwie publiczne aplikacje, więc obowiązkowy test zamknięty (12 osób przez 14 dni) go nie dotyczy: wymóg obejmuje
@@ -975,3 +977,41 @@ Mapa z ArcGIS dzieli powierzchnię zalesioną przez całą działkę, także tę
 **Naprawione:** część wspólna warstw o prawie równych granicach; LAS z układem „geograficznym” i współrzędnymi w metrach (tak zapisuje CloudCompare) jest traktowany jak plik bez układu; puste statystyki strefowe dają komunikat; dwa wyniki o tej samej nazwie dostają numer; komunikat o nieznanej literze w kalkulatorze jest po polsku.
 
 **Znak programu:** tyczka z okrągłym lustrem w kolorach interfejsu, wybrana przez autora. Jeden rysunek (`app/src/lib/mark.ts`) daje favicon, ikonę strony na telefonie, ikony Windows, Linux i Androida oraz znak przy nazwie w programie: `node scripts/ikony.mjs`.
+
+### Etap 40. Moduł GML 2021: kartowanie EGiB, GESUT i BDOT500 (kolejna wersja, zaplanowany 28.12.2026)
+
+Zaczyna się dopiero po wydaniu pierwszej, zweryfikowanej wersji (etap 36).
+
+**Cel:** kto potrzebuje, włącza moduł i tworzy nowe obiekty EGiB, GESUT i BDOT500 zgodnie ze standardem z 2021 r., ze znakami z rozporządzenia, a potem zapisuje GML ze zmianami, także z usunięciami. Kto go nie włączy, nie widzi żadnej różnicy.
+
+**Podstawa** (stan sprawdzony 28.12.2026 w [API Sejmu](https://api.sejm.gov.pl/eli.html); wszystkie trzy obowiązują):
+
+| Baza | Rozporządzenie | Późniejsze zmiany |
+|---|---|---|
+| BDOT500 i mapa zasadnicza | [Dz.U. 2021 poz. 1385](https://dziennikustaw.gov.pl/DU/2021/1385) | brak |
+| GESUT | [Dz.U. 2021 poz. 1374](https://dziennikustaw.gov.pl/DU/2021/1374) | brak |
+| EGiB | [Dz.U. 2021 poz. 1390](https://dziennikustaw.gov.pl/DU/2021/1390), tekst jednolity [2024 poz. 219](https://dziennikustaw.gov.pl/DU/2024/219) | 2021 poz. 1781, 2023 poz. 745, 2024 poz. 1954, [2026 poz. 1094](https://dziennikustaw.gov.pl/DU/2026/1094) (ostatnia dotyczy rejestru cen nieruchomości) |
+
+**Co już jest:** odczyt i zapis GML bez zmiany nietkniętych obiektów, edycja atrybutów i geometrii, kopiowanie i usuwanie obiektów, powiązania między obiektami, wykaz zmian działek, kolory i linie z załącznika nr 4 do rozporządzenia o BDOT500.
+
+**Czego brakuje:** tworzenia obiektu od zera, formularzy ze słownikami, kontroli według schematu, identyfikatorów i wersji obiektów, pliku z samymi zmianami oraz pełnych znaków (skarpy, szrafy i symbole punktowe są dziś uproszczone).
+
+| Krok | Zakres | Gotowe, gdy | Rozmiar |
+|---|---|---|---|
+| 1. Moduł do włączenia | przełącznik **GML 2021** przy przełączniku **Polska**, domyślnie wyłączony; kod i dane modułu wczytują się dopiero po włączeniu | wyłączony nie zmienia ani wyglądu, ani rozmiaru startowego programu | S |
+| 2. Opis standardu | klasy, atrybuty, słowniki, krotności i relacje trzech baz odczytane ze schematów i rozporządzeń do jednego pliku danych, z numerem wersji standardu | opis obejmuje każdą klasę i atrybut z rozporządzeń, a wszystkie posiadane pliki przechodzą kontrolę albo różnica jest wyjaśniona | L |
+| 3. Kartowanie | wybór bazy, klasy i rodzaju (z wyszukiwarką kodu), rysowanie znanymi narzędziami albo z punktów pomiaru i ich kodów; formularz z polami obowiązkowymi i słownikami | nowy obiekt każdej klasy zapisuje się i przechodzi kontrolę | L |
+| 4. Identyfikatory i wersje | `idIIP`, daty utworzenia i wersji, zamknięcie starej wersji przy zmianie, dane operatu ustawiane raz dla całej pracy | zmieniony obiekt ma historię zgodną z rozporządzeniem | M |
+| 5. Relacje i topologia | działka z punktami granicznymi, przewód z urządzeniami, budynek z blokami; wspólne wierzchołki; ostrzeżenie przy usuwaniu obiektu, do którego coś się odwołuje | plik nie zawiera pustych odwołań ani szczelin między działkami | L |
+| 6. Plik ze zmianami | nowy GML oraz plik z samymi zmianami: obiekty dodane, zmienione i usunięte; przed zapisem lista zmian do sprawdzenia i cofnięcia | program ośrodka (np. EWMAPA, GEO-INFO, TurboEWID) przyjmuje plik | L |
+| 7. Znaki umowne | pełne znaki z załącznika nr 4 dla 1:500, 1:1000, 1:2000 i 1:5000: symbole, skarpy, szrafy, opisy i ich przesuwanie (`PrezentacjaGraficzna`); te same na mapie i w wydruku | wydruk każdego znaku zgadza się z rysunkiem w rozporządzeniu | L |
+| 8. Kontrola przed oddaniem | raport błędów z przejściem do obiektu: schemat, słowniki, geometria, relacje, dokładności | wykrywa wszystkie celowo wprowadzone błędy z plików testowych | M |
+
+Kolejność baz: BDOT500 i GESUT (prostsze, bez części opisowej), potem EGiB. Zmiany podmiotów i udziałów w EGiB zostają poza pierwszą wersją modułu.
+
+**Do ustalenia przed startem:**
+
+- skąd wziąć oficjalne schematy XSD i na jakich warunkach można je dołączyć (na stronie GUGiK nie udało się ich znaleźć);
+- jaki plik ze zmianami przyjmują ośrodki i ich programy; potrzebny choć jeden prawdziwy, przyjęty plik (bez danych osobowych);
+- z którym programem ośrodka autor może sprawdzić wczytanie;
+- czy i kiedy standard się zmieni: przed startem sprawdzić stan prawny od nowa.
