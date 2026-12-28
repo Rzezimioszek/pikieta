@@ -113,6 +113,11 @@ pub const COMMANDS: &[Command] = &[
         "solid",
         "geometria z wysokościami dla widoku 3D, w prostokącie bbox",
     ),
+    read("links", "powiązania obiektu w obie strony (GML)"),
+    read(
+        "extract",
+        "działka z podmiotami, budynkami i otoczeniem do wypisu (GML EGiB)",
+    ),
     read("parcels", "działki ewidencyjne z klasoużytkami (GML EGiB)"),
     read(
         "changes",

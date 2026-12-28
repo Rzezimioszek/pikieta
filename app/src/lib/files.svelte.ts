@@ -229,9 +229,14 @@ export async function exportReport(crsLabel: string, format: 'txt' | 'html') {
 /** Drukuje raport; w oknie drukowania można wybrać zapis do PDF. */
 export function printReport(crsLabel: string) {
   if (project.report.length === 0) return notify(T('Raport jest pusty.'), 'error')
+  printHtml(reportHtml(crsLabel))
+}
+
+/** Drukuje gotową stronę HTML z ukrytej ramki. */
+export function printHtml(html: string) {
   const frame = document.createElement('iframe')
   frame.style.cssText = 'position:fixed;width:0;height:0;border:0;visibility:hidden'
-  frame.srcdoc = reportHtml(crsLabel)
+  frame.srcdoc = html
   frame.onload = () => {
     frame.contentWindow?.focus()
     frame.contentWindow?.print()

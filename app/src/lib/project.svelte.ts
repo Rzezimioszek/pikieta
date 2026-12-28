@@ -121,6 +121,8 @@ interface Ui {
   /** Właściwości i informacje o obiekcie pod drzewem warstw. */
   props: boolean
   tableMode: TableMode
+  /** Tabela warstwy jako lista obiektów i formularz wybranego. */
+  tableForm: boolean
   /** Udział mapy w podziale z tabelą (0–1). */
   mapShare: number
   ribbonTab: RibbonTab
@@ -373,6 +375,7 @@ const UI_DEFAULTS: Ui = {
   sidebar: true,
   props: true,
   tableMode: 'half',
+  tableForm: false,
   mapShare: 0.5,
   ribbonTab: 'calc',
   ribbonCollapsed: false,

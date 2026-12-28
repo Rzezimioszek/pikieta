@@ -25,6 +25,8 @@ pub(crate) struct Gml {
     table: Option<Cached>,
     /// Numer obiektu dla `gml:id`; przy powtórzonym identyfikatorze pierwszy.
     ids: Option<HashMap<String, usize>>,
+    /// Powiązania obiektów: liczone przy pierwszym pytaniu, ważne do zmiany dokumentu.
+    links: Option<pikieta_gml::links::Links>,
 }
 
 /// Bajty pliku i uwagi o zapisie: `u32` długość uwag, JSON z uwagami, potem plik.
@@ -48,6 +50,7 @@ impl Gml {
             doc,
             table: None,
             ids: None,
+            links: None,
         }
     }
 
@@ -88,6 +91,7 @@ impl Gml {
     fn changed(&mut self) {
         self.table = None;
         self.ids = None;
+        self.links = None;
     }
 
     fn table(&mut self, class: &str) -> &Cached {
@@ -233,6 +237,20 @@ impl Gml {
             ))),
             "cells" => Reply::json(self.cells(&a.nums("list"))),
             "properties" => Ok(Reply::Json(self.doc.properties_json(a.num("feature")?))),
+            "links" | "extract" => {
+                let i = a.num("feature")?;
+                if i >= self.doc.features.len() {
+                    return Err("nie ma takiego obiektu".into());
+                }
+                let doc = &self.doc;
+                let links = self
+                    .links
+                    .get_or_insert_with(|| pikieta_gml::links::Links::new(doc));
+                Reply::json(match op {
+                    "links" => doc.links_json(links, i),
+                    _ => doc.parcel_extract(links, i)?,
+                })
+            }
             "parcels" => Reply::json(self.doc.parcels()),
             "changes" => Reply::json(pikieta_gml::register::changes(
                 &a.0["old"],
@@ -258,6 +276,9 @@ impl Gml {
             "set" => {
                 let i = a.num("feature")?;
                 self.doc.set_property(i, a.text("key")?, a.text("value")?)?;
+                if a.text("key")?.starts_with("idIIP") {
+                    self.links = None;
+                }
                 // Tabela w pamięci zostaje: zmienił się jeden wiersz.
                 if let Some(t) = &mut self.table {
                     if let Ok(k) = t.rows.binary_search_by_key(&i, |r| r.0) {

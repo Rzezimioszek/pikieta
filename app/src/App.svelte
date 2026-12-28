@@ -12,6 +12,7 @@
   import Icon from './lib/Icon.svelte'
   import IdentifyPanel from './lib/IdentifyPanel.svelte'
   import { newLayer } from './lib/newlayer.svelte'
+  import { extracting } from './lib/pl/extract.svelte'
   import { importDraft } from './lib/files.svelte'
   import { catalog, identify, restored } from './lib/layers.svelte'
   import LayerDoc from './lib/LayerDoc.svelte'
@@ -66,9 +67,11 @@
   let catalogUsed = $state(false)
   let importUsed = $state(false)
   let gpkgUsed = $state(false)
+  let extractUsed = $state(false)
   $effect(() => {
     if (catalog.tab) catalogUsed = true
     if (importDraft.draft) importUsed = true
+    if (extracting.job) extractUsed = true
     if (gpkgDraft.draft) gpkgUsed = true
   })
   // Dołączone pola pilnuje osobny moduł, pobierany dopiero, gdy są jakieś powiązania.
@@ -233,6 +236,9 @@
 <TaskPicker />
 {#if importUsed}
   {#await import('./lib/ImportPreview.svelte') then { default: ImportPreview }}<ImportPreview {crsLabel} />{/await}
+{/if}
+{#if extractUsed}
+  {#await import('./lib/pl/ExtractDialog.svelte') then { default: ExtractDialog }}<ExtractDialog />{/await}
 {/if}
 {#if catalogUsed}
   {#await import('./lib/LayerCatalog.svelte') then { default: LayerCatalog }}<LayerCatalog />{/await}

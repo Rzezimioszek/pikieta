@@ -24,6 +24,8 @@ const INTERNAL = /^(timed|note|untilFrame)$/
 // którego komunikaty tłumaczy `coreText` w wątku głównym.
 const ALLOWED = /^(Język \/ Language|#version|© GDOŚ|działka$|miejscowość$)|^$/
 const POLISH = /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/
+// Wydruk o działce z polskiej ewidencji jest po polsku w każdym języku programu.
+const POLISH_ONLY = /pl\/wypis\.ts$/
 const used = new Map()
 const loose = []
 
@@ -42,7 +44,7 @@ function scan(code, file) {
         return args.forEach(visit)
       }
     }
-    if ((ts.isStringLiteralLike(n) || ts.isTemplateHead(n) || ts.isTemplateMiddleOrTemplateTail(n)) && POLISH.test(n.text) && !ALLOWED.test(n.text) && !/etapy wczytania/.test(n.text)) loose.push(`${file}: ${n.text.slice(0, 80)}`)
+    if ((ts.isStringLiteralLike(n) || ts.isTemplateHead(n) || ts.isTemplateMiddleOrTemplateTail(n)) && POLISH.test(n.text) && !POLISH_ONLY.test(file) && !ALLOWED.test(n.text) && !/etapy wczytania/.test(n.text)) loose.push(`${file}: ${n.text.slice(0, 80)}`)
     ts.forEachChild(n, visit)
   }
   visit(sf)

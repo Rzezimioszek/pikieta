@@ -11,6 +11,7 @@ import { openMenu, type MenuItem, type MenuList } from './menu.svelte'
 import { currentMode, stopModes } from './modes.svelte'
 import { POLAND } from './poland'
 import { currentPortal, openPointInPortal } from './portals.svelte'
+import { isParcel, openExtract } from './pl/extract.svelte'
 import { sheetPlace } from './pl/sheetplace.svelte'
 import { notify, project, removePoints, selection, showSheets } from './project.svelte'
 import { copyText } from './copy'
@@ -91,6 +92,7 @@ export function featureItems(key: string): MenuList {
     { icon: 'info', label: T('Atrybuty'), run: () => chooseFeature(key) },
     { icon: 'cursor', label: T('Zaznacz tylko ten'), run: () => pickOnly(key) },
     { icon: 'fit', label: T('Przybliż'), run: () => zoomToGml([key]) },
+    ...(isParcel(layer, i) ? [{ icon: 'report', label: T('Wypis z pliku'), run: () => openExtract(layer, many ? mine.map((k) => Number(k.split(':')[1])) : [i]) } as MenuItem] : []),
     { icon: 'pencil', label: T('Edytuj geometrię'), disabled: !layer.index?.geom[i], run: () => (chooseFeature(key), startGeometryEdit(layer, i)) },
     {
       icon: 'trash',

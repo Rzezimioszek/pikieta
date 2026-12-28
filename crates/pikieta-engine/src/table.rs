@@ -158,6 +158,9 @@ pub(crate) fn run(
         "parcels" | "changes" => {
             Err("Wykaz zmian działa tylko na warstwach GML z ewidencji gruntów.".into())
         }
+        "links" | "extract" => {
+            Err("Powiązania obiektów i wypis działają tylko na warstwach GML.".into())
+        }
         "issues" => {
             let list: Vec<Value> = t
                 .notes

@@ -4,23 +4,24 @@
 //! łączy się w jeden tekst i nie wiadomo, która klasa należy do którego użytku.
 
 use crate::geometry::P;
+use crate::links::Ids;
 use crate::xml::Element;
 use crate::GmlDocument;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
 
-const PARCEL: &str = "EGB_DzialkaEwidencyjna";
+pub(crate) const PARCEL: &str = "EGB_DzialkaEwidencyjna";
 /// Najmniejsza różnica pola, którą widać w ewidencji: 1 m² w hektarach.
 const HA: f64 = 1e-4;
 
 fn child<'a>(e: &'a Element, name: &str) -> Option<&'a Element> {
     e.elements().find(|c| c.local_name() == name)
 }
-fn text(e: &Element, name: &str) -> String {
+pub(crate) fn text(e: &Element, name: &str) -> String {
     child(e, name).map_or(String::new(), |c| c.text().trim().to_string())
 }
 /// Pole w hektarach; jednostkę podaje `uom`, a bez niej ewidencja używa hektarów.
-fn hectares(e: &Element, name: &str) -> Option<f64> {
+pub(crate) fn hectares(e: &Element, name: &str) -> Option<f64> {
     let c = child(e, name)?;
     let v: f64 = c.text().trim().replace(',', ".").parse().ok()?;
     Some(match c.attr("uom").as_deref() {
@@ -29,42 +30,38 @@ fn hectares(e: &Element, name: &str) -> Option<f64> {
     })
 }
 
+/// Klasoużytki działki. Element nazywa się różnie w kolejnych wersjach schematu, a zawartość jest ta sama.
+pub(crate) fn parcel_uses(e: &Element) -> Vec<Value> {
+    e.elements()
+        .filter(|c| c.local_name().to_lowercase().starts_with("klasouzytek"))
+        .filter_map(|c| c.elements().next())
+        .map(|k| json!({ "ofu": text(k, "OFU"), "ozu": text(k, "OZU"), "ozk": text(k, "OZK"), "pole": hectares(k, "powierzchnia") }))
+        .collect()
+}
+
 impl GmlDocument {
     /// Działki warstwy: `[{i, id, kw, jr, pole, uzytki: [{ofu, ozu, ozk, pole}], ring}]`, pola w hektarach.
     pub fn parcels(&self) -> Value {
-        let groups: HashMap<&str, String> = (0..self.features.len())
-            .filter(|&i| {
-                self.features[i]
-                    .class
-                    .starts_with("EGB_JednostkaRejestrowa")
-            })
-            .filter_map(|i| {
-                let id = text(self.element(i)?, "idJednostkiRejestrowej");
-                (!id.is_empty()).then_some((self.features[i].id.as_str(), id))
-            })
-            .collect();
+        let ids = Ids::new(self);
         let list = self.features.iter().enumerate().filter_map(|(i, f)| {
             if f.class != PARCEL || self.is_deleted(i) {
                 return None;
             }
             let e = self.element(i)?;
-            // Element nazywa się różnie w kolejnych wersjach schematu, a zawartość jest ta sama.
-            let uses: Vec<Value> = e
-                .elements()
-                .filter(|c| c.local_name().to_lowercase().starts_with("klasouzytek"))
-                .filter_map(|c| c.elements().next())
-                .map(|k| json!({ "ofu": text(k, "OFU"), "ozu": text(k, "OZU"), "ozk": text(k, "OZK"), "pole": hectares(k, "powierzchnia") }))
-                .collect();
             let unit = e
                 .elements()
                 .filter(|c| c.local_name().starts_with("JRG"))
                 .find_map(|c| c.attr_local("href"))
-                .and_then(|h| groups.get(h.trim_start_matches('#')).cloned())
+                .and_then(|h| self.element(ids.find(&h)?))
+                .map(|e| text(e, "idJednostkiRejestrowej"))
                 .unwrap_or_default();
-            let ring = f.geometry.as_ref().and_then(|g| g.rings().first().map(|r| (*r).clone()));
+            let ring = f
+                .geometry
+                .as_ref()
+                .and_then(|g| g.rings().first().map(|r| (*r).clone()));
             Some(json!({
                 "i": i, "id": text(e, "idDzialki"), "kw": text(e, "numerKW"), "jr": unit,
-                "pole": hectares(e, "poleEwidencyjne"), "uzytki": uses, "ring": ring,
+                "pole": hectares(e, "poleEwidencyjne"), "uzytki": parcel_uses(e), "ring": ring,
             }))
         });
         json!({ "srs": self.srs(), "dzialki": list.collect::<Vec<_>>() })

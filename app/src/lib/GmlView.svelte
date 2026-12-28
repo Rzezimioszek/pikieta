@@ -1,7 +1,8 @@
 <script lang="ts">
   import { LOCALE, T } from './i18n'
-  import FieldForm from './FieldForm.svelte'
   import Icon from './Icon.svelte'
+  import { isParcel, openExtract } from './pl/extract.svelte'
+  import ObjectView from './ObjectView.svelte'
   import { crsLabel, epsgOf } from './crs'
   import { engine } from './gml-engine'
   import {
@@ -10,7 +11,6 @@
     cannotRelease,
     canSaveSource,
     className,
-    describeFeature,
     geomKind,
     discardEdits,
     exportGml,
@@ -67,22 +67,6 @@
   let base = $state(false)
   let linking = $state(false)
   const drawClass = $derived(layer.classes.some(([c]) => c === drawn) ? drawn : (layer.classes[0]?.[0] ?? ''))
-
-  let attrs = $state.raw<[string, string, boolean][]>([])
-  $effect(() => {
-    const i = selected[0]
-    void layer.attrRev
-    void layer.lookRev
-    attrs = []
-    if (i === undefined || layer.status !== 'ready' || layer.released) return
-    let stale = false
-    Promise.all([engine.properties(layer.doc, i), describeFeature(layer, i)]).then(
-      ([p]) => !stale && (attrs = p),
-      // Obiekt usunięty w międzyczasie: panel zostaje pusty.
-      () => {},
-    )
-    return () => (stale = true)
-  })
 
   /** Klasy z punktami, z których da się zrobić siatkę trójkątów. W GML tylko te z wysokością. */
   const pointClasses = $derived(layer.classes.filter(([c, n]) => n > 2 && geomKind(layer, c) === 1 && (!layer.isGml || /Rzedna|Punkt/i.test(c))).map(([c]) => c))
@@ -197,6 +181,9 @@
             {/if}
             <button title={T('Kopie zaznaczonych obiektów co podany odstęp wzdłuż klikniętej linii')} onclick={() => startOp(layer, selected[0], 'array')}><Icon name="array" /> {T('Szyk')}</button>
           {/if}
+          {#if isParcel(layer, selected[0])}
+            <button title={T('Działka, użytki, właściciele, budynki i rysunek w skali do wydruku')} onclick={() => openExtract(layer, selected)}><Icon name="report" /> {T('Wypis')}</button>
+          {/if}
           <button title={T('Usuń zaznaczone obiekty z warstwy (Ctrl+Z przywraca)')} onclick={() => deleteFeatures(layer, selected)}>
             <Icon name="trash" /> {T('Usuń {0}', selected.length > 1 ? `(${selected.length})` : '')}
           </button>
@@ -209,14 +196,7 @@
             <option value="off">{T('bez zmian u sąsiadów')}</option>
           </select>
         </label>
-        <div class="props">
-        <!-- Jedyna klasa nazywa się zwykle jak warstwa, więc nic by nie dodała. -->
-        {#if layer.classes.length > 1 || layer.isGml || layer.index?.saves}<dl class="card">
-          {#if layer.classes.length > 1 || layer.isGml}<dt>{T('Klasa')}</dt><dd>{className(layer.classOf(selected[0]))}</dd>{/if}
-          {#if layer.isGml || layer.index?.saves}<dt>{layer.isGml ? 'gml:id' : T('Klucz')}</dt><dd>{layer.index?.id[selected[0]]}</dd>{/if}
-        </dl>{/if}
-        {#key selected[0]}<FieldForm {layer} feature={selected[0]} cls={layer.classOf(selected[0])} {attrs} />{/key}
-        </div>
+        {#key selected[0]}<ObjectView {layer} feature={selected[0]} />{/key}
         {#if gml.layers.some((l) => l.links.some((k) => l === layer || k.layer === layer.id))}
           {#await import('./Related.svelte') then { default: Related }}<Related {layer} cls={layer.classOf(selected[0])} {selected} {onfocus} />{/await}
         {/if}
@@ -270,6 +250,11 @@
           </button>
         {/if}
         <button class:primary={layer.isGml && !(canSaveSource(layer) && layer.dirty)} onclick={() => exportGml(layer)}><Icon name="download" /> {T('Eksportuj GML')}</button>
+        {#if layer.isGml}
+          <button onclick={() => exportLayerAs(layer, 'gpkg')} title={T('Jeden plik GeoPackage w układzie projektu, a w nim każda klasa jako osobna warstwa; bez ukrytych klas')}>
+            <Icon name="download" /> GeoPackage
+          </button>
+        {/if}
         <button
           onclick={() => exportLayerDxf(layer, dxfTextHeight(), ui.dxfScale || 500)}
           title={T('Rysunek DXF w układzie projektu: każda klasa na osobnej warstwie, opisy dla skali 1:{0} (zmienisz na karcie Projekt); bez ukrytych klas', ui.dxfScale || 500)}
@@ -288,7 +273,7 @@
           }}
         >
           <option value="">{T('Zapisz jako…')}</option>
-          {#each EXPORT_FORMATS.filter(([k]) => (!['gpkg', 'mbtiles', 'pmtiles'].includes(k) || engine.native || !layer.isGml) && (!SOLID_FORMATS.includes(k) || (layer.index?.z && !layer.isGml))) as [k, label] (k)}<option value={k}>{label}</option>{/each}
+          {#each EXPORT_FORMATS.filter(([k]) => (!SOLID_FORMATS.includes(k) || (layer.index?.z && !layer.isGml))) as [k, label] (k)}<option value={k}>{label}</option>{/each}
         </select>
         <button onclick={() => onzoom({ layer: layer.id })}><Icon name="fit" /> {T('Pokaż')}</button>
         {#if hasBoundary}
@@ -574,25 +559,6 @@
     font-variant-numeric: tabular-nums;
     color: var(--ink-soft);
     font-size: 0.8rem;
-  }
-  .props {
-    display: grid;
-    gap: 8px;
-  }
-  .props dl {
-    display: grid;
-    grid-template-columns: fit-content(45%) 1fr;
-    gap: 4px 14px;
-    font-size: 0.8rem;
-  }
-  .props dt {
-    color: var(--ink-soft);
-    word-break: break-word;
-  }
-  .props dd {
-    text-align: left;
-    font-weight: 500;
-    word-break: break-word;
   }
   .badges {
     display: flex;

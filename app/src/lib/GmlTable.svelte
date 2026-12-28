@@ -18,7 +18,8 @@
     type GmlLayer,
   } from './gml.svelte'
   import { featureItems } from './mapmenu'
-  import { notify } from './project.svelte'
+  import ObjectView from './ObjectView.svelte'
+  import { env, notify, ui } from './project.svelte'
   import type { SelectSource } from './SelectDialog.svelte'
   import type { Column } from './table'
 
@@ -169,6 +170,28 @@
     ]
   })
 
+  // --- Widok formularza: lista według jednej kolumny i duży formularz wybranego obiektu ---
+  /** Kolumna listy dla każdej klasy; bez wyboru etykieta. */
+  let listBy = $state<Record<string, string>>({})
+  const listColumn = $derived(columns.find((c) => c.key === listBy[cls]) ?? columns[0])
+  const listColumns = $derived([{ ...listColumn, width: env.phone ? 110 : 200, edit: undefined }])
+  const shownRow = $derived([...selectedHere].findLast((i) => layer.classOf(i) === cls))
+  let place = $state(-1)
+  $effect(() => {
+    void filled
+    place = shownRow === undefined ? -1 : Array.prototype.indexOf.call(rows, shownRow)
+  })
+  // Formularz bez obiektu byłby pusty: na początek pierwszy z listy.
+  $effect(() => {
+    if (ui.tableForm && shownRow === undefined && rows.length && !gmlSelection.size) go(0)
+  })
+  function go(to: number) {
+    if (to < 0 || to >= rows.length) return
+    gmlSelection.clear()
+    gmlSelection.add(featureKey(layer.id, rows[to]))
+    table?.revealAt(to)
+  }
+
   const selectedKeys = () => [...selectedHere].map((i) => featureKey(layer.id, i))
 
   function selectAll() {
@@ -229,6 +252,9 @@
     <button class="ib" title={T('Usuń zaznaczone obiekty z warstwy ({0}); Ctrl+Z przywraca', selectedHere.size)} disabled={selectedHere.size === 0 || deleting} onclick={remove}>
       <Icon name="trash" />
     </button>
+    <button class="ib" class:on={ui.tableForm} title={T('Widok formularza: lista obiektów i atrybuty wybranego')} aria-pressed={ui.tableForm} onclick={() => (ui.tableForm = !ui.tableForm)}>
+      <Icon name="list" />
+    </button>
     <span class="sep"></span>
     <SelectButtons {source} {narrow} onall={selectAll} oninvert={invert} />
     <span class="sep"></span>
@@ -249,7 +275,45 @@
   {:else if loading && !found}
     <p class="hint pad">{T('Wczytywanie atrybutów klasy {0}…', className(cls))}</p>
   {:else}
-    {#key cls}
+    {#key `${cls} ${ui.tableForm}`}
+      {#if ui.tableForm}
+        <div class="formview">
+          <div class="objects">
+            <label>
+              {T('Lista według')}
+              <select value={listColumn.key} onchange={(e) => (listBy[cls] = e.currentTarget.value)}>
+                {#each columns as c (c.key)}<option value={c.key}>{c.label}</option>{/each}
+              </select>
+            </label>
+            <DataTable
+              bind:this={table}
+              columns={listColumns}
+              {rows}
+              rowKey={(i) => featureKey(layer.id, i)}
+              sortable
+              onsort={(s) => (sort = s)}
+              onrange={fill}
+              selection={gmlSelection}
+              onmenu={(i) => featureItems(featureKey(layer.id, i))}
+              onactivate={(i) => onzoom([featureKey(layer.id, i)])}
+              empty={search || onlySelected ? T('Żaden obiekt nie pasuje do filtra.') : T('Brak obiektów tej klasy.')}
+            />
+          </div>
+          <section class="object" aria-label={T('Atrybuty wybranego obiektu')}>
+            {#if shownRow !== undefined}
+              <header>
+                <button class="ib" title={T('Poprzedni obiekt')} disabled={place <= 0} onclick={() => go(place - 1)}><Icon name="chevronUp" /></button>
+                <button class="ib" title={T('Następny obiekt')} disabled={place < 0 || place >= rows.length - 1} onclick={() => go(place + 1)}><Icon name="chevronDown" /></button>
+                <strong>{layer.index?.label[shownRow] ?? cell(shownRow)?.[1] ?? ''}</strong>
+                <span class="hint">{place < 0 ? T('poza listą') : T('{0} z {1}', (place + 1).toLocaleString(LOCALE), rows.length.toLocaleString(LOCALE))}</span>
+              </header>
+              {#key shownRow}<ObjectView {layer} feature={shownRow} />{/key}
+            {:else}
+              <p class="hint">{T('Wybierz obiekt z listy.')}</p>
+            {/if}
+          </section>
+        </div>
+      {:else}
       <DataTable
         bind:this={table}
         {columns}
@@ -264,6 +328,7 @@
         onactivate={(i) => onzoom([featureKey(layer.id, i)])}
         empty={search || onlySelected ? T('Żaden obiekt nie pasuje do filtra.') : T('Brak obiektów tej klasy.')}
       />
+      {/if}
     {/key}
   {/if}
 
@@ -274,3 +339,55 @@
     {#if editing}<span class="edit">{T('{0}zmiana trafia do pliku dopiero po zapisie', layer.isGml ? T('edytowalne są proste atrybuty tekstowe;') + ' ' : '')}</span>{/if}
   {/snippet}
 </TableFrame>
+
+<style>
+  .formview {
+    display: grid;
+    grid-template-columns: minmax(150px, 270px) minmax(0, 1fr);
+    gap: 10px;
+    flex: 1;
+    min-height: 0;
+  }
+  .objects {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+    min-height: 0;
+  }
+  .objects label {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8rem;
+    color: var(--ink-soft);
+  }
+  .objects select {
+    min-width: 0;
+    padding: 4px 8px;
+    font-size: 0.8rem;
+  }
+  .object {
+    min-width: 0;
+    overflow: auto;
+    padding: 0 4px 8px 2px;
+    scrollbar-width: thin;
+  }
+  .object header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 6px;
+    background: var(--surface);
+  }
+  .object .hint {
+    margin: 0;
+  }
+  :global(.phone) .formview {
+    grid-template-columns: minmax(110px, 34%) minmax(0, 1fr);
+  }
+</style>

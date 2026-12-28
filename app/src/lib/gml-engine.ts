@@ -2,6 +2,7 @@
 // W przeglądarce to Web Worker z WASM, w aplikacji na komputer natywny Rust (komendy Tauri).
 // Lista poleceń: `crates/pikieta-engine` (COMMANDS).
 import { coreText, T } from './i18n'
+import type { Extract } from './pl/wypis'
 import { Channel, invoke, isTauri } from '@tauri-apps/api/core'
 
 /** Lista po numerze obiektu; dla dużej warstwy rzadka, wypełniana wycinkami i wierszami tabeli. */
@@ -55,6 +56,20 @@ export interface GmlIssue {
   severity: 'error' | 'warning' | 'info'
   feature: number | null
   message: string
+}
+
+/** Obiekty jednej klasy na drugim końcu atrybutu `key`; etykiety mają tylko pierwsze z listy. */
+export interface LinkGroup {
+  key: string
+  cls: string
+  list: number[]
+  labels: string[]
+}
+/** Powiązania obiektu GML: na co wskazuje, co wskazuje na niego i odwołania do obiektów spoza pliku. */
+export interface FeatureLinks {
+  out: LinkGroup[]
+  in: LinkGroup[]
+  missing: [string, string][]
 }
 
 /** Działka ewidencyjna z pliku EGiB; pola w hektarach. */
@@ -303,6 +318,9 @@ export const engine = {
   /** Działki z klasoużytkami (GML EGiB) i ich zmiany względem stanu z `parcels`. */
   parcels: (id: string) => call<ParcelList>(id, 'parcels', {}),
   changes: (id: string, old: ParcelList) => call<ParcelChanges>(id, 'changes', { old }),
+  links: (id: string, feature: number) => call<FeatureLinks>(id, 'links', { feature }),
+  /** Dane działki do wypisu: użytki, podmioty, budynki i otoczenie. */
+  extract: (id: string, feature: number) => call<Extract>(id, 'extract', { feature }),
   properties: (id: string, feature: number) => call<[string, string, boolean][]>(id, 'properties', { feature }),
   /** Numery obiektów o stałych identyfikatorach; `null`, gdy obiektu nie ma. */
   find: (id: string, ids: string[]) => call<(number | null)[]>(id, 'find', { ids }),

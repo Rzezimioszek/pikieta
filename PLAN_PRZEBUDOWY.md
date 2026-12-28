@@ -952,7 +952,7 @@ Kroki 1 i 2 to życzenie autora i idą pierwsze. Etap nie zależy od weryfikacji
 | Krok | Zakres | Stan |
 |---|---|---|
 | 1. Poprawki | przeciąganie plików na okno (warstwy, rastry, modele, skany, punkty, projekt); postęp pobierania z GUGiK, WCS i ATOM: ilość danych, szybkość, czas, przerwanie; karty właściwości przypięte nad listą atrybutów | zrobione 28.12.2026 |
-| 2. Powiązania w GML | odwołania między obiektami w obie strony, dane powiązanego obiektu rozwijane w atrybucie, przejście do obiektu i powrót | w toku |
-| 3. GML do GeoPackage | każda klasa jako osobna warstwa, przycisk na wierzchu, także w przeglądarce | zaplanowane |
-| 4. Tabela jako formularz | lista według wybranej kolumny i duży formularz obiektu, jak w QGIS | zaplanowane |
-| 5. Wypis z wyrysem | dla działki z EGiB: użytki, jednostka rejestrowa, podmioty, budynki i lokale, rysunek w skali; wydruk informacyjny, nie dokument urzędowy | zaplanowane |
+| 2. Powiązania w GML | odwołania między obiektami w obie strony, dane powiązanego obiektu rozwijane w atrybucie, przejście do obiektu i powrót | zrobione 28.12.2026; 155 990 obiektów: powiązania w 0,5 s |
+| 3. GML do GeoPackage | każda klasa jako osobna warstwa, przycisk na wierzchu, także w przeglądarce | zrobione 28.12.2026; plik 206 MB zapisany w 2,3 s, liczba obiektów zgodna. Klasy bez geometrii są warstwami z pustą geometrią, a nie tabelami `attributes` |
+| 4. Tabela jako formularz | lista według wybranej kolumny i duży formularz obiektu, jak w QGIS | zrobione 28.12.2026 |
+| 5. Wypis z wyrysem | dla działki z EGiB: użytki, jednostka rejestrowa, podmioty, budynki i lokale, rysunek w skali; wydruk informacyjny, nie dokument urzędowy | zrobione 28.12.2026; sprawdzone na zmyślonym pliku i na działce z 22 lokalami |

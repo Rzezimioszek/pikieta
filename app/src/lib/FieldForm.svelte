@@ -2,9 +2,10 @@
   // Atrybuty zaznaczonego obiektu jako formularz: lista wartości, pole wyboru, liczba, data albo tekst.
   import { T } from './i18n'
   import { broken } from './forms'
-  import { engine, type FieldKind } from './gml-engine'
+  import { engine, type FeatureLinks, type FieldKind } from './gml-engine'
   import { setGmlProperty, type GmlLayer } from './gml.svelte'
   import Icon from './Icon.svelte'
+  import Linked from './Linked.svelte'
   import LinkText from './LinkText.svelte'
   import { followLink } from './portals.svelte'
   import { firstUrl } from './weblinks'
@@ -14,8 +15,9 @@
     feature: number
     cls: string
     attrs: [string, string, boolean][]
+    links?: FeatureLinks
   }
-  let { layer, feature, cls, attrs }: Props = $props()
+  let { layer, feature, cls, attrs, links }: Props = $props()
   const rules = $derived(layer.forms[cls] ?? {})
   let kinds = $state.raw<Map<string, FieldKind>>(new Map())
   $effect(() => {
@@ -45,6 +47,17 @@
   {#each attrs as [key, value, editable] (key)}
     {@const r = rules[key]}
     {@const why = wrong[key] || broken(r, value)}
+    {@const groups = links?.out.filter((g) => g.key === key) ?? []}
+    {@const gone = links?.missing.filter(([k]) => k === key) ?? []}
+    {#if groups.length || gone.length}
+      <div class="ref">
+        <span title={key}>{r?.label ?? key.split('.').pop()}</span>
+        <div>
+          {#each groups as g (g.cls)}<Linked {layer} from={feature} group={g} />{/each}
+          {#each gone as [, href] (href)}<p class="gone" title={href}>{T('Nie ma w tym pliku: {0}', href)}</p>{/each}
+        </div>
+      </div>
+    {:else}
     {@const url = editable ? firstUrl(value) : undefined}
     <label class:need={r?.required}>
       <span title={key}>{r?.label ?? key}</span>
@@ -71,6 +84,7 @@
       {#if url}<a class="open" href={url} target="_blank" rel="noopener noreferrer" title={url} onclick={(e) => followLink(e, url)}><Icon name="globe" size={14} /> {T('Otwórz w przeglądarce')}</a>{/if}
       {#if why}<small role="alert">{why}</small>{/if}
     </label>
+    {/if}
   {/each}
 </div>
 
@@ -79,7 +93,27 @@
     display: grid;
     gap: 6px;
   }
-  label {
+  .ref {
+    align-items: start;
+  }
+  .ref > div {
+    min-width: 0;
+  }
+  /* Rozwinięty obiekt dostaje całą szerokość panelu. */
+  .ref:has(:global([aria-expanded='true'])) > * {
+    grid-column: 1 / -1;
+  }
+  .ref > span {
+    padding-top: 3px;
+  }
+  .gone {
+    margin: 0;
+    padding: 3px 4px;
+    overflow-wrap: anywhere;
+    color: var(--ink-soft);
+  }
+  label,
+  .ref {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     align-items: center;

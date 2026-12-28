@@ -418,6 +418,31 @@ Atrybuty zaznaczonego obiektu zmienisz na karcie **Obiekt**. We właściwościac
 Wartości niezgodnej z zasadami program nie przyjmie. Istniejące obiekty sprawdzi **Sprawdź obiekty** i zaznaczy niezgodne. **Z pliku QML** wczytuje listy, aliasy, zakresy
 i pola wymagane ze stylu QGIS. Kalkulator pól zasad nie sprawdza. Zasady są w projekcie, a nie w pliku warstwy, i nie działają dla GML.
 
+## Tabela atrybutów jako formularz
+
+Przycisk **Widok formularza** nad tabelą dzieli ją na dwie części: z lewej wąska lista obiektów, z prawej duży formularz wybranego. **Lista według** wskazuje kolumnę listy, np. numer działki albo nazwisko.
+Strzałki przechodzą do poprzedniego i następnego obiektu. Filtr, sortowanie i zaznaczenie działają tak samo jak w zwykłej tabeli, a program pamięta wybrany widok.
+
+## Dane EGiB z pliku GML
+
+**Powiązane obiekty.** W ewidencji działka wskazuje jednostkę rejestrową, udział osobę, a budynek działkę. Na karcie **Obiekt** takie odwołanie pokazuje opis zamiast identyfikatora:
+
+- kliknięcie rozwija dane powiązanego obiektu na miejscu, także kolejne poziomy: działka → jednostka rejestrowa → udział → osoba,
+- strzałka przechodzi do tego obiektu, a **Wróć do: …** wraca tam, skąd wyszło przejście,
+- niżej są obiekty, które wskazują na wybrany, np. budynki i udziały. Całą grupę zaznaczysz jednym przyciskiem.
+
+Odwołania działają też w innych plikach GML (GESUT, BDOT500). Program wymienia te, których w pliku nie ma.
+
+**Zapis do GeoPackage.** Przycisk **GeoPackage** na karcie **Warstwa** zapisuje cały GML do jednego pliku, w którym każda klasa jest osobną warstwą. Klasy bez położenia (osoby, udziały, dokumenty) też tam są, tylko bez geometrii.
+Ukryte klasy i opisy kartograficzne (`PrezentacjaGraficzna`) nie trafiają do pliku.
+
+**Wypis z pliku.** Zaznacz działkę i wybierz **Wypis** na karcie **Obiekt** albo **Wypis z pliku** w menu pod prawym przyciskiem (tam dla wszystkich zaznaczonych działek, najwyżej 100). Dostaniesz dane działki, użytki i klasy,
+jednostkę rejestrową z podmiotami i udziałami, budynki, lokale oraz rysunek w wybranej skali. Wydrukujesz go, zapiszesz jako PDF albo HTML.
+
+- Wydruk jest informacyjny. Nie zastępuje wypisu ani wyrysu, które wydaje starosta.
+- **Właściciele i księgi wieczyste** można wyłączyć. Numery PESEL są domyślnie pominięte. Dane osób z ewidencji podlegają ochronie, więc drukuj tylko to, co potrzebne.
+- Zwykły, publiczny GML bez części opisowej nie zawiera osób ani udziałów. Wypis pokaże wtedy tylko to, co jest w pliku.
+
 ## Edycja wspólnych granic
 
 Zaznacz obiekt i wybierz **Edytuj geometrię**. Na wstążce otwiera się karta **Edycja** (na telefonie: pasek na mapie):

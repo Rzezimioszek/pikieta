@@ -6,8 +6,10 @@
 //! tylko jego element.
 
 mod edit;
+mod extract;
 pub mod geometry;
 pub mod heights;
+pub mod links;
 pub mod register;
 pub mod view;
 pub mod xml;
@@ -203,12 +205,14 @@ impl GmlDocument {
     /// Teksty kartograficzne z obiektów `PrezentacjaGraficzna`. Treść: `tekst`, a gdy go brak,
     /// atrybut wskazany w `nazwaAtrybutu` albo etykieta obiektu opisywanego.
     pub fn carto_texts(&self) -> Vec<CartoText> {
-        let by_id: HashMap<&str, usize> = self
+        if !self
             .features
             .iter()
-            .enumerate()
-            .map(|(i, f)| (f.id.as_str(), i))
-            .collect();
+            .any(|f| f.class == "PrezentacjaGraficzna")
+        {
+            return Vec::new();
+        }
+        let ids = links::Ids::new(self);
         let num = |e: &Element, k: &str| child_text(e, k).parse::<f64>().ok();
         let mut out = Vec::new();
         for (i, f) in self.features.iter().enumerate() {
@@ -219,7 +223,7 @@ impl GmlDocument {
             let target = el
                 .child("obiektPrzedstawiany")
                 .and_then(|c| c.attr_local("href"))
-                .and_then(|h| by_id.get(h.trim_start_matches('#')).copied());
+                .and_then(|h| ids.find(&h));
             let default_angle = num(el, "katObrotu").unwrap_or(0.0);
             for e in el
                 .elements()
@@ -446,12 +450,7 @@ impl GmlDocument {
         }
 
         // Geometria obiektów.
-        let by_id: HashMap<&str, usize> = self
-            .features
-            .iter()
-            .enumerate()
-            .map(|(i, f)| (f.id.as_str(), i))
-            .collect();
+        let ids = links::Ids::new(self);
         let mut seen_parcels: HashMap<String, usize> = HashMap::new();
         for (i, f) in self.features.iter().enumerate() {
             let at = |severity, message: String| Issue {
@@ -529,8 +528,7 @@ impl GmlDocument {
                 if let Some(g) = &f.geometry {
                     let vertices = g.vertices();
                     for r in refs {
-                        let target = r.trim_start_matches('#');
-                        let Some(&pi) = by_id.get(target) else {
+                        let Some(pi) = ids.find(&r) else {
                             continue;
                         };
                         let Some(Geometry::Point(p)) = &self.features[pi].geometry else {
@@ -668,15 +666,7 @@ fn properties(e: &Element, key: String, path: Vec<usize>, out: &mut Vec<Property
         };
         let mut p = path.clone();
         p.push(i);
-        // Elementy typów (np. BT_Identyfikator, EGB_Klasouzytek) nie dokładają się do nazwy;
-        // liście (np. OFU) zawsze tak, nawet pisane wielką literą.
-        let name = c.local_name();
-        let k = if name.starts_with(char::is_uppercase) && c.has_elements() {
-            key.clone()
-        } else {
-            format!("{key}.{name}")
-        };
-        properties(c, k, p, out);
+        properties(c, links::nested_key(&key, c), p, out);
     }
 }
 
@@ -823,6 +813,40 @@ pub fn describe_with(
         "EGB_KonturUzytkuGruntowego" => t("OFU"),
         "AktPlanowaniaPrzestrzennego" => t("tytul"),
         "EGB_AdresNieruchomosci" => t("numerPorzadkowy"),
+        "EGB_OsobaFizyczna" | "EGB_Instytucja" | "EGB_PodmiotGrupowy" | "EGB_WspolnotaGruntowa" => {
+            subject_name(t)
+        }
+        "EGB_UdzialWeWlasnosci" | "EGB_UdzialWeWladaniu" => {
+            let part = |n: &str| t(&format!("{n}UlamkaOkreslajacegoWartoscUdzialu"));
+            match (part("licznik"), part("mianownik")) {
+                (a, b) if a.is_empty() || b.is_empty() => String::new(),
+                (a, b) => format!("{a}/{b}"),
+            }
+        }
+        "EGB_Zmiana" => t("nrZmiany"),
+        "EGB_OperatTechniczny" => t("identyfikatorOperatuWgPZGIK"),
+        "EGB_Dokument" => [
+            "sygnaturaDokumentu",
+            "oznKancelaryjneDokumentu",
+            "tytul",
+            "dataDokumentu",
+        ]
+        .iter()
+        .map(|k| t(k))
+        .find(|v| !v.is_empty())
+        .unwrap_or_default(),
+        c if c.starts_with("EGB_JednostkaRejestrowa") => {
+            short_label("id", &t("idJednostkiRejestrowej"))
+        }
+        c if c.starts_with("EGB_Adres") => {
+            let street = [t("ulica"), t("miejscowosc")]
+                .into_iter()
+                .find(|v| !v.is_empty())
+                .unwrap_or_default();
+            format!("{street} {}", t("numerPorzadkowy"))
+                .trim()
+                .to_string()
+        }
         // Rzędne GESUT opisane wysokością (rzędna albo rzędna góry lub dołu).
         "GES_Rzedna" => ["rzedna", "rzednaGory", "rzednaDolu"]
             .iter()
@@ -861,6 +885,26 @@ pub fn describe_with(
         variant,
         code,
     }
+}
+
+/// Nazwa podmiotu ewidencyjnego: nazwisko i imiona osoby albo nazwa instytucji.
+pub(crate) fn subject_name(t: &dyn Fn(&str) -> String) -> String {
+    let surname: Vec<String> = [t("pierwszyCzlonNazwiska"), t("drugiCzlonNazwiska")]
+        .into_iter()
+        .filter(|v| !v.is_empty())
+        .collect();
+    let person: Vec<String> = [surname.join("-"), t("pierwszeImie"), t("drugieImie")]
+        .into_iter()
+        .filter(|v| !v.is_empty())
+        .collect();
+    if !person.is_empty() {
+        return person.join(" ");
+    }
+    ["nazwaPelna", "nazwaSkrocona", "nazwa"]
+        .iter()
+        .map(|k| t(k))
+        .find(|v| !v.is_empty())
+        .unwrap_or_default()
 }
 
 /// Litera sieci uzbrojenia w kodach znaków: W, K, E, G, C, T, S, N.

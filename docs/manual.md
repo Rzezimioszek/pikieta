@@ -396,7 +396,7 @@ The adjustment is horizontal: no heights come from GNSS.
 
 ## Form and field rules
 
-Edit the attributes of the selected feature on the **Feature** tab. In the layer properties, under **Form and field rules**, set for each field:
+Edit the attributes of the selected feature on the **Object** tab. In the layer properties, under **Form and field rules**, set for each field:
 
 - a **list of values** (per line `value; description`), also taken from the values already in the layer. The form then offers a choice and the table gives hints;
 - **required**, a **from–to** range and a **caption** shown instead of the field name;
@@ -404,6 +404,31 @@ Edit the attributes of the selected feature on the **Feature** tab. In the layer
 
 The program does not accept a value that breaks the rules. **Check features** checks the existing ones and selects those that do not match. **From a QML file** reads lists,
 aliases, ranges and required fields from a QGIS style. The field calculator does not check the rules. The rules are kept in the project, not in the layer file, and do not work for GML.
+
+## Attribute table as a form
+
+The **Form view** button above the attribute table splits it in two: a narrow list of features on the left and a large form of the chosen one on the right. **List by** picks the list column, e.g. the parcel number or a surname.
+The arrows go to the previous and the next feature. Filter, sorting and selection work as in the plain table, and the program remembers the chosen view.
+
+## EGiB data from a GML file (Poland)
+
+**Linked objects.** In the Polish land register a parcel points to a register unit, a share to a person and a building to a parcel. On the **Object** tab such a reference shows a description instead of an identifier:
+
+- a click expands the data of the linked object in place, also further levels: parcel → register unit → share → person,
+- the arrow goes to that object, and **Back to: …** returns to where you came from,
+- below are the objects that point to the chosen one, e.g. buildings and shares. One button selects the whole group.
+
+References also work in other GML files (GESUT, BDOT500). The program lists those missing from the file.
+
+**Saving to GeoPackage.** The **GeoPackage** button on the **Layer** tab saves the whole GML to one file with each class as a separate layer. Classes without a position (persons, shares, documents) are there too, only without geometry.
+Hidden classes and map labels (`PrezentacjaGraficzna`) are left out.
+
+**Parcel extract.** Select a parcel and choose **Extract** on the **Object** tab or **Extract from the file** in the right-click menu (there for all selected parcels, at most 100). You get the parcel data, land uses and classes,
+the register unit with its subjects and shares, buildings, premises and a drawing at the chosen scale. Print it or save it as PDF or HTML. The document is in Polish.
+
+- It is for information only and does not replace the official extract issued by the county office.
+- Owners and land and mortgage registers can be switched off. PESEL numbers are left out by default. Personal data from the register is protected, so print only what you need.
+- A public GML without the descriptive part has no persons or shares. The extract then shows only what the file contains.
 
 ## Editing shared boundaries
 

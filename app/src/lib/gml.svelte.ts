@@ -134,6 +134,8 @@ export class GmlLayer {
   abort: AbortController | null = null
   /** Dokument jest w silniku, który zna wszystkie układy (GML w module startowym zna tylko polskie). */
   full = false
+  /** GML w przeglądarce otwarty w module danych, bo ma trafić do GeoPackage albo kafli. */
+  tables = false
   /** Opis ostatniego wycinka mapy dużej warstwy. */
   shown = $state.raw<{ matched: number; simplified: number } | null>(null)
   visible = $state(true)
@@ -292,6 +294,27 @@ const CLASS_NAMES: Record<string, string> = {
   EGB_ObrebEwidencyjny: T('Obręby'),
   EGB_JednostkaEwidencyjna: T('Jednostki ewidencyjne'),
   EGB_Lokal: T('Lokale'),
+  EGB_LokalSamodzielny: T('Lokale'),
+  EGB_PomieszczeniePrzynalezneDoLokalu: T('Pomieszczenia przynależne'),
+  EGB_BlokBudynku: T('Bloki budynków'),
+  EGB_ObiektTrwaleZwiazanyZBudynkiem: T('Obiekty związane z budynkami'),
+  EGB_JednostkaRejestrowaGruntow: T('Jednostki rejestrowe gruntów'),
+  EGB_JednostkaRejestrowaBudynkow: T('Jednostki rejestrowe budynków'),
+  EGB_JednostkaRejestrowaLokali: T('Jednostki rejestrowe lokali'),
+  EGB_UdzialWeWlasnosci: T('Udziały we własności'),
+  EGB_UdzialWeWladaniu: T('Udziały we władaniu'),
+  EGB_OsobaFizyczna: T('Osoby fizyczne'),
+  EGB_Malzenstwo: T('Małżeństwa'),
+  EGB_Instytucja: T('Instytucje'),
+  EGB_PodmiotGrupowy: T('Podmioty grupowe'),
+  EGB_WspolnotaGruntowa: T('Wspólnoty gruntowe'),
+  EGB_AdresNieruchomosci: T('Adresy nieruchomości'),
+  EGB_AdresZameldowania: T('Adresy zameldowania'),
+  EGB_AdresStalegoPobytu: T('Adresy stałego pobytu'),
+  EGB_AdresPodmiotu: T('Adresy podmiotów'),
+  EGB_Zmiana: T('Zmiany'),
+  EGB_Dokument: T('Dokumenty'),
+  EGB_OperatTechniczny: T('Operaty techniczne'),
 }
 export const className = (c: string) => CLASS_NAMES[c] ?? c
 
@@ -429,7 +452,7 @@ export const joined = (layer: GmlLayer) => gml.layers.some((l) => l.links.some((
 /** GML otwarty w module startowym przechodzi do modułu danych, razem ze zmianami. */
 export async function openFull(layer: GmlLayer) {
   const src = await sourceOf(layer)
-  if (!src) return notify(T('{0}: brak kopii pliku, więc nie da się dołączyć pól.', layer.name), 'error')
+  if (!src) return notify(T('{0}: brak kopii pliku, więc nie da się go otworzyć w module danych.', layer.name), 'error')
   engine.close(layer.doc)
   layer.decoded = null
   await load(layer, src)
@@ -445,7 +468,7 @@ async function load(layer: GmlLayer, src: GmlSource, replaced = false) {
   try {
     const t0 = performance.now()
     const { table, epsg } = layer.origin
-    layer.full = !isPolish(project.crs) || joined(layer)
+    layer.full = !isPolish(project.crs) || joined(layer) || layer.tables
     const open = () => engine.open(src, { full: layer.full, only: table ? [table] : undefined, epsg: epsg ?? epsgOf(project.crs) }, jobOf(layer))
     let opened = await open()
     // GML w układzie spoza polskich (np. 1965) przeliczy tylko moduł z pełną bazą układów.
@@ -1434,6 +1457,8 @@ export const EXPORT_FORMATS: [string, string, string][] = [
   ['landxml', T('LandXML (powierzchnie TIN, układ projektu)'), 'xml'],
   ['dxf3d', T('DXF z wysokościami (układ projektu)'), 'dxf'],
 ]
+/** Formaty, które zapisuje tylko moduł danych. */
+const TABLE_FORMATS = ['gpkg', 'mbtiles', 'pmtiles']
 /** Formaty, które mają sens tylko dla warstwy z wysokościami. */
 export const SOLID_FORMATS = ['obj', 'dxf3d', 'landxml']
 
@@ -1468,6 +1493,15 @@ export async function exportLayerAs(layer: GmlLayer, format: string) {
   const f = EXPORT_FORMATS.find(([k]) => k === format)
   if (!f) return
   const base = baseName(layer.name)
+  if (layer.isGml && !engine.native && !layer.full && TABLE_FORMATS.includes(format)) {
+    notify(T('Pobieram moduł zapisu i otwieram w nim warstwę {0}…', layer.name))
+    layer.tables = true
+    await openFull(layer)
+    if ((layer.status as string) !== 'ready' || !layer.full) {
+      layer.tables = false
+      return
+    }
+  }
   try {
     const { bytes, notes } = await engine.exportAs(layer.doc, format, epsgOf(project.crs), layer.hidden, base)
     const saved = await saveBytes(`${base}.${f[2]}`, bytes, { name: f[1], extensions: [f[2]], mime: 'application/octet-stream' })

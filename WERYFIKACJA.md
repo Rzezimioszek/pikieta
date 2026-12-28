@@ -70,6 +70,10 @@ Od 27.12.2026 program ma nowy identyfikator, więc nowa wersja zaczyna z pustymi
 - [ ] **4.5 Duże pliki:** ortofotomapa kilka GB i rysunki `BUDYNKI3D.dwg` i `MODEL_LOD300.dwg` z bryłami. Pamięć nie rośnie do rozmiaru pliku.
 - [ ] **4.6 GDAL na Windows** znajduje się sam, gdy zainstalowany jest tylko QGIS.
 - [ ] **4.8 ★ Poprawki z 28.12.2026.** Przeciągnij na okno plik GML, raster i projekt (najlepiej po jednym i kilka naraz). Pobierz duży zestaw z **Pobierz dane GUGiK**: pasek ma się ruszać, a **Anuluj** przerywać. Kliknij obiekt z długą listą atrybutów i przewiń: karty Obiekt, Warstwa, Styl i Kontrola zostają na górze.
+- [ ] **4.9 ★ Powiązania w EGiB.** W dużym pliku GML kliknij działkę i na karcie **Obiekt** rozwiń jednostkę rejestrową, udział i osobę. Przejdź strzałką do osoby i wróć. Czy opisy są zrozumiałe i czegoś w nich nie brakuje?
+- [ ] **4.10 ★ Wypis z pliku.** Porównaj wypis kilku działek z wypisem z C-Geo dla tego samego pliku: użytki, udziały (także małżeństwa i władanie), lokale. Wydrukuj z programu na komputerze i zmierz na papierze podziałkę przy rysunku.
+- [ ] **4.11 GML do GeoPackage.** Zapisz duży plik EGiB przyciskiem **GeoPackage** i otwórz w QGIS: każda klasa osobno, polskie znaki w porządku.
+- [ ] **4.12 Tabela jako formularz.** Włącz widok formularza, zmień **Lista według** i przejdź strzałkami po obiektach. Czy podział miejsca jest wygodny na Twoim ekranie?
 - [ ] **4.7 Chmura punktów stąd:** wycinek z serwera GUGiK zapisuje się i staje we właściwym miejscu.
 
 ## Sprawdzone 27.12.2026 na Twoich plikach
