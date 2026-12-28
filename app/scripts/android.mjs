@@ -1,6 +1,7 @@
-// Dopisuje do projektu Android uprawnienia, których potrzebuje program. Projekt (`src-tauri/gen/android`)
+// Dopisuje do projektu Android uprawnienia, których potrzebuje program, i podmienia ikonę szablonu na znak Pikiety.
+// Projekt (`src-tauri/gen/android`)
 // tworzy `tauri android init` i nie ma go w repozytorium, więc skrypt trzeba uruchomić po każdym utworzeniu.
-import { readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, readFileSync, writeFileSync } from 'node:fs'
 
 const file = new URL('../src-tauri/gen/android/app/src/main/AndroidManifest.xml', import.meta.url)
 const WANTED = [
@@ -17,3 +18,7 @@ if (missing.length) {
   writeFileSync(file, text)
 }
 console.log(`AndroidManifest.xml: dopisano ${missing.length}, było ${WANTED.length - missing.length}`)
+
+// Ikony tworzy `scripts/ikony.mjs`.
+cpSync(new URL('../src-tauri/icons/android', import.meta.url), new URL('../src-tauri/gen/android/app/src/main/res', import.meta.url), { recursive: true })
+console.log('Ikona Androida: skopiowana')

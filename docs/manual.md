@@ -260,6 +260,10 @@ The model then appears in the tool list under “My models”. **Save to file** 
 
 ### Scripts
 
+**Angles and azimuths.** Expressions support `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2` (in radians), `radians`, `degrees` and `pi()`. `$azimuth` is an azimuth in degrees: from start to end for a line, and for a polygon the direction of the longer side of the smallest rectangle around it (0–180°). The **Bounding rectangle** tool writes this azimuth to fields, in degrees and gons. In the raster calculator a power is `A^2` or `A**2`.
+
+**Tree height and forest cover of parcels from a LAS cloud.** In the cloud properties run the elevation model from points twice: with ground only ticked (terrain) and with the highest point method without it (surface). In the raster calculator, surface minus terrain is vegetation height, and e.g. `where(A > 2, 100, 0)` marks cells with trees. Zonal statistics of that raster give the forest cover of each parcel in per cent, in the mean field.
+
 **Analysis → Scripts** is a place for repetitive work saved as a few JavaScript commands: changing attributes by your own rule, a series of tools, reading a file
 with an unusual layout, your own list for the report. Start with the **New…** list: it has ready examples. The commands are listed below the editor; their names are Polish.
 

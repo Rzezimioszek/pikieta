@@ -35,6 +35,7 @@
     ['$area', T('powierzchnia [m²]')],
     ['$length', T('długość [m]')],
     ['$perimeter', T('obwód [m]')],
+    ['$azimuth', T('azymut [°]')],
     ['$x', T('współrzędna wschodnia')],
     ['$y', T('współrzędna północna')],
   ]

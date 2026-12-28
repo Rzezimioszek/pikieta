@@ -1,10 +1,21 @@
 //! Wyrażenia na polach i geometrii: wybór obiektów i kalkulator pól.
 
+use pikieta_expr::azimuth::{direction, main_direction};
 use pikieta_expr::{Expr, Item, Special, Val};
 use terrio::{FieldDef, FieldType, FieldValue, Geometry, Layer};
 
 use crate::shape::{bounds, dim, measure, values};
 use crate::Run;
+
+/// Azymut wieloboku albo linii w stopniach.
+fn azimuth(g: &Geometry) -> Option<f64> {
+    let c: Vec<[f64; 2]> = g.all_coords().iter().map(|c| [c.x, c.y]).collect();
+    match dim(g)? {
+        2 => main_direction(&c),
+        1 => direction(*c.first()?, *c.last()?),
+        _ => None,
+    }
+}
 
 struct Row<'a> {
     n: usize,
@@ -38,6 +49,7 @@ impl Item for Row<'_> {
             Special::Area => size(2, |m| m.0),
             Special::Length => size(1, |m| m.1),
             Special::Perimeter => size(2, |m| m.1),
+            Special::Azimuth => self.geometry.and_then(azimuth),
             Special::X => self.center.map(|c| c[0]),
             Special::Y => self.center.map(|c| c[1]),
         };

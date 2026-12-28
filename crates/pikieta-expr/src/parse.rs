@@ -415,6 +415,7 @@ impl Parser {
                     "$area" => Ok(Node::Special(Special::Area)),
                     "$length" => Ok(Node::Special(Special::Length)),
                     "$perimeter" => Ok(Node::Special(Special::Perimeter)),
+                    "$azimuth" => Ok(Node::Special(Special::Azimuth)),
                     "$x" => Ok(Node::Special(Special::X)),
                     "$y" => Ok(Node::Special(Special::Y)),
                     "and" | "or" | "in" | "is" | "like" | "ilike" | "when" | "then" | "else"

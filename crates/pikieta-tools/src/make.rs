@@ -1,8 +1,9 @@
 //! Nowe geometrie: siatki, punkty, podziały, triangulacja, przekształcenia.
 
+use pikieta_expr::azimuth::{long_side, rectangle};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use geo::{BooleanOps, Contains, InteriorPoint, MinimumRotatedRect};
+use geo::{BooleanOps, Contains, InteriorPoint};
 use spade::{DelaunayTriangulation, HasPosition, Point2, Triangulation};
 use terrio::ops::{geometry, topology};
 use terrio::vector::Coord;
@@ -275,6 +276,22 @@ pub fn grid(r: &mut Run) -> Result<Layer, String> {
                     .iter()
                     .map(|(a, c)| [cx + a * step, cy + c * side])
                     .collect();
+                    made.push((polygon(&p), i, j));
+                }
+            }
+        }
+        "trojkaty" => {
+            // Trójkąty równoboczne w rzędach, na przemian wierzchołkiem w górę i w dół.
+            let high = step * 3f64.sqrt() / 2.0;
+            let (nx, ny) = (count(x0, b[2], step) * 2.0 + 1.0, count(y0, b[3], high));
+            limit(nx * ny)?;
+            for j in 0..ny as i64 {
+                let (low, top) = (y0 + j as f64 * high, y0 + (j + 1) as f64 * high);
+                for i in 0..nx as i64 {
+                    let x = x0 + (i - 1) as f64 * step / 2.0;
+                    let up = (i + j) % 2 == 0;
+                    let (base, tip) = if up { (low, top) } else { (top, low) };
+                    let p = [[x, base], [x + step / 2.0, tip], [x + step, base]];
                     made.push((polygon(&p), i, j));
                 }
             }
@@ -845,6 +862,8 @@ pub fn frame(r: &mut Run) -> Result<Layer, String> {
         &[
             ("bok_dluzszy", FieldType::Float),
             ("bok_krotszy", FieldType::Float),
+            ("azymut_st", FieldType::Float),
+            ("azymut_g", FieldType::Float),
         ],
     );
     let mut flat = 0;
@@ -853,17 +872,9 @@ pub fn frame(r: &mut Run) -> Result<Layer, String> {
         let b = bounds(std::iter::once(g)).unwrap_or_default();
         let mut p: Vec<P> = vec![[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]];
         if turned {
-            // Blisko zera, bo przy współrzędnych rzędu milionów iloczyny tracą cyfry.
-            let near = remap(g, &|c, _| {
-                c.iter().map(|c| coord([c.x - b[0], c.y - b[1]])).collect()
-            });
-            if let Some(m) = near.and_then(|g| to_geo(&g).minimum_rotated_rect()) {
-                p = m
-                    .exterior()
-                    .points()
-                    .take(4)
-                    .map(|c| [c.x() + b[0], c.y() + b[1]])
-                    .collect();
+            let c: Vec<P> = g.all_coords().iter().map(|c| at(c)).collect();
+            if let Some(r) = rectangle(&c) {
+                p = r.to_vec();
             }
         }
         let (u, v) = (dist(p[0], p[1]), dist(p[1], p[2]));
@@ -871,10 +882,13 @@ pub fn frame(r: &mut Run) -> Result<Layer, String> {
             flat += 1;
             continue;
         }
+        let side = long_side(&[p[0], p[1], p[2], p[3]]);
         let mut a = values(&l, f);
         a.extend([
             FieldValue::Float(round(u.max(v))),
             FieldValue::Float(round(u.min(v))),
+            FieldValue::Float(round(side)),
+            FieldValue::Float(round(side / 0.9)),
         ]);
         push(&mut out, Some(polygon(&p)), a);
     }

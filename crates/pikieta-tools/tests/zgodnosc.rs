@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use pikieta_grid::Raster;
+use pikieta_grid::{process, Raster};
 use pikieta_tools::{run, Done, Grid, Source};
 use serde_json::{json, Value};
 use terrio::{FieldValue, Geometry, Layer};
@@ -328,6 +328,30 @@ fn grid(raster: &mut Raster) -> Vec<Grid<'_>> {
         name: "teren.tif".into(),
         raster,
     }]
+}
+
+#[test]
+fn statistics_without_any_cells_say_so() {
+    let a = json!({ "expr": "log(0 - A)" });
+    let m = process::many(&mut [&mut raster("teren.tif")], "calc", &a, None).unwrap();
+    let mut r = Raster::open_bytes(m.bytes, "puste.tif", None).unwrap();
+    let d = run(
+        "statystyki_strefowe",
+        &json!({ "statystyki": ["count", "mean"] }),
+        2180,
+        vec![source("warstwa", "dzialki")],
+        grid(&mut r),
+        None,
+        &|| false,
+    )
+    .unwrap();
+    assert!(
+        d.notes
+            .iter()
+            .any(|n| n.starts_with("Żaden wielobok nie obejmuje")),
+        "{:?}",
+        d.notes
+    );
 }
 
 #[test]

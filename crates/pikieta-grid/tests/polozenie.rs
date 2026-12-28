@@ -6,9 +6,15 @@ use terrio::pointcloud::{from_dimensions, write_points_bytes, Dimension, Values}
 
 /// Skan 30 × 20 punktów co metr w układzie skanera: płaszczyzna z = 1 i jeden punkt na maszcie.
 fn scan(name: &str) -> Vec<u8> {
+    scan_at(name, 0.0, terrio::crs::SpatialRef::default())
+}
+fn scan_at(name: &str, shift: f64, crs: terrio::crs::SpatialRef) -> Vec<u8> {
     let f = |k: &dyn Fn(usize) -> f64| Values::F64((0..601).map(k).collect());
     let dims = vec![
-        Dimension::new("x", f(&|i| if i == 600 { 25.25 } else { (i % 30) as f64 })),
+        Dimension::new(
+            "x",
+            f(&|i| shift + if i == 600 { 25.25 } else { (i % 30) as f64 }),
+        ),
         Dimension::new("y", f(&|i| if i == 600 { 5.25 } else { (i / 30) as f64 })),
         Dimension::new("z", f(&|i| if i == 600 { 9.0 } else { 1.0 })),
         Dimension::new(
@@ -22,7 +28,7 @@ fn scan(name: &str) -> Vec<u8> {
         Dimension::new("green", Values::U8(vec![100; 601])),
         Dimension::new("blue", Values::U8(vec![50; 601])),
     ];
-    let mut c = from_dimensions(dims, terrio::crs::SpatialRef::default());
+    let mut c = from_dimensions(dims, crs);
     c.header.scale = [0.0001; 3];
     write_points_bytes(&c, name, &Default::default()).unwrap()
 }
@@ -214,4 +220,20 @@ fn model_is_tilted_and_picked() {
         .pick([637_005.0, 486_009.0], None, 2180)
         .unwrap()
         .is_none());
+}
+
+/// CloudCompare wpisuje do LAS nieznany układ geograficzny, choć współrzędne są w metrach.
+#[test]
+fn metres_with_geographic_header_have_no_crs() {
+    let wgs = || terrio::crs::SpatialRef::from_epsg(4326).unwrap();
+    let c = Cloud::open_bytes(scan_at("a.las", 550_000.0, wgs()), "a.las", Some(2180)).unwrap();
+    assert_eq!(
+        (&c.info()["epsg"], &c.info()["assumed"]),
+        (&json!(2180), &json!(true))
+    );
+    let c = Cloud::open_bytes(scan_at("a.las", 10.0, wgs()), "a.las", Some(2180)).unwrap();
+    assert_eq!(
+        (&c.info()["epsg"], &c.info()["assumed"]),
+        (&json!(4326), &json!(false))
+    );
 }

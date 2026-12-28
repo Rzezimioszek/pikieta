@@ -7,7 +7,7 @@ import { grids, type ToolCall } from './grid-engine'
 import { coreText, T } from './i18n'
 import { modelTool, models, type Model } from './models.svelte'
 import { openLayerDoc, project, selection, ui } from './project.svelte'
-import { addRaster, baseOf, rasters, showTerrain } from './raster.svelte'
+import { addRaster, baseOf, freeRaster, rasters, showTerrain } from './raster.svelte'
 import { openTool } from './toolpick.svelte'
 import registry from './tools.json'
 
@@ -77,6 +77,12 @@ export const refOf = (key: string): LayerRef => {
 }
 
 const stem = (name: string) => name.split(/[\\/]/).pop()!.replace(/\.\w+$/, '')
+/** Nazwa rastra wynikowego, jak w `pikieta-tools`: to samo narzędzie na własnym wyniku nie wydłuża nazwy. */
+function resultName(input: string, tool: string): string {
+  const base = stem(input)
+  const bare = base.replace(/[_\d]+$/, '')
+  return bare.endsWith(`_${tool}`) ? bare : `${base}_${tool}`
+}
 const ready = (l: GmlLayer) => l.status === 'ready' && !l.released
 
 export function nameOf(r: LayerRef): string {
@@ -294,7 +300,7 @@ export async function runTool(tool: Tool, values: Values, folder?: string): Prom
       } else if (v !== undefined && v !== null && v !== '') call.params[p.name] = v
     }
     if (tool.output === 'raster' && isTauri() && grids.native) {
-      const name = `${stem(entry.inputs[0] ?? 'raster')}_${tool.model ? tool.title.replace(/[^\p{L}\p{N}]+/gu, '_') : tool.name}.tif`
+      const name = freeRaster(resultName(entry.inputs[0] ?? 'raster', tool.model ? tool.title.replace(/[^\p{L}\p{N}]+/gu, '_') : tool.name) + '.tif')
       const { save: pick } = await import('@tauri-apps/plugin-dialog')
       const path = folder ? `${folder}${folder.includes('\\') ? '\\' : '/'}${name}` : await pick({ defaultPath: name, filters: [{ name: 'GeoTIFF', extensions: ['tif'] }] })
       if (!path) throw new Error(T('Nie wybrano pliku wyniku.'))

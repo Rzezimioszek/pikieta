@@ -25,7 +25,8 @@
   const FUNCTIONS = [
     'round(|, 2)', 'coalesce(|, \'\')', 'if(|, , )', 'concat(|)', 'upper(|)', 'lower(|)', 'length(|)', 'left(|, 3)', 'right(|, 3)', 'substr(|, 1, 3)',
     'replace(|, \'\', \'\')', 'to_int(|)', 'to_real(|)', 'format_number(|, 2)', 'abs(|)', 'min(|, )', 'max(|, )', 'CASE WHEN | THEN  ELSE  END',
-    '$area', '$length', '$perimeter', '$x', '$y', '$id',
+    'sin(radians(|))', 'cos(radians(|))', 'tan(radians(|))', 'atan2(|, )', 'degrees(|)', 'radians(|)',
+    '$area', '$length', '$perimeter', '$azimuth', '$x', '$y', '$id',
   ]
 
   let fields = $state.raw<string[]>([])

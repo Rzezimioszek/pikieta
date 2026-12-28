@@ -285,7 +285,15 @@ pub fn run(
         out,
         stop,
     };
-    let title = format!("{base}_{name}");
+    // Kolejne rachunki na wyniku tego samego narzędzia nie wydłużają nazwy rastra.
+    let again = base
+        .trim_end_matches(|c: char| c.is_ascii_digit() || c == '_')
+        .strip_suffix(name)
+        .filter(|b| tool.output == Output::Raster && b.ends_with('_'));
+    let title = match again {
+        Some(b) => format!("{b}{name}"),
+        None => format!("{base}_{name}"),
+    };
     if tool.output == Output::Raster {
         let m = raster_tool(&mut r, name)?;
         return Ok(Done {
@@ -403,6 +411,43 @@ fn decode(tool: &Tool, s: Source, epsg: u32, notes: &mut Vec<String>) -> Result<
     Ok(l)
 }
 
+/// Nakładanie dwóch warstw. Gdy granice prawie się pokrywają, biblioteka przerywa pracę na skrawku bez pola;
+/// wtedy liczymy jeszcze raz z wierzchołkami na gęstej siatce, która takie skrawki usuwa.
+fn overlay(
+    r: &mut Run,
+    a: &Layer,
+    b: &Layer,
+    op: Op,
+    o: &LayerAlgebraOptions,
+) -> Result<Layer, String> {
+    let mut e = match layer_algebra(a, b, op, o) {
+        Err(e @ terrio::Error::InvalidData(_)) => e,
+        other => return other.map_err(err),
+    };
+    for (step, text) in [(1e-4, "0,1 mm"), (1e-3, "1 mm"), (1e-2, "1 cm")] {
+        let c = topology::CleanOptions { snap_grid: step };
+        let snap = |l: &Layer| {
+            let mut l = topology::clean(l, &c)?;
+            l.features.retain(|f| f.geometry.is_some());
+            Ok(l)
+        };
+        match snap(a).and_then(|a| layer_algebra(&a, &snap(b)?, op, o)) {
+            Ok(l) => {
+                let note = format!(
+                    "Granice obu warstw prawie się pokrywają: wierzchołki zaokrąglono do {text}"
+                );
+                if !r.notes.contains(&note) {
+                    r.note(note);
+                }
+                return Ok(l);
+            }
+            Err(x @ terrio::Error::InvalidData(_)) => e = x,
+            Err(x) => return Err(err(x)),
+        }
+    }
+    Err(err(e))
+}
+
 fn algebra(r: &mut Run, op: Op, second: &str) -> Result<Layer, String> {
     let (a, mut b) = (r.valid("warstwa")?, r.valid(second)?);
     if second == "maska" {
@@ -421,7 +466,7 @@ fn algebra(r: &mut Run, op: Op, second: &str) -> Result<Layer, String> {
             if op != Op::Intersection && db != 2 {
                 continue;
             }
-            let mut l = layer_algebra(&la, &lb, op, &o).map_err(err)?;
+            let mut l = overlay(r, &la, &lb, op, &o)?;
             let d = if op == Op::Intersection {
                 da.min(db)
             } else {
@@ -885,7 +930,17 @@ fn zones(r: &mut Run) -> Result<Layer, String> {
         stats,
         ..Default::default()
     };
-    zonal::zonal_stats(&l, &mut sources, &o).map_err(err)
+    let before = l.schema.fields().len();
+    let out = zonal::zonal_stats(&l, &mut sources, &o).map_err(err)?;
+    let empty = |v: &FieldValue| v.is_null() || matches!(v, FieldValue::Integer(0));
+    if out
+        .features
+        .iter()
+        .all(|f| f.attributes[before..].iter().all(empty))
+    {
+        r.note("Żaden wielobok nie obejmuje komórek z wartościami. Sprawdź, czy raster i warstwa leżą w tym samym miejscu i mają dobrze ustawione układy".into());
+    }
+    Ok(out)
 }
 
 fn sample(r: &mut Run) -> Result<Layer, String> {

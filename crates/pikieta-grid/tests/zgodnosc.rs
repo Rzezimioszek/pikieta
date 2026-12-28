@@ -247,6 +247,27 @@ fn calculator_and_mosaic() {
         json!({ "expr": "__import__('os')" })
     )
     .is_err());
+    // Potęga jak w kalkulatorze pól.
+    let mut m = made(
+        run(
+            &mut [&mut open("teren.tif")],
+            "calc",
+            json!({ "expr": "A^2" }),
+        )
+        .unwrap(),
+    );
+    let h = cell(&mut open("teren.tif"), 150.0, 100.0);
+    close(cell(&mut m, 150.0, 100.0), h * h, 1e-1);
+    let e = run(
+        &mut [&mut open("teren.tif")],
+        "calc",
+        json!({ "expr": "A - B" }),
+    )
+    .err();
+    assert_eq!(
+        e.as_deref(),
+        Some("W wyrażeniu jest B, a wybrane rastry to: A.")
+    );
     // Dwie połówki złożone z powrotem.
     let half = |b: [i32; 4]| {
         let a = json!({ "epsg": 2180, "bbox": b });

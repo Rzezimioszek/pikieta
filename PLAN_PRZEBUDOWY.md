@@ -956,3 +956,22 @@ Kroki 1 i 2 to życzenie autora i idą pierwsze. Etap nie zależy od weryfikacji
 | 3. GML do GeoPackage | każda klasa jako osobna warstwa, przycisk na wierzchu, także w przeglądarce | zrobione 28.12.2026; plik 206 MB zapisany w 2,3 s, liczba obiektów zgodna. Klasy bez geometrii są warstwami z pustą geometrią, a nie tabelami `attributes` |
 | 4. Tabela jako formularz | lista według wybranej kolumny i duży formularz obiektu, jak w QGIS | zrobione 28.12.2026 |
 | 5. Wypis z wyrysem | dla działki z EGiB: użytki, jednostka rejestrowa, podmioty, budynki i lokale, rysunek w skali; wydruk informacyjny, nie dokument urzędowy | zrobione 28.12.2026; sprawdzone na zmyślonym pliku i na działce z 22 lokalami |
+
+### Etap 39. Ćwiczenia z ArcGIS i znak programu (28.12.2026)
+
+Ćwiczenia autora ze studiów (dane i wyniki z ArcGIS, poza repozytorium) przeliczone w Pikiecie.
+
+| Sprawdzenie | Wynik |
+|---|---|
+| Część wspólna działek i konturów (7512 obiektów) | wcześniej błąd biblioteki; teraz 13 741 466 m², GEOS 13 741 473 m² (różnica to okruchy) |
+| Prostokąt ograniczający, wskaźniki kształtu działek | 2064 prostokąty jak w ArcGIS |
+| Ekspozycja dominująca działki | 2481 z 3280 w granicy 2° |
+| Zalesienie działek z chmury LAS (3,7 mln punktów): dwa modele, różnica, próg, statystyki strefowe | cała droga w programie poniżej 10 s; porównanie niżej |
+
+Mapa z ArcGIS dzieli powierzchnię zalesioną przez całą działkę, także tę część, która wystaje poza arkusz. Po takim samym dzieleniu 130 ze 146 działek jest w tej samej klasie (próg 4 m), a 16 różni się o jedną. Procent zalesienia działki odbiega od niezależnego rachunku z pliku LAS o 0,12 punktu procentowego (mediana).
+
+**Dodane:** funkcje kątowe i `$azimuth` w wyrażeniach, azymut w narzędziu Prostokąt ograniczający, siatka trójkątów, potęga `^` w kalkulatorze rastrów.
+
+**Naprawione:** część wspólna warstw o prawie równych granicach; LAS z układem „geograficznym” i współrzędnymi w metrach (tak zapisuje CloudCompare) jest traktowany jak plik bez układu; puste statystyki strefowe dają komunikat; dwa wyniki o tej samej nazwie dostają numer; komunikat o nieznanej literze w kalkulatorze jest po polsku.
+
+**Znak programu:** tyczka z okrągłym lustrem w kolorach interfejsu, wybrana przez autora. Jeden rysunek (`app/src/lib/mark.ts`) daje favicon, ikonę strony na telefonie, ikony Windows, Linux i Androida oraz znak przy nazwie w programie: `node scripts/ikony.mjs`.

@@ -253,6 +253,10 @@ Przykład: działki w strefie 50 m od gazociągu z powierzchnią.
 
 **Historia** pamięta wykonane analizy z parametrami. Narzędzia liczą na płaszczyźnie układu projektu.
 
+**Kąty i azymuty.** W wyrażeniach działają `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2` (w radianach), `radians`, `degrees` i `pi()`. `$azimuth` to azymut w stopniach: dla linii od początku do końca, dla wieloboku kierunek dłuższego boku najmniejszego prostokąta wokół niego (0–180°). Narzędzie **Prostokąt ograniczający** zapisuje ten azymut w polach, w stopniach i gradach. W kalkulatorze rastrów potęgę zapiszesz jako `A^2` albo `A**2`.
+
+**Wysokość drzew i zalesienie działek z chmury LAS.** We właściwościach chmury wykonaj dwa razy **Model wysokościowy z punktów**: z zaznaczonym **tylko grunt** (teren) i metodą **najwyższy punkt** bez tego pola (pokrycie). **Analiza → Kalkulator rastrów**: pokrycie minus teren to wysokość roślinności, a np. `where(A > 2, 100, 0)` oznacza komórki z drzewami. **Statystyki strefowe** tego rastra dają w polu średniej procent zalesienia każdej działki.
+
 **Osobno dla kilku warstw** pod pierwszą warstwą wykonuje narzędzie dla każdej zaznaczonej. Błąd jednej nie zatrzymuje pozostałych.
 
 **Model** to kilka narzędzi zapisanych jako jedno:

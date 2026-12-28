@@ -1,3 +1,5 @@
+<img src="app/public/favicon.svg" alt="" width="72">
+
 # Pikieta
 
 [Wersja polska](README.pl.md)

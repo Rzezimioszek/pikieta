@@ -130,6 +130,15 @@ test('chmura punktów: klasy, kolory i model terenu pod dachem', async ({ app, p
   await page.getByTitle(/Wysokość H z rastra/).click()
   await app.toast(/Wysokość z chmura_dtm/)
   expect((await app.project()).points[0].h).toBeCloseTo(102.5, 1)
+  // Model pokrycia ma własną nazwę, a drugi taki sam dostaje numer: w kalkulatorze muszą się różnić.
+  const panel = await app.layers()
+  for (const name of ['chmura_dsm.tif', 'chmura_dsm_2.tif']) {
+    await panel.getByRole('button', { name: /chmura\.las/ }).first().click()
+    await r.getByRole('checkbox', { name: 'tylko grunt (klasa 2)' }).uncheck()
+    await r.getByRole('combobox', { name: 'Metoda' }).last().selectOption('max')
+    await r.getByRole('button', { name: 'Wykonaj' }).last().click()
+    await expect(panel.getByRole('checkbox', { name: `Widoczny: ${name}` })).toBeChecked({ timeout: 15_000 })
+  }
 })
 
 test('GeoTIFF spod adresu: pobierane są kawałki, warstwa wraca po przeładowaniu', async ({ app, page }) => {

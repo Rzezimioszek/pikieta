@@ -417,7 +417,7 @@
     "name": "siatka",
     "group": "Warstwy",
     "title": "Siatka",
-    "about": "Regularna siatka na zasięgu warstwy: kwadraty, sześciokąty, punkty albo linie.",
+    "about": "Regularna siatka na zasięgu warstwy: kwadraty, sześciokąty, trójkąty, punkty albo linie.",
     "output": "vector",
     "params": [
       {
@@ -445,6 +445,10 @@
               "sześciokąty"
             ],
             [
+              "trojkaty",
+              "trójkąty"
+            ],
+            [
               "punkty",
               "punkty"
             ],
@@ -467,7 +471,7 @@
         },
         "default": 100,
         "optional": false,
-        "help": "Dla sześciokątów odległość między przeciwległymi bokami."
+        "help": "Dla sześciokątów odległość między przeciwległymi bokami, dla trójkątów długość boku."
       },
       {
         "name": "wyrownaj",
@@ -1074,7 +1078,7 @@
     "name": "prostokat",
     "group": "Geometria",
     "title": "Prostokąt ograniczający",
-    "about": "Najmniejszy prostokąt wokół każdego obiektu, z długościami boków.",
+    "about": "Najmniejszy prostokąt wokół każdego obiektu, z długościami boków i azymutem dłuższego.",
     "output": "vector",
     "params": [
       {

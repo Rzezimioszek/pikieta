@@ -56,6 +56,10 @@ fn arithmetic_and_precedence() {
     assert_eq!(num("tekstowa * 2"), 7.0);
     assert_eq!(ev("1 / 0"), Val::Null);
     assert_eq!(num("$area / 10000 * 0 + $id"), 7.0);
+    assert!((num("sin(radians(30)) + cos(pi()) + degrees(atan2(1, 1))") - 44.5).abs() < 1e-12);
+    assert!((num("degrees(asin(1) + acos(1) + atan(0)) + tan(0)") - 90.0).abs() < 1e-12);
+    assert_eq!(ev("asin(2)"), Val::Null);
+    assert_eq!(num("$azimuth"), 10.0);
 }
 
 #[test]

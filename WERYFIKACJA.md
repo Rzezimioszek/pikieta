@@ -74,6 +74,7 @@ Od 27.12.2026 program ma nowy identyfikator, więc nowa wersja zaczyna z pustymi
 - [ ] **4.10 ★ Wypis z pliku.** Porównaj wypis kilku działek z wypisem z C-Geo dla tego samego pliku: użytki, udziały (także małżeństwa i władanie), lokale. Wydrukuj z programu na komputerze i zmierz na papierze podziałkę przy rysunku.
 - [ ] **4.11 GML do GeoPackage.** Zapisz duży plik EGiB przyciskiem **GeoPackage** i otwórz w QGIS: każda klasa osobno, polskie znaki w porządku.
 - [ ] **4.12 Tabela jako formularz.** Włącz widok formularza, zmień **Lista według** i przejdź strzałkami po obiektach. Czy podział miejsca jest wygodny na Twoim ekranie?
+- [ ] **4.13 Nowa ikona programu.** Zobacz ją w menu systemu i na pasku zadań (Linux, Windows), na ekranie głównym telefonu i tabletu oraz w zakładce przeglądarki. Stara ikona może zostać w pamięci systemu do ponownego uruchomienia. Na Androidzie 13 i nowszych sprawdź też ikonę w kolorach motywu.
 - [ ] **4.7 Chmura punktów stąd:** wycinek z serwera GUGiK zapisuje się i staje we właściwym miejscu.
 
 ## Sprawdzone 27.12.2026 na Twoich plikach

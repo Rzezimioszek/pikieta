@@ -71,6 +71,12 @@ pub(crate) fn exact(s: &SpatialRef) -> SpatialRef {
 }
 
 /// Kod EPSG układu, także zapisanego definicją bez kodu (np. PRJ albo klucze użytkownika w GeoTIFF).
+/// Układ geograficzny przy współrzędnych, które nie mogą być stopniami. Taki opis wpisują do LAS programy,
+/// które nie znały układu, więc plik traktuje się tak, jakby układu nie podawał.
+pub(crate) fn impossible(crs: &SpatialRef, corners: &[f64]) -> bool {
+    crs.is_geographic() && corners.iter().any(|v| v.abs() > 1000.0)
+}
+
 pub(crate) fn epsg_of(s: &SpatialRef) -> Option<u32> {
     if let Some(("EPSG", code)) = s.authority() {
         return Some(code);

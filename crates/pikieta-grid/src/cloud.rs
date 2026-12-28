@@ -20,7 +20,7 @@ use terrio::RasterDataset;
 use crate::paint::{ramp, CLASS_COLORS};
 use crate::place::{bounds, hull, Motion, Place};
 use crate::raster::fits;
-use crate::{epsg_of, err, exact, overlap, rebox, srs, Tile};
+use crate::{epsg_of, err, exact, impossible, overlap, rebox, srs, Tile};
 
 /// Najwięcej punktów próbki do podglądu.
 #[cfg(target_family = "wasm")]
@@ -334,7 +334,8 @@ impl Cloud {
             return Err("Tak duży plik E57 otworzy tylko wersja na komputer. Możesz go też zamienić na LAZ.".into());
         }
         let mut crs = reader.crs().clone();
-        let assumed = crs.is_unknown();
+        let assumed =
+            crs.is_unknown() || impossible(&crs, &[h.min[0], h.min[1], h.max[0], h.max[1]]);
         if assumed {
             if let Some(code) = fallback {
                 crs = srs(code)?;

@@ -11,7 +11,7 @@ use terrio::tiles::TileArchive;
 use terrio::{LazyRaster, RasterDataset, ResampledReadOptions, Window, WindowOptions};
 
 use crate::paint::{paint, Mode, Paint, Pixels};
-use crate::{epsg_of, err, exact, overlap, rebox, srs, Tile};
+use crate::{epsg_of, err, exact, impossible, overlap, rebox, srs, Tile};
 
 /// Najwięcej komórek czytanych naraz do pamięci.
 #[cfg(target_family = "wasm")]
@@ -144,7 +144,8 @@ impl Raster {
             return Self::picture(src, place, fallback);
         }
         let mut crs = src.crs().clone();
-        let assumed = crs.is_unknown();
+        let e = src.extent();
+        let assumed = crs.is_unknown() || impossible(&crs, &[e.x_min, e.y_min, e.x_max, e.y_max]);
         if assumed {
             if let Some(code) = fallback {
                 crs = srs(code)?;

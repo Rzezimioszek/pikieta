@@ -5,6 +5,7 @@
   import { fadeIn, MOTION, segmented } from './motion'
   import { sheetPlace } from './pl/sheetplace.svelte'
   import Icon from './Icon.svelte'
+  import { MARK, MARK_COLORS } from './mark'
   import { CALC_GROUPS, CALCS } from './calcs'
   import {
     dxfTextHeight,
@@ -266,7 +267,14 @@
     <button class="burger" title={T('Panel boczny: historia obliczeń i warstwy')} aria-label={T('Panel boczny')} aria-pressed={ui.sidebar} onclick={() => (ui.sidebar = !ui.sidebar)}>
       <Icon name="menu" />
     </button>
-    <h1 class="brand">Pikieta</h1>
+    <h1 class="brand">
+      <svg viewBox="0 0 512 512" aria-hidden="true">
+        <rect width="512" height="512" rx="112" fill={MARK_COLORS.tile} />
+        <path fill={MARK_COLORS.pole} fill-rule="evenodd" d={MARK.pole} />
+        <circle cx={MARK.prism[0]} cy={MARK.prism[1]} r={MARK.prism[2]} fill={MARK_COLORS.prism} />
+      </svg>
+      Pikieta
+    </h1>
     <button class="burger" title={history.undo ? T('Cofnij: {0} (Ctrl+Z)', history.undo) : T('Nie ma czego cofnąć (Ctrl+Z)')} aria-label={T('Cofnij')} disabled={!history.undo || history.busy} onclick={() => stepHistory('undo')}>
       <Icon name="undo" />
     </button>
@@ -676,11 +684,19 @@
     background: transparent;
   }
   .brand {
+    display: flex;
+    align-items: center;
+    gap: 7px;
     margin: 0;
     font-weight: 750;
     font-size: 1.05rem;
     letter-spacing: -0.01em;
     margin-right: 6px;
+  }
+  .brand svg {
+    flex: none;
+    width: 22px;
+    height: 22px;
   }
   .tabs {
     display: flex;

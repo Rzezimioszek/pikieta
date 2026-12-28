@@ -11,6 +11,7 @@
   import { notify, project } from './project.svelte'
   import {
     addRaster,
+    freeRaster,
     baseOf,
     cloudStyle,
     describe,
@@ -272,7 +273,7 @@
     busy = true
     error = ''
     const title = OPS.find(([k]) => k === op)![1]
-    const base = `${layer.name.replace(/\.\w+$/, '')}_${op}`
+    const base = `${layer.name.replace(/\.\w+$/, '')}_${op === 'dtm' && info.kind === 'cloud' && args.method === 'max' && !(args.ground && info.classes.length) ? 'dsm' : op}`
     try {
       if (op === 'save') return await saveCloud()
       const a = await parameters()
@@ -280,7 +281,7 @@
       let out: string | undefined
       if (grids.native && !vector) {
         const { save } = await import('@tauri-apps/plugin-dialog')
-        const path = await save({ defaultPath: `${base}.tif`, filters: [{ name: 'GeoTIFF', extensions: ['tif'] }] })
+        const path = await save({ defaultPath: freeRaster(`${base}.tif`), filters: [{ name: 'GeoTIFF', extensions: ['tif'] }] })
         if (!path) return
         out = path
       }

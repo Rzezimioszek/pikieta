@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 
-use pikieta_expr::{Expr, Item, Special, Val};
+use pikieta_expr::{azimuth, Expr, Item, Special, Val};
 use serde_json::{json, Value};
 
 /// Obiekt niewidoczny: odrzucił go filtr.
@@ -19,6 +19,8 @@ pub(crate) struct Measure {
     pub area: Option<f64>,
     pub length: Option<f64>,
     pub perimeter: Option<f64>,
+    /// Azymut w stopniach.
+    pub azimuth: Option<f64>,
     pub at: Option<[f64; 2]>,
 }
 
@@ -85,6 +87,7 @@ impl Item for Bound<'_> {
             Special::Area => m.area,
             Special::Length => m.length,
             Special::Perimeter => m.perimeter,
+            Special::Azimuth => m.azimuth,
             Special::X => m.at.map(|p| p[0]),
             Special::Y => m.at.map(|p| p[1]),
         };
@@ -640,6 +643,10 @@ pub(crate) struct Measurer {
     moment: [f64; 2],
     polygons: bool,
     origin: Option<[f64; 2]>,
+    /// Obrysy zewnętrzne względem `origin`: kierunek wieloboku.
+    shape: Vec<[f64; 2]>,
+    /// Początek i koniec linii.
+    ends: Option<([f64; 2], [f64; 2])>,
 }
 
 impl Measurer {
@@ -660,6 +667,7 @@ impl Measurer {
             }
             self.vertex(p);
             last = Some(p);
+            self.ends = Some((self.ends.map_or(p, |e| e.0), p));
         }
     }
     pub(crate) fn ring(&mut self, r: impl Iterator<Item = [f64; 2]>, hole: bool) {
@@ -670,6 +678,9 @@ impl Measurer {
             let o = *self.origin.get_or_insert(p);
             self.vertex(p);
             pts.push([p[0] - o[0], p[1] - o[1]]);
+        }
+        if !hole {
+            self.shape.extend(&pts);
         }
         let (mut a, mut m) = (0.0, [0.0; 2]);
         for i in 0..pts.len() {
@@ -698,6 +709,11 @@ impl Measurer {
             area: self.polygons.then_some(self.area),
             length: self.lines.then_some(self.length),
             perimeter: self.polygons.then_some(self.perimeter),
+            azimuth: if self.polygons {
+                azimuth::main_direction(&self.shape)
+            } else {
+                self.ends.and_then(|(a, b)| azimuth::direction(a, b))
+            },
             at: center.or(mean),
         }
     }
@@ -740,5 +756,14 @@ mod tests {
         // Środek: (100·5 − 4·2) / 96.
         assert!((r.at.unwrap()[0] - o[0] - 492.0 / 96.0).abs() < 1e-6);
         assert_eq!(r.length, None);
+        let mut m = Measurer::default();
+        m.ring(
+            [[0.0, 0.0], [9.0, 0.0], [9.0, 2.0], [0.0, 2.0]].into_iter(),
+            false,
+        );
+        assert!((m.done().azimuth.unwrap() - 90.0).abs() < 1e-6);
+        let mut m = Measurer::default();
+        m.line([[0.0, 0.0], [5.0, 1.0], [0.0, -3.0]].into_iter());
+        assert_eq!(m.done().azimuth, Some(180.0));
     }
 }

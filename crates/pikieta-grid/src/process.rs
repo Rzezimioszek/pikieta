@@ -259,6 +259,23 @@ fn contour(r: &mut Raster, a: &Value) -> Result<Made, String> {
     Ok(Made::new("fgb", bytes))
 }
 
+/// Komunikat o nazwie, której nie ma wśród rastrów; biblioteka podaje go po angielsku.
+fn calc_error(e: &str, count: usize) -> String {
+    let name = e
+        .split_once("name '")
+        .and_then(|(_, r)| r.split_once("' is not defined"));
+    let Some((name, _)) = name else {
+        return e.into();
+    };
+    let have: Vec<String> = (0..count.min(26))
+        .map(|i| char::from(b'A' + i as u8).to_string())
+        .collect();
+    format!(
+        "W wyrażeniu jest {name}, a wybrane rastry to: {}.",
+        have.join(", ")
+    )
+}
+
 /// Operacja na kilku rastrach: `mosaic` albo `calc` (rastry nazywają się kolejno A, B, C…).
 pub fn many(
     list: &mut [&mut Raster],
@@ -307,14 +324,15 @@ pub fn many(
                 })
                 .collect();
             let o = CalcOptions {
-                calc: vec![expr.into()],
+                // Potęga jak w kalkulatorze pól i w QGIS; biblioteka czyta `^` jako działanie na bitach.
+                calc: vec![expr.replace('^', "**")],
                 output_type: Some(DataType::F32),
                 nodata: terrio::ops::calc::CalcNodata::Value(-9999.0),
                 extent: CalcExtent::Intersect,
                 projection_check: true,
                 ..Default::default()
             };
-            calc(&inputs, &o).map_err(err)?
+            calc(&inputs, &o).map_err(|e| calc_error(&err(e), sets.len()))?
         }
         _ => return Err(format!("Nieznana operacja {op}.")),
     };

@@ -14,6 +14,7 @@ test('numeracja z przykładu: pytania, nowe pole i jedno cofnięcie', async ({ a
   await app.open({ crs: 'EPSG:2180' }, VIEW)
   await app.loadLayer('dzialki.geojson')
   await expect(page.locator('strong.title')).toHaveText('dzialki.geojson')
+  await app.classes() // skrypt widzi tylko warstwy już wczytane
   const s = await start(app)
   await s.getByLabel('Nowy skrypt').selectOption({ label: 'przykład: Numeracja obiektów' })
   await s.getByRole('button', { name: /^Uruchom/ }).click()
@@ -43,6 +44,7 @@ test('polecenia: narzędzie, obiekty, punkty, nowa warstwa, plik i raport', asyn
   await app.open({ crs: 'EPSG:2180', points: [{ id: '1', x: 486700, y: 637200, h: 100, code: '' }] }, VIEW)
   await app.loadLayer('dzialki.geojson')
   await expect(page.locator('strong.title')).toHaveText('dzialki.geojson')
+  await app.classes() // skrypt widzi tylko warstwy już wczytane
   const s = await start(app)
   await s.getByLabel('Nowy skrypt').selectOption('pusty')
   await s.getByLabel('Kod skryptu').fill(`

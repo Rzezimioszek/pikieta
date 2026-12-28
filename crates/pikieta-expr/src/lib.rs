@@ -5,6 +5,7 @@
 //! Brak wartości (`NULL`) przechodzi przez działania i porównania jak w SQL. Wyrażenie najpierw się
 //! kompiluje ([`Expr::parse`]), a potem liczy dla każdego obiektu bez ponownego czytania tekstu.
 
+pub mod azimuth;
 mod parse;
 
 use std::borrow::Cow;
@@ -105,6 +106,7 @@ pub enum Special {
     Area,
     Length,
     Perimeter,
+    Azimuth,
     X,
     Y,
 }
@@ -169,6 +171,16 @@ functions! {
     Ln "ln" 1 1 "logarytm naturalny";
     Log10 "log10" 1 1 "logarytm dziesiętny";
     Exp "exp" 1 1 "funkcja wykładnicza";
+    Sin "sin" 1 1 "sinus kąta w radianach";
+    Cos "cos" 1 1 "cosinus kąta w radianach";
+    Tan "tan" 1 1 "tangens kąta w radianach";
+    Asin "asin" 1 1 "arcus sinus, w radianach";
+    Acos "acos" 1 1 "arcus cosinus, w radianach";
+    Atan "atan" 1 1 "arcus tangens, w radianach";
+    Atan2 "atan2" 2 2 "kąt w radianach: atan2(dy, dx)";
+    Radians "radians" 1 1 "stopnie na radiany";
+    Degrees "degrees" 1 1 "radiany na stopnie";
+    Pi "pi" 0 0 "liczba pi";
     Min "min" 1 99 "najmniejsza z wartości";
     Max "max" 1 99 "największa z wartości";
     Upper "upper" 1 1 "wielkie litery";
@@ -437,6 +449,9 @@ fn call(f: Fun, args: &[Node], it: &dyn Item) -> Val {
         }
         _ => {}
     }
+    if f == Fun::Pi {
+        return Val::Num(std::f64::consts::PI);
+    }
     let a = arg(0);
     if matches!(a, Val::Null) {
         return Val::Null;
@@ -453,6 +468,18 @@ fn call(f: Fun, args: &[Node], it: &dyn Item) -> Val {
         Fun::Ln => math(f64::ln),
         Fun::Log10 => math(f64::log10),
         Fun::Exp => math(f64::exp),
+        Fun::Sin => math(f64::sin),
+        Fun::Cos => math(f64::cos),
+        Fun::Tan => math(f64::tan),
+        Fun::Asin => math(f64::asin),
+        Fun::Acos => math(f64::acos),
+        Fun::Atan => math(f64::atan),
+        Fun::Atan2 => match (a.num(), arg(1).num()) {
+            (Some(y), Some(x)) => finite(y.atan2(x)),
+            _ => Val::Null,
+        },
+        Fun::Radians => math(f64::to_radians),
+        Fun::Degrees => math(f64::to_degrees),
         Fun::Round => match a.num() {
             Some(v) => finite(round(v, int(1).unwrap_or(0) as i32)),
             None => Val::Null,

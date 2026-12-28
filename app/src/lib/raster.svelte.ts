@@ -177,12 +177,21 @@ export function setHeights(layer: RasterLayer, on: boolean) {
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
+/** Nazwa wyniku, której nie ma jeszcze żaden raster: w kalkulatorze dwa rastry o tej samej nazwie są nie do odróżnienia. */
+export function freeRaster(name: string): string {
+  const [, base, ext] = /^(.*?)(\.\w+)?$/.exec(name)!
+  let out = name
+  for (let k = 2; rasters.layers.some((l) => l.name === out); k++) out = `${base}_${k}${ext ?? ''}`
+  return out
+}
+
 /**
  * Otwiera raster albo chmurę punktów. `crs` przyjmowany, gdy plik go nie podaje; domyślnie układ projektu,
  * a dla siatek i plików LAS w module „Polska” PL-1992 (układ danych GUGiK).
  */
-export async function addRaster(name: string, source: GridSource, o: { crs?: string; quiet?: boolean; saved?: SavedRaster; stored?: string } = {}): Promise<RasterLayer | null> {
-  const crs = o.saved?.crs ?? o.crs ?? (isModelFile(name) || isPicture(name) ? project.crs : 'EPSG:2180')
+export async function addRaster(given: string, source: GridSource, o: { crs?: string; quiet?: boolean; saved?: SavedRaster; stored?: string } = {}): Promise<RasterLayer | null> {
+  const crs = o.saved?.crs ?? o.crs ?? (isModelFile(given) || isPicture(given) ? project.crs : 'EPSG:2180')
+  const name = o.quiet && !o.saved ? freeRaster(given) : given
   rasters.loading = name
   let doc = ''
   try {

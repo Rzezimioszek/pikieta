@@ -568,6 +568,35 @@ fn grids_and_random_points() {
     let n = |a: Value| one("siatka", a, l.clone()).0.count;
     assert_eq!(n(json!({ "ksztalt": "punkty" })), 6);
     assert_eq!(n(json!({ "ksztalt": "linie" })), 5);
+    // Trójkąty pokrywają cały zasięg bez nakładek i mają równe pola.
+    let (d, r) = one(
+        "siatka",
+        json!({ "ksztalt": "trojkaty", "odstep": 40 }),
+        l.clone(),
+    );
+    let b = r.clone().bbox().unwrap();
+    assert!(b.min_x <= 105.0 && b.min_y <= 205.0 && b.max_x >= 295.0 && b.max_y >= 295.0);
+    let one_area = 40.0 * 40.0 * 3f64.sqrt() / 4.0;
+    for f in &r.features {
+        let c = f.geometry.as_ref().unwrap().all_coords();
+        let s = (c[1].x - c[0].x) * (c[2].y - c[0].y) - (c[2].x - c[0].x) * (c[1].y - c[0].y);
+        assert!((s.abs() / 2.0 - one_area).abs() < 1e-6);
+    }
+    let whole = plots(vec![(rect(105.0, 205.0, 190.0, 90.0), 1, "x")]);
+    let (_, cut) = {
+        let s = vec![source("warstwa", "a", whole), source("maska", "b", r)];
+        go("przytnij", json!({}), s).unwrap()
+    };
+    let c = cut.features[0].geometry.as_ref().unwrap().all_coords();
+    let area: f64 = (0..c.len())
+        .map(|i| (&c[i], &c[(i + 1) % c.len()]))
+        .map(|(p, q)| (p.x - 100.0) * (q.y - 200.0) - (q.x - 100.0) * (p.y - 200.0))
+        .sum();
+    assert!(
+        (area.abs() / 2.0 - 190.0 * 90.0).abs() < 1e-3,
+        "{area} {}",
+        d.count
+    );
     assert_eq!(n(json!({ "wyrownaj": false, "odstep": 95 })), 2);
     let a = json!({ "liczba": 20, "odstep": 5, "ziarno": 3 });
     let (_, a1) = one("losowe_punkty", a.clone(), l.clone());
@@ -770,4 +799,39 @@ fn model_with_rasters() {
     let grids = vec![g("a", &mut a), g("b", &mut b)];
     let d = pikieta_tools::model::run(&m, &json!({}), 2180, vec![], grids, None, &|| false);
     assert_eq!(cells(d.unwrap()), [7.0, 16.0]);
+}
+
+#[test]
+fn overlay_of_nearly_equal_borders() {
+    // Ta sama granica w dwóch warstwach zapisana z różną dokładnością (działki i kontury): bez zaokrąglenia
+    // biblioteka przerywa pracę na skrawku bez pola. Wzorzec powierzchni z GEOS.
+    let a = polygon(&[
+        (645328.2470000004, 252596.39800000004),
+        (645353.824, 252604.3239999991),
+        (645383.8569999998, 252614.67899999954),
+        (645995.9380000001, 253007.125),
+        (645376.1100000003, 252605.59100000001),
+    ]);
+    let b = polygon(&[
+        (645420.3737182617, 252631.20770263672),
+        (645383.8568725586, 252614.67907714844),
+        (645353.8242797852, 252604.3240966797),
+    ]);
+    let s = vec![
+        source("warstwa", "a", plots(vec![(a, 1, "a")])),
+        source("druga", "b", plots(vec![(b, 2, "b")])),
+    ];
+    let (d, l) = go("czesc_wspolna", json!({}), s).unwrap();
+    assert!(
+        d.notes.iter().any(|n| n.contains("zaokrąglono")),
+        "{:?}",
+        d.notes
+    );
+    let c = l.features[0].geometry.as_ref().unwrap().all_coords();
+    let o = c[0].clone();
+    let area: f64 = (0..c.len())
+        .map(|i| (&c[i], &c[(i + 1) % c.len()]))
+        .map(|(p, q)| (p.x - o.x) * (q.y - o.y) - (q.x - o.x) * (p.y - o.y))
+        .sum();
+    assert!((area.abs() / 2.0 - 21.0083).abs() < 0.1, "{area}");
 }
