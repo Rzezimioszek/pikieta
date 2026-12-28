@@ -45,6 +45,7 @@
     type Sheet,
   } from './lib/project.svelte'
   import { openProjectFile, openStartupProject, saveProjectFile } from './lib/projectfile.svelte'
+  import { drop, watchDrops } from './lib/dropfiles.svelte'
   import { converting } from './lib/gdal.svelte'
   import { prints } from './lib/print/open.svelte'
   import { restoreRasters } from './lib/raster.svelte'
@@ -165,6 +166,7 @@
   $effect(saveUi)
 
   onMount(watchUpdates)
+  onMount(watchDrops)
   onMount(() => {
     // Narzędzia pomiarowe w konsoli (tylko z włączonymi pomiarami): `pikieta.project` itd.
     if (perfEnabled) Object.assign(window, { pikieta: { project, selection, addPoints, pointsChanged, gml, addLayer } })
@@ -250,6 +252,9 @@
     <progress max="100" value={converting.percent}></progress>
     <button onclick={() => converting.cancel?.()}>{T('Przerwij')}</button>
   </div>
+{/if}
+{#if drop.over}
+  <div class="dropzone" aria-hidden="true"><div class="surface"><Icon name="download" size={28} /><strong>{T('Upuść plik, żeby go wczytać')}</strong><span>{T('Warstwa, raster, model 3D, skan, wykaz punktów albo projekt')}</span></div></div>
 {/if}
 {#if prints.open}
   {#await import('./lib/print/PrintEditor.svelte') then { default: PrintEditor }}<PrintEditor />{/await}
@@ -375,6 +380,28 @@
     min-height: 38px;
     padding: 6px 14px;
     border-radius: 11px;
+  }
+  .dropzone {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: grid;
+    place-items: center;
+    /* Zdarzenia zostają przy elementach pod spodem. */
+    pointer-events: none;
+    background: rgb(0 0 0 / 0.25);
+    outline: 3px dashed var(--accent);
+    outline-offset: -10px;
+  }
+  .dropzone div {
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    padding: 22px 34px;
+    font-size: 0.88rem;
+  }
+  .dropzone strong {
+    font-size: 1.05rem;
   }
   .convert {
     position: fixed;

@@ -19,9 +19,9 @@ Zapis zawsze **na kopii pliku**.
 - [ ] **1.5 Wygląd mapy zasadniczej** (EGiB i GESUT): grubości, barwy i opisy takie, do jakich przywykłeś. Dziś doszło: z daleka, gdzie znaki się nie rysują, widać uproszczony zarys zamiast pustej mapy.
 - [ ] **1.6 ★ Wydruk w skali.** Wydrukuj arkusz PDF w 100% i **zmierz linijką** krzyże siatki (co 10 cm) i podziałkę. W programie na komputer sprawdź też druk raportu.
 - [ ] **1.7 Pobieranie z GUGiK.** Działki obrębu `120907_4.0001` i NMT 1 m dla tego obrębu (NMT tylko w programie na komputer).
-- [ ] **1.8 EZiUDP.** Kod TERYT Twojego powiatu, potem dodanie usługi WMS i WFS na mapę.
+- [x] **1.8 EZiUDP.** Kod TERYT Twojego powiatu, potem dodanie usługi WMS i WFS na mapę.
 - [x] **1.8a Opis usługi i Moje usługi** (nowe). Sprawdź adres usługi swojego powiatu, zajrzyj na kartę **O usłudze** i porównaj z Power OGC. Zapisz adres, potem wczytaj połączenia wyeksportowane z Twojego QGIS.
-- [ ] **1.8b Szczegóły warstwy przed dodaniem** (nowe). Na usłudze swojego powiatu rozwiń kilka warstw ikoną informacji. Czy podgląd, skale i pola zgadzają się z tym, co widać po dodaniu?
+- [x] **1.8b Szczegóły warstwy przed dodaniem** (nowe). Na usłudze swojego powiatu rozwiń kilka warstw ikoną informacji. Czy podgląd, skale i pola zgadzają się z tym, co widać po dodaniu?
 - [ ] **1.9 Zrozumiałość.** Wybierz trzy narzędzia analizy, których jeszcze nie używałeś. Czy bez podręcznika wiadomo, co zrobią i co wpisać?
 - [ ] **1.10 Obrys skanu.** Skan mapy z białym tłem jako kolorem przezroczystym, **Utwórz warstwę z obrysem**, zapis do DXF.
 
@@ -44,18 +44,18 @@ Porównuj z C-Geo, WinKalk albo programem instrumentu.
 
 Tego testy nie zastąpią: udają dotyk, ale nie mierzą wygody ani szybkości. Od tej części zależy wydanie w Google Play.
 
-- [ ] **3.1 ★ Telefon w Chrome:** dolny pasek programu nie chowa się pod paskiem przeglądarki, nic nie jest ucięte po obróceniu ekranu.
-- [ ] **3.2 ★ Mapa palcami:** przesuwanie, szczypanie i obrót są płynne i nie otwierają przypadkiem informacji o obiekcie. Kłódka na przycisku północy trzyma kierunek.
-- [ ] **3.3 ★ Klawiatura ekranowa** nie zasłania pola, w które piszesz (obliczenie, tabela punktów).
-- [ ] **3.4 Panel z narzędziem na tablecie**, w poziomie i w pionie: zostaje dość mapy, formularz jest czytelny.
+- [x] **3.1 ★ Telefon w Chrome:** dolny pasek programu nie chowa się pod paskiem przeglądarki, nic nie jest ucięte po obróceniu ekranu.
+- [x] **3.2 ★ Mapa palcami:** przesuwanie, szczypanie i obrót są płynne i nie otwierają przypadkiem informacji o obiekcie. Kłódka na przycisku północy trzyma kierunek.
+- [x] **3.3 ★ Klawiatura ekranowa** nie zasłania pola, w które piszesz (obliczenie, tabela punktów).
+- [x] **3.4 Panel z narzędziem na tablecie**, w poziomie i w pionie: zostaje dość mapy, formularz jest czytelny.
 - [ ] **3.5 Pasek współrzędnych:** niczego nie zasłania, a wklejone współrzędne z Geoportalu, Google Maps i QGIS są dobrze rozpoznane.
-- [ ] **3.6 Rysowanie i edycja palcem:** karta **Edycja**, przeciągnięcie wierzchołka, menu po przytrzymaniu palca.
-- [ ] **3.6a ★ Tablet po poprawkach** (zgłoszone 27.12.2026). Klawiatura ekranowa zostaje otwarta w każdym polu (poziomo i pionowo). Pionowo mapa zajmuje całą szerokość, a panele wysuwają się od dołu; po obrocie wraca układ z panelami po bokach. Budynki 3D powiatu 1208 leżą pod Miechowem.
-- [ ] **3.6b ★ Rysowanie na telefonie po poprawce** (zgłoszone 27.12.2026). Pasek mieści się na ekranie i zostawia mapę. Narysuj wielobok, wpisz jeden wymiar w **Wymiary**, zmień wierzchołek istniejącego obiektu. Sprawdź też telefon trzymany poziomo.
-- [ ] **3.7 ★ Widok 3D na tablecie:** jeden palec przesuwa, dwa obracają. Uchwyty dają się złapać, **Postaw tu wierzchołek** trafia w celownik. Przy kilku tysiącach budynków ruch się nie zacina (jeśli tak, podaj model tabletu).
-- [ ] **3.8 ★ GPS w terenie:** pytanie o zgodę, położenie, zapis punktu ze zdjęciem, ślad.
+- [x] **3.6 Rysowanie i edycja palcem:** karta **Edycja**, przeciągnięcie wierzchołka, menu po przytrzymaniu palca.
+- [x] **3.6a ★ Tablet po poprawkach** (zgłoszone 27.12.2026). Klawiatura ekranowa zostaje otwarta w każdym polu (poziomo i pionowo). Pionowo mapa zajmuje całą szerokość, a panele wysuwają się od dołu; po obrocie wraca układ z panelami po bokach. Budynki 3D powiatu 1208 leżą pod Miechowem.
+- [x] **3.6b ★ Rysowanie na telefonie po poprawce** (zgłoszone 27.12.2026). Pasek mieści się na ekranie i zostawia mapę. Narysuj wielobok, wpisz jeden wymiar w **Wymiary**, zmień wierzchołek istniejącego obiektu. Sprawdź też telefon trzymany poziomo.
+- [x] **3.7 ★ Widok 3D na tablecie:** jeden palec przesuwa, dwa obracają. Uchwyty dają się złapać, **Postaw tu wierzchołek** trafia w celownik. Przy kilku tysiącach budynków ruch się nie zacina (jeśli tak, podaj model tabletu).
+- [x] **3.8 ★ GPS w terenie:** pytanie o zgodę, położenie, zapis punktu ze zdjęciem, ślad.
 - [ ] **3.9 Archiwalna ortofotomapa i porównanie map:** suwak daty i przesuwana linia działają palcem.
-- [ ] **3.10 Podkłady przez sieć komórkową:** czas wczytywania i ostrość w PL-2000.
+- [x] **3.10 Podkłady przez sieć komórkową:** czas wczytywania i ostrość w PL-2000.
 
 ## 4. Program na komputer
 
@@ -65,10 +65,11 @@ Od 27.12.2026 program ma nowy identyfikator, więc nowa wersja zaczyna z pustymi
 
 - [ ] **4.1 ★ Instalacja na Windows i na Linuksie:** program się uruchamia, dwuklik na pliku `.pikieta` otwiera projekt, a po ponownym uruchomieniu warstwy wracają.
 - [ ] **4.2 ★ Okna systemowe:** otwieranie i zapis plików, menu pod prawym przyciskiem, wygląd przy skalowaniu ekranu 125% i 150%.
-- [ ] **4.3 ★ Widok 3D i płynność mapy** w oknie programu (inny silnik niż Chrome).
+- [x] **4.3 ★ Widok 3D i płynność mapy** w oknie programu (inny silnik niż Chrome).
 - [ ] **4.4 Usługi bez zgody na przeglądarkę:** „Uzbrojenie terenu” rysuje się w PL-2000, a odnośniki otwierają się w przeglądarce systemowej.
 - [ ] **4.5 Duże pliki:** ortofotomapa kilka GB i rysunki `BUDYNKI3D.dwg` i `MODEL_LOD300.dwg` z bryłami. Pamięć nie rośnie do rozmiaru pliku.
 - [ ] **4.6 GDAL na Windows** znajduje się sam, gdy zainstalowany jest tylko QGIS.
+- [ ] **4.8 ★ Poprawki z 28.12.2026.** Przeciągnij na okno plik GML, raster i projekt (najlepiej po jednym i kilka naraz). Pobierz duży zestaw z **Pobierz dane GUGiK**: pasek ma się ruszać, a **Anuluj** przerywać. Kliknij obiekt z długą listą atrybutów i przewiń: karty Obiekt, Warstwa, Styl i Kontrola zostają na górze.
 - [ ] **4.7 Chmura punktów stąd:** wycinek z serwera GUGiK zapisuje się i staje we właściwym miejscu.
 
 ## Sprawdzone 27.12.2026 na Twoich plikach

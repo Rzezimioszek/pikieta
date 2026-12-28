@@ -2,6 +2,8 @@
   // Usługa WCS: wybór pokrycia i formatu, wycinek z widoku mapy albo prostokąta, zapis pliku rastrowego.
   import { LOCALE, T } from './i18n'
   import Icon from './Icon.svelte'
+  import Transfer from './Transfer.svelte'
+  import { Transfer as Progress } from './progress.svelte'
   import { saveBytes, type FileType } from './files.svelte'
   import { addRaster } from './raster.svelte'
   import { isTauri } from '@tauri-apps/api/core'
@@ -80,6 +82,7 @@
     return b ? bboxArea(b) : null
   })
 
+  const transfer = new Progress()
   async function run() {
     tick++
     if (!info?.crs || !extent) return
@@ -88,8 +91,10 @@
     error = ''
     status = T('Pobieranie…')
     ctrl = new AbortController()
+    transfer.start()
     try {
-      const data = await fetchCoverage(coverageUrl(service.url, coverage, info, extent, format), `WCS: ${service.title}`, format, ctrl.signal)
+      const data = await fetchCoverage(coverageUrl(service.url, coverage, info, extent, format), `WCS: ${service.title}`, format, ctrl.signal, transfer.receive)
+      transfer.stop()
       const ext = extensionOf(format)
       const type: FileType = { name: format, extensions: [ext], mime: format.split(';')[0] }
       status = T('Pobrano {0} MB. Wybierz, gdzie zapisać plik…', (data.length / 1e6).toLocaleString(LOCALE, { maximumFractionDigits: 1 }))
@@ -104,6 +109,7 @@
       error = ctrl?.signal.aborted ? T('Anulowano.') : e instanceof Error ? e.message : String(e)
     } finally {
       busy = false
+      transfer.stop()
       ctrl = null
     }
   }
@@ -150,7 +156,7 @@
       <p class="hint">
         {T('Wycinek ok. {0} km²{1}.', (areaKm2 ?? 0).toLocaleString(LOCALE, { maximumFractionDigits: 2 }), cells
           ? T(', ok. {0} mln komórek', (cells / 1e6).toLocaleString(LOCALE, { maximumFractionDigits: 1 }))
-          : '')} <button class="link" onclick={() => tick++}>{T('Odśwież')}</button> {T('Pikieta nie wyświetla rastrów; plik otworzysz np. w QGIS.')}
+          : '')} <button class="link" onclick={() => tick++}>{T('Odśwież')}</button> {T('GeoTIFF i siatka ASCII trafią od razu na mapę.')}
       </p>
     {/if}
     <div class="row">
@@ -158,6 +164,7 @@
       {#if busy}<button onclick={() => ctrl?.abort()}>{T('Anuluj')}</button>{/if}
     </div>
   {/if}
+  <Transfer {transfer} />
   {#if status}<p class="hint" role="status">{status}</p>{/if}
   {#if error}<p class="error" role="alert">{error} <button class="link" onclick={showNetLog}>{T('Debuger usług')}</button></p>{/if}
 </section>

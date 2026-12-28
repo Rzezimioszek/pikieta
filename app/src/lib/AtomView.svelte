@@ -2,6 +2,8 @@
   // Kanał ATOM (usługa pobierania INSPIRE): zbiory danych i pliki; GML wczytywany jako warstwa.
   import { T } from './i18n'
   import { addLayer } from './gml.svelte'
+  import Transfer from './Transfer.svelte'
+  import { Transfer as Progress } from './progress.svelte'
   import { catalog } from './layers.svelte'
   import { request } from './net.svelte'
   import { openExternal } from './portals.svelte'
@@ -39,19 +41,26 @@
     }
   }
 
+  const transfer = new Progress()
+  let ctrl: AbortController | null = null
   async function load(l: AtomLink) {
     busy = l.href
+    ctrl = new AbortController()
+    transfer.start()
     error = ''
     try {
-      const res = await request(l.href, { kind: 'features', service: `ATOM: ${current.title}` })
+      const res = await request(l.href, { kind: 'features', service: `ATOM: ${current.title}`, signal: ctrl.signal, onprogress: transfer.receive })
+      transfer.stop()
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       if (!/^\s*(<\?xml|<)/.test(res.text.slice(0, 200))) throw new Error(T('plik nie jest dokumentem XML (może archiwum ZIP: użyj „Pobierz”)'))
       catalog.tab = null
       await addLayer(fileName(l), { text: res.text })
     } catch (e) {
-      error = T('Nie udało się wczytać pliku: {0}. Szczegóły w debugerze usług.', e instanceof Error ? e.message : String(e))
+      if (ctrl.signal.aborted) error = T('Anulowano.')
+      else error = T('Nie udało się wczytać pliku: {0}. Szczegóły w debugerze usług.', e instanceof Error ? e.message : String(e))
     } finally {
       busy = ''
+      transfer.stop()
     }
   }
 
@@ -78,6 +87,7 @@
             <button onclick={() => openFeed(e.feed)} disabled={!!busy}>{busy === e.feed ? T('Otwieranie…') : T('Pliki zbioru')}</button>
           {/if}
           {#each e.files as l (l.href)}
+            {#if isGmlFile(l) && busy === l.href && transfer.started}<button onclick={() => ctrl?.abort()}>{T('Anuluj')}</button>{/if}
             {#if isGmlFile(l)}
               <button class="primary" onclick={() => load(l)} disabled={!!busy} title={l.href}>
                 {busy === l.href ? T('Wczytywanie…') : T('Wczytaj GML{0}', l.length ? ` (${sizeText(l.length)})` : '')}
@@ -86,6 +96,7 @@
             <button onclick={() => download(l)} title={l.href}>{T('Pobierz {0}{1}', fileName(l), l.length ? ` · ${sizeText(l.length)}` : '')}</button>
           {/each}
         </div>
+        {#if e.files.some((l) => l.href === busy)}<Transfer {transfer} />{/if}
       </li>
     {/each}
   </ul>

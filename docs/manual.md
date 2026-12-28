@@ -52,6 +52,8 @@ ACIS solids (3DSOLID, REGION, BODY, SURFACE) are read only by the desktop versio
 accuracy and shows them in the 3D view. In the browser such solids are skipped with a note. Civil 3D surfaces
 (AECC_TIN_SURFACE) are not read: export the surface to LandXML in Civil 3D and load the XML file.
 
+You can also **drag files onto the program window**, several at once: layers, rasters, models and scans load as with **Add file**, a coordinate list (`txt`, `csv`, `xlsx`, `ods`) opens the point preview, and a `.pikieta` file opens the whole project.
+
 Rasters (GeoTIFF, ASCII grid, EWMAPA `.evr` orthophotos) and point clouds (LAS, LAZ, E57, PLY) are loaded with the **Add file** button in the **Layers** panel: the same one for layers, rasters, clouds and 3D models, since the program recognises the format (several files of different kinds at once are fine). GeoTIFF and COPC can also be opened from a URL. An EVR orthophoto can be saved as GeoTIFF (the same tiles, no quality loss, with the coordinate system and transparency mask), and a GeoTIFF photo as EVR: in the raster properties, section **Save in another format**. Operations (clip, reproject) work on GeoTIFF.
 
 **Cutting into tiles** (in the raster properties): enter the tile side in metres and click **Show grid**. The squares appear on the map as a
@@ -157,7 +159,8 @@ requests from other sites (CORS), in the app it need not.
 - **My services**: addresses saved with **Save address**, without adding a layer. Each has a name, group and note, and a click checks the service at once. Move the list to another device as a file; you can also load connections
   exported from QGIS (XML) and a plain list of addresses in lines. A user name and password in the address are not saved, and the program warns about access keys.
 - **Download data**: parcels, buildings, transactions and boundaries from GUGiK services. The **Result** is a layer in the program with no file (fastest) or a GeoPackage, FlatGeobuf,
-  GeoParquet, GeoJSON, Shapefile or original GML file. The **Packages** group downloads ready files of a whole county or voivodeship: BDOT10k, BDOO, EGiB and LoD1/LoD2 3D buildings.
+  GeoParquet, GeoJSON, Shapefile or original GML file. The **Packages** group downloads ready files of a whole county or voivodeship: BDOT10k, BDOO, EGiB and LoD1/LoD2 3D buildings. During a download you see a bar, the amount of data received, the speed and the time, and **Cancel** stops it. The server does not always
+  give the response size: the bar then only moves, and the growing number of megabytes shows the progress.
 ## Map sheet names
 
 **Web services → Sheets** works offline for the Polish 1992, 2000 and 1965 sheet systems:

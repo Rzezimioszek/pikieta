@@ -52,6 +52,8 @@ Bryły ACIS (3DSOLID, REGION, BODY, SURFACE) czyta tylko wersja na komputer: zam
 pokazuje w widoku 3D. W przeglądarce takie bryły są pominięte z uwagą. Powierzchni Civil 3D (AECC_TIN_SURFACE) Pikieta nie
 czyta: wyeksportuj ją w Civil 3D do LandXML i wczytaj plik XML.
 
+Pliki możesz też **przeciągnąć na okno programu**, kilka naraz: warstwy, rastry, modele i skany wczytają się jak z przycisku **Dodaj plik**, wykaz współrzędnych (`txt`, `csv`, `xlsx`, `ods`) otworzy podgląd punktów, a `.pikieta` cały projekt.
+
 Rastry (GeoTIFF, siatka ASCII, ortofotomapa EWMAPY `.evr`) i chmury punktów (LAS, LAZ, E57, PLY) wczytuje przycisk **Dodaj plik** w panelu **Warstwy**: ten sam dla warstw, rastrów, chmur i modeli 3D, bo program sam rozpoznaje format (można wskazać kilka plików różnych rodzajów naraz). GeoTIFF i COPC można też otworzyć spod adresu. Ortofotomapę EVR zapiszesz jako GeoTIFF (te same kafle, bez utraty jakości, z układem i maską przezroczystości), a zdjęcie GeoTIFF jako EVR: we właściwościach rastra, część **Zapis w innym formacie**. Operacje (przycięcie, przeliczenie układu) działają na GeoTIFF.
 
 **Cięcie na kafle** (we właściwościach rastra): podaj bok kafla w metrach i kliknij **Pokaż siatkę**. Kwadraty pojawią się na mapie jako
@@ -157,7 +159,8 @@ Karta **Usługi sieciowe**:
   i nawigacja w Google Maps. Ostatnie 20 wyszukiwań zostaje na liście.
 - **Pobierz dane**: działki, budynki, transakcje i granice z usług zbiorczych. **Wynik** to warstwa w programie bez pliku (najszybciej) albo plik GeoPackage, FlatGeobuf, GeoParquet,
   GeoJSON, Shapefile lub oryginalny GML. Grupa **Paczki** pobiera gotowe pliki całego powiatu albo województwa: BDOT10k, BDOO, EGiB oraz modele 3D budynków LoD1 i LoD2.
-  Na komputerze plik trafia na dysk, w przeglądarce pobiera go przeglądarka.
+  Na komputerze plik trafia na dysk, w przeglądarce pobiera go przeglądarka. W czasie pobierania widać pasek, ilość odebranych danych, szybkość i czas, a **Anuluj** przerywa. Serwer nie zawsze
+  podaje rozmiar odpowiedzi: wtedy pasek tylko się porusza, a o postępie mówi rosnąca liczba megabajtów.
 
 Bez polskich usług działa po odznaczeniu **Polska** na dole wstążki.
 

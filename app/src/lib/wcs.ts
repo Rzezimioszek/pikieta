@@ -4,7 +4,7 @@ import { T } from './i18n'
 import { transformExtent } from 'ol/proj'
 import { baseUrl } from './ogc'
 import { crsCode } from './services'
-import { request } from './net.svelte'
+import { request, type RequestOptions } from './net.svelte'
 
 export interface Coverage {
   id: string
@@ -157,8 +157,8 @@ export function multipartData(data: Uint8Array, contentType: string, format: str
 }
 
 /** Pobiera wycinek pokrycia jako bajty pliku. Rzuca wyjątek z wyjaśnieniem. */
-export async function fetchCoverage(url: string, service: string, format: string, signal?: AbortSignal): Promise<Uint8Array> {
-  const res = await request(url, { kind: 'other', service, signal, binary: true })
+export async function fetchCoverage(url: string, service: string, format: string, signal?: AbortSignal, onprogress?: RequestOptions['onprogress']): Promise<Uint8Array> {
+  const res = await request(url, { kind: 'other', service, signal, binary: true, onprogress })
   if (!res.ok) throw new Error(T('Usługa odpowiedziała błędem HTTP {0}. Szczegóły w debugerze usług.', res.status))
   if (/xml/i.test(res.contentType)) {
     const ex = /<(?:\w+:)?ExceptionText>([\s\S]*?)<\//.exec(res.text)?.[1]?.trim()

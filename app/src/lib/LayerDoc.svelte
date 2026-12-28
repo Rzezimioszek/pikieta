@@ -109,10 +109,6 @@
     border-radius: 11px;
     font-size: 0.8rem;
   }
-  /* Kliknięty obiekt: jego atrybuty przed resztą właściwości warstwy. */
-  :global(html:not(.phone)) .body :global(.calc > .picked) {
-    order: -1;
-  }
   :global(.phone) header {
     padding: 0 12px 10px;
   }

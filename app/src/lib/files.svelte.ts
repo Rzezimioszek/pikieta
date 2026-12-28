@@ -39,7 +39,7 @@ interface PickerWindow {
 }
 
 const isAbort = (e: unknown) => e instanceof DOMException && e.name === 'AbortError'
-const basename = (path: string) => path.split(/[\\/]/).pop() ?? path
+export const basename = (path: string) => path.split(/[\\/]/).pop() ?? path
 
 /** Zapisuje tekst do pliku wskazanego przez użytkownika. Zwraca nazwę pliku albo `null` po anulowaniu. */
 export async function saveText(suggested: string, text: string, type: FileType): Promise<string | null> {
@@ -157,7 +157,13 @@ let settle: ((pts: Pt[]) => void) | null = null
 /** Wybór pliku i okno podglądu; zwraca wczytane punkty (pusta lista po anulowaniu). */
 export async function importPoints(): Promise<Pt[]> {
   const file = await openText(POINTS_FILE)
-  if (!file) return []
+  return file ? previewPoints(file) : []
+}
+
+/** Wykaz współrzędnych z gotowej treści pliku (upuszczonego na okno). */
+export const openPointFile = async (name: string, data: Uint8Array) => previewPoints({ name, text: await asText(name, data) })
+
+function previewPoints(file: { name: string; text: string }): Promise<Pt[]> {
   const parsed = parsePoints(file.text, false)
   settle?.([])
   importDraft.draft = { name: file.name, ...parsed }

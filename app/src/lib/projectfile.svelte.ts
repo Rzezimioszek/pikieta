@@ -171,7 +171,7 @@ export async function openExample(id: string): Promise<Pt[] | null> {
   }
 }
 
-async function openProjectText(file: { name: string; text: string }): Promise<Pt[] | null> {
+export async function openProjectText(file: { name: string; text: string }): Promise<Pt[] | null> {
   let doc: Doc
   try {
     doc = JSON.parse(file.text)

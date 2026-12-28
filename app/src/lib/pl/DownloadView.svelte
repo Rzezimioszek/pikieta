@@ -1,6 +1,7 @@
 <script lang="ts">
   import { LOCALE, T, decimal } from '../i18n'
   import Icon from '../Icon.svelte'
+  import Transfer from '../Transfer.svelte'
   import { addLayer, EXPORT_FORMATS, gmlSelection, removeLayer, type GmlLayer } from '../gml.svelte'
   import { engine } from '../gml-engine'
   import { saveBytes, saveText, type FileType } from '../files.svelte'
@@ -34,7 +35,7 @@
   /** Największy wycinek modelu wysokościowego (komórek), ok. 4 × 4 km przy 1 m. */
   const MAX_CELLS = 16_000_000
 
-  /** Model wysokościowy z WCS: plik rastrowy zapisany na dysk (Pikieta nie wyświetla rastrów). */
+  /** Model wysokościowy z WCS: plik rastrowy zapisany na dysk i wczytany na mapę. */
   async function runWcs(area: Area, signal: AbortSignal) {
     const w = ds.wcs!
     const ext = areaExtent(area)
@@ -46,11 +47,12 @@
       )
     }
     const url = coverageFor(ds.url, w.coverage, ext, w.format)
-    gugik.progress = T('Pobieranie {0}: ok. {1} mln komórek…', ds.label, (cells / 1e6).toLocaleString(LOCALE, { maximumFractionDigits: 1 }))
-    const data = await fetchCoverage(url, `GUGiK: ${ds.label}`, w.format, signal)
+    gugik.progress = T('Pobieranie {0}: ok. {1} mln komórek…', ds.label, (cells / 1e6).toLocaleString(LOCALE, { maximumSignificantDigits: 2 }))
+    const data = await fetchCoverage(url, `GUGiK: ${ds.label}`, w.format, signal, gugik.transfer.receive)
     const ext2 = extensionOf(w.format)
     const where = area.kind === 'unit' ? area.unit.teryt : new Date().toISOString().slice(0, 10)
     const type: FileType = { name: ext2 === 'tif' ? 'GeoTIFF' : T('Siatka ASCII'), extensions: [ext2], mime: w.format }
+    gugik.transfer.stop()
     gugik.progress = T('Pobrano {0} MB. Wybierz, gdzie zapisać plik…', (data.length / 1e6).toLocaleString(LOCALE, { maximumFractionDigits: 1 }))
     const saved = await saveBytes(`${ds.id}_${where}.${ext2}`, data, type)
     gugik.progress = saved ? T('Zapisano {0} (układ PL-1992, EPSG:2180).', saved.split(/[\\/]/).pop()) : T('Nie zapisano pliku.')
@@ -144,18 +146,18 @@
       return void (gugik.progress = T('Przeglądarka pobiera {0}.', p.label))
     }
     gugik.progress = T('Pobieranie {0}…', p.label)
-    const res = await request(p.url, { kind: 'other', service: T('opendata GUGiK: {0}', p.label), binary: true, signal })
+    const res = await request(p.url, { kind: 'other', service: T('opendata GUGiK: {0}', p.label), binary: true, signal, onprogress: gugik.transfer.receive })
     if (!res.ok || !res.data) throw new Error(res.status === 404 ? T('Nie ma takiej paczki dla tej jednostki (np. LoD2 jest tylko dla 10 województw).') : T('Usługa odpowiedziała błędem HTTP {0}.', res.status))
+    gugik.transfer.stop()
     const file = decodeURIComponent(p.url.split(/[=/]/).pop() ?? 'paczka.zip')
     const saved = await saveBytes(file, res.data, { name: T('Archiwum ZIP'), extensions: ['zip'], mime: 'application/zip' })
-    gugik.progress = saved ? T('Zapisano {0} ({1}). Rozpakuj archiwum i wczytaj pliki przyciskiem „Z pliku”.', saved.split(/[\\/]/).pop(), sizeOf(res.data.length)) : T('Nie zapisano pliku.')
+    gugik.progress = saved ? T('Zapisano {0} ({1}). Wczytasz je przyciskiem „Z pliku” albo przeciągając na okno programu.', saved.split(/[\\/]/).pop(), sizeOf(res.data.length)) : T('Nie zapisano pliku.')
   }
   const groups = [...new Set(DATASETS.map((d) => d.group))]
   const ds = $derived(DATASETS.find((d) => d.id === gugik.dataset) ?? DATASETS[0])
   /** Duży zasięg bez TERYT obciąża usługę: ostrzegamy powyżej tej powierzchni. */
   const VIEW_WARN_KM2 = 25
 
-  let ctrl: AbortController | null = null
   let viewArea = $state<number | null>(null)
 
   function refreshView() {
@@ -196,6 +198,8 @@
   const sizeOf = (b: number) => (b >= 1e9 ? `${(b / 1e9).toLocaleString(LOCALE, { maximumFractionDigits: 1 })} GB` : `${Math.round(b / 1e6)} MB`)
   const dateOf = (d: string) => new Date(d).toLocaleDateString(LOCALE)
 
+  /** Mały widok ma tysięczne części km²: dwie cyfry znaczące zamiast „0.00”. */
+  const areaText = (km2: number) => (km2 < 1 ? km2.toLocaleString(LOCALE, { maximumSignificantDigits: 2 }) : Math.round(km2).toLocaleString(LOCALE))
   const rectArea = $derived(gugik.rect ? bboxArea(gugik.rect) : null)
   function fromSelection() {
     const b = selectionBbox()
@@ -240,7 +244,9 @@
     gugik.error = ''
     gugik.busy = true
     gugik.progress = T('Przygotowanie zapytania…')
-    ctrl = new AbortController()
+    const ctrl = new AbortController()
+    gugik.cancel = () => ctrl.abort()
+    gugik.transfer.start()
     try {
       let area: Area
       if (gugik.areaKind === 'unit') {
@@ -277,13 +283,17 @@
       for (const y of tryYears) {
         year = y
         if (tryYears.length > 1) gugik.progress = T('Szukam arkuszy z roku {0}…', y)
-        result = await download(ds, area, (p) => (gugik.progress = p.text), ctrl.signal, {
+        result = await download(ds, area, (p) => {
+          gugik.progress = p.text
+          gugik.transfer.items = { done: p.features, of: p.of ?? null }
+        }, ctrl.signal, {
           epsg: isPolish(project.crs) ? epsgOf(project.crs) : 2180,
           year,
           geomOnly: gugik.geomOnly && !ds.sheets,
         })
         if (result.count) break
       }
+      gugik.transfer.stop()
       if (ds.sheets) gugik.sheets = sheetsOf(result.gml)
       if (tryYears.length > 1 && year) notify(T('Najnowsze arkusze w obszarze: rok {0}.', year))
       if (result.count === 0) {
@@ -298,7 +308,7 @@
       }
       await finish(suggestedName(ds, area, year), result.gml, result.count)
     } catch (e) {
-      if (ctrl?.signal.aborted) {
+      if (ctrl.signal.aborted) {
         gugik.progress = T('Anulowano.')
       } else {
         gugik.error = e instanceof Error ? e.message : String(e)
@@ -306,7 +316,8 @@
       }
     } finally {
       gugik.busy = false
-      ctrl = null
+      gugik.transfer.stop()
+      gugik.cancel = null
     }
   }
 </script>
@@ -387,7 +398,7 @@
     {#if gugik.areaKind === 'view'}
       <div class="sub">
         <p class="hint">
-          {viewArea === null ? T('Mapa nie jest gotowa.') : T('Widok ma ok. {0} km².', viewArea < 1 ? viewArea.toFixed(2) : Math.round(viewArea))}
+          {viewArea === null ? T('Mapa nie jest gotowa.') : T('Widok ma ok. {0} km².', areaText(viewArea))}
           <button class="link" onclick={refreshView}>{T('Odśwież')}</button>
         </p>
       </div>
@@ -406,7 +417,7 @@
             </button>
           {/if}
           {#if gugik.rect && !gugik.drawing}
-            <span class="hint">{T('ok. {0} km²', rectArea! < 1 ? rectArea!.toFixed(2) : Math.round(rectArea!))}</span>
+            <span class="hint">{T('ok. {0} km²', areaText(rectArea!))}</span>
           {/if}
         </div>
       </div>
@@ -432,7 +443,7 @@
 
   {#if ds.wcs}
     <p class="hint">
-      {T('Model wysokościowy trafia do pliku {0} w układzie PL-1992 (komórka {1} m) do otwarcia w QGIS; Pikieta go nie wyświetla. Najwyżej {2} mln komórek naraz.', ds.wcs.format.includes('tiff') ? 'GeoTIFF' : T('siatki ASCII (.asc)'), decimal(ds.wcs.cell), MAX_CELLS / 1e6)}
+      {T('Model wysokościowy trafia do pliku {0} w układzie PL-1992 (komórka {1} m) i od razu na mapę jako raster wysokościowy. Najwyżej {2} mln komórek naraz.', ds.wcs.format.includes('tiff') ? 'GeoTIFF' : T('siatki ASCII (.asc)'), decimal(ds.wcs.cell), MAX_CELLS / 1e6)}
     </p>
   {:else if ds.pkg}
     <p class="hint">{T('Gotowy plik dla całego powiatu albo województwa z serwera opendata GUGiK; wystarczy kod TERYT.')}</p>
@@ -451,10 +462,11 @@
     <button class="primary" onclick={run} disabled={!!whyDisabled} title={whyDisabled ?? ''}>
       <Icon name="download" /> {ds.pkg ? T('Pobierz paczkę') : ds.wcs ? T('Pobierz i zapisz plik') : gugik.output === 'temp' ? T('Pobierz do warstwy') : T('Pobierz i zapisz')}
     </button>
-    {#if gugik.busy}<button onclick={() => ctrl?.abort()}>{T('Anuluj')}</button>{/if}
+    {#if gugik.busy}<button onclick={() => gugik.cancel?.()}>{T('Anuluj')}</button>{/if}
   </div>
   {#if whyDisabled && !gugik.busy}<p class="hint">{whyDisabled}</p>{/if}
   {#if gugik.progress}<p class="status" role="status">{gugik.progress}</p>{/if}
+  <Transfer transfer={gugik.transfer} />
   {#if gugik.error}
     <p class="warn" role="alert">
       {gugik.error}
@@ -484,9 +496,9 @@
     </section>
   {/if}
 
-  <p class="hint">
-    {T('Wynik trafia do pliku GML 3.2 na dysku i wczytuje się jako warstwa (można go zwolnić z pamięci, edytować atrybuty i otworzyć w QGIS). Najwyżej {0} obiektów naraz.', MAX_FEATURES.toLocaleString(LOCALE))}
-  </p>
+  {#if !ds.wcs && !ds.pkg}
+    <p class="hint">{T('Najwyżej {0} obiektów naraz.', MAX_FEATURES.toLocaleString(LOCALE))}</p>
+  {/if}
 </div>
 
 <style>

@@ -946,3 +946,13 @@ Wzór: wtyczka autora [Power OGC](https://github.com/Rzezimioszek/Power-OGC) (GP
 Kroki 1 i 2 to życzenie autora i idą pierwsze. Etap nie zależy od weryfikacji (etap 36), więc można go robić równolegle; do pierwszego wydania wystarczą kroki 1–3.
 
 **Nie przenosimy:** wyboru dostawcy danych QGIS, wbudowanej przeglądarki połączeń QGIS i pobierania ATOM do stałego katalogu w przeglądarce.
+
+### Etap 38. Uwagi z pierwszych testów programu na komputer (rozpoczęty 28.12.2026)
+
+| Krok | Zakres | Stan |
+|---|---|---|
+| 1. Poprawki | przeciąganie plików na okno (warstwy, rastry, modele, skany, punkty, projekt); postęp pobierania z GUGiK, WCS i ATOM: ilość danych, szybkość, czas, przerwanie; karty właściwości przypięte nad listą atrybutów | zrobione 28.12.2026 |
+| 2. Powiązania w GML | odwołania między obiektami w obie strony, dane powiązanego obiektu rozwijane w atrybucie, przejście do obiektu i powrót | w toku |
+| 3. GML do GeoPackage | każda klasa jako osobna warstwa, przycisk na wierzchu, także w przeglądarce | zaplanowane |
+| 4. Tabela jako formularz | lista według wybranej kolumny i duży formularz obiektu, jak w QGIS | zaplanowane |
+| 5. Wypis z wyrysem | dla działki z EGiB: użytki, jednostka rejestrowa, podmioty, budynki i lokale, rysunek w skali; wydruk informacyjny, nie dokument urzędowy | zaplanowane |

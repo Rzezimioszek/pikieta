@@ -439,7 +439,13 @@
   .heights input {
     width: 7rem;
   }
+  /* Karty zostają na górze także przy długiej liście atrybutów. */
   .tabs {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    /* Zasłania przewijaną treść w odstępie nad kartami. */
+    box-shadow: 0 -8px 0 4px var(--surface);
     display: flex;
     gap: 4px;
     margin-bottom: 12px;
@@ -508,10 +514,6 @@
   }
   .conflict p {
     margin: 0 0 8px;
-  }
-  /* Telefon: po dotknięciu obiektu jego atrybuty od razu na górze panelu. */
-  :global(.phone) .picked {
-    order: -1;
   }
   .picked {
     min-width: 0;

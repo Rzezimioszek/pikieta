@@ -8,6 +8,7 @@ import { LOCALE, T } from '../i18n'
 import { transformExtent } from 'ol/proj'
 import { fitTo } from '../layers.svelte'
 import { geojson_to_gml } from '../wasm/pikieta.js'
+import { Transfer } from '../progress.svelte'
 import { nativeHttp, request, serviceException } from '../net.svelte'
 
 export { nativeHttp }
@@ -352,6 +353,8 @@ export type Area =
   | { kind: 'ids'; ids: string[] }
 
 export interface Progress {
+  /** Liczba wszystkich obiektów, gdy serwer ją podał. */
+  of?: number | null
   features: number
   pages: number
   text: string
@@ -433,6 +436,8 @@ async function downloadOgc(ds: Dataset, area: Area, onProgress: (p: Progress) =>
     const url = withQuery(`${ds.url}/collections/${ds.layer}/items`, { f: 'json', limit: String(OGC_PAGE), offset: String(offset), bbox })
     const res = await request(url, { kind: 'features', service, signal })
     if (!res.ok) throw new Error(T('Usługa odpowiedziała błędem HTTP {0}. Szczegóły w debugerze usług.', res.status))
+    gugik.transfer.receive(0, null)
+    gugik.transfer.receive(res.text.length, null)
     return JSON.parse(res.text) as { numberMatched?: number; features?: { id?: string | number }[] }
   }
   const first = await page(0)
@@ -441,13 +446,13 @@ async function downloadOgc(ds: Dataset, area: Area, onProgress: (p: Progress) =>
   const offsets: number[] = []
   for (let o = OGC_PAGE; o < matched; o += OGC_PAGE) offsets.push(o)
   let pages = 1
-  onProgress({ features: features.length, pages, text: T('Pobrano {0} z {1} obiektów…', features.length, matched) })
+  onProgress({ features: features.length, of: matched, pages, text: T('Pobrano {0} z {1} obiektów…', features.length, matched) })
   // Po 6 stron naraz.
   for (let i = 0; i < offsets.length; i += 6) {
     const got = await Promise.all(offsets.slice(i, i + 6).map(page))
     for (const g of got) features.push(...(g.features ?? []))
     pages += got.length
-    onProgress({ features: features.length, pages, text: T('Pobrano {0} z {1} obiektów (stron: {2})…', features.length.toLocaleString(LOCALE), matched.toLocaleString(LOCALE), pages) })
+    onProgress({ features: features.length, of: matched, pages, text: T('Pobrano {0} z {1} obiektów (stron: {2})…', features.length.toLocaleString(LOCALE), matched.toLocaleString(LOCALE), pages) })
   }
   // Bez powtórzeń (stronicowanie bez sortowania).
   const seen = new Set<string | number>()
@@ -472,6 +477,7 @@ export async function download(
   let count = 0
   let pages = 0
   let truncated = false
+  let matched: number | null = null
   const seen = new Set<string>()
   const service = `GUGiK: ${ds.label}${opts.year ? ` ${opts.year}` : ''}`
   const layer = layerFor(ds, opts.year ?? null)
@@ -491,17 +497,22 @@ export async function download(
     })
     let start = 0
     while (url) {
-      const res = await request(url, { kind: 'features', service, signal })
+      const res = await request(url, { kind: 'features', service, signal, onprogress: gugik.transfer.receive })
       if (!res.ok) throw new Error(T('Usługa odpowiedziała błędem HTTP {0}. Szczegóły w debugerze usług.', res.status))
       const ex = serviceException(res.text)
       if (ex) throw new Error(T('Usługa zgłosiła błąd: {0}. Szczegóły w debugerze usług.', ex.text || ex.code))
       if (!/<wfs:FeatureCollection/.test(res.text)) throw new Error(T('Usługa nie zwróciła kolekcji obiektów GML.'))
-      if (!header) header = head(res.text)
+      if (!header) {
+        header = head(res.text)
+        // Lista identyfikatorów idzie kilkoma zapytaniami, więc liczba z pierwszego nie jest całością.
+        const n = Number(/numberMatched="(\d+)"/.exec(header)?.[1])
+        if (n && area.kind !== 'ids') matched = Math.min(n, MAX_FEATURES)
+      }
       const m = members(res.text, seen)
       if (m.count) parts.push(m.body)
       count += m.count
       pages++
-      onProgress({ features: count, pages, text: T('Pobrano {0} obiektów (stron: {1})…', count.toLocaleString(LOCALE), pages) })
+      onProgress({ features: count, of: matched, pages, text: T('Pobrano {0} obiektów (stron: {1})…', count.toLocaleString(LOCALE), pages) })
       if (count >= MAX_FEATURES) {
         truncated = true
         break outer
@@ -639,4 +650,7 @@ export const gugik = $state({
   busy: false,
   progress: '',
   error: '',
+  transfer: new Transfer(),
+  /** Przerwanie trwającego pobierania; działa też po zamknięciu i ponownym otwarciu okna. */
+  cancel: null as (() => void) | null,
 })

@@ -141,8 +141,29 @@ export interface RequestOptions {
   headers?: Record<string, string>
   /** Czy czytać treść odpowiedzi (domyślnie tak). */
   read?: boolean
+  /** Postęp odbioru treści: przyszły już nagłówki odpowiedzi (`got` 0) albo kolejna porcja danych. */
+  onprogress?: (got: number, total: number | null) => void
   /** Odczyt bajtów (np. GeoTIFF); `text` jest wtedy wypełniony tylko dla odpowiedzi tekstowych (błędy). */
   binary?: boolean
+}
+
+/** Treść odpowiedzi porcjami, z postępem. Długość z nagłówka dotyczy danych spakowanych, więc przy kompresji jest nieznana. */
+async function readBody(res: Response, onprogress: NonNullable<RequestOptions['onprogress']>): Promise<Uint8Array<ArrayBuffer>> {
+  const packed = /gzip|br|deflate|zstd/i.test(res.headers.get('content-encoding') ?? '')
+  const total = (!packed && Number(res.headers.get('content-length'))) || null
+  onprogress(0, total)
+  if (!res.body) return new Uint8Array(await res.arrayBuffer())
+  const reader = res.body.getReader()
+  const parts: Uint8Array<ArrayBuffer>[] = []
+  let got = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    parts.push(value)
+    got += value.length
+    onprogress(got, total !== null && got <= total ? total : null)
+  }
+  return new Uint8Array(await new Blob(parts).arrayBuffer())
 }
 
 let httpFetch: Promise<typeof fetch> | null = null
@@ -192,21 +213,24 @@ export async function request(url: string, o: RequestOptions): Promise<NetRespon
   const headers = [...res.headers.entries()]
   let text = ''
   let data: Uint8Array | undefined
+  const broken = (e: unknown): never => {
+    const aborted = !!o.signal?.aborted
+    update(entry, { state: aborted ? 'aborted' : 'error', status: res.status, ms: performance.now() - t0, error: String(e) })
+    throw new NetError(aborted ? T('Zapytanie przerwane.') : T('Połączenie przerwane w trakcie odbierania odpowiedzi.'), aborted)
+  }
   const textual = /xml|json|text\/|html/i.test(contentType)
   if (o.binary) {
     try {
-      data = new Uint8Array(await res.arrayBuffer())
+      data = o.onprogress ? await readBody(res, o.onprogress) : new Uint8Array(await res.arrayBuffer())
       if (textual) text = new TextDecoder().decode(data)
     } catch (e) {
-      update(entry, { state: 'error', status: res.status, ms: performance.now() - t0, error: String(e) })
-      throw new NetError(T('Połączenie przerwane w trakcie odbierania odpowiedzi.'))
+      return broken(e)
     }
   } else if (o.read !== false && !/^image\//.test(contentType)) {
     try {
-      text = await res.text()
+      text = o.onprogress ? new TextDecoder().decode(await readBody(res, o.onprogress)) : await res.text()
     } catch (e) {
-      update(entry, { state: 'error', status: res.status, ms: performance.now() - t0, error: String(e) })
-      throw new NetError(T('Połączenie przerwane w trakcie odbierania odpowiedzi.'))
+      return broken(e)
     }
   }
   const bytes = Number(res.headers.get('content-length')) || data?.length || text.length || undefined
