@@ -100,6 +100,7 @@ copy them to an own field with the calculator or use the join tool, which create
 A raster with an analysis result (slopes, density, catchments) is not treated as terrain. The **terrain heights** field in the raster properties switches this.
 
 A change in the table reaches the source file only after you save changes to the file (desktop) or export the layer.
+A GML file in Windows-1250 is saved in the same encoding. If you type a character it lacks (an arrow, for example), the whole file is saved in UTF-8.
 
 ### PostGIS database (desktop)
 

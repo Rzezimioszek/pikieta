@@ -115,6 +115,11 @@ impl Crs {
         self.code()?.strip_prefix("EPSG:")?.parse().ok()
     }
 
+    /// Pełny opis w PROJJSON (np. do GeoParquet); `None`, gdy układu nie da się tak zapisać.
+    pub fn projjson(&self) -> Option<String> {
+        self.0.to_projjson().ok()
+    }
+
     pub fn name(&self) -> String {
         self.0.name().unwrap_or_else(|| self.0.label())
     }

@@ -217,6 +217,39 @@ fn gpx_keeps_points_and_tracks() {
     assert_eq!(t.classes()[0].fields[0].name, "name");
 }
 
+/// GeoParquet ma pełny opis układu: sam identyfikator odrzuca PROJ, a z nim GDAL i QGIS.
+#[test]
+fn parquet_describes_every_crs() {
+    let t = load(Input::Path(path("obiekty.gpkg")));
+    for (epsg, kind) in [
+        (4326, "GeographicCRS"),
+        (4258, "GeographicCRS"),
+        (2180, "ProjectedCRS"),
+        (2178, "ProjectedCRS"),
+        (3857, "ProjectedCRS"),
+    ] {
+        let bytes = export::export(&t, "parquet", epsg, &[], "o").unwrap().bytes;
+        // Metadane w stopce są nieskompresowane: opis zaczyna się od pola `crs`.
+        let text = String::from_utf8_lossy(&bytes);
+        let from = text.find("\"crs\":").unwrap() + 6;
+        let mut json = serde_json::Deserializer::from_str(&text[from..]).into_iter::<Json>();
+        let crs = json.next().unwrap().unwrap();
+        assert_eq!(crs["type"], kind, "{epsg}");
+        assert_eq!(crs["id"]["code"], epsg);
+        let base = if kind == "ProjectedCRS" {
+            assert!(crs["conversion"]["parameters"].is_array(), "{epsg}");
+            &crs["base_crs"]
+        } else {
+            &crs
+        };
+        assert!(
+            base["datum"].is_object() || base["datum_ensemble"].is_object(),
+            "{epsg}"
+        );
+        assert_eq!(pikieta_formats::parquet::read(&bytes, "o").unwrap().1, epsg);
+    }
+}
+
 /// Zapis do każdego formatu i ponowny odczyt daje te same obiekty.
 #[test]
 fn export_round_trip() {

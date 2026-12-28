@@ -4,6 +4,7 @@ import { Channel, invoke, isTauri } from '@tauri-apps/api/core'
 import { coreText, T } from './i18n'
 import type { Job } from './gml-engine'
 import { request } from './net.svelte'
+import { nextJob } from './jobs'
 
 export interface RasterBand {
   type: string
@@ -215,7 +216,6 @@ function tauriTransport(): Transport {
     }
   }
   /** Numery zadań z innego zakresu niż w `gml-engine.ts`: lista trwających jest wspólna. */
-  let jobs = 1 << 30
   async function remote(url: string): Promise<{ size: number; read: Reader }> {
     const part = async (o: number, n: number) => {
       const r = await request(url, { kind: 'other', binary: true, headers: { Range: `bytes=${o}-${o + n - 1}` } })
@@ -248,7 +248,7 @@ function tauriTransport(): Transport {
     },
     call: (ids, op, args, many) => across(ids, () => invoke<unknown>('grid_call', { ids, op, args, many })),
     async tool(name, args, _, job) {
-      const id = ++jobs
+      const id = nextJob()
       const progress = new Channel<[number, number, string]>()
       progress.onmessage = ([done, total, stage]) => job?.onprogress?.(done, total, coreText(stage))
       const stop = () => void invoke('engine_cancel', { job: id })

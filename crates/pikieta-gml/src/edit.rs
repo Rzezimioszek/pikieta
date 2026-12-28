@@ -550,15 +550,17 @@ impl GmlDocument {
 
     /// Przywraca usunięty obiekt.
     pub fn restore_feature(&mut self, feature: usize) -> Result<(), String> {
-        let (target, node, f) = self
+        let entry = self
             .deleted
             .remove(&feature)
             .ok_or("obiekt nie jest usunięty")?;
-        let slot = self
-            .node_at_mut(&target)
-            .ok_or("nie znaleziono miejsca obiektu")?;
-        *slot = node;
-        self.features[feature] = f;
+        let Some(slot) = self.node_at_mut(&entry.0) else {
+            // Bez miejsca w dokumencie obiekt zostaje wśród usuniętych, żeby nie przepadł.
+            self.deleted.insert(feature, entry);
+            return Err("nie znaleziono miejsca obiektu".into());
+        };
+        *slot = entry.1;
+        self.features[feature] = entry.2;
         Ok(())
     }
 
@@ -710,6 +712,11 @@ mod tests {
         assert!(d.properties(0).is_empty());
         // Drugi obiekt nadal ma atrybuty pod swoim numerem.
         assert_eq!(d.property(1, "idPunktu").as_deref(), Some("P.1"));
+        // Nieudane przywrócenie nie gubi obiektu: po naprawie miejsca da się je powtórzyć.
+        let target = std::mem::replace(&mut d.deleted.get_mut(&0).unwrap().0, vec![999]);
+        assert!(d.restore_feature(0).is_err());
+        assert!(d.is_deleted(0));
+        d.deleted.get_mut(&0).unwrap().0 = target;
         d.restore_feature(0).unwrap();
         assert_eq!(d.to_xml(), DOC);
         let k = d.copy_feature(0).unwrap();

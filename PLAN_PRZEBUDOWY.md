@@ -959,6 +959,15 @@ Kroki 1 i 2 to życzenie autora i idą pierwsze. Etap nie zależy od weryfikacji
 | 4. Tabela jako formularz | lista według wybranej kolumny i duży formularz obiektu, jak w QGIS | zrobione 28.12.2026 |
 | 5. Wypis z wyrysem | dla działki z EGiB: użytki, jednostka rejestrowa, podmioty, budynki i lokale, rysunek w skali; wydruk informacyjny, nie dokument urzędowy | zrobione 28.12.2026; sprawdzone na zmyślonym pliku i na działce z 22 lokalami |
 
+**Naprawione po przeglądzie kodu (28.12.2026):**
+
+- przerwanie zadania na komputerze zatrzymuje tylko to zadanie: wszystkie mają wspólną numerację (`app/src/lib/jobs.ts`);
+- GML w Windows-1250 zapisuje się w swoim kodowaniu; wcześniej treść była w UTF-8, a deklaracja mówiła co innego. Gdy zmiany mają znak spoza tej strony kodowej, cały plik jest w UTF-8 razem z deklaracją;
+- GeoParquet ma pełny opis każdego układu; wcześniej poza PL-2000 i PL-1992 był to sam identyfikator, który PROJ odrzuca;
+- błąd w jednym z wątków przy porównaniu chmur punktów i przy zapisie skanu w układzie mapy przerywa zadanie, zamiast dać niepełny wynik;
+- nieudane przywrócenie obiektu GML nie gubi go;
+- `tools/anonimizuj_gml.py` nie pozwala nadpisać pliku źródłowego ani wyniku słownikiem zamian.
+
 ### Etap 39. Ćwiczenia z ArcGIS i znak programu (28.12.2026)
 
 Ćwiczenia autora ze studiów (dane i wyniki z ArcGIS, poza repozytorium) przeliczone w Pikiecie.

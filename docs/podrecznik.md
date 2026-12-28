@@ -99,6 +99,7 @@ przepisz je kalkulatorem do własnego pola albo użyj narzędzia złączenia, kt
 Raster z wynikiem analizy (spadki, gęstość, zlewnie) nie jest traktowany jak teren. Przełącza to pole **to wysokości terenu** we właściwościach rastra.
 
 Zmiana w tabeli trafia do pliku źródłowego dopiero po **Zapisz zmiany w pliku** (komputer) albo po eksporcie.
+GML w Windows-1250 zapisuje się w tym samym kodowaniu. Gdy wpiszesz znak, którego w nim nie ma (np. strzałkę), cały plik będzie w UTF-8.
 
 ### Baza PostGIS (wersja na komputer)
 

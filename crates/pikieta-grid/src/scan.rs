@@ -436,7 +436,7 @@ impl Scan {
                 std::thread::scope(|s| {
                     let jobs: Vec<_> = part.iter().map(|r| s.spawn(|| block(*r))).collect();
                     jobs.into_iter()
-                        .map(|j| j.join().unwrap_or_default())
+                        .map(|j| j.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
                         .collect()
                 })
             } else {

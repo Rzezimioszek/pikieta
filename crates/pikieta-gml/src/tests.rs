@@ -457,6 +457,44 @@ fn bytes_windows_1250_are_decoded() {
 }
 
 #[test]
+fn windows_1250_file_is_saved_in_its_encoding() {
+    use pikieta_core::cp1250::{encode, encode_str};
+    let xml = |uwagi: &str, enc: &str| {
+        format!(
+            "<?xml version='1.0' encoding='{enc}'?>\r\n<gml:FeatureCollection xmlns:gml=\"http://www.opengis.net/gml/3.2\" \
+             xmlns:t=\"urn:t\"><gml:featureMember><t:Punkt gml:id=\"p1\"><t:uwagi>{uwagi}</t:uwagi></t:Punkt>\
+             </gml:featureMember></gml:FeatureCollection>"
+        )
+    };
+    let edit = |bytes: &[u8], value: &str| {
+        let mut d = GmlDocument::parse_bytes(bytes).unwrap();
+        d.set_property(0, "uwagi", value).unwrap();
+        d.to_bytes()
+    };
+    // Bez zmian: bajt w bajt.
+    let source = encode_str(&xml("Łąka", "windows-1250"));
+    assert!(std::str::from_utf8(&source).is_err());
+    let d = GmlDocument::parse_bytes(&source).unwrap();
+    assert_eq!(d.property(0, "uwagi").as_deref(), Some("Łąka"));
+    assert_eq!(d.to_bytes(), source);
+    // Zmiana zostaje w kodowaniu z deklaracji, także gdy plik miał dotąd same znaki ASCII.
+    let changed = encode_str(&xml("Źdźbło", "windows-1250"));
+    assert_eq!(edit(&source, "Źdźbło"), changed);
+    assert_eq!(
+        edit(xml("Laka", "windows-1250").as_bytes(), "Źdźbło"),
+        changed
+    );
+    // Znak spoza strony kodowej: cały plik w UTF-8, razem z deklaracją.
+    assert_eq!(encode('→'), None);
+    assert_eq!(edit(&source, "ł → ą"), xml("ł → ą", "UTF-8").into_bytes());
+    // Plik w UTF-8 zostaje w UTF-8.
+    assert_eq!(
+        edit(xml("Łąka", "UTF-8").as_bytes(), "ść"),
+        xml("ść", "UTF-8").into_bytes()
+    );
+}
+
+#[test]
 fn bytes_with_bom_keep_it_on_export() {
     let with_bom = format!("\u{FEFF}{EGIB}");
     let d = GmlDocument::parse_bytes(with_bom.as_bytes()).unwrap();

@@ -4,6 +4,7 @@
 import { coreText, T } from './i18n'
 import type { Extract } from './pl/wypis'
 import { Channel, invoke, isTauri } from '@tauri-apps/api/core'
+import { nextJob } from './jobs'
 
 /** Lista po numerze obiektu; dla dużej warstwy rzadka, wypełniana wycinkami i wierszami tabeli. */
 export type ByFeature<T> = { [feature: number]: T }
@@ -230,9 +231,8 @@ function workerTransport(): Transport {
 }
 
 function tauriTransport(): Transport {
-  let seq = 0
   const run = async <T>(cmd: string, args: Record<string, unknown>, job?: Job): Promise<T> => {
-    const n = ++seq
+    const n = nextJob()
     const progress = new Channel<[number, number, string]>()
     progress.onmessage = (m) => job?.onprogress?.(...m)
     const cancel = () => void invoke('engine_cancel', { job: n })

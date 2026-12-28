@@ -75,7 +75,7 @@ pub fn export_layer(
         "csv" => export::csv(&features).into_bytes(),
         "shp" => export::shapefile_zip(&features, epsg, &model::element_name(name)),
         "fgb" => fgb::write(&features, epsg, name),
-        "parquet" => parquet::write(&features, epsg, name),
+        "parquet" => parquet::write(&features, epsg, None),
         other => return Err(format!("Nieznany format eksportu {other}.")),
     })
 }

@@ -876,8 +876,8 @@ pub fn read(bytes: &[u8], class: &str) -> Result<(Vec<Feature>, u32), String> {
 
 // --- Zapis ---
 
-/// PROJJSON układu (pełny opis dla PL-2000, PL-1992 i WGS 84; inne tylko z identyfikatorem).
-fn projjson(epsg: u32) -> serde_json::Value {
+/// PROJJSON układów PL-2000 i PL-1992; inne opisuje wołający (patrz [`write`]).
+fn projjson(epsg: u32) -> Option<serde_json::Value> {
     use serde_json::json;
     let ellipsoid = json!({"name": "GRS 1980", "semi_major_axis": 6378137, "inverse_flattening": 298.257222101});
     let base = json!({
@@ -913,7 +913,7 @@ fn projjson(epsg: u32) -> serde_json::Value {
             "id": {"authority": "EPSG", "code": epsg}
         })
     };
-    match epsg {
+    Some(match epsg {
         2176..=2179 => {
             let zone = epsg - 2171;
             tm(
@@ -931,10 +931,8 @@ fn projjson(epsg: u32) -> serde_json::Value {
             500_000.0,
             -5_300_000.0,
         ),
-        _ => {
-            json!({"type": "ProjectedCRS", "name": format!("EPSG:{epsg}"), "id": {"authority": "EPSG", "code": epsg}})
-        }
-    }
+        _ => return None,
+    })
 }
 
 /// Typ kolumny atrybutu: INT64, DOUBLE albo napis (zera wiodące to napis).
@@ -981,8 +979,9 @@ fn def_levels(present: &[bool]) -> Vec<u8> {
     out
 }
 
-/// Plik GeoParquet z obiektami w układzie `epsg` (WKB, Snappy, grupy po 100 000 wierszy).
-pub fn write(features: &[Feature], epsg: u32, _name: &str) -> Vec<u8> {
+/// Plik GeoParquet z obiektami w układzie `epsg` (WKB, Snappy, grupy po 100 000 wierszy). `crs` to pełny
+/// opis układu w PROJJSON; bez niego opisane są tylko PL-2000, PL-1992 i WGS 84, a inny układ jest nieznany.
+pub fn write(features: &[Feature], epsg: u32, crs: Option<serde_json::Value>) -> Vec<u8> {
     const GROUP: usize = 100_000;
     let mut keys: Vec<String> = Vec::new();
     for f in features {
@@ -1127,8 +1126,13 @@ pub fn write(features: &[Feature], epsg: u32, _name: &str) -> Vec<u8> {
     let mut col = serde_json::json!({
         "encoding": "WKB",
         "geometry_types": types,
-        "crs": projjson(epsg),
     });
+    // Brak pola oznacza w GeoParquet WGS 84 (długość, szerokość), a `null` układ nieznany.
+    match crs.or_else(|| projjson(epsg)) {
+        Some(c) => col["crs"] = c,
+        None if epsg == 4326 => {}
+        None => col["crs"] = serde_json::Value::Null,
+    }
     if env[0].is_finite() {
         col["bbox"] = serde_json::json!(env);
     }
@@ -1212,7 +1216,7 @@ mod tests {
                 ],
             });
         }
-        let bytes = write(&fs, 2180, "dz");
+        let bytes = write(&fs, 2180, None);
         assert!(is_parquet(&bytes));
         let (back, epsg) = read(&bytes, "x").unwrap();
         assert_eq!(epsg, 2180);

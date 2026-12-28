@@ -7,6 +7,7 @@ import { engine } from './gml-engine'
 import { closeForReload, mapView, openGpkg, reloadLayer, saveSource, type GmlLayer } from './gml.svelte'
 import { coreText, T } from './i18n'
 import { notify, project } from './project.svelte'
+import { nextJob } from './jobs'
 
 export interface Connection {
   host: string
@@ -80,7 +81,6 @@ export async function forget(c: Connection) {
   }
 }
 
-let jobs = 5 << 28
 /** Kopiuje tabelę do pliku i otwiera ją jako warstwę. `false`, gdy użytkownik zrezygnował albo się nie udało. */
 export async function loadTable(t: Table, o: { view: boolean; filter: string }): Promise<boolean> {
   if (converting.name) {
@@ -120,7 +120,7 @@ async function copy(connection: Connection, table: Table, part: Part, out: strin
   }
 }
 function begin(name: string) {
-  const job = ++jobs
+  const job = nextJob()
   converting.name = name
   converting.percent = 0
   converting.cancel = () => void invoke('engine_cancel', { job })

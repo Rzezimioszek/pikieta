@@ -4,6 +4,7 @@ import { Channel, invoke, isTauri } from '@tauri-apps/api/core'
 import { engine } from './gml-engine'
 import { coreText, T } from './i18n'
 import { notify } from './project.svelte'
+import { nextJob } from './jobs'
 
 export interface GdalInfo {
   version: string
@@ -33,7 +34,6 @@ export const gdalMissing = (name: string) =>
 
 /** Trwająca zamiana, do paska postępu. */
 export const converting = $state<{ name: string; percent: number; cancel: (() => void) | null }>({ name: '', percent: 0, cancel: null })
-let jobs = 3 << 29
 
 /** Zamienia plik i zwraca ścieżkę wyniku; `null`, gdy użytkownik zrezygnował albo się nie udało. */
 export async function convert(path: string): Promise<{ path: string; raster: boolean } | null> {
@@ -53,7 +53,7 @@ export async function convert(path: string): Promise<{ path: string; raster: boo
   notify(T('Wskaż, gdzie zapisać {0} jako {1}.', name, kind.name))
   const out = await save({ defaultPath: path.replace(/[\\/]+$/, '').replace(/\.[^.\\/]+$/, `.${kind.extensions[0]}`), filters: [kind] })
   if (!out) return null
-  const job = ++jobs
+  const job = nextJob()
   converting.name = name
   converting.percent = 0
   converting.cancel = () => void invoke('engine_cancel', { job })

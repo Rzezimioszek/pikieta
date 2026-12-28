@@ -5,6 +5,7 @@ import { coreText, LOCALE, T } from '../i18n'
 import { notify, project, showCloudHere } from '../project.svelte'
 import { addRaster } from '../raster.svelte'
 import { cloudsAt, type Sheet } from './gugik.svelte'
+import { nextJob } from '../jobs'
 
 export const cloudHere = $state({
   /** Miejsce (wschód, północ) w układzie `crs`. */
@@ -20,7 +21,6 @@ export const cloudHere = $state({
 })
 
 let ctrl: AbortController | null = null
-let jobs = 5 << 28
 
 /** Otwiera narzędzie dla miejsca z mapy i szuka arkuszy. */
 export async function openCloudHere(at: [number, number]) {
@@ -54,7 +54,7 @@ export async function cutCloud(s: Sheet, side: number) {
   const out = await save({ defaultPath: `chmura_${s.godlo}_${s.year}.laz`, filters: [{ name: 'LAZ', extensions: ['laz'] }] })
   if (!out) return
   const path = /\.laz$/i.test(out) ? out : `${out}.laz`
-  const job = ++jobs
+  const job = nextJob()
   const progress = new Channel<[number, number, string]>()
   progress.onmessage = ([done, total, stage]) => {
     cloudHere.stage = STAGE[stage] ?? stage

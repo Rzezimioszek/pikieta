@@ -95,6 +95,20 @@ pub struct GmlDocument {
     pub issues: Vec<Issue>,
     /// Usunięte obiekty: węzeł elementu (do przywrócenia) i obiekt sprzed usunięcia.
     deleted: HashMap<usize, (Vec<usize>, xml::Node, Feature)>,
+    /// Plik był w Windows-1250 i w tym kodowaniu się zapisze.
+    cp1250: bool,
+}
+
+/// Miejsce nazwy kodowania w deklaracji `<?xml … encoding="…"?>`.
+fn declared_encoding(text: &str) -> Option<std::ops::Range<usize>> {
+    let start = text.len() - text.trim_start_matches('\u{FEFF}').len();
+    let head = text[start..].strip_prefix("<?xml")?;
+    let head = &head[..head.find("?>")?];
+    let after = head.find("encoding")? + "encoding".len();
+    let quote = after + head[after..].find(['"', '\''])?;
+    let end = head[quote + 1..].find(head[quote..].chars().next()?)?;
+    let from = start + "<?xml".len() + quote + 1;
+    Some(from..from + end)
 }
 
 /// Kod EPSG z `srsName` w dowolnym typowym zapisie
@@ -160,7 +174,17 @@ pub fn decode_bytes(bytes: &[u8]) -> std::borrow::Cow<'_, str> {
 impl GmlDocument {
     /// Wczytuje dokument z bajtów pliku (patrz [`decode_bytes`]).
     pub fn parse_bytes(bytes: &[u8]) -> Result<Self, XmlError> {
-        Self::parse(&decode_bytes(bytes))
+        let text = decode_bytes(bytes);
+        let mut g = Self::parse(&text)?;
+        // Plik z samymi znakami ASCII jest poprawnym UTF-8, więc o kodowaniu mówi deklaracja.
+        g.cp1250 = matches!(text, std::borrow::Cow::Owned(_))
+            || (bytes.is_ascii()
+                && declared_encoding(&text).is_some_and(|r| {
+                    ["windows-1250", "cp1250", "cp-1250"]
+                        .iter()
+                        .any(|n| text[r.clone()].eq_ignore_ascii_case(n))
+                }));
+        Ok(g)
     }
 
     pub fn parse(text: &str) -> Result<Self, XmlError> {
@@ -173,6 +197,7 @@ impl GmlDocument {
             features: Vec::new(),
             issues: Vec::new(),
             deleted: HashMap::new(),
+            cp1250: false,
         };
         g.extract();
         g.validate();
@@ -182,6 +207,22 @@ impl GmlDocument {
     /// Dokument jako tekst; bez zmian identyczny z wczytanym.
     pub fn to_xml(&self) -> String {
         self.doc.to_xml()
+    }
+
+    /// Treść pliku w kodowaniu, w którym go wczytano; bez zmian identyczna bajt w bajt. Gdy zmiany mają
+    /// znak spoza Windows-1250, cały plik jest w UTF-8, razem z deklaracją.
+    pub fn to_bytes(&self) -> Vec<u8> {
+        let mut text = self.to_xml();
+        if !self.cp1250 {
+            return text.into_bytes();
+        }
+        if let Some(bytes) = text.chars().map(pikieta_core::cp1250::encode).collect() {
+            return bytes;
+        }
+        if let Some(r) = declared_encoding(&text) {
+            text.replace_range(r, "UTF-8");
+        }
+        text.into_bytes()
     }
 
     /// `srsName` występujący najczęściej w geometriach.

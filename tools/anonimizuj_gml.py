@@ -158,12 +158,26 @@ def leftovers(text, placeholders):
     return found
 
 
+def same(a, b):
+    """Czy ścieżki wskazują ten sam plik, także przez dowiązanie albo inną wielkość liter w Windows."""
+    return a.resolve() == b.resolve() or (a.exists() and b.exists() and a.samefile(b))
+
+
 def main():
     ap = argparse.ArgumentParser(description="Anonimizacja danych osobowych w plikach GML (EGiB, GESUT, BDOT500).")
     ap.add_argument("plik", type=Path, help="plik GML do anonimizacji")
     ap.add_argument("-o", "--wynik", type=Path, help="plik wynikowy (domyślnie <nazwa>_anon.gml)")
     ap.add_argument("--mapa", type=Path, help="zapisz słownik zamian do CSV (zawiera dane osobowe, nie udostępniaj)")
     args = ap.parse_args()
+
+    target = args.wynik or args.plik.with_name(args.plik.stem + "_anon" + args.plik.suffix)
+    # Przed zapisem czegokolwiek: pomyłka w ścieżce nie może zniszczyć danych ani wyniku.
+    if same(target, args.plik):
+        sys.exit("Plik wynikowy nie może nadpisać źródłowego.")
+    if args.mapa and same(args.mapa, args.plik):
+        sys.exit("Słownik zamian nie może nadpisać pliku źródłowego.")
+    if args.mapa and same(args.mapa, target):
+        sys.exit("Słownik zamian i plik wynikowy muszą być różnymi plikami.")
 
     raw = args.plik.read_bytes()
     enc = encoding_of(raw)
@@ -173,9 +187,6 @@ def main():
     rep = Replacer()
     out = anonymize(text, rep)
 
-    target = args.wynik or args.plik.with_name(args.plik.stem + "_anon" + args.plik.suffix)
-    if target.resolve() == args.plik.resolve():
-        sys.exit("Plik wynikowy nie może nadpisać źródłowego.")
     # Zapis bajtów zachowuje końce linii i kodowanie oryginału.
     target.write_bytes(out.encode(enc))
 

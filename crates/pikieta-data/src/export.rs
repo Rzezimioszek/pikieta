@@ -662,7 +662,13 @@ pub fn export(
                 "obj" => crate::solid::to_obj(&f.list, &f.labels, to).into_bytes(),
                 "landxml" => crate::solid::to_landxml(&f.list, &f.labels, to).into_bytes(),
                 "dxf3d" => crate::solid::to_dxf(&f.list),
-                "parquet" => formats::parquet::write(&f.list, to, name),
+                "parquet" => {
+                    let crs = pikieta_geo::Crs::epsg(to)
+                        .ok()
+                        .and_then(|c| c.projjson())
+                        .and_then(|j| serde_json::from_str(&j).ok());
+                    formats::parquet::write(&f.list, to, crs)
+                }
                 _ => formats::model::to_gml(&f.list, to, "w").into_bytes(),
             }
         }

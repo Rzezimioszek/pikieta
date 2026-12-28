@@ -248,7 +248,8 @@ pub(crate) fn each_of<T: Sync, R: Send>(list: &[T], f: impl Fn(&T) -> R + Sync) 
                     .map(|part| s.spawn(move || part.iter().map(f).collect::<Vec<R>>()))
                     .collect();
                 jobs.into_iter()
-                    .flat_map(|j| j.join().unwrap_or_default())
+                    // Błąd w wątku przerywa całość: krótszy wynik przesunąłby liczby do innych punktów.
+                    .flat_map(|j| j.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
                     .collect()
             });
         }
@@ -306,6 +307,22 @@ mod tests {
                 [x - d * k, y, x + d * k]
             })
             .collect()
+    }
+
+    #[test]
+    fn each_of_keeps_order_and_does_not_hide_a_failure() {
+        let list: Vec<usize> = (0..5000).collect();
+        assert_eq!(
+            each_of(&list, |i| i * 2),
+            (0..5000).map(|i| i * 2).collect::<Vec<_>>()
+        );
+        let failed = std::panic::catch_unwind(|| {
+            each_of(&list, |&i| {
+                assert!(i != 4321, "błąd w jednym z wątków");
+                i
+            })
+        });
+        assert!(failed.is_err());
     }
 
     #[test]

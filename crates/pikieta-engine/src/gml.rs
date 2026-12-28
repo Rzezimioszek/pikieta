@@ -313,14 +313,14 @@ impl Gml {
             }
             #[cfg(not(target_family = "wasm"))]
             "save" => {
-                crate::write_file(a.text("path")?, self.doc.to_xml().as_bytes())?;
+                crate::write_file(a.text("path")?, &self.doc.to_bytes())?;
                 Reply::json(Value::Null)
             }
             "export" => {
                 let (format, hidden) = (a.text("format")?, a.texts("hidden"));
                 let bytes = match format {
-                    // Oryginał ze zmianami, w układzie pliku i ze wszystkimi klasami.
-                    "gml" => self.doc.to_xml().into_bytes(),
+                    // Oryginał ze zmianami, w układzie i kodowaniu pliku i ze wszystkimi klasami.
+                    "gml" => self.doc.to_bytes(),
                     "dxf" => self.doc.to_dxf(to, a.real("textHeight")?, &hidden),
                     #[cfg(feature = "tables")]
                     // Shapefile i FlatGeobuf w układzie spoza polskich: definicję układu zna tylko terrio.

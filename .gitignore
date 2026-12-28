@@ -12,3 +12,10 @@ __pycache__/
 /test_gml/
 /app/src/lib/wasm-print/
 /test_formaty/
+# Opisy katalogów dla narzędzi AI i raporty z ich recenzji (tylko lokalnie)
+EGM.md
+/zoom_out_report.md
+/comprehension_report.md
+/critic_report.md
+/intermediate_zoom_out_report.md
+/goldfish_review_report.md
