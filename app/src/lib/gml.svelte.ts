@@ -2,7 +2,7 @@
 // natywny Rust w Tauri), tu jest lekki indeks, uwagi, dziennik zmian i bufor geometrii dla mapy.
 import { broken, readForms, type FormRules } from './forms'
 import { readLinks, type Link } from './links'
-import { convert, gdalInfo, gdalMissing, needsGdal, pickGeodatabase } from './gdal.svelte'
+import { convert, gdal as gdalState, gdalInfo, gdalMissing, needsGdal, pickGeodatabase } from './gdal.svelte'
 import { coreText, LOCALE, T, decimal } from './i18n'
 import { groupOn } from './tree.svelte'
 import { engineLook, readStyle, type LayerStyle } from './style'
@@ -847,6 +847,10 @@ async function viaGdal(p: Picked): Promise<GmlLayer | null> {
 
 /** Geobaza Esri (katalog .gdb), tylko w wersji na komputer. */
 export async function importGeodatabase() {
+  if (!(await gdalInfo())) {
+    gdalState.open = true
+    return
+  }
   const dir = await pickGeodatabase()
   if (dir) await viaGdal({ name: dir.split(/[\\/]/).pop() ?? dir, src: { path: dir } })
 }

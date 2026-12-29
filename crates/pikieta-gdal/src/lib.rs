@@ -75,6 +75,13 @@ fn places() -> Vec<PathBuf> {
     out
 }
 
+impl Gdal {
+    /// Katalog z programami GDAL.
+    pub fn folder(&self) -> &Path {
+        &self.bin
+    }
+}
+
 /// GDAL w systemie; `None`, gdy go nie ma.
 pub fn find() -> Option<Gdal> {
     places().into_iter().find_map(|bin| {
@@ -353,6 +360,7 @@ mod tests {
             eprintln!("nie ma GDAL: pominięte");
             return;
         };
+        assert!(g.folder().join(format!("ogr2ogr{EXE}")).is_file());
         let dir = std::env::temp_dir().join(format!("pikieta gdal ł {}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let at = |n: &str| dir.join(n).to_string_lossy().into_owned();

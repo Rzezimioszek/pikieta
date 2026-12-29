@@ -47,7 +47,7 @@
   } from './lib/project.svelte'
   import { openProjectFile, openStartupProject, saveProjectFile } from './lib/projectfile.svelte'
   import { drop, watchDrops } from './lib/dropfiles.svelte'
-  import { converting } from './lib/gdal.svelte'
+  import { converting, gdal } from './lib/gdal.svelte'
   import { prints } from './lib/print/open.svelte'
   import { restoreRasters } from './lib/raster.svelte'
   import Ribbon from './lib/Ribbon.svelte'
@@ -248,6 +248,9 @@
 {/if}
 {#if newLayer.open}
   {#await import('./lib/NewLayerDialog.svelte') then { default: NewLayerDialog }}<NewLayerDialog />{/await}
+{/if}
+{#if gdal.open}
+  {#await import('./lib/GdalDialog.svelte') then { default: GdalDialog }}<GdalDialog />{/await}
 {/if}
 {#if postgis.open || postgis.current}
   {#await import('./lib/PostgisDialog.svelte') then { default: PostgisDialog }}<PostgisDialog />{/await}

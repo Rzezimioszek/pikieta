@@ -102,6 +102,12 @@ A raster with an analysis result (slopes, density, catchments) is not treated as
 A change in the table reaches the source file only after you save changes to the file (desktop) or export the layer.
 A GML file in Windows-1250 is saved in the same encoding. If you type a character it lacks (an arrow, for example), the whole file is saved in UTF-8.
 
+### GDAL (desktop version)
+
+Esri geodatabases, DGN, OSM, JPEG 2000 and a few other formats are opened by GDAL, which also connects to PostGIS databases. **Pikieta does not include it, so it has to be installed separately**:
+the easiest way is the free [QGIS](https://qgis.org/download/), and on Linux the `gdal-bin` package is enough. The **Project** tab, **Layers** group, shows whether the program found it:
+the button gives the GDAL version or **No GDAL**, and clicking it shows the folder and how to install it.
+
 ### PostGIS database (desktop)
 
 **Web services** tab, **PostGIS** button. It needs GDAL with the PostgreSQL driver, for example from a QGIS installation. Enter the

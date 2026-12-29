@@ -350,13 +350,14 @@ pub async fn correction_set(request: tauri::ipc::Request<'_>) -> Result<(), Stri
     .map_err(|e| e.to_string())?
 }
 
-/// GDAL w systemie: wersja i rozszerzenia, które otwiera; `null`, gdy go nie ma.
+/// GDAL w systemie: wersja, katalog, sterownik PostgreSQL i rozszerzenia, które otwiera; `null`, gdy go nie ma.
 #[tauri::command]
 pub async fn gdal_info() -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(|| {
         pikieta_gdal::find().map_or(Value::Null, |g| {
             serde_json::json!({
-                "version": g.version, "vector": pikieta_gdal::VECTOR, "raster": pikieta_gdal::RASTER
+                "version": g.version, "folder": g.folder().to_string_lossy(), "postgres": g.has_postgres(),
+                "vector": pikieta_gdal::VECTOR, "raster": pikieta_gdal::RASTER
             })
         })
     })

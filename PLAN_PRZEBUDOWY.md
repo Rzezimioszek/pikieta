@@ -968,6 +968,8 @@ Kroki 1 i 2 to życzenie autora i idą pierwsze. Etap nie zależy od weryfikacji
 - nieudane przywrócenie obiektu GML nie gubi go;
 - `tools/anonimizuj_gml.py` nie pozwala nadpisać pliku źródłowego ani wyniku słownikiem zamian.
 
+**Po weryfikacji na Windows (29.12.2026):** karta **Projekt** pokazuje, czy na komputerze jest GDAL (wersja, katalog, obsługa PostGIS), a gdy go nie ma, że wymaga osobnej instalacji i skąd go wziąć. To samo mówią przycisk **Geobaza** i okno PostGIS.
+
 ### Etap 39. Ćwiczenia z ArcGIS i znak programu (28.12.2026)
 
 Ćwiczenia autora ze studiów (dane i wyniki z ArcGIS, poza repozytorium) przeliczone w Pikiecie.

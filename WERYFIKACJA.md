@@ -63,13 +63,13 @@ Potrzebny instalator. Na Windows program był uruchomiony ostatnio 29.11.2026, p
 
 Od 27.12.2026 program ma nowy identyfikator, więc nowa wersja zaczyna z pustymi ustawieniami, a na telefonie instaluje się obok starej. Zapisz wcześniej projekt do pliku.
 
-- [ ] **4.1 ★ Instalacja na Windows i na Linuksie:** program się uruchamia, dwuklik na pliku `.pikieta` otwiera projekt, a po ponownym uruchomieniu warstwy wracają.
-- [ ] **4.2 ★ Okna systemowe:** otwieranie i zapis plików, menu pod prawym przyciskiem, wygląd przy skalowaniu ekranu 125% i 150%.
+- [x] **4.1 ★ Instalacja na Windows i na Linuksie:** program się uruchamia, dwuklik na pliku `.pikieta` otwiera projekt, a po ponownym uruchomieniu warstwy wracają.
+- [x] **4.2 ★ Okna systemowe:** otwieranie i zapis plików, menu pod prawym przyciskiem, wygląd przy skalowaniu ekranu 125% i 150%.
 - [x] **4.3 ★ Widok 3D i płynność mapy** w oknie programu (inny silnik niż Chrome).
-- [ ] **4.4 Usługi bez zgody na przeglądarkę:** „Uzbrojenie terenu” rysuje się w PL-2000, a odnośniki otwierają się w przeglądarce systemowej.
+- [x] **4.4 Usługi bez zgody na przeglądarkę:** „Uzbrojenie terenu” rysuje się w PL-2000, a odnośniki otwierają się w przeglądarce systemowej.
 - [ ] **4.5 Duże pliki:** ortofotomapa kilka GB i rysunki `BUDYNKI3D.dwg` i `MODEL_LOD300.dwg` z bryłami. Pamięć nie rośnie do rozmiaru pliku.
-- [ ] **4.6 GDAL na Windows** znajduje się sam, gdy zainstalowany jest tylko QGIS.
-- [ ] **4.8 ★ Poprawki z 28.12.2026.** Przeciągnij na okno plik GML, raster i projekt (najlepiej po jednym i kilka naraz). Pobierz duży zestaw z **Pobierz dane GUGiK**: pasek ma się ruszać, a **Anuluj** przerywać. Kliknij obiekt z długą listą atrybutów i przewiń: karty Obiekt, Warstwa, Styl i Kontrola zostają na górze.
+- [x] **4.6 GDAL na Windows** znajduje się sam, gdy zainstalowany jest tylko QGIS.
+- [x] **4.8 ★ Poprawki z 28.12.2026.** Przeciągnij na okno plik GML, raster i projekt (najlepiej po jednym i kilka naraz). Pobierz duży zestaw z **Pobierz dane GUGiK**: pasek ma się ruszać, a **Anuluj** przerywać. Kliknij obiekt z długą listą atrybutów i przewiń: karty Obiekt, Warstwa, Styl i Kontrola zostają na górze.
 - [ ] **4.9 ★ Powiązania w EGiB.** W dużym pliku GML kliknij działkę i na karcie **Obiekt** rozwiń jednostkę rejestrową, udział i osobę. Przejdź strzałką do osoby i wróć. Czy opisy są zrozumiałe i czegoś w nich nie brakuje?
 - [ ] **4.10 ★ Wypis z pliku.** Porównaj wypis kilku działek z wypisem z C-Geo dla tego samego pliku: użytki, udziały (także małżeństwa i władanie), lokale. Wydrukuj z programu na komputerze i zmierz na papierze podziałkę przy rysunku.
 - [ ] **4.11 GML do GeoPackage.** Zapisz duży plik EGiB przyciskiem **GeoPackage** i otwórz w QGIS: każda klasa osobno, polskie znaki w porządku.

@@ -1,5 +1,6 @@
 <script lang="ts">
   // Połączenie z bazą PostGIS i wybór tabeli do wczytania.
+  import { gdal, gdalInfo } from './gdal.svelte'
   import { LOCALE, T } from './i18n'
   import Icon from './Icon.svelte'
   import { connect, forget, loadTable, nameOf, newConnection, postgis, type Connection, type Table } from './postgis.svelte'
@@ -17,6 +18,7 @@
 
   $effect(() => {
     if (!dialog) return
+    if (postgis.open) void gdalInfo()
     if (postgis.open && !dialog.open) dialog.showModal()
     else if (!postgis.open && dialog.open) dialog.close()
   })
@@ -64,6 +66,12 @@
 <dialog bind:this={dialog} class="surface" aria-labelledby="pg-title" onclose={() => { postgis.open = false; password = '' }}>
   <h2 id="pg-title"><Icon name="table" /> {T('Baza PostGIS')}</h2>
   {#if !postgis.tables}
+    {#if gdal.info === null || gdal.info?.postgres === false}
+      <p class="missing">
+        {gdal.info ? T('GDAL na tym komputerze nie obsługuje baz PostgreSQL.') : T('Do połączenia z bazą potrzebny jest GDAL, którego nie ma na tym komputerze.')}
+        <button onclick={() => { postgis.open = false; gdal.open = true }}>{T('Jak zainstalować')}</button>
+      </p>
+    {/if}
     {#if postgis.connections.length}
       <ul aria-label={T('Zapisane połączenia')}>
         {#each postgis.connections as c (nameOf(c))}
@@ -196,6 +204,17 @@
   .row small {
     grid-column: 2;
     color: var(--ink-soft);
+  }
+  .missing {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 0 0 12px;
+    font-size: 0.85rem;
+  }
+  .missing button {
+    flex: none;
   }
   .error {
     grid-column: 1 / -1;

@@ -8,6 +8,10 @@ import { nextJob } from './jobs'
 
 export interface GdalInfo {
   version: string
+  /** Katalog z programami GDAL. */
+  folder: string
+  /** Czy ma sterownik PostgreSQL (bazy PostGIS). */
+  postgres: boolean
   vector: string[]
   raster: string[]
 }
@@ -19,8 +23,20 @@ let found: Promise<GdalInfo | null> | null = null
 export function gdalInfo(): Promise<GdalInfo | null> {
   if (!isTauri() || !engine.native) return Promise.resolve(null)
   found ??= invoke<GdalInfo | null>('gdal_info').catch(() => null)
-  found.then((g) => g ?? (found = null))
+  found.then((g) => {
+    gdal.info = g
+    if (!g) found = null
+  })
   return found
+}
+
+/** Okno o GDAL i ostatni wynik sprawdzenia: `undefined`, dopóki trwa pierwsze. */
+export const gdal = $state<{ open: boolean; info: GdalInfo | null | undefined }>({ open: false, info: undefined })
+
+/** Sprawdza od nowa, np. po instalacji QGIS przy otwartym programie. */
+export function recheckGdal() {
+  found = null
+  return gdalInfo()
 }
 
 export const extOf = (name: string) => name.replace(/[\\/]+$/, '').split('.').pop()?.toLowerCase() ?? ''
@@ -29,7 +45,7 @@ export const needsGdal = (name: string) => KNOWN.includes(extOf(name))
 /** Dlaczego pliku nie da się tu otworzyć. */
 export const gdalMissing = (name: string) =>
   engine.native
-    ? T('{0}: ten format otwiera GDAL, którego nie ma w systemie. Zainstaluj QGIS albo GDAL i spróbuj ponownie.', name)
+    ? T('{0}: ten format otwiera GDAL, którego nie ma na tym komputerze. Nie jest częścią Pikiety: zainstaluj osobno QGIS albo GDAL i spróbuj ponownie.', name)
     : T('{0}: ten format otworzysz w wersji na komputer.', name)
 
 /** Trwająca zamiana, do paska postępu. */

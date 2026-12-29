@@ -18,6 +18,7 @@
   } from './files.svelte'
   import { openProjectFile, saveProjectFile } from './projectfile.svelte'
   import { newLayer } from './newlayer.svelte'
+  import { gdal, gdalInfo } from './gdal.svelte'
   import { postgis } from './postgis.svelte'
   import { engine } from './gml-engine'
   import { exportLayerDxf, exportPointsGml, gml, importGeodatabase, replaceLayers } from './gml.svelte'
@@ -199,6 +200,9 @@
     }
   }
 
+  $effect(() => {
+    if (tab === 'project') void gdalInfo()
+  })
   const MANUAL = `https://github.com/Rzezimioszek/pikieta/blob/main/docs/${lang === 'pl' ? 'podrecznik' : 'manual'}.md`
 
   const PRECISION: [keyof Precision, string, number][] = [
@@ -383,6 +387,10 @@
             })}
             {#if engine.native}
               {@render big('folder', T('Geobaza'), importGeodatabase, { title: T('Otwórz geobazę Esri (katalog .gdb) przez GDAL zainstalowany w systemie') })}
+              {@render big('info', gdal.info ? `GDAL ${gdal.info.version}` : gdal.info === null ? T('Brak GDAL') : 'GDAL', () => (gdal.open = true), {
+                on: gdal.open,
+                title: T('Czy na tym komputerze jest GDAL, który otwiera geobazy, DGN i inne formaty'),
+              })}
             {/if}
             {@render big('download', T('Punkty do GML'), exportPointsGml, {
               title: T('Zapisz punkty projektu jako GML 3.2'),

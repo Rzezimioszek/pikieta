@@ -101,6 +101,12 @@ Raster z wynikiem analizy (spadki, gęstość, zlewnie) nie jest traktowany jak 
 Zmiana w tabeli trafia do pliku źródłowego dopiero po **Zapisz zmiany w pliku** (komputer) albo po eksporcie.
 GML w Windows-1250 zapisuje się w tym samym kodowaniu. Gdy wpiszesz znak, którego w nim nie ma (np. strzałkę), cały plik będzie w UTF-8.
 
+### GDAL (wersja na komputer)
+
+Geobazy Esri, DGN, OSM, JPEG 2000 i kilka innych formatów otwiera GDAL, a także łączy on z bazami PostGIS. **Pikieta go nie zawiera, trzeba go zainstalować osobno**:
+najprościej razem z bezpłatnym [QGIS](https://qgis.org/download/), a na Linuksie wystarczy pakiet `gdal-bin`. Czy program go znalazł, widać na karcie **Projekt**,
+w grupie **Warstwy**: przycisk pokazuje wersję GDAL albo **Brak GDAL**, a po kliknięciu katalog i sposób instalacji.
+
 ### Baza PostGIS (wersja na komputer)
 
 Karta **Usługi sieciowe**, przycisk **PostGIS**. Potrzebny jest GDAL ze sterownikiem PostgreSQL, na przykład z instalacji QGIS.
