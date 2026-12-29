@@ -893,7 +893,7 @@ Kolejność ustalona przez autora: weryfikacja, poprawki, potem Google Play i in
 | 4. Google Play | obaj | niżej | wydanie produkcyjne przyjęte |
 | 5. Microsoft Store (opcja) | obaj | niżej | pakiet MSIX przyjęty |
 
-Po wydaniu: kolejna wersja z modułem GML 2021 (etap 40).
+Po wydaniu: najpierw kontrola plików GML (etap 41), potem moduł GML 2021 (etap 40).
 
 **Google Play.** Stan wymagań na 27.12.2026:
 
@@ -989,9 +989,33 @@ Mapa z ArcGIS dzieli powierzchnię zalesioną przez całą działkę, także tę
 
 **Znak programu:** tyczka z okrągłym lustrem w kolorach interfejsu, wybrana przez autora. Jeden rysunek (`app/src/lib/mark.ts`) daje favicon, ikonę strony na telefonie, ikony Windows, Linux i Androida oraz znak przy nazwie w programie: `node scripts/ikony.mjs`.
 
+### Etap 41. Kontrola plików GML przed oddaniem (zaplanowany 29.12.2026, przed etapem 40)
+
+Mała wersja zaraz po pierwszym wydaniu. Nie wymaga schematów XSD ani modułu do kartowania, a jej reguły przejmie potem krok 8 etapu 40.
+
+**Źródło:** cykl „GML dla geodetów – porady praktyczne” (Waldemar Izdebski, Geoforum.pl), odcinki [01](https://geoforum.pl/news/37585/), [04](https://geoforum.pl/news/37625/) i [05](https://geoforum.pl/news/37633/). To porady jednego autora: każdą regułę przed wdrożeniem trzeba sprawdzić w rozporządzeniu.
+
+| Krok | Zakres | Gotowe, gdy | Rozmiar |
+|---|---|---|---|
+| 1. Łuki i okręgi | wykrywanie w EGiB, GESUT i BDOT500; zamiana na łamaną z ustawioną dokładnością, dla obiektu albo całego pliku. Dziś łuk zamienia się tylko przy zmianie geometrii obiektu | po zamianie plik nie ma łuków, odchyłka mieści się w zadanej, a nietknięte obiekty zostają bez zmian | M |
+| 2. Rzędne bez obiektu, **tylko GESUT** | `GES_Rzedna`, na którą nie wskazuje żaden obiekt (`rzednaObiektu`): przejście do rzędnej i powiązanie z obiektem. Odwołanie z opisu na mapie (`obiektPrzedstawiany`) nie jest takim powiązaniem | wynik zgodny z liczbami poniżej, a rzędne BDOT500 nie są zgłaszane | M |
+| 3. Pole powierzchni zabudowy | `powZabudowy` w `EGB_Budynek` porównane z polem konturu, z propozycją wartości; ostrzeżenie, nie błąd, bo filary i nawisy ocenia geodeta | różnica pokazana przy budynku, a wartość zmienia tylko użytkownik | S |
+
+**Rzędne terenu w BDOT500 (`OT_Rzedna`) nie podlegają kontroli z kroku 2.** Opisują wysokość gruntu i mogą istnieć samodzielnie, w miejscu, gdzie nie ma żadnego obiektu.
+
+Stan w posiadanych plikach (29.12.2026), do sprawdzenia wyników:
+
+| Sprawdzenie | Wynik |
+|---|---|
+| Łuki | plik 182 MB: 186 łuków (`ArcString`) i 1595 okręgów (`CircleByCenterPoint`); trzy małe pliki: 11, 3 i 3 łuki |
+| `GES_Rzedna` bez obiektu | 4 z 28 492 i 114 z 8376 |
+| Pole zabudowy inne niż kontur o ponad 1 m² i 2% | 507 z 3340 budynków |
+
+Wyniki warto porównać z walidatorem GUGiK (wtyczka QGIS), który według odcinka 01 zgłasza łuki.
+
 ### Etap 40. Moduł GML 2021: kartowanie EGiB, GESUT i BDOT500 (kolejna wersja, zaplanowany 28.12.2026)
 
-Zaczyna się dopiero po wydaniu pierwszej, zweryfikowanej wersji (etap 36).
+Zaczyna się dopiero po wydaniu pierwszej, zweryfikowanej wersji (etap 36) i po kontroli GML (etap 41).
 
 **Cel:** kto potrzebuje, włącza moduł i tworzy nowe obiekty EGiB, GESUT i BDOT500 zgodnie ze standardem z 2021 r., ze znakami z rozporządzenia, a potem zapisuje GML ze zmianami, także z usunięciami. Kto go nie włączy, nie widzi żadnej różnicy.
 
@@ -1018,11 +1042,25 @@ Zaczyna się dopiero po wydaniu pierwszej, zweryfikowanej wersji (etap 36).
 | 7. Znaki umowne | pełne znaki z załącznika nr 4 dla 1:500, 1:1000, 1:2000 i 1:5000: symbole, skarpy, szrafy, opisy i ich przesuwanie (`PrezentacjaGraficzna`); te same na mapie i w wydruku | wydruk każdego znaku zgadza się z rysunkiem w rozporządzeniu | L |
 | 8. Kontrola przed oddaniem | raport błędów z przejściem do obiektu: schemat, słowniki, geometria, relacje, dokładności | wykrywa wszystkie celowo wprowadzone błędy z plików testowych | M |
 
+**Zasady pracy na obiektach** (ten sam cykl, dopisane 29.12.2026; do potwierdzenia w rozporządzeniach):
+
+| Operacja | Zasada | Krok |
+|---|---|---|
+| Podział obiektu ([02](https://geoforum.pl/news/37591/)) | obiekt pierwotny dostaje `koniecWersjaObiekt` i `koniecObiekt`; każda część nowy identyfikator, `startObiekt` równy chwili zakończenia pierwotnego, skopiowane atrybuty i numer bieżącego operatu; odwołania do pierwotnego przepięte na właściwe części | 4 i 5 |
+| Usunięcie ([03](https://geoforum.pl/news/37617/)) | obiekt, którego nie ma w terenie, usuwa się w pliku z ośrodka jako informację dla ośrodka: pozycja na liście zmian z powodem | 4 i 6 |
+| Rzędne ([04](https://geoforum.pl/news/37625/)) | rzędna GESUT powstaje zawsze przy obiekcie; rzędna terenu BDOT500 może być samodzielna | 3 i 5 |
+| Projektowany po wybudowaniu ([08](https://geoforum.pl/news/37659/)) | ten sam identyfikator, nowa wersja, geometria i atrybuty z inwentaryzacji, status „istniejący”; ostrzeżenie, gdy zmienia się sam status. Budowa etapami wymaga decyzji użytkownika, bo nie jest zamianą jeden do jednego | 4 |
+| Korekta przyjętej pracy ([06](https://geoforum.pl/news/37637/)) | przyjętego operatu się nie poprawia: korekta to nowa praca z nowym numerem operatu | 4 i 8 |
+| Mapa porównania z terenem ([07](https://geoforum.pl/news/37655/)) | wydruk z listy zmian: na czerwono elementy do usunięcia i do pomiaru; obowiązkowa przy mapie do celów projektowych | 6 i 7 |
+
+Podział, usunięcie i inwentaryzacja obiektu projektowanego to osobne narzędzia: zwykłe kopiowanie i usuwanie nie zachowuje historii.
+
 Kolejność baz: BDOT500 i GESUT (prostsze, bez części opisowej), potem EGiB. Zmiany podmiotów i udziałów w EGiB zostają poza pierwszą wersją modułu.
 
 **Do ustalenia przed startem:**
 
 - skąd wziąć oficjalne schematy XSD i na jakich warunkach można je dołączyć (na stronie GUGiK nie udało się ich znaleźć);
 - jaki plik ze zmianami przyjmują ośrodki i ich programy; potrzebny choć jeden prawdziwy, przyjęty plik (bez danych osobowych);
+- jak zapisać usunięcie obiektu: z datą końca czy przez brak obiektu w pliku (artykuły tego nie rozstrzygają);
 - z którym programem ośrodka autor może sprawdzić wczytanie;
 - czy i kiedy standard się zmieni: przed startem sprawdzić stan prawny od nowa.
