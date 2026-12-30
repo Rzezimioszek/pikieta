@@ -20,6 +20,7 @@
   function load() {
     if (draft) importGpkgLayers(draft.name, draft.src, $state.snapshot(picked))
   }
+  const all = $derived(!!draft && picked.length === draft.layers.length)
   const big = $derived(draft?.layers.filter((l) => picked.includes(l.table)).reduce((s, l) => s + l.count, 0) ?? 0)
 </script>
 
@@ -27,6 +28,11 @@
   {#if draft}
     <h2 id="gpkg-title"><Icon name="layers" /> {draft.name}</h2>
     <p class="hint">{T('Warstwy GeoPackage. Każda wybrana trafi na mapę jako osobna warstwa.')}</p>
+    {#if draft.layers.length > 1}
+      <button class="all" onclick={() => (picked = all ? [] : draft.layers.map((l) => l.table))}>
+        {all ? T('Odznacz wszystkie') : T('Zaznacz wszystkie')}
+      </button>
+    {/if}
     <div class="list" role="group" aria-label={T('Warstwy')}>
       {#each draft.layers as l (l.table)}
         <label>
@@ -65,8 +71,13 @@
     margin: 0 0 6px;
     font-size: 1.05rem;
   }
+  .all {
+    margin-top: 8px;
+    font-size: 0.85rem;
+  }
   .list {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 4px;
     max-height: 40vh;
     overflow: auto;
@@ -74,7 +85,7 @@
   }
   .list label {
     display: grid;
-    grid-template-columns: auto 1fr;
+    grid-template-columns: auto minmax(0, 1fr);
     column-gap: 8px;
     padding: 6px 8px;
     border: 1px solid var(--field-edge);
@@ -86,6 +97,7 @@
   }
   .t {
     font-weight: 600;
+    overflow-wrap: anywhere;
   }
   .warn {
     color: var(--danger);

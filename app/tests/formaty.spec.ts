@@ -63,6 +63,26 @@ test('GeoPackage z kilkoma warstwami: wybór w oknie', async ({ app, page }) => 
   expect(await app.classes()).toEqual({ srodki: 2 })
 })
 
+test('GeoPackage: wszystkie warstwy naraz, a długa nazwa nie rozpycha listy', async ({ app, page }) => {
+  await app.open()
+  await app.loadLayer('dwie-warstwy.gpkg')
+  const dlg = page.getByRole('dialog')
+  await dlg.getByRole('button', { name: 'Zaznacz wszystkie' }).click()
+  await expect(dlg.getByRole('button', { name: 'Wczytaj (2)' })).toBeEnabled()
+  await dlg.getByRole('button', { name: 'Odznacz wszystkie' }).click()
+  await expect(dlg.getByRole('button', { name: 'Wczytaj (0)' })).toBeDisabled()
+  const wide = await dlg.locator('.list').evaluate((el) => {
+    el.querySelector('.t')!.textContent = '_NIESTANDARDOWE_ges_GES_UrzadzenieTechniczneZwiazane'.repeat(3)
+    return el.scrollWidth - el.clientWidth
+  })
+  expect(wide).toBeLessThanOrEqual(0)
+  if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/gpkg.png` })
+  await dlg.getByRole('button', { name: 'Zaznacz wszystkie' }).click()
+  await dlg.getByRole('button', { name: 'Wczytaj (2)' }).click()
+  await expect(dlg).toBeHidden()
+  await expect(page.locator('strong.title')).toContainText('dwie-warstwy: ')
+})
+
 for (const name of ['uszkodzony.gml', 'uszkodzony.fgb', 'uszkodzony.geojson']) {
   test(`${name}: komunikat, a program działa dalej`, async ({ app, page }) => {
     await app.open()
