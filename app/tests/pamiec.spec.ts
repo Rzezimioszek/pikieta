@@ -16,7 +16,7 @@ async function dropSized(app: App, name: string, size: number) {
   )
 }
 
-test('za duży GML: powód zamiast awarii, warstwy nie ma na liście', async ({ app, page }) => {
+test('za duży GML: powód zamiast awarii, warstwy nie ma na liście', async ({ app }) => {
   await app.open()
   await dropSized(app, 'duzy.gml', 800 * 2 ** 20)
   await app.toast(/duzy\.gml: Plik ma 800 MB, a w tej przeglądarce wczyta się GML do \d+ MB/)
