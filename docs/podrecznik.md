@@ -7,10 +7,13 @@ Pikieta to kalkulator geodezyjny z mapą i narzędziami GIS. Działa w przegląd
 | | Przeglądarka | Komputer |
 |---|---|---|
 | Obliczenia, mapa, warstwy, analizy, wydruki do PDF | tak | tak |
-| Duże pliki | wczytywane do pamięci | czytane z dysku |
+| Duże pliki | wczytywane do pamięci; GML do ok. 500 MB | czytane z dysku |
 | Zapis zmian wprost w GeoPackage i GML | nie, eksport do nowego pliku | tak |
 | Geobazy Esri, DGN i inne formaty przez GDAL | nie | tak, gdy w systemie jest QGIS albo GDAL |
 | Usługi, które nie zezwalają na dostęp ze stron | nie | tak |
+
+Plik GML zajmuje w przeglądarce ok. 4 razy tyle pamięci, ile ma na dysku. Gdy się nie zmieści, sam albo razem z wczytanymi warstwami, program mówi o tym i go nie wczytuje.
+Limit zależy od pamięci urządzenia, a na telefonie jest niższy. Gdyby program zamknął się mimo to w trakcie wczytywania, po ponownym otwarciu pominie tę warstwę: zostanie na liście z przyciskiem **Wczytaj do pamięci**.
 
 Dane zostają na urządzeniu. Do sieci trafiają tylko zapytania do włączonych usług mapowych i wyszukiwarki.
 

@@ -7,10 +7,13 @@ Pikieta is a surveying calculator with a map and GIS tools. It runs in the brows
 | | Browser | Desktop |
 |---|---|---|
 | Calculations, map, layers, analysis, PDF layouts | yes | yes |
-| Large files | loaded into memory | read from disk |
+| Large files | loaded into memory; GML up to about 500 MB | read from disk |
 | Saving edits directly to GeoPackage and GML | no, export to a new file | yes |
 | Esri geodatabases, DGN and other formats through GDAL | no | yes, if QGIS or GDAL is installed |
 | Services that do not allow access from web pages | no | yes |
+
+A GML file takes about 4 times its size on disk in browser memory. When it does not fit, alone or together with the loaded layers, the program says so and does not load it.
+The limit depends on the memory of the device and is lower on a phone. If the program still closes while loading, it skips that layer the next time: it stays on the list with the **Load into memory** button.
 
 Your data stays on your device. Only requests to the map services and search you turn on go to the network.
 

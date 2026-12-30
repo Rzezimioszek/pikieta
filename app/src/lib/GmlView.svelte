@@ -98,6 +98,7 @@
     <span>{sourceText(layer)}</span>{#if layer.source}<span class="size">{sizeText(layer.source.size)}</span>{/if}
   </p>
   {#if layer.released}
+    {#if layer.held}<p class="error">{layer.held[0].toUpperCase() + layer.held.slice(1)}</p>{/if}
     <p class="hint">
       {T('Warstwa jest zwolniona z pamięci. Ukryte klasy i zmiany (atrybuty, geometria, obiekty){0} są zapisane i wrócą po wczytaniu.', layer.edits.length ? ` (${layer.edits.length})` : '')}
     </p>

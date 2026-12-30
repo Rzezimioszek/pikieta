@@ -970,6 +970,21 @@ Kroki 1 i 2 to życzenie autora i idą pierwsze. Etap nie zależy od weryfikacji
 
 **Po weryfikacji na Windows (29.12.2026):** karta **Projekt** pokazuje, czy na komputerze jest GDAL (wersja, katalog, obsługa PostGIS), a gdy go nie ma, że wymaga osobnej instalacji i skąd go wziąć. To samo mówią przycisk **Geobaza** i okno PostGIS.
 
+**Duże GML w przeglądarce (30.12.2026):** pliki 300 i 800 MB zamykały stronę z braku pamięci, a po odświeżeniu program wczytywał je od nowa i zamykał się w kółko.
+
+| Pomiar | Wynik |
+|---|---|
+| Pamięć silnika na plik EGiB | 206 MB: 846 MB; 412 MB: 1691 MB, czyli ok. 4,1 raza tyle co plik; moduł WASM ma najwyżej 4 GB |
+| Szczyt pamięci strony | 206 MB: 2,0 GB; 412 MB: 3,8 GB |
+| Największy tekst w przeglądarce | ok. 512 mln znaków; dlatego jeden plik do 500 MB |
+
+- Limit łączny dla wczytanych GML: 700 MB przy 8 GB pamięci i więcej, 350 MB przy 4 GB, 500 MB, gdy przeglądarka nie podaje pamięci, 250 MB na telefonie. Ponad limit program podaje powód i pliku nie wczytuje (`app/src/lib/loadguard.ts`).
+- Warstwa, której wczytywanie zamknęło program, po powrocie zostaje na liście bez wczytywania. Działa to także w wersji na komputer.
+- Sprawdzone na prawdziwej awarii strony przy pliku 206 MB oraz na 412 i 206 MB wczytanych razem.
+- Możliwe później: oszczędniejsze drzewo XML albo osobny wątek na każdy duży plik, żeby podnieść limit. Rastry i chmury punktów nie mają jeszcze ochrony po awarii.
+
+**Zawieszanie się mapy z małym rastrem (30.12.2026):** po oddaleniu do setek kilometrów strona stawała, bo OpenLayers przygotowywał kafle dla całego widoku zamiast dla zasięgu rastra. Wystarczyło `wrapX: false` w źródle rastra (`mapstack.ts`); test w `rastry.spec.ts`.
+
 ### Etap 39. Ćwiczenia z ArcGIS i znak programu (28.12.2026)
 
 Ćwiczenia autora ze studiów (dane i wyniki z ArcGIS, poza repozytorium) przeliczone w Pikiecie.

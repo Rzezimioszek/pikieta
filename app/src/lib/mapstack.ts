@@ -194,6 +194,8 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
     empty.width = empty.height = 1
     return new ImageTile({
       projection: crs,
+      // Bez tego OpenLayers nie przycina kafli do zasięgu rastra: po oddaleniu mapy małego rastra liczy ich miliony i strona staje.
+      wrapX: false,
       tileGrid: new TileGrid({ extent: ext, origin: [ext[0], ext[3]], resolutions, tileSize: 256 }),
       tileSize: 256 * dpr,
       // Nowe kafle (przesunięcie, przybliżenie) pojawiają się płynnie; mapa czeka z „gotowe” do końca przejścia.

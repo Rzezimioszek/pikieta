@@ -317,3 +317,29 @@ test('MBTiles: zapis rastra i warstwy, ponowne wczytanie obrazu i kafli wektorow
   await load({ ...vec, name: 'kafle.pmtiles' })
   expect(Object.values(await app.classes()).reduce((a, b) => a + b, 0)).toBeGreaterThan(0)
 })
+
+test('mały raster na mapie oddalonej do setek kilometrów nie zatrzymuje strony', async ({ app, page }) => {
+  await app.open({ crs: 'EPSG:2180' }, App.view(637200, 486750, 1, 2180))
+  const panel = await app.layers()
+  await app.pick(() => panel.getByRole('button', { name: 'Dodaj plik' }).click(), 'teren.tif')
+  await expect(page.locator('strong.title')).toHaveText('teren.tif')
+  // Najdłuższa przerwa w pracy strony przy oddalaniu.
+  await page.evaluate(() => {
+    const w = window as unknown as { gap: number }
+    w.gap = 0
+    let last = performance.now()
+    setInterval(() => {
+      const now = performance.now()
+      w.gap = Math.max(w.gap, now - last)
+      last = now
+    }, 20)
+  })
+  const box = (await page.locator('.map').boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  for (let i = 0; i < 25; i++) {
+    await page.mouse.wheel(0, 600)
+    await page.waitForTimeout(60)
+  }
+  await page.waitForTimeout(500)
+  expect(await page.evaluate(() => (window as unknown as { gap: number }).gap)).toBeLessThan(1500)
+})

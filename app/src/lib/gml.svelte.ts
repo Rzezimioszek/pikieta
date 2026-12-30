@@ -10,6 +10,7 @@ import { SvelteSet } from 'svelte/reactivity'
 import { epsgOf, type Pt, type XY } from './core'
 import { engine, type CartoText, type FileLayer, type GmlIndex, type GmlIssue, type GmlSource, type Job, type LookReply, type NamedFile } from './gml-engine'
 import { decode, parts, vertices, type Decoded } from './gmlbuf'
+import { crashedLoads, forgetCrash, gmlMax, guarded, tooBig } from './loadguard'
 import { decodeText } from './textdecode'
 import { isPolish, note1965 } from './crs'
 import { NORTH_FIRST } from './vectorshared'
@@ -147,6 +148,8 @@ export class GmlLayer {
   status = $state<'loading' | 'ready' | 'error'>('loading')
   /** Zwolniona z pamięci: jest na liście z ustawieniami i zmianami, ale bez dokumentu w silniku. */
   released = $state(false)
+  /** Dlaczego program sam nie wczytał warstwy (za duża albo poprzednio zamknęła program). */
+  held = $state('')
   /** Odcisk źródła (rozmiar pokazywany w panelu). */
   source = $state.raw<SourceMark | undefined>(undefined)
   /** Źródło zmieniło się od czasu zmian atrybutów; zmian nie nałożono (odcisk nowego źródła). */
@@ -458,11 +461,45 @@ export async function openFull(layer: GmlLayer) {
   await load(layer, src)
 }
 
+const bytesIn = (src: GmlSource) => ('files' in src ? src.files.reduce((n, f) => n + f.file.size, 0) : 0)
+
+/** Dlaczego GML nie zmieści się w pamięci przeglądarki obok wczytanych warstw; `null`, gdy się zmieści. */
+function noRoom(src: GmlSource, self?: GmlLayer): string | null {
+  const size = bytesIn(src)
+  const loaded = gml.layers.reduce((n, l) => (l !== self && l.isGml && l.doc && !l.released ? n + (l.source?.size ?? 0) : n), 0)
+  const why = tooBig(size, loaded)
+  if (why === 'file')
+    return T('Plik ma {0}, a w tej przeglądarce wczyta się GML do {1}. Otwórz go w wersji Pikiety na komputer.', sizeText(size), sizeText(gmlMax))
+  if (why === 'total')
+    return T('Plik ma {0} i nie zmieści się w pamięci razem z wczytanymi warstwami GML ({1}). Zwolnij z pamięci inną warstwę albo użyj wersji Pikiety na komputer.', sizeText(size), sizeText(loaded))
+  return null
+}
+
+/** Zostawia warstwę na liście bez wczytywania, z powodem. */
+function hold(layer: GmlLayer, why: string) {
+  layer.released = true
+  layer.held = why
+  notify(`${layer.name}: ${why}`, 'error')
+  return persistLayer(layer)
+}
+
+/** Wczytuje źródło, jeśli się zmieści; ślad na czas wczytywania chroni przed zamykaniem programu w kółko. */
+async function load(layer: GmlLayer, src: GmlSource, replaced = false) {
+  const why = layer.isGml ? noRoom(src, layer) : null
+  if (why) {
+    layer.source ??= { size: bytesIn(src) }
+    await hold(layer, why)
+    return
+  }
+  layer.held = ''
+  await guarded(layer.id, () => loadNow(layer, src, replaced))
+}
+
 /**
  * Otwiera źródło w silniku i nakłada zapisane zmiany, gdy źródło się nie zmieniło.
  * `replaced`: nowe źródło wskazane przez użytkownika (zmiany nakładane tylko przy zgodnym odcisku).
  */
-async function load(layer: GmlLayer, src: GmlSource, replaced = false) {
+async function loadNow(layer: GmlLayer, src: GmlSource, replaced: boolean) {
   layer.status = 'loading'
   layer.conflict = null
   try {
@@ -514,6 +551,9 @@ async function load(layer: GmlLayer, src: GmlSource, replaced = false) {
   } catch (e) {
     layer.status = 'error'
     layer.error = e instanceof Error ? e.message : String(e)
+    // Silnik w WASM po nieudanym przydziale pamięci zgłasza tylko „unreachable”.
+    if (bytesIn(src) > 50 * 2 ** 20 && /unreachable|out of memory|allocation/i.test(layer.error))
+      layer.error = T('Zabrakło pamięci na ten plik. Odśwież stronę i wczytaj go bez innych warstw albo w wersji Pikiety na komputer.')
   } finally {
     layer.stage = ''
     layer.abort = null
@@ -534,6 +574,8 @@ async function sourceOf(layer: GmlLayer): Promise<GmlSource | null> {
 export async function sourceParcels(layer: GmlLayer) {
   const src = await sourceOf(layer)
   if (!src) throw new Error(T('{0}: brak kopii pliku sprzed zmian.', layer.name))
+  const why = noRoom(src)
+  if (why) throw new Error(why)
   const { id } = await engine.open(src, { full: layer.full, epsg: layer.origin.epsg ?? epsgOf(project.crs) }, jobOf(layer))
   try {
     return await engine.parcels(id)
@@ -928,6 +970,12 @@ export async function addLayer(name: string, src: GmlSource, table?: string, sho
   const city = 'text' in src || file ? false : await isCity(src)
   const origin: Origin = { ...('path' in src ? { path: src.path } : { stored: true as const, file: file ?? (city ? name : undefined) }), table, epsg, ...(city ? { city } : {}), ...(made ? { made } : {}) }
   const layer = new GmlLayer(newId(), name, origin)
+  // Przed zapisaniem kopii: za duży plik nie trafia ani na listę, ani do pamięci przeglądarki.
+  const why = layer.isGml ? noRoom(src) : null
+  if (why) {
+    notify(`${name}: ${why}`, 'error')
+    return null
+  }
   layer.zoomOnLoad = true
   gml.layers.push(layer)
   if (show) openLayerDoc('gml', layer.id)
@@ -971,6 +1019,12 @@ export async function restoreLayers() {
     layer.source = m.source
     gml.layers.push(layer)
   }
+  const crashed = await crashedLoads()
+  for (const layer of gml.layers)
+    if (crashed.has(layer.id) && !layer.released)
+      await hold(layer, T('poprzednim razem program zamknął się w trakcie wczytywania tej warstwy, prawdopodobnie z braku pamięci, więc teraz jej nie wczytał.'))
+  // Dopiero po zapisie: szybkie ponowne odświeżenie nie może wczytać jej od nowa.
+  crashed.forEach(forgetCrash)
   // Wczytywanie po kolei, w tle; interfejs działa w tym czasie. Zwolnione czekają na „Wczytaj do pamięci”.
   for (const layer of gml.layers.filter((l) => l.status === 'loading' && !l.doc && !l.released)) {
     const src = await sourceOf(layer)
