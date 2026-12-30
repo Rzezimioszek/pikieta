@@ -242,6 +242,47 @@ fn far_window_covers_whole_extent() {
     assert!(min < 600_050.0 && max > 602_950.0, "{min} {max}");
 }
 
+/// Niewiele obiektów o wielu wierzchołkach: też wycinkami, a z daleka bez zbędnych wierzchołków.
+#[test]
+fn detailed_objects_are_thinned_in_windows() {
+    let ring = |cx: f64| {
+        let n = 100_000;
+        let p = |k: usize| {
+            let a = (k % n) as f64 / n as f64 * std::f64::consts::TAU;
+            format!(
+                "{:.3} {:.3}",
+                cx + 1000.0 * a.cos(),
+                400_000.0 + 1000.0 * a.sin()
+            )
+        };
+        (0..=n).map(p).collect::<Vec<_>>().join(",")
+    };
+    let text = |rows: usize| {
+        let mut t = String::from("wkt;n\n");
+        for i in 0..rows {
+            t += &format!(
+                "\"POLYGON (({}))\";{i}\n",
+                ring(600_000.0 + i as f64 * 2500.0)
+            );
+        }
+        vec![("obreby.csv".to_string(), t.into_bytes())]
+    };
+    let table = |rows| open(Input::Files(text(rows)), &[], Some(2180), &Ctl::NONE).unwrap();
+    assert!(!table(2).windowed());
+    let mut t = table(21);
+    assert!(t.windowed());
+    let mut size = |bbox: [f64; 4], res: f64| {
+        let b = t.window(2180, Window { bbox, res }, &Ctl::NONE).unwrap();
+        let u = |i: usize| u32::from_le_bytes(b[i..i + 4].try_into().unwrap()) as usize;
+        (u(0), u(8) / 2)
+    };
+    let (n, far) = size([590_000.0, 390_000.0, 660_000.0, 410_000.0], 50.0);
+    assert!(n == 21 && far > 21 * 10 && far < 21 * 60, "{n} {far}");
+    // Z bliska okrąg jest dalej gładki.
+    let (n, near) = size([600_990.0, 399_990.0, 601_010.0, 400_010.0], 0.02);
+    assert!(n == 1 && near > 500, "{n} {near}");
+}
+
 /// Ucięte i przekłamane pliki dają błąd albo część danych, nigdy przerwanie programu.
 #[test]
 fn damaged_files_do_not_panic() {

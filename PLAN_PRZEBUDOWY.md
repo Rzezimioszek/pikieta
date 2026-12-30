@@ -987,6 +987,21 @@ Kroki 1 i 2 to życzenie autora i idą pierwsze. Etap nie zależy od weryfikacji
 
 **Zawieszanie się mapy z małym rastrem (30.12.2026):** po oddaleniu do setek kilometrów strona stawała, bo OpenLayers przygotowywał kafle dla całego widoku zamiast dla zasięgu rastra. Wystarczyło `wrapX: false` w źródle rastra (`mapstack.ts`); test w `rastry.spec.ts`.
 
+**GeoPackage i Shapefile (30.12.2026):** okno warstw GeoPackage ma **Zaznacz wszystkie**, a długie nazwy się w nim zawijają. Po wskazaniu samego `.shp` (albo `.tab`, `.mif`) w przeglądarce program pyta o folder i dobiera z niego resztę plików (`app/src/lib/sides.svelte.ts`). Wersja na komputer bierze je sama.
+
+**Wolne przybliżanie z dużym Shapefile (30.12.2026):** zgłoszone przy 300 MB obrębów, odtworzone na sztucznym pliku (54 000 wieloboków po 350 wierzchołków).
+
+| Pomiar przy widoku całej warstwy | Przed | Po |
+|---|---|---|
+| Wycinek z silnika na komputerze | 3,0 s, 113 MB | ok. 1 s, 18 MB (jeszcze bez usuwania punktów na prostej) |
+| Pierwszy wycinek w przeglądarce | 5,3 s | 1,3 s |
+| Zatrzymanie mapy na przygotowanie rysunku | 2,6 s | 0,1 s |
+
+- Wycinek pomija wierzchołki gęstsze niż pół piksela i leżące prawie na prostej (`Geom::thinned`). Zachowane nie zmieniają położenia; edycja, pomiary i zapis biorą pełną geometrię.
+- Wycinkami rysuje się też warstwa, która ma ponad 2 mln wierzchołków, choć mniej niż 50 000 obiektów (`WINDOWED_VERTICES`).
+- Nowy wycinek jednej warstwy nie buduje już od nowa pozostałych na karcie graficznej ani nie pobiera od nowa tabeli.
+- GML rysuje się nadal w całości. Jeśli przy bardzo dużych plikach okaże się za wolny, następny krok to te same wycinki dla GML.
+
 ### Etap 39. Ćwiczenia z ArcGIS i znak programu (28.12.2026)
 
 Ćwiczenia autora ze studiów (dane i wyniki z ArcGIS, poza repozytorium) przeliczone w Pikiecie.

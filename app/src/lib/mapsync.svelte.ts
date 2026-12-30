@@ -91,14 +91,20 @@ export function syncMap() {
     void project.crs
     for (const l of gml.layers) if (l.status === 'ready') renderGml(l)
   })
-  // Nowy bufor geometrii → warstwa WebGL na mapie (raz na warstwę i wersję).
+  // Nowy bufor geometrii → warstwa WebGL na mapie (raz na warstwę i wersję). Bez zapamiętania wersji nowy wycinek
+  // jednej warstwy budowałby od nowa wszystkie, a przy dużych plikach to sekundy po każdym przybliżeniu.
+  const sent = new Map<string, { map: unknown; rev: number; index: unknown; decoded: unknown }>()
   $effect(() => {
     const map = workspace.map
     if (!map) return
     // Zwolnione z pamięci znikają z mapy (i z pamięci karty graficznej).
     map.keepGmlLayers(gml.layers.filter((l) => !l.released).map((l) => l.id))
     for (const l of gml.layers) {
+      if (l.released) sent.delete(l.id)
       if (!l.geomRev || !l.decoded || !l.index) continue
+      const last = sent.get(l.id)
+      if (last?.map === map && last.rev === l.geomRev && last.index === l.index && last.decoded === l.decoded) continue
+      sent.set(l.id, { map, rev: l.geomRev, index: l.index, decoded: l.decoded })
       untrack(() => {
         map.setGmlLayer(
           l.id,

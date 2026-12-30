@@ -16,6 +16,8 @@ use crate::source::{matches, order, Class, Query};
 
 /// Od tylu obiektów mapa dostaje tylko widoczny wycinek, a nie całą warstwę.
 pub const WINDOWED: usize = 50_000;
+/// To samo dla warstwy o niewielu, ale bardzo szczegółowych obiektach (np. obręby, linia brzegowa).
+pub const WINDOWED_VERTICES: usize = 2_000_000;
 /// Najwięcej obiektów z pełną geometrią w jednym wycinku.
 const MAX_DETAIL: usize = 20_000;
 /// Najwięcej obiektów uproszczonych do prostokąta albo punktu.
@@ -41,6 +43,7 @@ pub struct Table {
     /// Numer pierwszego obiektu każdej klasy.
     starts: Vec<usize>,
     total: usize,
+    windowed: bool,
     added: Vec<Added>,
     changed: HashMap<usize, Row>,
     deleted: BTreeSet<usize>,
@@ -262,7 +265,15 @@ impl Table {
         if total > u32::MAX as usize / 2 {
             return Err("Warstwa ma za dużo obiektów.".into());
         }
+        let windowed = total > WINDOWED
+            || loaded
+                .classes
+                .iter()
+                .map(|c| c.source.vertices())
+                .sum::<usize>()
+                > WINDOWED_VERTICES;
         let mut t = Table {
+            windowed,
             classes: loaded.classes,
             starts,
             total,
@@ -329,7 +340,7 @@ impl Table {
     }
 
     pub fn windowed(&self) -> bool {
-        self.total > WINDOWED
+        self.windowed
     }
 
     pub fn is_dirty(&self) -> bool {
@@ -376,6 +387,18 @@ impl Table {
             Some(k) => Ok(self.added[k].row.clone()),
             None => self.original(n),
         }
+    }
+
+    /// Wiersz do rysowania z dokładnością `tol` w jednostkach pliku.
+    fn sketch(&self, n: usize, tol: f64) -> Result<Row, String> {
+        if n < self.total && !self.changed.contains_key(&n) {
+            self.check(n)?;
+            let (c, i) = self.place(n);
+            return self.classes[c].source.sketch(i, tol);
+        }
+        let mut r = self.row(n)?;
+        r.geom = r.geom.map(|g| g.thinned(tol));
+        Ok(r)
     }
 
     /// Stały identyfikator: klasa (gdy jest ich więcej) i identyfikator w źródle; nowe obiekty mają
@@ -821,7 +844,8 @@ impl Table {
         let total = hits.len();
         for (k, (n, _)) in hits.into_iter().enumerate() {
             ctl.tick(k, total, "Rysowanie")?;
-            let mut r = self.row(n)?;
+            // Wierzchołki gęstsze niż pół piksela nie zmieniają rysunku, a przy widoku całego kraju to prawie wszystkie.
+            let mut r = self.sketch(n, 0.5 * res)?;
             let ok = r.geom.as_mut().is_none_or(|g| re.apply(g));
             buf.push(r.geom.as_ref().filter(|_| ok));
             nums.push(n as u32);

@@ -17,6 +17,16 @@ pub trait Source: Send {
     fn id(&self, i: usize) -> String;
     fn find(&self, id: &str) -> Option<usize>;
     fn row(&self, i: usize) -> Result<Row, String>;
+    /// Wiersz do rysowania: geometria z dokładnością `tol` (jednostki pliku).
+    fn sketch(&self, i: usize, tol: f64) -> Result<Row, String> {
+        let mut r = self.row(i)?;
+        r.geom = r.geom.map(|g| g.thinned(tol));
+        Ok(r)
+    }
+    /// Liczba wierzchołków wszystkich obiektów, choćby przybliżona.
+    fn vertices(&self) -> usize {
+        0
+    }
     /// Prostokąt obiektu; `None`, gdy nie ma geometrii.
     fn bbox(&self, i: usize) -> Option<[f64; 4]>;
     /// Wszystkie wiersze po kolei. Bez `geom` geometria może być pusta.
@@ -197,6 +207,21 @@ impl Source for Memory {
             .get(i)
             .cloned()
             .ok_or_else(|| "nie ma takiego obiektu".into())
+    }
+    fn sketch(&self, i: usize, tol: f64) -> Result<Row, String> {
+        // Bez kopiowania pełnej geometrii, która bywa sto razy większa od rysowanej.
+        let r = self.rows.get(i).ok_or("nie ma takiego obiektu")?;
+        Ok(Row {
+            geom: r.geom.as_ref().map(|g| g.thinned(tol)),
+            values: r.values.clone(),
+        })
+    }
+    fn vertices(&self) -> usize {
+        self.rows
+            .iter()
+            .filter_map(|r| r.geom.as_ref())
+            .map(crate::model::Geom::vertices)
+            .sum()
     }
     fn add_field(&mut self, _field: &Field) {
         // Identyfikator jest skrótem treści z pliku, więc musi powstać przed zmianą wierszy.

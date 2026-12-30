@@ -65,3 +65,19 @@ test('eksport DXF ma warstwy klas', async ({ app, page }) => {
   expect(dxf).toMatch(/DZIALK/i)
   expect(dxf).toContain('12/1')
 })
+
+test('wczytanie następnej warstwy nie buduje poprzednich od nowa', async ({ app, page }) => {
+  await page.addInitScript(() => localStorage.setItem('pikieta.debug', '1'))
+  let built = 0
+  page.on('console', (m) => (built += Number(m.text().includes('GPU: bufory warstwy'))))
+  await app.open()
+  // Pierwszą warstwę (EGiB) wczytuje początek każdego testu.
+  await expect.poll(() => built).toBe(1)
+  await app.loadLayer('dzialki.geojson')
+  await expect.poll(() => built).toBe(2)
+  await app.loadLayer('dzialki.kml')
+  await expect(page.locator('strong.title')).toHaveText(/dzialki.*kml/)
+  await expect.poll(() => built).toBe(3)
+  await page.waitForTimeout(500)
+  expect(built).toBe(3)
+})

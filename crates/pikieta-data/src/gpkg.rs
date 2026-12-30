@@ -528,6 +528,20 @@ impl Source for Gpkg {
             .map_err(sql)?;
         row.ok_or_else(|| format!("W pliku nie ma już obiektu {key}. Wczytaj warstwę ponownie."))?
     }
+    fn vertices(&self) -> usize {
+        // Z rozmiaru zapisu, bez czytania geometrii: najmniejszy wierzchołek ma 16 bajtów.
+        let sum = format!(
+            "SELECT sum(length({})) FROM {}",
+            quote(&self.column),
+            quote(&self.table)
+        );
+        let bytes: Option<i64> = self
+            .db
+            .borrow()
+            .query_row(&sum, [], |r| r.get(0))
+            .unwrap_or(None);
+        usize::try_from(bytes.unwrap_or(0) / 16).unwrap_or(0)
+    }
     fn each(
         &self,
         geom: bool,

@@ -188,7 +188,123 @@ pub fn close(mut ring: Vec<P>) -> Vec<P> {
     ring
 }
 
+/// Mniej wierzchołków: nie bliżej siebie niż `tol` i bez leżących prawie na prostej; końce zostają.
+/// Położenie zachowanych się nie zmienia.
+fn thin(l: &[P], tol: f64) -> Vec<P> {
+    let far = |a: &P, b: &P| (a[0] - b[0]).hypot(a[1] - b[1]) >= tol;
+    let Some((last, rest)) = l.split_last() else {
+        return Vec::new();
+    };
+    let mut out: Vec<P> = Vec::new();
+    for p in rest {
+        if out.last().is_none_or(|q| far(p, q)) {
+            out.push(*p);
+        }
+    }
+    out.push(*last);
+    straighten(&out, tol * 0.6)
+}
+
+/// Uproszczenie Douglasa-Peuckera.
+fn straighten(l: &[P], tol: f64) -> Vec<P> {
+    if l.len() < 3 {
+        return l.to_vec();
+    }
+    let mut keep = vec![false; l.len()];
+    (keep[0], keep[l.len() - 1]) = (true, true);
+    let mut todo = vec![(0, l.len() - 1)];
+    while let Some((i, j)) = todo.pop() {
+        let (a, d) = (l[i], [l[j][0] - l[i][0], l[j][1] - l[i][1]]);
+        let len2 = d[0] * d[0] + d[1] * d[1];
+        let (mut at, mut max) = (i, tol * tol);
+        for (k, p) in l.iter().enumerate().take(j).skip(i + 1) {
+            let (x, y) = (p[0] - a[0], p[1] - a[1]);
+            let t = if len2 > 0.0 {
+                ((x * d[0] + y * d[1]) / len2).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let far = (x - t * d[0]).powi(2) + (y - t * d[1]).powi(2);
+            if far > max {
+                (at, max) = (k, far);
+            }
+        }
+        if at > i {
+            keep[at] = true;
+            todo.extend([(i, at), (at, j)]);
+        }
+    }
+    l.iter()
+        .zip(keep)
+        .filter_map(|(p, k)| k.then_some(*p))
+        .collect()
+}
+
+/// Pierścień do rysowania; mniejszy niż `tol` znika (`None`), a zbyt ubogi zastępuje jego prostokąt.
+fn thin_ring(r: &[P], tol: f64) -> Option<Vec<P>> {
+    if r.len() <= 5 {
+        return Some(r.to_vec());
+    }
+    let mut b = EMPTY;
+    for p in r {
+        grow(&mut b, [p[0], p[1], p[0], p[1]]);
+    }
+    if (b[2] - b[0]).max(b[3] - b[1]) < tol {
+        return None;
+    }
+    let out = thin(r, tol);
+    if out.len() >= 4 {
+        return Some(out);
+    }
+    let at = |x: f64, y: f64| [x, y, r[0][2]];
+    Some(vec![
+        at(b[0], b[1]),
+        at(b[2], b[1]),
+        at(b[2], b[3]),
+        at(b[0], b[3]),
+        at(b[0], b[1]),
+    ])
+}
+
 impl Geom {
+    /// Kopia do rysowania z dokładnością `tol`: bez zbyt gęstych wierzchołków oraz bez otworów i wysp mniejszych
+    /// niż `tol`. Największa część zostaje zawsze.
+    pub fn thinned(&self, tol: f64) -> Geom {
+        let mut parts = Vec::with_capacity(self.parts.len());
+        for p in &self.parts {
+            match p {
+                Part::Point(q) => parts.push(Part::Point(*q)),
+                Part::Line(l) => parts.push(Part::Line(thin(l, tol))),
+                Part::Polygon(r) => {
+                    let Some(outer) = r.first().and_then(|o| thin_ring(o, tol)) else {
+                        continue;
+                    };
+                    let holes = r[1..].iter().filter_map(|h| thin_ring(h, tol));
+                    parts.push(Part::Polygon(std::iter::once(outer).chain(holes).collect()));
+                }
+            }
+        }
+        if parts.is_empty() {
+            return self.clone();
+        }
+        Geom {
+            parts,
+            multi: self.multi,
+        }
+    }
+
+    /// Liczba wierzchołków.
+    pub fn vertices(&self) -> usize {
+        self.parts
+            .iter()
+            .map(|p| match p {
+                Part::Point(_) => 1,
+                Part::Line(l) => l.len(),
+                Part::Polygon(r) => r.iter().map(Vec::len).sum(),
+            })
+            .sum()
+    }
+
     pub fn single(part: Part) -> Self {
         Geom {
             parts: vec![part],
@@ -348,6 +464,57 @@ impl Ctl<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn thinned_keeps_shape() {
+        let circle = |r: f64, n: usize| -> Vec<P> {
+            let mut v: Vec<P> = (0..n)
+                .map(|k| {
+                    let a = k as f64 / n as f64 * std::f64::consts::TAU;
+                    [r * a.cos(), r * a.sin(), f64::NAN]
+                })
+                .collect();
+            v.push(v[0]);
+            v
+        };
+        let g = Geom {
+            parts: vec![
+                Part::Polygon(vec![
+                    circle(100.0, 1000),
+                    circle(1.0, 50),
+                    circle(30.0, 300),
+                ]),
+                Part::Polygon(vec![circle(0.5, 40)]),
+                Part::Line(vec![[0.0, 0.0, 1.0], [1.0, 0.0, 2.0], [2.0, 0.0, 3.0]]),
+            ],
+            multi: true,
+        };
+        let t = g.thinned(5.0);
+        // Mały otwór i mała wyspa znikają, linia zachowuje oba końce.
+        let Part::Polygon(r) = &t.parts[0] else {
+            panic!()
+        };
+        assert_eq!((t.parts.len(), r.len()), (2, 2));
+        assert_eq!(
+            t.parts[1],
+            Part::Line(vec![[0.0, 0.0, 1.0], [2.0, 0.0, 3.0]])
+        );
+        assert!((10..40).contains(&r[0].len()), "{}", r[0].len());
+        assert!(same(&r[0][0], &r[0][r[0].len() - 1]));
+        // Zostają tylko prawdziwe wierzchołki, bo do nich przyciąga się rysowanie.
+        let Part::Polygon(full) = &g.parts[0] else {
+            panic!()
+        };
+        assert!(r[0]
+            .iter()
+            .all(|p| full[0].iter().any(|q| p[..2] == q[..2])));
+        // Obiekt mniejszy niż dokładność nie znika, a wąski nie traci powierzchni.
+        assert_eq!(g.thinned(1e4).parts.len(), 1);
+        let small = Geom::single(Part::Polygon(vec![circle(1.0, 50)]));
+        assert_eq!(small.thinned(5.0).vertices(), 51);
+        assert!(small.thinned(1.9).vertices() >= 4);
+        assert_eq!(g.vertices(), 1001 + 51 + 301 + 41 + 3);
+    }
 
     fn field(kind: Kind) -> Field {
         Field {

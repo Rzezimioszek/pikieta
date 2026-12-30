@@ -72,10 +72,12 @@
     sort = null
   })
 
+  // Sama wartość tak/nie: każdy wycinek mapy zmienia `geomRev`, a tabela nie może się od tego pobierać od nowa.
+  const drawn = $derived(layer.geomRev > 0)
   // Pola i numery wierszy klasy pobierane z silnika dopiero, gdy klasa jest pokazana.
   $effect(() => {
     // Najpierw geometria dla mapy (silnik wykonuje zadania po kolei), potem tabela.
-    const [doc, c, ready] = [layer.doc, cls, layer.status === 'ready' && layer.geomRev > 0]
+    const [doc, c, ready] = [layer.doc, cls, layer.status === 'ready' && drawn]
     const [q, by] = [search, sort]
     void layer.attrRev
     void layer.lookRev
