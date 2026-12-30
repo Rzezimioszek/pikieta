@@ -47,7 +47,7 @@ W lewym dolnym rogu mapy są zawsze współrzędne kursora (bez kursora, np. na 
 
 ## Warstwy
 
-**Projekt → Wczytaj warstwę** otwiera GML (EGiB, GESUT, BDOT500), GeoPackage, Shapefile, GeoJSON, DXF, DWG, KML, GPX, FlatGeobuf, GeoParquet, MapInfo i CSV z WKT, także w archiwum ZIP. Shapefile w przeglądarce wybierz razem z plikami `.dbf` i `.prj`.
+**Projekt → Wczytaj warstwę** otwiera GML (EGiB, GESUT, BDOT500), GeoPackage, Shapefile, GeoJSON, DXF, DWG, KML, GPX, FlatGeobuf, GeoParquet, MapInfo i CSV z WKT, także w archiwum ZIP. Shapefile składa się z kilku plików. Wersja na komputer sama bierze te, które leżą obok `.shp`. Przeglądarka widzi tylko wskazane pliki, więc gdy wybierzesz sam `.shp`, kliknij **Wskaż folder**, a program dobierze resztę. Gdy GeoPackage ma kilka warstw, program pyta, które wczytać; **Zaznacz wszystkie** wybiera całą listę.
 
 Rysunki DWG (AutoCAD 2000–2018 i nowsze) otwierają się tak jak DXF: każda warstwa rysunku to klasa z polami typ, tekst,
 wysokość i kąt. Bloki są rozkładane na ich zawartość, a ściany 3D, siatki i kreskowania stają się wielobokami z wysokościami.

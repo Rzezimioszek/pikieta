@@ -47,7 +47,7 @@ The bottom-left corner of the map always shows the cursor coordinates (without a
 
 ## Layers
 
-**Project → Load layer** opens GML, GeoPackage, Shapefile, GeoJSON, DXF, DWG, KML, GPX, FlatGeobuf, GeoParquet, MapInfo and CSV with WKT, also inside a ZIP archive. In the browser select a Shapefile together with its `.dbf` and `.prj` files.
+**Project → Load layer** opens GML, GeoPackage, Shapefile, GeoJSON, DXF, DWG, KML, GPX, FlatGeobuf, GeoParquet, MapInfo and CSV with WKT, also inside a ZIP archive. A Shapefile consists of several files. The desktop version takes the ones next to the `.shp` by itself. The browser only sees the files you select, so if you pick the `.shp` alone, click **Choose folder** and the program finds the rest. When a GeoPackage has several layers, the program asks which to load; **Tick all** picks the whole list.
 
 DWG drawings (AutoCAD 2000–2018 and newer) open like DXF: each drawing layer becomes a class with the fields type, text,
 height and angle. Blocks are exploded into their contents, and 3D faces, meshes and hatches become polygons with heights.

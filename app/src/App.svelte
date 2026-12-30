@@ -1,6 +1,7 @@
 <script lang="ts">
   // Układ okna: panel boczny z warstwami i tabelą, mapa z oknami narzędzi, wstążka z prawej (na telefonie wysuwany panel), a do tego
   // skróty klawiszowe i zapis stanu. Praca na mapie jest w `workspace.svelte.ts` i `MapPane.svelte`.
+  import { sidesDraft } from './lib/sides.svelte'
   import { T } from './lib/i18n'
   import { onMount, untrack } from 'svelte'
   import Bubbles from './lib/Bubbles.svelte'
@@ -245,6 +246,9 @@
 {/if}
 {#if gpkgUsed}
   {#await import('./lib/GpkgDialog.svelte') then { default: GpkgDialog }}<GpkgDialog />{/await}
+{/if}
+{#if sidesDraft.draft}
+  {#await import('./lib/SidesDialog.svelte') then { default: SidesDialog }}<SidesDialog />{/await}
 {/if}
 {#if newLayer.open}
   {#await import('./lib/NewLayerDialog.svelte') then { default: NewLayerDialog }}<NewLayerDialog />{/await}

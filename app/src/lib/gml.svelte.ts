@@ -8,6 +8,7 @@ import { groupOn } from './tree.svelte'
 import { engineLook, readStyle, type LayerStyle } from './style'
 import { SvelteSet } from 'svelte/reactivity'
 import { epsgOf, type Pt, type XY } from './core'
+import { askSides, lacking } from './sides.svelte'
 import { engine, type CartoText, type FileLayer, type GmlIndex, type GmlIssue, type GmlSource, type Job, type LookReply, type NamedFile } from './gml-engine'
 import { decode, parts, vertices, type Decoded } from './gmlbuf'
 import { crashedLoads, forgetCrash, gmlMax, guarded, tooBig } from './loadguard'
@@ -856,7 +857,13 @@ export async function importGml(): Promise<GmlLayer | null> {
   return importFiles(picked)
 }
 
-export async function importFiles(picked: Picked[]): Promise<GmlLayer | null> {
+export async function importFiles(picked: Picked[], ask = true): Promise<GmlLayer | null> {
+  // Na dysku rdzeń sam znajduje pliki obok; przeglądarka zna tylko wskazane, więc prosi o resztę.
+  const short = ask ? lacking(picked.filter((p) => 'files' in p.src).map((p) => p.name)) : []
+  if (short.length) {
+    const more = await askSides(short)
+    picked = more ? [...picked, ...more.map((f) => ({ name: f.name, src: { files: [f] } }))] : picked.filter((p) => !short.some((l) => l.name === p.name))
+  }
   let last: GmlLayer | null = null
   for (const p of picked) {
     const e = ext(p.name)
@@ -945,7 +952,7 @@ async function importZip(name: string, src: GmlSource): Promise<GmlLayer | null>
       return { name: short, src: { files: [{ name: short, file: new Blob([b as BlobPart]) }] } }
     })
     if (list.every((p) => SIDE_EXT.includes(ext(p.name)))) throw new Error(T('w archiwum nie ma plików warstw ({0})', LAYER_EXT.filter((e) => e !== 'zip').join(', ')))
-    return await importFiles(list)
+    return await importFiles(list, false)
   } catch (e) {
     notify(`${name}: ${e instanceof Error ? e.message : String(e)}`, 'error')
     return null
