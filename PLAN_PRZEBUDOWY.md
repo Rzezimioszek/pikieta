@@ -958,6 +958,7 @@ Kroki 1 i 2 to życzenie autora i idą pierwsze. Etap nie zależy od weryfikacji
 | 3. GML do GeoPackage | każda klasa jako osobna warstwa, przycisk na wierzchu, także w przeglądarce | zrobione 28.12.2026; plik 206 MB zapisany w 2,3 s, liczba obiektów zgodna. Klasy bez geometrii są warstwami z pustą geometrią, a nie tabelami `attributes` |
 | 4. Tabela jako formularz | lista według wybranej kolumny i duży formularz obiektu, jak w QGIS | zrobione 28.12.2026 |
 | 5. Wypis z wyrysem | dla działki z EGiB: użytki, jednostka rejestrowa, podmioty, budynki i lokale, rysunek w skali; wydruk informacyjny, nie dokument urzędowy | zrobione 28.12.2026; sprawdzone na zmyślonym pliku i na działce z 22 lokalami |
+| 6. Podkład BDOT10k z ortofotomapą | nowy podkład do wyboru: do skali 1:10 000 mapa BDOT10k, a po przybliżeniu (np. 1:5000) ortofotomapa standardowa; granica według skali pokazanej na dole okna. Podstawa już jest: `span` i `beyond` w `app/src/lib/pl/catalog.ts` przełączają BDOT10k na mapę podkładową po oddaleniu, trzeba dodać drugą granicę. Do sprawdzenia: opis źródła zgodny z widoczną mapą, wydruk, podkład bez sieci, PL-1992 i PL-2000 | do zrobienia (prośba autora z 30.12.2026) |
 
 **Naprawione po przeglądzie kodu (28.12.2026):**
 
@@ -981,6 +982,7 @@ Kroki 1 i 2 to życzenie autora i idą pierwsze. Etap nie zależy od weryfikacji
 - Limit łączny dla wczytanych GML: 700 MB przy 8 GB pamięci i więcej, 350 MB przy 4 GB, 500 MB, gdy przeglądarka nie podaje pamięci, 250 MB na telefonie. Ponad limit program podaje powód i pliku nie wczytuje (`app/src/lib/loadguard.ts`).
 - Warstwa, której wczytywanie zamknęło program, po powrocie zostaje na liście bez wczytywania. Działa to także w wersji na komputer.
 - Sprawdzone na prawdziwej awarii strony przy pliku 206 MB oraz na 412 i 206 MB wczytanych razem.
+- Sprawdzone przez autora 30.12.2026: poprawka działa. W wersji na Windows po wczytaniu warstwa ma 1056 MB, a cały program zajmuje 2360 MB pamięci.
 - Możliwe później: oszczędniejsze drzewo XML albo osobny wątek na każdy duży plik, żeby podnieść limit. Rastry i chmury punktów nie mają jeszcze ochrony po awarii.
 
 **Zawieszanie się mapy z małym rastrem (30.12.2026):** po oddaleniu do setek kilometrów strona stawała, bo OpenLayers przygotowywał kafle dla całego widoku zamiast dla zasięgu rastra. Wystarczyło `wrapX: false` w źródle rastra (`mapstack.ts`); test w `rastry.spec.ts`.
