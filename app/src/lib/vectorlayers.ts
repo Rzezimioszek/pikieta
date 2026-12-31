@@ -12,7 +12,7 @@ import WFS from 'ol/format/WFS'
 import type BaseLayer from 'ol/layer/Base'
 import VectorLayer from 'ol/layer/Vector'
 import WebGLVectorLayer from 'ol/layer/WebGLVector'
-import { get as getProjection, transformExtent } from 'ol/proj'
+import { transformExtent } from 'ol/proj'
 import VectorSource from 'ol/source/Vector'
 import { Circle, Fill, Stroke, Style } from 'ol/style'
 import { withParams } from './ogc'
@@ -23,6 +23,8 @@ import { request } from './net.svelte'
 import { cellExtent, cellsOver } from './areacells'
 import { AreaWalk, PAGE } from './areawalk'
 import { gpuOn, keepLimit } from './gpu.svelte'
+import { areaIn, worldIn } from './servicearea'
+import { versionOf } from './wfst'
 
 /** Jedna strona odpowiedzi; `next` pobiera kolejną, gdy serwer ma więcej obiektów. */
 export interface Page {
@@ -31,6 +33,8 @@ export interface Page {
   matched?: number
   /** Serwer podał północ przed wschodem (współrzędne są już zamienione). */
   swapped?: boolean
+  /** Serwer uciął odpowiedź (albo tak to wygląda), a kolejnej strony nie będzie. */
+  cut?: boolean
   next?: () => Promise<Page>
 }
 
@@ -39,6 +43,8 @@ export interface Query {
   (extent: Extent | null, size: number, signal: AbortSignal): Promise<Page>
   /** Liczba obiektów w zasięgu albo w całej usłudze (`resultType=hits`), gdy serwer ją podaje. */
   total?: (extent: Extent | null, signal: AbortSignal) => Promise<number | undefined>
+  /** Rozmiar strony; 0 wyłącza stronicowanie. */
+  page?: number
 }
 
 /** Zamienia kolejność współrzędnych (dla serwerów, które podają północ przed wschodem). */
@@ -142,6 +148,8 @@ export function wfsQuery(s: WmsService, crs: string, mapCrs: string, headers?: R
   let swapBbox = axis === 'ne'
   /** Kolejność osi potwierdzona odpowiedzią z obiektami: puste miejsce mapy nie jest już powodem do zgadywania. */
   let sure = axis !== 'auto'
+  /** Czy serwer podaje północ przed wschodem: ustalone na obiektach z zapytania o znany obszar. */
+  let turned: boolean | undefined
   /** GeoServer bez klucza głównego stronicuje tylko z SORTBY; ustawiane po pierwszej odmowie. */
   let sortBy: string | null = null
   let lastFirst: Feature[] = []
@@ -166,7 +174,7 @@ export function wfsQuery(s: WmsService, crs: string, mapCrs: string, headers?: R
     return text
   }
   const get = async (ext: Extent | null, start: number, size: number, signal: AbortSignal, sort: string | null, swap: boolean) => {
-    const more: Record<string, string> = { [v2 ? 'COUNT' : 'MAXFEATURES']: String(size) }
+    const more: Record<string, string> = size ? { [v2 ? 'COUNT' : 'MAXFEATURES']: String(size) } : {}
     if (start > 0) more.STARTINDEX = String(start)
     if (sort) more.SORTBY = sort
     if (s.outputFormat) more.OUTPUTFORMAT = s.outputFormat
@@ -179,7 +187,7 @@ export function wfsQuery(s: WmsService, crs: string, mapCrs: string, headers?: R
       features = new GeoJSON().readFeatures(json, opts) as Feature[]
       matched = Number(json.numberMatched ?? json.totalFeatures) || undefined
     } else {
-      features = new WFS({ version }).readFeatures(text, opts) as Feature[]
+      features = new WFS({ version: versionOf(version) }).readFeatures(text, opts) as Feature[]
       matched = Number(/numberMatched="(\d+)"/.exec(text.slice(0, 2000))?.[1]) || undefined
     }
     return { features: keep(features, s.where), matched, raw: features.length }
@@ -209,15 +217,20 @@ export function wfsQuery(s: WmsService, crs: string, mapCrs: string, headers?: R
     if (raw && ext) sure = true
     // Osie ustawione ręcznie: bez zgadywania; „północ, wschód” to zamiana współrzędnych obiektów.
     let swapped = axis === 'ne'
-    if (axis === 'auto') swapped = fixAxes(features, ext ?? transformExtent(getProjection(mapCrs)!.getExtent(), mapCrs, crs))
-    else if (axis === 'ne') for (const f of features) f.getGeometry()?.applyTransform(swapXY)
+    if (axis === 'auto' && (ext || turned === undefined)) {
+      const near = ext ?? areaIn(s.bbox, crs) ?? worldIn(crs)
+      swapped = !!near && fixAxes(features, near)
+      if (ext && raw) turned = swapped
+    } else if (axis === 'ne' || turned) for (const f of features) f.getGeometry()?.applyTransform(swapXY)
     if (crs !== mapCrs) for (const f of features) f.getGeometry()?.transform(crs, mapCrs)
-    // Serwer może mieć własny, mniejszy limit strony: gdy zna liczbę obiektów, rozstrzyga ona.
-    const more = raw > 0 && (matched !== undefined && matched > raw ? start + raw < matched : raw >= size && matched === undefined)
-    return { features, matched, swapped, next: more ? () => page(ext, start + raw, size, signal) : undefined }
+    // Serwer może mieć własny, mniejszy limit strony. Rozstrzyga liczba obiektów, a gdy serwer jej nie podaje,
+    // okrągła liczba w odpowiedzi znaczy, że mógł ją uciąć.
+    const more = raw > 0 && (matched !== undefined ? matched > raw && start + raw < matched : (size > 0 && raw >= size) || raw % 100 === 0)
+    return { features, matched, swapped, cut: more, next: more && size ? () => page(ext, start + raw, size, signal) : undefined }
   }
   const asked = (extent: Extent | null) => extent && transformExtent(extent, mapCrs, crs)
   const query: Query = (extent, size, signal) => page(asked(extent), 0, size, signal)
+  query.page = s.paging === false ? 0 : (s.page ?? PAGE)
   query.total = async (extent, signal) => {
     if (v100) return undefined
     const text = await ask(asked(extent), { RESULTTYPE: 'hits' }, signal, swapBbox)
@@ -268,6 +281,7 @@ export function oapifQuery(s: WmsService, mapCrs: string): Query {
       return run(extent, size, signal)
     }
   }
+  run.page = s.page ?? PAGE
   // Warunków innych niż równość serwer nie liczy, więc jego liczba byłaby za duża.
   if (!s.where?.some((c) => c.op !== '=')) run.total = async (extent, signal) => (await run(extent, 1, signal)).matched
   return run
@@ -364,9 +378,15 @@ class AreaLoader extends Loader {
     idle: () => this.finish(),
     error: (e) => {
       this.flush()
-      this.report({ state: 'error', text: e.message, loaded: this.loaded })
+      this.fault(e)
     },
   })
+
+  /** Błąd programu (a nie sieci albo serwera) nazwany po imieniu: w dzienniku zapytań nie ma po nim śladu. */
+  private fault(e: Error) {
+    const own = e instanceof TypeError || e instanceof RangeError || e instanceof ReferenceError
+    this.report({ state: 'error', own, text: own ? T('Błąd programu przy odczycie odpowiedzi, a nie usługi: {0}', e.message) : e.message, loaded: this.loaded })
+  }
 
   protected stop() {
     this.walk.stop()
@@ -469,22 +489,16 @@ class AreaLoader extends Loader {
     const total = this.layer.get('total') as number | undefined
     const extent = this.layer.get('area') as Extent | undefined
     try {
-      if (!extent || (total !== undefined && total <= 3 * PAGE)) await this.walk.everything(ctrl.signal)
-      else
-        await new Promise<void>((done, fail) => {
-          // Po błędzie i ponowieniu pobrane pola zostają.
-          const walk = (this.wholeWalk ??= new AreaWalk(this.query, { ...this.walk.on }, this.walk.seen))
-          walk.on = { add: (f) => this.add(f), idle: done, error: fail }
-          ctrl.signal.addEventListener('abort', () => (walk.stop(), done()))
-          walk.go(cellsOver(extent, 4).filter((c) => intersects(cellExtent(c), extent)), getCenter(this.view))
-        })
+      // Po błędzie i ponowieniu pobrane pola zostają.
+      this.wholeWalk ??= new AreaWalk(this.query, { ...this.walk.on }, this.walk.seen)
+      await this.wholeWalk.all(extent, total, ctrl.signal, getCenter(this.view))
       if (ctrl.signal.aborted) return
       this.complete = true
       this.finish()
     } catch (e) {
       if (ctrl.signal.aborted) return
       this.flush()
-      this.report({ state: 'error', text: (e as Error).message, loaded: this.loaded })
+      this.fault(e as Error)
     } finally {
       if (this.all === ctrl) this.all = null
     }

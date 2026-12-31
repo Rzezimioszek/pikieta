@@ -29,6 +29,8 @@ export type LayerState = 'loading' | 'ok' | 'error' | 'zoom' | 'limit'
 export interface LayerStatus {
   state: LayerState
   text?: string
+  /** Błąd programu, a nie sieci ani serwera. */
+  own?: boolean
   /** Liczba obiektów w widoku (warstwy wektorowe) i wszystkich pasujących, gdy serwer ją podaje. */
   count?: number
   matched?: number

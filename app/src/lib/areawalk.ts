@@ -2,17 +2,24 @@
 // strony odpowiedzi są coraz wolniejsze, a część serwerów w ogóle nie stronicuje. Korzysta z tego warstwa na mapie
 // (`vectorlayers.ts`) i zapis całej usługi do pliku (`servicefile.ts`).
 import type Feature from 'ol/Feature'
-import { containsExtent, getCenter, type Extent } from 'ol/extent'
-import { cellExtent, cellKey, Coverage, quarters, type Cell } from './areacells'
+import { containsExtent, getCenter, intersects, type Extent } from 'ol/extent'
+import { cellExtent, cellKey, cellsOver, Coverage, quarters, type Cell } from './areacells'
+import { T } from './i18n'
 import { NetError } from './net.svelte'
 import { RetryError, type Page, type Query } from './vectorlayers'
 
-/** Rozmiar strony w zapytaniu WFS i OGC API. */
+/** Rozmiar strony w zapytaniu WFS i OGC API, gdy usługa nie ma własnego. */
 export const PAGE = 1000
 /** Zapytania do jednego serwera naraz. */
 const AT_ONCE = 4
 /** Więcej stron w jednym polu: pole dzieli się na cztery. */
 const PAGES = 5
+/** Podejścia do jednego pola, zanim zostanie odłożone. */
+const TRIES = 3
+/** Tyle pól z rzędu bez odpowiedzi: serwer nie działa. */
+const DOWN = 8
+/** Do tylu obiektów brakujące (spoza zasięgu z opisu usługi, bez geometrii) dobiera przejście przez wszystkie strony. */
+const TOP_UP = 200_000
 /** Najmniejsze pole [m], żeby podział zawsze się kończył. */
 const SMALLEST = 4
 
@@ -26,6 +33,9 @@ function identity(f: Feature): string {
   const props = Object.entries(f.getProperties()).filter(([k, v]) => k !== f.getGeometryName() && typeof v !== 'object')
   return JSON.stringify([f.getGeometry()?.getExtent(), props])
 }
+
+/** Błąd, który może minąć: zerwane połączenie albo przeciążony serwer. */
+const passing = (e: unknown) => e instanceof NetError || /HTTP (429|5\d\d)/.test((e as Error).message)
 
 export interface WalkEvents {
   /** Nowe obiekty (bez powtórzeń); następne pole czeka na zakończenie. */
@@ -41,6 +51,11 @@ export class AreaWalk {
   private running = new Map<string, { cell: Cell; ctrl: AbortController }>()
   /** Czy serwer odpowiedział już poprawnie: wtedy pojedynczy błąd to powód do ponowienia, a nie do przerwania. */
   private works = false
+  private tries = new Map<string, number>()
+  /** Pola odłożone po kilku próbach: reszta pobiera się dalej. */
+  private lost = 0
+  private why = ''
+  private fails = 0
   /** Zakresy, o które nikt już nie pyta. */
   wanted: ((e: Extent) => boolean) | null = null
 
@@ -63,6 +78,8 @@ export class AreaWalk {
         this.running.delete(k)
       }
     const inRun = (c: Cell) => [...this.running.values()].some(({ cell: r }) => r.l >= c.l && c.x >> (r.l - c.l) === r.x && c.y >> (r.l - c.l) === r.y)
+    this.tries.clear()
+    this.lost = this.fails = 0
     this.queue = cells.flatMap((c) => this.covered.missing(c)).filter((c) => !inRun(c))
     if (center) {
       const far = (c: Cell) => {
@@ -98,31 +115,46 @@ export class AreaWalk {
           if (ctrl.signal.aborted) return
           this.running.delete(k)
           this.works = true
+          this.fails = 0
           if (parts) this.queue.push(...parts.filter((c) => !this.wanted || this.wanted(cellExtent(c))))
           else this.covered.add(cell)
           this.next()
         },
         (e: Error) => {
           if (ctrl.signal.aborted) return
-          this.stop()
-          this.on.error(e)
+          this.running.delete(k)
+          if (!this.works || ++this.fails >= DOWN) {
+            this.stop()
+            return this.on.error(e)
+          }
+          // Jedno pole z błędem nie przerywa reszty: wraca na koniec kolejki, a po kilku próbach zostaje odłożone.
+          const n = passing(e) ? (this.tries.get(k) ?? 0) + 1 : TRIES
+          this.tries.set(k, n)
+          if (n < TRIES) this.queue.push(cell)
+          else {
+            this.lost++
+            this.why = e.message
+          }
+          this.next()
         },
       )
     }
   }
   private next() {
     if (this.queue.length) this.pump()
-    else if (!this.running.size) this.on.idle()
+    else if (this.running.size) return
+    else if (this.lost) this.on.error(new Error(T('Fragmenty obszaru, których serwer nie oddał mimo kilku prób: {0} ({1}).', this.lost, this.why)))
+    else this.on.idle()
   }
 
-  /** Strona; po zerwaniu połączenia albo błędzie serwera jeszcze dwie próby. */
-  private async page(get: () => Promise<Page>, signal: AbortSignal): Promise<Page> {
+  /** Strona; po zerwaniu połączenia albo błędzie serwera jeszcze `more` prób. */
+  private async page(get: () => Promise<Page>, signal: AbortSignal, more = 2): Promise<Page> {
     for (let k = 1; ; k++) {
       try {
         return await get()
       } catch (e) {
-        if (signal.aborted || e instanceof RetryError || k > 2 || !this.works) throw e
-        if (!(e instanceof NetError) && !/HTTP (429|5\d\d)/.test((e as Error).message)) throw e
+        if (signal.aborted || e instanceof RetryError || k > more || !this.works) throw e
+        if (!passing(e)) throw e
         await new Promise((r) => setTimeout(r, 1500 * k))
         signal.throwIfAborted()
       }
@@ -140,8 +172,10 @@ export class AreaWalk {
     }
   }
 
-  private async pages(extent: Extent | null, signal: AbortSignal, split: (() => Cell[]) | null): Promise<Cell[] | null> {
-    let page = await this.page(() => this.query(extent, PAGE, signal), signal)
+  private async pages(extent: Extent | null, signal: AbortSignal, split: (() => Cell[]) | null, enough?: () => boolean): Promise<Cell[] | null> {
+    const more = split ? 2 : 5
+    let page = await this.page(() => this.query(extent, this.query.page ?? PAGE, signal), signal, more)
+    this.works = true
     let first: string | null = null
     for (let n = 1, got = 0; ; n++) {
       signal.throwIfAborted()
@@ -154,21 +188,51 @@ export class AreaWalk {
       if (fresh.length) await this.on.add(fresh, page)
       signal.throwIfAborted()
       if (stuck) return split?.() ?? null
-      if (!page.next) return null
+      if (!page.next) return page.cut && split ? split() : null
+      if (enough?.()) return null
       const left = page.matched === undefined ? Infinity : page.matched - got
       if (split && (n >= PAGES || (page.matched !== undefined && left > PAGES * ids.length))) return split()
       const { next } = page
-      page = await this.page(next, signal)
+      page = await this.page(next, signal, more)
     }
   }
 
   /** Cała usługa jednym ciągiem stron, bez podziału na pola: gdy zasięg nie jest znany. */
-  async everything(signal: AbortSignal, again = false): Promise<void> {
+  private async everything(signal: AbortSignal, enough?: () => boolean, again = false): Promise<void> {
     try {
-      await this.pages(null, signal, null)
+      await this.pages(null, signal, null, enough)
     } catch (e) {
-      if (e instanceof RetryError && !again && !signal.aborted) return this.everything(signal, true)
+      if (e instanceof RetryError && !again && !signal.aborted) return this.everything(signal, enough, true)
       throw e
     }
+  }
+
+  /** Pola obszaru, aż do ostatniego. */
+  private cells(extent: Extent, signal: AbortSignal, center?: number[]): Promise<void> {
+    return new Promise((done, fail) => {
+      this.on = { ...this.on, idle: done, error: fail }
+      signal.addEventListener('abort', () => (this.stop(), done()), { once: true })
+      this.go(cellsOver(extent, 4).filter((c) => intersects(cellExtent(c), extent)), center)
+      if (!this.busy) done()
+    })
+  }
+
+  /**
+   * Cała usługa. `total`: liczba obiektów według serwera, `extent`: zasięg danych. Pobrane wcześniej obiekty i pola
+   * zostają, więc po błędzie wystarczy wywołać to jeszcze raz.
+   */
+  async all(extent: Extent | undefined, total: number | undefined, signal: AbortSignal, center?: number[]): Promise<void> {
+    const enough = () => total !== undefined && this.seen.size >= total
+    if (enough()) return
+    if (!extent || (total !== undefined && total <= 3 * PAGE)) return this.everything(signal, enough)
+    // Bez stronicowania: jedno zapytanie o wszystko, a gdy serwer uciął odpowiedź, pole po polu.
+    if (this.query.page === 0 && !this.covered.any) {
+      await this.everything(signal, enough)
+      if (enough() || signal.aborted) return
+    }
+    await this.cells(extent, signal, center)
+    if (this.query.page === 0 || total === undefined || total > TOP_UP || enough() || signal.aborted) return
+    // Dobieranie jest dodatkiem: jego błąd nie psuje tego, co już jest, a brak widać w liczbie obiektów.
+    await this.everything(signal, enough).catch(() => {})
   }
 }

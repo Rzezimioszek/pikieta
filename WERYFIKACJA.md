@@ -84,6 +84,7 @@ Od 27.12.2026 program ma nowy identyfikator, więc nowa wersja zaczyna z pustymi
 - [ ] **4.20 Karta graficzna i kolor Windows.** W Projekt → Wygląd powinna być nazwa mocniejszej karty komputera. Zmień kolor przewodni w ustawieniach Windows i wróć do programu: przyciski mają zmienić kolor. Na stronie przy pierwszym wejściu pojawia się pytanie o kartę.
 - [ ] **4.21 ★ WMS powiatu kolskiego.** Dodaj EGiB jako jedną nakładkę: rozwiń ją, ukryj jedną składową, zmień styl budynków na własny, wyłącz informacje o obiektach dla opisów. Potem zmień układ projektu na strefę 7: mapa ma zostać na miejscu. Dodaj też warstwy osobno i zmień nazwę jednej z nich.
 - [ ] **4.22 EZiUDP w wąskim panelu.** Wyszukaj 3009 i klikaj zbiory: usługi mają się otwierać tuż pod nimi.
+- [ ] **4.23 ★ Cała usługa WFS Wrocławia.** Dodaj działki (WFS) i w oknie dodawania wybierz „Wszystkie obiekty”: licznik ma dojść do 112 413 bez zatrzymania. Potem w ustawieniach warstwy pobierz całość do FlatGeobuf albo GeoParquet i otwórz plik w QGIS. Serwer Wrocławia nie odpowiadał podczas prac, więc poprawka była sprawdzana na usłudze zastępczej.
 - [ ] **4.7 Chmura punktów stąd:** wycinek z serwera GUGiK zapisuje się i staje we właściwym miejscu.
 
 ## Sprawdzone 27.12.2026 na Twoich plikach

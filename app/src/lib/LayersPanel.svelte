@@ -19,7 +19,7 @@
     sizeText,
     type GmlLayer,
   } from './gml.svelte'
-  import {
+  import { layerStatus,
     basemapChoices,
     catalog,
     hasTable,
@@ -377,7 +377,7 @@
         <span class="sub">{KIND_LABEL[s.kind ?? 'wms']}{s.user ? ' ' + T('· dodana') : ''}</span>
       </button>
       {#if st}<span class="sub" class:err={st.tone === 'error'} role={st.tone === 'error' ? 'status' : undefined}>{st.text}</span>{/if}
-      {#if st?.tone === 'error'}
+      {#if st?.tone === 'error' && !layerStatus[o.id]?.own}
         <button
           class="link"
           onclick={() => {

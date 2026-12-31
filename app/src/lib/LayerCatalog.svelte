@@ -27,6 +27,7 @@
   import AtomView from './AtomView.svelte'
   import CswView from './CswView.svelte'
   import WcsView from './WcsView.svelte'
+  import WfsPaging from './WfsPaging.svelte'
   import { probeWcs, type WcsService } from './wcs'
   import { showNetLog } from './project.svelte'
   import { project, ui } from './project.svelte'
@@ -96,6 +97,10 @@
   let filter = $state('')
   let name = $state('')
   let color = $state('#e11d48')
+  /** WFS i OGC API: wszystkie obiekty zamiast tych w widoku mapy, stronicowanie i rozmiar strony. */
+  let everything = $state(false)
+  let paging = $state(true)
+  let pageSize = $state(1000)
   /** WMS: każda zaznaczona warstwa jako osobna nakładka zamiast jednej wspólnej. */
   let apart = $state(false)
   /** WMS bez dostępu do opisu (CORS): nazwy warstw wpisane ręcznie. */
@@ -217,8 +222,39 @@
       name = r.kind === 'xyz' ? r.title : r.kind === 'wms' || r.offers.length === 1 ? called : ''
       color = nextColor()
       if (r.offers.length === 1) picked = [r.offers[0].name]
+      everything = false
+      setPaging(r)
       loadStats(result)
       if (r.kind === 'xyz') error = whyUnavailable(draft([]))
+    }
+  }
+
+  function setPaging(r: Probe) {
+    paging = r.paging !== false
+    pageSize = Math.min(1000, Math.max(10, r.most ?? 1000))
+  }
+  const features = $derived(result?.kind === 'wfs' || result?.kind === 'oapif')
+
+  /** Inna wersja WFS ma własny opis: układy, formaty i limity. */
+  async function useVersion(v: string) {
+    const was = result!
+    busy = true
+    error = ''
+    try {
+      const r = await probe('wfs', was.url, v)
+      if (result !== was) return
+      if (r.version !== v) error = T('Serwer nie odpowiedział w wersji {0}, tylko w {1}.', v, r.version ?? '?')
+      const versions = [...new Set([...(was.versions ?? []), ...(r.versions ?? [])])].sort().reverse()
+      const next = { ...r, versions }
+      found = found.map((f) => (f.kind === 'wfs' ? { kind: 'wfs', probe: next } : f))
+      result = next
+      picked = picked.filter((n) => r.offers.some((o) => o.name === n))
+      setPaging(r)
+      loadStats(result)
+    } catch (e) {
+      error = T('Nie udało się odczytać opisu usługi: {0}', (e as Error).message)
+    } finally {
+      busy = false
     }
   }
 
@@ -293,6 +329,7 @@
       version: r.version,
       outputFormat: r.outputFormat,
       infoFormats: r.infoFormats,
+      ...(r.kind === 'wfs' || r.kind === 'oapif' ? { page: pageSize, ...(paging ? {} : { paging: false }) } : {}),
       ...(r.kind === 'wms' && list.length > 1 ? { titles: Object.fromEntries(list.map((o) => [o.name, o.title])) } : {}),
       ...(({ time, timeDefault }) => (time ? { time, timeDefault } : {}))((list.find((o) => o.time) ?? {}) as Partial<Offer>),
       color: isRaster(r.kind) ? undefined : color,
@@ -319,8 +356,19 @@
       const ids = chosen.map((o) => addService({ ...draft([o]), label: o.title }, as).id)
       groupServices(ids, name.trim() || r.title)
     } else if (r.kind === 'wms' || r.kind === 'xyz' || r.kind === 'mvt') keep(addService(draft(chosen), as).id)
-    else for (const o of chosen) addService({ ...draft([o]), label: chosen.length === 1 && name.trim() ? name.trim() : o.title, color: isRaster(r.kind) ? undefined : (chosen.length > 1 ? nextColor() : color) }, as)
+    else for (const o of chosen) {
+      const s = addService({ ...draft([o]), label: chosen.length === 1 && name.trim() ? name.trim() : o.title, color: isRaster(r.kind) ? undefined : (chosen.length > 1 ? nextColor() : color) }, as)
+      if (features && everything) wholeLater(s, stats[o.name])
+    }
     finish()
+  }
+
+  /** Włącza wczytywanie całości; liczba obiektów z okna, a gdy jej jeszcze nie ma, z serwera. */
+  async function wholeLater(s: WmsService, known: OfferStats | 'loading' | undefined) {
+    const { countObjects, loadWhole } = await import('./wholeservice')
+    const n = typeof known === 'object' && known.count !== undefined ? known.count : await countObjects(s)
+    const entry = ui.layers.find((l) => l.id === s.id)
+    if (entry) await loadWhole(entry, s, n)
   }
 
   function addManual() {
@@ -563,8 +611,23 @@
               <p class="hint">
                 {T('Kafle wektorowe są przeliczane do układu mapy i rysowane jednym kolorem (bez stylu serwera i opisów).')}
               </p>
-            {:else if !raster}
-              <p class="hint">{T('Obiekty są pobierane dla widocznego obszaru, po przybliżeniu mapy (ok. 1:150 000). Całą usługę wczytasz w ustawieniach warstwy.')}</p>
+            {:else if features}
+              <fieldset class="fetch">
+                <legend>{T('Pobieranie obiektów')}</legend>
+                <div class="how" role="radiogroup" aria-label={T('Zakres pobierania')}>
+                  <label title={T('Obiekty są pobierane po przybliżeniu mapy (ok. 1:150 000) i zostają po jej przesunięciu')}><input type="radio" name="range" checked={!everything} onchange={() => (everything = false)} /> {T('Tylko w zasięgu mapy')}</label>
+                  <label title={T('Od razu cała warstwa, niezależnie od widoku i skali')}><input type="radio" name="range" checked={everything} onchange={() => (everything = true)} /> {T('Wszystkie obiekty')}</label>
+                </div>
+                <WfsPaging kind={result.kind} bind:paging bind:page={pageSize} most={result.most} />
+                {#if result.kind === 'wfs' && result.version}
+                  <label class="version">
+                    {T('Wersja WFS')}
+                    <select value={result.version} disabled={busy} onchange={(e) => useVersion(e.currentTarget.value)}>
+                      {#each result.versions?.length ? result.versions : [result.version] as v, i (v)}<option value={v}>{v}{i === 0 && (result.versions?.length ?? 0) > 1 ? ` (${T('najnowsza')})` : ''}</option>{/each}
+                    </select>
+                  </label>
+                {/if}
+              </fieldset>
             {/if}
             <div class="actions">
               {#if raster}<button disabled={!canAdd} onclick={() => add('basemap')}>{T('Ustaw jako podkład')}</button>{/if}
@@ -591,6 +654,17 @@
     color: var(--ink);
     background: var(--menu-bg);
     font-size: 0.86rem;
+  }
+  .fetch {
+    display: grid;
+    gap: 8px;
+  }
+  .version {
+    white-space: nowrap;
+    justify-self: start;
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
   .cat[open] {
     display: grid;

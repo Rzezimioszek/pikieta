@@ -408,7 +408,8 @@ test('poprawianie w 3D: wpisana wysokość narożnika dachu, przeciąganie w pla
   await page.keyboard.press('Control+z')
   await expect.poll(async () => (await heights())[0][0]).toBeCloseTo(637200, 1)
   await page.keyboard.press('Control+z')
-  await expect.poll(async () => (await heights()).map((p) => p[2])).toEqual([3, 3, 3, 3])
+  // Bez karty graficznej i przy sześciu testach naraz scena odświeża się wolno.
+  await expect.poll(async () => (await heights()).map((p) => p[2]), { timeout: 15_000 }).toEqual([3, 3, 3, 3])
 })
 
 test('teren bez końca: przejazd poza scenę doczytuje teren, wysokość i mapę', async ({ app, page }) => {

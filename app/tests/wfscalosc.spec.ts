@@ -188,7 +188,8 @@ test('na komputerze: cała usługa do GeoPackage, z liczbami jako liczby', async
         transformCallback: () => ++id,
         unregisterCallback: () => {},
         invoke: async (cmd: string, args: Record<string, unknown> | Uint8Array, options: unknown) => {
-          if (cmd === 'plugin:dialog|save') return '/dane/dz.gpkg'
+          if (cmd === 'plugin:dialog|save') return '/dane/' + ((args as { options: { defaultPath: string } }).options.defaultPath.endsWith('.fgb') ? 'dz' : 'dz.gpkg')
+          if (cmd === 'gpkg_convert') return void w.parts.push({ convert: args })
           if (cmd === 'engine_list') return []
           if (cmd === 'plugin:http|fetch') return ((urls[++id] = head(options, 'client-config').url), id)
           if (cmd === 'plugin:http|fetch_send') {
@@ -212,9 +213,16 @@ test('na komputerze: cała usługa do GeoPackage, z liczbami jako liczby', async
   await app.open({ crs: 'EPSG:2180', ui: { ...ui, layers: [{ id: 'u-1', visible: false, opacity: 1 }], services: [{ ...plain, bbox: [100, 60, 101, 61] }] } }, view(E0, N0, 1))
   const panel = await app.layers()
   await panel.getByRole('button', { name: /Siatka/ }).last().click()
-  await panel.getByRole('button', { name: 'Pobierz całą do GeoPackage' }).click()
+  await panel.getByRole('button', { name: 'Pobierz całą do pliku' }).click()
   await app.toast(/Zapisano dz\.gpkg \(2\s?500 obiektów\)/)
   const parts = (await page.evaluate(() => (window as unknown as { parts: unknown[] }).parts)) as { meta: object; crs: string; n: number; first: { id: string; properties: object; geometry: { type: string } } }[]
   expect(parts.map((p) => p.n)).toEqual([2500])
   expect(parts[0]).toMatchObject({ meta: { path: '/dane/dz.gpkg', table: 'dz', epsg: 2180, first: true }, crs: 'urn:ogc:def:crs:EPSG::2180', first: { id: 'dz.0.0', properties: { pow: 0 }, geometry: { type: 'Polygon' } } })
+  // FlatGeobuf powstaje z pliku roboczego; końcówka dopisana, gdy okno jej nie dodało.
+  await page.evaluate(() => void ((window as unknown as { parts: unknown[] }).parts.length = 0))
+  await panel.getByLabel('Format pliku').selectOption('fgb')
+  await panel.getByRole('button', { name: 'Pobierz całą do pliku' }).click()
+  await app.toast(/Zapisano dz\.fgb \(2\s?500 obiektów\)/)
+  const made = await page.evaluate(() => (window as unknown as { parts: unknown[] }).parts)
+  expect(made).toMatchObject([{ meta: { path: '/dane/dz.fgb.czesc.gpkg', first: true } }, { convert: { path: '/dane/dz.fgb.czesc.gpkg', out: '/dane/dz.fgb', epsg: 2180 } }])
 })

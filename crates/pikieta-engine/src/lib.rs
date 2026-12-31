@@ -777,6 +777,27 @@ pub fn gpkg_part(
     pikieta_data::gpkg::append(path, &table, list, epsg, &ctl)
 }
 
+/// Pobrany GeoPackage `from` jako `to` w formacie `format` (`fgb`, `parquet`). Zwraca liczbę obiektów; plik
+/// źródłowy zostaje.
+#[cfg(all(feature = "gpkg", not(target_family = "wasm")))]
+pub fn gpkg_convert(
+    from: &str,
+    to: &str,
+    format: &str,
+    epsg: u32,
+    job: &Job,
+) -> Result<usize, String> {
+    let ctl = pikieta_data::Ctl {
+        progress: job.progress,
+        cancelled: &|| job.cancelled.load(Ordering::Relaxed),
+    };
+    let t = pikieta_data::open(pikieta_data::Input::Path(from.into()), &[], None, &ctl)?;
+    let name = t.classes().first().map(|c| c.name.clone());
+    let e = pikieta_data::export::export(&t, format, epsg, &[], &name.unwrap_or_default())?;
+    write_file(to, &e.bytes)?;
+    Ok(t.len())
+}
+
 type Shared = Arc<Mutex<Open>>;
 
 /// Otwarte dokumenty. Każdy ma własną blokadę, więc długa praca na jednej warstwie nie wstrzymuje innych.

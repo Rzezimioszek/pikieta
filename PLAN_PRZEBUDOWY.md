@@ -1029,6 +1029,13 @@ Kroki 1 i 2 to życzenie autora i idą pierwsze. Etap nie zależy od weryfikacji
 - Zostaje limit pamięci okna (4 GB): 600 000 obiektów usługi na mapie. Możliwe później: warstwy usług w silniku Rust z wycinkami, jak Shapefile, bez tej granicy.
 - Karta graficzna: w przeglądarce pytanie przy pierwszym uruchomieniu, na Windows wybierana jest mocniejsza z dwóch kart (`tauri.windows.conf.json`).
 
+**Pobieranie całej usługi WFS i opcje przy dodawaniu (31.12.2026):**
+
+- Przyczyna zatrzymania („Cannot read properties of null”): polskie układy nie miały zasięgu, więc „cała usługa” pomijała podział na pola i wywracała się na pierwszej stronie. Zasięg jest teraz w `servicearea.ts`.
+- Błąd jednego pola nie przerywa reszty: pole wraca do kolejki, a po kilku próbach jest odkładane. Brakujące obiekty (zły zasięg w opisie usługi) dobiera przejście przez wszystkie strony.
+- Okno dodawania: zakres, stronicowanie i rozmiar strony, wersja WFS z GetCapabilities (domyślnie najnowsza).
+- Zapis całej usługi także do FlatGeobuf i GeoParquet. Błąd programu nie odsyła już do debugera usług.
+
 **Składowe WMS, style SLD, przeliczanie układu, EZiUDP (31.12.2026):**
 
 - Nakładka WMS ma listę składowych (`WmsParts.svelte`, `wmsparts.ts`): widoczność, informacje o obiektach, styl. Zmiana wysyła nowe zapytanie bez budowania warstwy od nowa. Można też dodać każdą warstwę osobno albo rozdzielić nakładkę później.

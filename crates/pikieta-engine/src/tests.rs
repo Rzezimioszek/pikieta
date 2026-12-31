@@ -874,6 +874,49 @@ fn downloaded_gml_goes_to_geopackage_in_parts() {
         .unwrap();
     let index = json_of(e.call(&id, "index", &json!({}), &Job::NONE).unwrap());
     assert_eq!((&index["count"], &index["epsg"]), (&json!(4), &json!(2178)));
+    // Te same obiekty jako FlatGeobuf i GeoParquet: liczba, układ i atrybuty bez zmian.
+    let fields = |id: &str| {
+        json_of(
+            e.call(
+                id,
+                "fields",
+                &json!({ "class": index["classes"][0] }),
+                &Job::NONE,
+            )
+            .unwrap(),
+        )
+    };
+    let keys = fields(&id)["keys"].clone();
+    for format in ["fgb", "parquet"] {
+        let to = format!("{path}.{format}");
+        assert_eq!(
+            crate::gpkg_convert(path, &to, format, 2178, &Job::NONE).unwrap(),
+            4
+        );
+        let new = e.open_path(&to, &json!({}), &Job::NONE).unwrap();
+        let i = json_of(e.call(&new, "index", &json!({}), &Job::NONE).unwrap());
+        assert_eq!((&i["count"], &i["epsg"]), (&json!(4), &json!(2178)));
+        let f = json_of(
+            e.call(
+                &new,
+                "fields",
+                &json!({ "class": i["classes"][0] }),
+                &Job::NONE,
+            )
+            .unwrap(),
+        );
+        // GeoParquet nie zapisuje kolumn pustych we wszystkich obiektach.
+        let empty = ["POLE_EWIDENYJNE", "KLASOUZYTKI_EGIB"];
+        let want: Vec<&Value> = keys
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|k| format == "fgb" || !empty.contains(&k.as_str().unwrap()))
+            .collect();
+        assert_eq!(f["keys"], json!(want), "{format}");
+        e.close(&new);
+        std::fs::remove_file(to).unwrap();
+    }
     // Windows nie usuwa otwartego pliku.
     drop(e);
     std::fs::remove_file(path).unwrap();

@@ -1,12 +1,11 @@
-// Cała usługa WFS albo OGC API Features prosto do GeoPackage na dysku (tylko komputer): obiekty przechodzą porcjami,
-// więc ich liczba nie jest ograniczona pamięcią.
+// Cała usługa WFS albo OGC API Features prosto do pliku na dysku (tylko komputer): obiekty przechodzą porcjami do
+// GeoPackage, więc ich liczba nie jest ograniczona pamięcią. FlatGeobuf i GeoParquet powstają na końcu z takiego pliku.
 import { invoke } from '@tauri-apps/api/core'
 import type Feature from 'ol/Feature'
 import GeoJSON from 'ol/format/GeoJSON'
-import { cellsOver } from './areacells'
 import { AreaWalk } from './areawalk'
 import { epsgOf } from './crs'
-import { coreText } from './i18n'
+import { coreText, T } from './i18n'
 import { request } from './net.svelte'
 import { withParams } from './ogc'
 import { requestCrs, type WmsService } from './services'
@@ -28,9 +27,11 @@ async function kinds(s: WmsService): Promise<Map<string, FieldKind>> {
   }
 }
 
-/** Zapisuje usługę do `path`; zwraca liczbę obiektów, także po przerwaniu przez `signal`. */
-export async function serviceToFile(s: WmsService, mapCrs: string, area: ((crs: string) => number[] | undefined) | null, path: string, table: string, onsaved: (n: number) => void, signal: AbortSignal): Promise<number> {
+/** Zapisuje usługę do `out` (.gpkg, .fgb, .parquet); `total`: liczba obiektów według serwera. Zwraca liczbę obiektów, także po przerwaniu przez `signal`. */
+export async function serviceToFile(s: WmsService, mapCrs: string, area: ((crs: string) => number[] | undefined) | null, out: string, table: string, total: number | undefined, onsaved: (n: number) => void, signal: AbortSignal): Promise<number> {
   const crs = requestCrs(s, mapCrs) ?? mapCrs
+  const direct = /\.gpkg$/i.test(out)
+  const path = direct ? out : `${out}.czesc.gpkg`
   const query = s.kind === 'oapif' ? oapifQuery(s, crs) : wfsQuery(s, crs, crs)
   const types = await kinds(s)
   const epsg = epsgOf(crs)
@@ -70,17 +71,21 @@ export async function serviceToFile(s: WmsService, mapCrs: string, area: ((crs: 
   const extent = area?.(crs)
   let failed: unknown = null
   try {
-    await new Promise<void>((done, fail) => {
-      const walk = new AreaWalk(query, { add, idle: done, error: fail })
-      signal.addEventListener('abort', () => (walk.stop(), done()), { once: true })
-      if (extent) walk.go(cellsOver(extent, 4))
-      else walk.everything(signal).then(done, fail)
-    })
+    total ??= await query.total?.(null, signal).catch(() => undefined)
+    await new AreaWalk(query, { add, idle: () => {}, error: () => {} }).all(extent, total, signal)
     await last
     await save()
   } catch (e) {
     failed = e
     await last.catch(() => {})
+  }
+  // Także po przerwaniu: to, co przyszło, trafia do pliku, o który prosił użytkownik.
+  if (saved && !direct) {
+    try {
+      await invoke('gpkg_convert', { path, out, epsg })
+    } catch (e) {
+      throw Object.assign(new Error(T('{0} Pobrane obiekty są w pliku {1}.', coreText(String(e)), path)), { saved: 0 })
+    }
   }
   if (failed && !signal.aborted) throw Object.assign(failed as Error, { saved })
   return saved

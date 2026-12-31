@@ -42,6 +42,9 @@ export interface WmsService {
   /** WFS: wersja usługi i format GeoJSON, gdy usługa go udostępnia (bez niego GML). */
   version?: string
   outputFormat?: string
+  /** WFS i OGC API Features: rozmiar strony; WFS z `paging: false` pyta o wszystko naraz. */
+  page?: number
+  paging?: boolean
   /** WMS: tytuły warstw składowych (gdy jest ich kilka). */
   titles?: Record<string, string>
   /** WMS: widoczność, informacje i style składowych; ustawia program, nie jest częścią definicji. */

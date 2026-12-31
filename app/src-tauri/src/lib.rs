@@ -97,6 +97,7 @@ pub fn run() {
             engine::sparse_close,
             download::download_file,
             download::gpkg_part,
+            download::gpkg_convert,
             lidar::laz_cut,
             raster::raster_read,
             receiver::receiver_ports,

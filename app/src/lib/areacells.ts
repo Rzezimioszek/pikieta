@@ -42,6 +42,9 @@ export class Coverage {
       this.partial.add(k)
     }
   }
+  get any() {
+    return this.done.size > 0
+  }
   clear() {
     this.done.clear()
     this.partial.clear()

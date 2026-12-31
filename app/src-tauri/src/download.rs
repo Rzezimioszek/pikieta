@@ -227,6 +227,30 @@ pub async fn gpkg_part(request: tauri::ipc::Request<'_>) -> Result<usize, String
     .map_err(|e| e.to_string())?
 }
 
+/// Końcówka pliku roboczego, z którego powstaje FlatGeobuf albo GeoParquet.
+const DRAFT: &str = ".czesc.gpkg";
+
+/// Zamienia pobrany plik roboczy na `out` (FlatGeobuf albo GeoParquet) i usuwa go po udanym zapisie.
+#[tauri::command]
+pub async fn gpkg_convert(path: String, out: String, epsg: u32) -> Result<usize, String> {
+    check_ext(&out, &["fgb", "parquet"])?;
+    if path != format!("{out}{DRAFT}") {
+        return Err("Błędne żądanie zamiany pliku.".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let format = if out.to_ascii_lowercase().ends_with(".fgb") {
+            "fgb"
+        } else {
+            "parquet"
+        };
+        let n = pikieta_engine::gpkg_convert(&path, &out, format, epsg, &Job::NONE)?;
+        let _ = std::fs::remove_file(&path);
+        Ok(n)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

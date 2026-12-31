@@ -1,12 +1,13 @@
 <script lang="ts">
-  // Ile obiektów ma usługa i wczytanie jej w całości: na mapę albo (na komputerze) do GeoPackage.
+  // Ile obiektów ma usługa i wczytanie jej w całości: na mapę albo (na komputerze) do pliku.
   import { engine } from './gml-engine'
   import { addLayer, gml } from './gml.svelte'
-  import { keepLimit } from './gpu.svelte'
   import { LOCALE, T } from './i18n'
   import { fileNameOf, layerStatus, serviceExtent } from './layers.svelte'
   import { notify, project, type OverlayEntry } from './project.svelte'
   import type { WmsService } from './services'
+  import { countObjects, loadWhole } from './wholeservice'
+  import WfsPaging from './WfsPaging.svelte'
 
   let { entry, service }: { entry: OverlayEntry; service: WmsService } = $props()
 
@@ -16,47 +17,35 @@
 
   let total = $state<number | null | undefined>(entry.whole?.total)
   let checking = $state(false)
+  const FORMATS = [
+    ['gpkg', 'GeoPackage'],
+    ['fgb', 'FlatGeobuf'],
+    ['parquet', 'GeoParquet'],
+  ] as const
+  let format = $state<(typeof FORMATS)[number][0]>('gpkg')
   let saving = $state<{ n: number; ctrl: AbortController } | null>(null)
   /** Usługa z warunkami ustawionymi w tabeli. */
   const asked = $derived<WmsService>({ ...service, ...(entry.where?.length ? { where: entry.where } : {}) })
 
   async function check(): Promise<number | null> {
     checking = true
-    try {
-      const v = await import('./vectorlayers')
-      const { requestCrs } = await import('./services')
-      const s = $state.snapshot(asked) as WmsService
-      const q = s.kind === 'oapif' ? v.oapifQuery(s, project.crs) : v.wfsQuery(s, requestCrs(s, project.crs) ?? project.crs, project.crs)
-      total = (await q.total?.(null, new AbortController().signal)) ?? null
-    } catch (e) {
-      total = null
-      notify(`${service.label}: ${e instanceof Error ? e.message : String(e)}`, 'error')
-    }
+    total = await countObjects($state.snapshot(asked) as WmsService)
     checking = false
     return total
   }
 
   async function whole(on: boolean) {
     if (!on) return void delete entry.whole
-    const n = total ?? (await check())
-    const most = keepLimit()
-    if (n !== null && n > most) {
-      return notify(
-        engine.native
-          ? T('Usługa ma {0} obiektów, a na mapie zmieści się {1}. Pobierz ją do GeoPackage.', num(n), num(most))
-          : T('Usługa ma {0} obiektów, a w przeglądarce zmieści się {1}. Wczytuj widok albo użyj wersji na komputer.', num(n), num(most)),
-        'error',
-      )
-    }
-    const bbox = await serviceExtent(service).catch(() => undefined)
-    entry.whole = { ...(n === null ? {} : { total: n }), ...(bbox ? { bbox: [...bbox] } : {}) }
+    await loadWhole(entry, service, total ?? (await check()))
   }
 
   async function toFile() {
     const { save } = await import('@tauri-apps/plugin-dialog')
     const name = (service.layers || service.label).replace(/^.*:/, '').replace(/[^\p{L}\p{N}_-]+/gu, '_')
-    const path = await save({ defaultPath: `${name}.gpkg`, filters: [{ name: 'GeoPackage', extensions: ['gpkg'] }] })
+    let path = await save({ defaultPath: `${name}.${format}`, filters: [{ name: FORMATS.find((f) => f[0] === format)![1], extensions: [format] }] })
     if (!path) return
+    // Zapis rozpoznaje format po końcówce, a okno wyboru nie zawsze ją dopisuje.
+    if (!path.toLowerCase().endsWith(`.${format}`)) path += `.${format}`
     const file = fileNameOf(path)
     if (gml.layers.some((l) => 'path' in l.origin && l.origin.path === path && !l.released)) return notify(T('Plik {0} jest wczytany jako warstwa. Wybierz inną nazwę albo usuń warstwę.', file), 'error')
     const ctrl = new AbortController()
@@ -66,7 +55,7 @@
       const { serviceToFile } = await import('./servicefile')
       const { areaIn } = await import('./servicearea')
       const bbox = await serviceExtent(service).catch(() => undefined)
-      n = await serviceToFile($state.snapshot(asked) as WmsService, project.crs, (crs) => areaIn(bbox, crs), path, file.replace(/\.gpkg$/i, ''), (k) => saving && (saving.n = k), ctrl.signal)
+      n = await serviceToFile($state.snapshot(asked) as WmsService, project.crs, (crs) => areaIn(bbox, crs), path, file.replace(/\.[^.]+$/, ''), total ?? undefined, (k) => saving && (saving.n = k), ctrl.signal)
       notify(ctrl.signal.aborted ? T('Pobieranie nie dobiegło końca. W pliku {0} zostało {1} obiektów.', file, num(n)) : T('Zapisano {0} ({1} obiektów).', file, num(n)))
     } catch (e) {
       n = (e as { saved?: number }).saved ?? 0
@@ -82,6 +71,7 @@
     <input type="checkbox" checked={!!entry.whole} disabled={checking} onchange={async (e) => { const el = e.currentTarget; await whole(el.checked); el.checked = !!entry.whole }} />
     {T('Wczytaj całą usługę, nie tylko widok')}
   </label>
+  {#if service.user}<WfsPaging kind={service.kind!} bind:paging={() => service.paging !== false, (v) => (service.paging = v ? undefined : false)} bind:page={() => service.page ?? 1000, (v) => (service.page = v)} />{/if}
   <div class="row">
     <span role="status">
       {#if checking}{T('Pytam serwer o liczbę obiektów…')}
@@ -93,9 +83,14 @@
   </div>
   {#if engine.native}
     {#if saving}
-      <div class="row"><span role="status">{T('Zapisano {0} obiektów…', num(saving.n))}</span><button onclick={() => saving?.ctrl.abort()}>{T('Anuluj')}</button></div>
+      <div class="row"><span role="status">{total ? T('Zapisano {0} z {1} obiektów…', num(saving.n), num(total)) : T('Zapisano {0} obiektów…', num(saving.n))}</span><button onclick={() => saving?.ctrl.abort()}>{T('Anuluj')}</button></div>
     {:else}
-      <button onclick={toFile} title={T('Bez limitu liczby obiektów: zapisują się do pliku na bieżąco, a po anulowaniu zostaje to, co już przyszło.')}>{T('Pobierz całą do GeoPackage')}</button>
+      <div class="row">
+        <button onclick={toFile} title={T('Bez limitu liczby obiektów: zapisują się do pliku na bieżąco, a po anulowaniu zostaje to, co już przyszło.')}>{T('Pobierz całą do pliku')}</button>
+        <select bind:value={format} aria-label={T('Format pliku')} title={T('FlatGeobuf i GeoParquet powstają na końcu z pliku roboczego, więc przy milionach obiektów potrzebują więcej pamięci niż GeoPackage')}>
+          {#each FORMATS as [k, label] (k)}<option value={k}>{label}</option>{/each}
+        </select>
+      </div>
       {#if total && total > FILE_BETTER}<span class="hint">{T('Przy tylu obiektach plik działa szybciej niż wczytanie na mapę.')}</span>{/if}
     {/if}
   {/if}

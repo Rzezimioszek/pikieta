@@ -45,6 +45,10 @@ export interface Probe {
   format?: 'image/png' | 'image/jpeg'
   version?: string
   outputFormat?: string
+  /** WFS: wersje z opisu usługi od najnowszej, limit obiektów w odpowiedzi i czy serwer stronicuje. */
+  versions?: string[]
+  most?: number
+  paging?: boolean
   infoFormats?: string[]
   /** WMS: serwer przyjmuje własny styl (SLD) w zapytaniu o obraz. */
   sld?: boolean
@@ -336,6 +340,20 @@ async function probeWmts(url: string): Promise<Probe> {
   return { kind: 'wmts', url, title: caps.ServiceIdentification?.Title || T('Usługa WMTS'), offers, cors: corsOf(url) }
 }
 
+/** Wersje WFS, które program obsługuje, z opisu usługi: od najnowszej. */
+function wfsVersions(doc: Document, own: string): string[] {
+  const listed = [...doc.getElementsByTagNameNS('*', 'ServiceTypeVersion')]
+  const asked = [...doc.getElementsByTagNameNS('*', 'Parameter')].filter((p) => p.getAttribute('name') === 'AcceptVersions').flatMap((p) => [...p.getElementsByTagNameNS('*', 'Value')])
+  const all = [own, ...[...listed, ...asked].map((e) => e.textContent?.trim() ?? '')]
+  return [...new Set(all)].filter((v) => /^(1\.0\.0|1\.1\.\d|2\.0\.\d)$/.test(v)).sort().reverse()
+}
+
+/** Wartość ograniczenia z opisu WFS 2.0, np. `CountDefault`. */
+function constraint(doc: Document, name: string): string | undefined {
+  const c = [...doc.getElementsByTagNameNS('*', 'Constraint')].find((e) => e.getAttribute('name') === name)
+  return c && (text(c, 'DefaultValue') || c.getElementsByTagNameNS('*', 'Value')[0]?.textContent?.trim() || undefined)
+}
+
 function parseWfs(doc: Document, url: string): Probe {
   const root = doc.documentElement
   const list = kid(root, 'FeatureTypeList')
@@ -353,13 +371,17 @@ function parseWfs(doc: Document, url: string): Probe {
   )
   const json = values.find((v) => /json/i.test(v))
   const ident = kid(root, 'ServiceIdentification') ?? kid(root, 'Service')
+  const version = root.getAttribute('version') ?? '2.0.0'
   return {
     kind: 'wfs',
     url,
     title: text(ident, 'Title') || T('Usługa WFS'),
     offers,
     cors: true,
-    version: root.getAttribute('version') ?? '2.0.0',
+    version,
+    versions: wfsVersions(doc, version),
+    most: Number(constraint(doc, 'CountDefault')) || undefined,
+    paging: !/^false$/i.test(constraint(doc, 'ImplementsResultPaging') ?? ''),
     outputFormat: json,
   }
 }
@@ -568,7 +590,8 @@ async function probeMaps(raw: string): Promise<Probe> {
 }
 
 /** Pobiera i odczytuje opis usługi. Rzuca `ProbeError` z wyjaśnieniem po polsku. */
-export async function probe(kind: ServiceKind, raw: string): Promise<Probe> {
+/** `version`: wersja WFS; bez niej najnowsza z tych, które wymienia usługa. */
+export async function probe(kind: ServiceKind, raw: string, version?: string): Promise<Probe> {
   if (kind === 'mvt') return probeTiles(raw)
   if (kind === 'oapim') return probeMaps(raw)
   if (kind === 'xyz') {
@@ -586,8 +609,14 @@ export async function probe(kind: ServiceKind, raw: string): Promise<Probe> {
   const service = kind === 'wms' ? 'WMS' : 'WFS'
   const params: Record<string, string> = { SERVICE: service, REQUEST: 'GetCapabilities' }
   if (kind === 'wms') params.VERSION = '1.3.0'
-  const doc = xml(await getText(withParams(url, params)))
-  return kind === 'wms' ? parseWms(doc, url) : parseWfs(doc, url)
+  const read = async (more: Record<string, string> = {}) => xml(await getText(withParams(url, { ...params, ...more })))
+  if (kind === 'wms') return parseWms(await read(), url)
+  const p = parseWfs(await read(version ? { VERSION: version } : {}), url)
+  const newest = p.versions?.[0]
+  if (version || !newest || newest === p.version) return p
+  // Serwer bez wskazanej wersji odpowiedział starszą niż najnowsza, którą sam wymienia.
+  const next = await read({ VERSION: newest }).then((d) => parseWfs(d, url), () => null)
+  return next?.version === newest ? { ...next, versions: [...new Set([...next.versions!, ...p.versions!])].sort().reverse() } : p
 }
 
 // --- Tryb Auto (jak w Power OGC): jedno pole, wszystkie rodzaje sprawdzane równolegle ---
