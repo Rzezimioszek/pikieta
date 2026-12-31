@@ -162,6 +162,8 @@ export function mapStack(view?: LayerState): StackItem[] {
   })
 }
 
+export const fileNameOf = (path: string) => path.split(/[\\/]/).pop() ?? path
+
 const newId = () => `u-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
 
 /** Zapisuje usługę dodaną po adresie i włącza ją jako nakładkę albo podkład. */
@@ -194,11 +196,16 @@ export function statusText(id: string): { text: string; tone: 'muted' | 'error' 
   const st = layerStatus[id]
   if (!st) return null
   if (st.state === 'loading') {
-    const of = st.matched ? ` z ${st.matched.toLocaleString(LOCALE)}` : ''
-    return { text: st.count ? T('wczytywanie… {0}{1}', st.count.toLocaleString(LOCALE), of) : T('wczytywanie…'), tone: 'muted' }
+    const n = (st.count ?? 0).toLocaleString(LOCALE)
+    return { text: st.matched ? T('wczytywanie… {0} z {1}', n, st.matched.toLocaleString(LOCALE)) : st.count ? T('wczytywanie… {0}', n) : T('wczytywanie…'), tone: 'muted' }
   }
   if (st.state === 'error') return { text: st.text ?? T('błąd wczytywania'), tone: 'error' }
   if (st.state === 'zoom' || st.state === 'limit') return { text: st.text ?? '', tone: 'muted' }
-  if (st.count !== undefined) return { text: T('{0} w widoku{1}', countText(st.count), st.gpu ? ' · GPU' : ''), tone: 'muted' }
+  if (st.count !== undefined) {
+    const less = st.matched !== undefined && st.matched > st.count
+    const n = less ? T('{0} z {1}', st.count.toLocaleString(LOCALE), countText(st.matched!)) : countText(st.count)
+    const more = !st.whole && (st.loaded ?? 0) > st.count ? ` · ${T('wczytane: {0}', st.loaded!.toLocaleString(LOCALE))}` : ''
+    return { text: (st.whole ? T('Cała usługa: {0}', n) : T('{0} w widoku', n)) + more + (st.gpu ? ' · GPU' : ''), tone: 'muted' }
+  }
   return null
 }

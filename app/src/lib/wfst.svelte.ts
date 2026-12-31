@@ -1,6 +1,7 @@
 // Edycja obiektów usługi WFS (WFS-T). Obiekty z widoku trafiają do zwykłej warstwy projektu, w której działają
 // wszystkie narzędzia edycji, a „Wyślij zmiany” porównuje ją z pobraną kopią i wysyła same różnice jednym
 // zapytaniem Transaction. Przed wysłaniem program sprawdza, czy nikt nie zmienił tych samych obiektów.
+import { limit } from './limits'
 import type Feature from 'ol/Feature'
 import GeoJSON from 'ol/format/GeoJSON'
 import WFS from 'ol/format/WFS'
@@ -31,7 +32,7 @@ export interface WfsOrigin {
   where?: Condition[]
 }
 /** Najwięcej obiektów pobieranych do edycji. */
-const MOST = 5000
+const MOST = limit(5000, 50_000)
 /** Pole z identyfikatorem obiektu w usłudze. */
 const ID = 'gml_id'
 

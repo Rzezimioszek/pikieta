@@ -1,4 +1,5 @@
 // Zbiera dane przekroju: teren z rastrów, punkty chmur, ściany i dachy, przecięte przewody i działki.
+import { limit } from '../limits'
 import { epsgOf } from '../core'
 import { engine } from '../gml-engine'
 import { className, gml, type GmlLayer } from '../gml.svelte'
@@ -24,7 +25,7 @@ export interface Options {
 /** Najwięcej próbek terenu i opisanych przecięć. */
 const MAX_SAMPLES = 5000
 const MAX_MARKS = 300
-const MAX_POINTS = 1_500_000
+const MAX_POINTS = limit(1_500_000, 6_000_000)
 const LINES = ['#8a5a2b', '#5b8c5a', '#7a6fb0', '#b0713a', '#3a7f9e']
 
 const hex = (c: Rgb) => `#${c.map((v) => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0')).join('')}`

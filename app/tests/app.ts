@@ -45,6 +45,8 @@ export class App {
         sessionStorage.setItem('test', '1')
         localStorage.setItem(pk, p)
         localStorage.setItem(uk, u)
+        // Pytanie o kartę graficzną sprawdza osobny test.
+        localStorage.setItem('pikieta.gpu', 'on')
       },
       [JSON.stringify(project), JSON.stringify(ui), PROJECT, UI],
     )

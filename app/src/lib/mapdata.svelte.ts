@@ -1,4 +1,5 @@
 // Warstwy programu w postaci dla mapy: wspólne dla mapy na ekranie (`mapsync`) i mapy na wydruku.
+import { gpu } from './gpu.svelte'
 import { epsgOf } from './crs'
 import type { GmlLayer } from './gml.svelte'
 import type { Decoded } from './gmlbuf'
@@ -76,9 +77,11 @@ export function layerData(l: GmlLayer, part?: Decoded, other?: OtherLook): GmlLa
 /** Usługi na mapie, od spodu, z warunkami. */
 export const overlaySpecs = (view?: LayerState): OverlaySpec[] =>
   ui.layers.flatMap((l) => {
+    // Zmiana zgody na kartę graficzną buduje warstwy od nowa.
+    void gpu.allowed
     const service = serviceOf(l.id)
     const where = $state.snapshot(l.where)
-    return service ? [{ service: { ...timedService($state.snapshot(service) as WmsService, view?.times), ...(where?.length ? { where } : {}), ...(serviceRev[l.id] ? { rev: serviceRev[l.id] } : {}) }, visible: view ? shown(view, `s:${l.id}`) : overlayOn(l), opacity: view?.opacity[`s:${l.id}`] ?? l.opacity }] : []
+    return service ? [{ service: { ...timedService($state.snapshot(service) as WmsService, view?.times), ...(where?.length ? { where } : {}), ...(serviceRev[l.id] ? { rev: serviceRev[l.id] } : {}) }, visible: view ? shown(view, `s:${l.id}`) : overlayOn(l), opacity: view?.opacity[`s:${l.id}`] ?? l.opacity, whole: $state.snapshot(l.whole) }] : []
   })
 
 export const rasterSpecs = (view?: LayerState): RasterSpec[] =>

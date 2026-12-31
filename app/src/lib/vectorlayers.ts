@@ -1,18 +1,18 @@
-// Warstwy wektorowe z usług WFS i OGC API Features. Obiekty są pobierane tylko dla bieżącego zasięgu
-// mapy, stronami, a po przesunięciu widoku zastępowane nowymi (pamięć nie rośnie). Gdy przeglądarka
-// ma WebGL, warstwa jest rysowana przez GPU, co pozwala pokazać dziesiątki tysięcy obiektów płynnie.
+// Warstwy wektorowe z usług WFS i OGC API Features. Obiekty są pobierane dla widoku mapy albo dla całej usługi,
+// polami, po kilka naraz (`areawalk.ts`), i zostają na mapie: po przesunięciu widoku dochodzi tylko to, czego
+// brakuje. Rysuje je karta graficzna, a na życzenie albo z konieczności procesor (`gpu.svelte.ts`).
 import { LOCALE, T } from './i18n'
 import Feature from 'ol/Feature'
 import MVT from 'ol/format/MVT'
 import type Map from 'ol/Map'
 import { unByKey } from 'ol/Observable'
-import { buffer, containsExtent, intersects, isEmpty, type Extent } from 'ol/extent'
+import { buffer, containsExtent, getCenter, intersects, isEmpty, type Extent } from 'ol/extent'
 import GeoJSON from 'ol/format/GeoJSON'
 import WFS from 'ol/format/WFS'
 import type BaseLayer from 'ol/layer/Base'
 import VectorLayer from 'ol/layer/Vector'
 import WebGLVectorLayer from 'ol/layer/WebGLVector'
-import { transformExtent } from 'ol/proj'
+import { get as getProjection, transformExtent } from 'ol/proj'
 import VectorSource from 'ol/source/Vector'
 import { Circle, Fill, Stroke, Style } from 'ol/style'
 import { withParams } from './ogc'
@@ -20,21 +20,9 @@ import { matches, type Condition, type WmsService } from './services'
 import type { LayerStatus, StatusFn } from './maplayers'
 import { countText, NORTH_FIRST, VECTOR_MAX_RES } from './vectorshared'
 import { request } from './net.svelte'
-
-/** Rozmiar strony w zapytaniu WFS i OGC API. */
-const PAGE = 1000
-/** Najwięcej obiektów w widoku: przez GPU i bez niego. */
-export const MAX_GPU = 50_000
-export const MAX_CPU = 5_000
-
-/** Czy przeglądarka udostępnia WebGL (rysowanie przez kartę graficzną). */
-export const hasGpu = (() => {
-  try {
-    return !!document.createElement('canvas').getContext('webgl')
-  } catch {
-    return false
-  }
-})()
+import { cellExtent, cellsOver } from './areacells'
+import { AreaWalk, PAGE } from './areawalk'
+import { gpuOn, keepLimit } from './gpu.svelte'
 
 /** Jedna strona odpowiedzi; `next` pobiera kolejną, gdy serwer ma więcej obiektów. */
 export interface Page {
@@ -46,8 +34,12 @@ export interface Page {
   next?: () => Promise<Page>
 }
 
-/** Zapytanie o obiekty w zasięgu (w układzie mapy), z rozmiarem strony. */
-export type Query = (extent: Extent, size: number, signal: AbortSignal) => Promise<Page>
+/** Zapytanie o obiekty w zasięgu (w układzie mapy; `null` to cała usługa), z rozmiarem strony. */
+export interface Query {
+  (extent: Extent | null, size: number, signal: AbortSignal): Promise<Page>
+  /** Liczba obiektów w zasięgu albo w całej usłudze (`resultType=hits`), gdy serwer ją podaje. */
+  total?: (extent: Extent | null, signal: AbortSignal) => Promise<number | undefined>
+}
 
 /** Zamienia kolejność współrzędnych (dla serwerów, które podają północ przed wschodem). */
 function swapXY(input: number[], output?: number[], dim = 2): number[] {
@@ -103,7 +95,7 @@ const xmlText = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').re
  * Filtr WFS: BBOX i warunki na atrybuty połączone przez `And` (FES 2.0 dla WFS 2.0, Filter 1.1 dla
  * starszych). BBOX bez nazwy pola geometrii: serwer bierze domyślną geometrię typu.
  */
-export function wfsFilter(where: Condition[], bbox: number[], crs: string, v2: boolean): string {
+export function wfsFilter(where: Condition[], bbox: number[] | null, crs: string, v2: boolean): string {
   const ns = v2 ? 'fes' : 'ogc'
   const prop = v2 ? 'ValueReference' : 'PropertyName'
   const gml = v2 ? 'http://www.opengis.net/gml/3.2' : 'http://www.opengis.net/gml'
@@ -125,10 +117,11 @@ export function wfsFilter(where: Condition[], bbox: number[], crs: string, v2: b
     }
     return `<${ns}:${el}${c.op === '=' || c.op === '!=' ? ' matchCase="true"' : ''}>${pr}<${ns}:Literal>${xmlText(c.value)}</${ns}:Literal></${ns}:${el}>`
   }
-  const box =
+  const box = bbox &&
     `<${ns}:BBOX><gml:Envelope srsName="${crs}"><gml:lowerCorner>${bbox[0]} ${bbox[1]}</gml:lowerCorner>` +
     `<gml:upperCorner>${bbox[2]} ${bbox[3]}</gml:upperCorner></gml:Envelope></${ns}:BBOX>`
-  return `<${ns}:Filter xmlns:${ns}="${xmlns}" xmlns:gml="${gml}"><${ns}:And>${box}${where.map(cond).join('')}</${ns}:And></${ns}:Filter>`
+  const list = [...(box ? [box] : []), ...where.map(cond)]
+  return `<${ns}:Filter xmlns:${ns}="${xmlns}" xmlns:gml="${gml}">${list.length > 1 ? `<${ns}:And>${list.join('')}</${ns}:And>` : list[0]}</${ns}:Filter>`
 }
 
 /** Obiekty spełniające wszystkie warunki (na wypadek serwera, który filtr pominął). */
@@ -147,30 +140,37 @@ export function wfsQuery(s: WmsService, crs: string, mapCrs: string, headers?: R
   const v100 = version === '1.0.0'
   const axis = s.axis ?? 'auto'
   let swapBbox = axis === 'ne'
+  /** Kolejność osi potwierdzona odpowiedzią z obiektami: puste miejsce mapy nie jest już powodem do zgadywania. */
+  let sure = axis !== 'auto'
   /** GeoServer bez klucza głównego stronicuje tylko z SORTBY; ustawiane po pierwszej odmowie. */
   let sortBy: string | null = null
   let lastFirst: Feature[] = []
-  const get = async (ext: Extent, start: number, size: number, signal: AbortSignal) => {
-    const b = swapBbox ? [ext[1], ext[0], ext[3], ext[2]] : ext
+  const ask = async (ext: Extent | null, more: Record<string, string>, signal: AbortSignal, swap: boolean) => {
+    const b = ext && (swap ? [ext[1], ext[0], ext[3], ext[2]] : ext)
     const params: Record<string, string> = {
       SERVICE: 'WFS',
       VERSION: version,
       REQUEST: 'GetFeature',
       [v2 ? 'TYPENAMES' : 'TYPENAME']: s.layers,
       SRSNAME: crs,
-      [v2 ? 'COUNT' : 'MAXFEATURES']: String(size),
+      ...more,
     }
     // Z warunkami: BBOX w filtrze (parametry BBOX i FILTER wykluczają się).
     if (s.where?.length) params.FILTER = wfsFilter(s.where, b, crs, v2)
-    else params.BBOX = v100 ? b.join(',') : `${b.join(',')},${crs}`
-    if (start > 0) params.STARTINDEX = String(start)
-    if (sortBy) params.SORTBY = sortBy
-    if (s.outputFormat) params.OUTPUTFORMAT = s.outputFormat
+    else if (b) params.BBOX = v100 ? b.join(',') : `${b.join(',')},${crs}`
     const text = await fetchText(withParams(s.url, params), signal, s.label, headers)
     if (/ExceptionReport|ServiceException/.test(text.slice(0, 600))) {
       const msg = /<(?:ows:)?ExceptionText>([\s\S]*?)</.exec(text)?.[1] ?? T('Serwer zgłosił błąd zapytania.')
       throw new Error(msg.trim())
     }
+    return text
+  }
+  const get = async (ext: Extent | null, start: number, size: number, signal: AbortSignal, sort: string | null, swap: boolean) => {
+    const more: Record<string, string> = { [v2 ? 'COUNT' : 'MAXFEATURES']: String(size) }
+    if (start > 0) more.STARTINDEX = String(start)
+    if (sort) more.SORTBY = sort
+    if (s.outputFormat) more.OUTPUTFORMAT = s.outputFormat
+    const text = await ask(ext, more, signal, swap)
     const opts = { dataProjection: crs, featureProjection: crs }
     let features: Feature[]
     let matched: number | undefined
@@ -184,43 +184,47 @@ export function wfsQuery(s: WmsService, crs: string, mapCrs: string, headers?: R
     }
     return { features: keep(features, s.where), matched, raw: features.length }
   }
-  const page = async (ext: Extent, asked: Extent, start: number, size: number, signal: AbortSignal): Promise<Page> => {
+  const page = async (ext: Extent | null, start: number, size: number, signal: AbortSignal): Promise<Page> => {
     let features: Feature[]
     let matched: number | undefined
     let raw: number
+    const sort = sortBy
     try {
-      ;({ features, matched, raw } = await get(ext, start, size, signal))
+      ;({ features, matched, raw } = await get(ext, start, size, signal, sort, swapBbox))
     } catch (e) {
-      const key =
-        start > 0 && !sortBy && /natural order|primary key|sort/i.test((e as Error).message) && sortKey(lastFirst)
+      const key = start > 0 && !sort && /natural order|primary key|sort/i.test((e as Error).message) && (sortBy ?? sortKey(lastFirst))
       if (!key) throw e
       sortBy = key
       throw new RetryError(T('Stronicowanie wymaga sortowania (SORTBY={0}).', key))
     }
-    if (start === 0) lastFirst = features
+    if (start === 0 && features.length) lastFirst = features
     // Część serwerów czyta BBOX w kolejności osi EPSG (północ, wschód): wtedy pusta odpowiedź.
-    if (axis === 'auto' && start === 0 && !raw && !v100 && NORTH_FIRST.includes(crs) && !swapBbox) {
-      swapBbox = true
-      ;({ features, matched, raw } = await get(ext, start, size, signal))
-      if (!raw) swapBbox = false
+    if (!sure && ext && start === 0 && !raw && !v100 && NORTH_FIRST.includes(crs) && !swapBbox) {
+      const other = await get(ext, start, size, signal, sort, true)
+      if (other.raw) {
+        swapBbox = true
+        ;({ features, matched, raw } = other)
+      }
     }
+    if (raw && ext) sure = true
     // Osie ustawione ręcznie: bez zgadywania; „północ, wschód” to zamiana współrzędnych obiektów.
     let swapped = axis === 'ne'
-    if (axis === 'auto') swapped = fixAxes(features, asked)
+    if (axis === 'auto') swapped = fixAxes(features, ext ?? transformExtent(getProjection(mapCrs)!.getExtent(), mapCrs, crs))
     else if (axis === 'ne') for (const f of features) f.getGeometry()?.applyTransform(swapXY)
     if (crs !== mapCrs) for (const f of features) f.getGeometry()?.transform(crs, mapCrs)
-    const more = raw >= size && (matched === undefined || start + raw < matched)
-    return {
-      features,
-      matched,
-      swapped,
-      next: more ? () => page(ext, asked, start + raw, size, signal) : undefined,
-    }
+    // Serwer może mieć własny, mniejszy limit strony: gdy zna liczbę obiektów, rozstrzyga ona.
+    const more = raw > 0 && (matched !== undefined && matched > raw ? start + raw < matched : raw >= size && matched === undefined)
+    return { features, matched, swapped, next: more ? () => page(ext, start + raw, size, signal) : undefined }
   }
-  return (extent, size, signal) => {
-    const asked = transformExtent(extent, mapCrs, crs)
-    return page(asked, asked, 0, size, signal)
+  const asked = (extent: Extent | null) => extent && transformExtent(extent, mapCrs, crs)
+  const query: Query = (extent, size, signal) => page(asked(extent), 0, size, signal)
+  query.total = async (extent, signal) => {
+    if (v100) return undefined
+    const text = await ask(asked(extent), { RESULTTYPE: 'hits' }, signal, swapBbox)
+    const n = /(?:numberMatched|numberOfFeatures)="(\d+)"/.exec(text.slice(0, 3000))?.[1]
+    return n === undefined ? undefined : Number(n)
   }
+  return query
 }
 
 /** Zapytanie OGC API Features: `items` z BBOX w WGS 84, kolejne strony z linku `next`. */
@@ -248,12 +252,12 @@ export function oapifQuery(s: WmsService, mapCrs: string): Query {
   // Równość przez parametry kolekcji (OGC API Features, część 1); pozostałe warunki po pobraniu.
   // Serwer, który parametrów nie zna (błąd 400), dostaje zapytanie bez nich: filtr po pobraniu.
   let eq = Object.fromEntries((s.where ?? []).filter((c) => c.op === '=').map((c) => [c.field, c.value]))
-  const run = async (extent: Extent, size: number, signal: AbortSignal): Promise<Page> => {
-    const bb = transformExtent(extent, mapCrs, 'EPSG:4326')
+  const run: Query = async (extent, size, signal) => {
+    const bb = extent && transformExtent(extent, mapCrs, 'EPSG:4326')
     const url = withParams(`${s.url}/collections/${encodeURIComponent(s.layers)}/items`, {
       f: 'json',
       limit: String(size),
-      bbox: bb.map((v) => v.toFixed(7)).join(','),
+      ...(bb ? { bbox: bb.map((v) => v.toFixed(7)).join(',') } : {}),
       ...eq,
     })
     try {
@@ -264,6 +268,8 @@ export function oapifQuery(s: WmsService, mapCrs: string): Query {
       return run(extent, size, signal)
     }
   }
+  // Warunków innych niż równość serwer nie liczy, więc jego liczba byłaby za duża.
+  if (!s.where?.some((c) => c.op !== '=')) run.total = async (extent, signal) => (await run(extent, 1, signal)).matched
   return run
 }
 
@@ -272,115 +278,240 @@ const rgb = (hex: string): [number, number, number] => {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
 }
 
-/**
- * Wczytuje obiekty dla widoku: po każdym przesunięciu (z opóźnieniem 250 ms) przerywa poprzednie
- * zapytanie, pobiera kolejne strony aż do limitu i zastępuje obiekty w źródle. Zasięg pobrany w całości
- * nie jest pobierany ponownie, dopóki widok mieści się w nim.
- */
-class ViewLoader {
-  private ctrl: AbortController | null = null
-  private done: Extent | null = null
+/** Wspólne dla obu sposobów wczytywania: po zatrzymaniu mapy, z opóźnieniem, gdy warstwa jest widoczna. */
+abstract class Loader {
   private timer = 0
 
   constructor(
-    private layer: BaseLayer,
-    private source: VectorSource,
-    private query: Query,
+    protected layer: BaseLayer,
+    protected source: VectorSource,
+    protected query: Query,
     private status: StatusFn,
-    private max: number,
     private gpu: boolean,
-    private maxRes: number,
+    protected maxRes: number,
   ) {}
 
   attach(map: Map): () => void {
-    const run = () => this.schedule(map)
-    const keys = [map.on('moveend', run), this.layer.on('change:visible', run)]
+    const run = () => {
+      clearTimeout(this.timer)
+      this.timer = window.setTimeout(() => {
+        const size = map.getSize()
+        if (size && this.layer.getVisible()) this.load(map.getView().calculateExtent(size), map.getView().getResolution() ?? Infinity)
+      }, 250)
+    }
+    const keys = [map.on('moveend', run), this.layer.on('change:visible', run), this.layer.on('propertychange', (e) => e.key === 'whole' && run())]
     run()
     return () => {
-      unByKey(keys)
+      unByKey(keys as Parameters<typeof unByKey>[0])
       clearTimeout(this.timer)
-      this.abort()
+      this.stop()
     }
   }
-
-  private schedule(map: Map) {
-    clearTimeout(this.timer)
-    this.timer = window.setTimeout(() => this.load(map), 250)
+  protected abstract load(view: Extent, res: number): void
+  protected abstract stop(): void
+  protected report(s: LayerStatus) {
+    this.status({ ...s, gpu: this.gpu })
   }
+}
 
-  private abort() {
+/** Kafle wektorowe: geometria zależy od powiększenia, więc nowy widok zastępuje poprzedni. */
+class TileLoader extends Loader {
+  private ctrl: AbortController | null = null
+  private done: Extent | null = null
+
+  protected stop() {
     this.ctrl?.abort()
     this.ctrl = null
   }
-
-  private report(s: LayerStatus) {
-    this.status({ ...s, gpu: this.gpu })
-  }
-
-  private async load(map: Map, retried = false): Promise<void> {
-    if (!this.layer.getVisible()) return
-    const view = map.getView()
-    const size = map.getSize()
-    const res = view.getResolution() ?? Infinity
-    if (!size) return
-    if (res > this.maxRes) {
-      this.abort()
-      this.source.clear(true)
-      this.done = null
-      this.report({ state: 'zoom', text: T('Obiekty są pobierane dopiero po przybliżeniu (ok. 1:150 000).') })
-      return
-    }
+  protected async load(view: Extent) {
+    if (this.done && containsExtent(this.done, view)) return
     // Zapas 10 % wokół widoku: drobne przesunięcia nie wymagają nowego zapytania.
-    const view0 = view.calculateExtent(size)
-    if (!retried && this.done && containsExtent(this.done, view0)) return
-    const extent = buffer(view0, 0.1 * Math.max(view0[2] - view0[0], view0[3] - view0[1]))
-    this.abort()
-    const ctrl = new AbortController()
-    this.ctrl = ctrl
+    const extent = buffer(view, 0.1 * Math.max(view[2] - view[0], view[3] - view[1]))
+    this.stop()
+    const ctrl = (this.ctrl = new AbortController())
     this.report({ state: 'loading' })
     try {
-      let page = await this.query(extent, PAGE, ctrl.signal)
-      const seen = new Set<string | number>()
-      const all: Feature[] = []
-      for (;;) {
-        let fresh = 0
-        for (const f of page.features) {
-          const id = f.getId()
-          if (id !== undefined) {
-            if (seen.has(id)) continue
-            seen.add(id)
-          }
-          all.push(f)
-          fresh++
-        }
-        // Pierwsza strona od razu na mapie, kolejne dokładane w miarę wczytywania.
-        if (all.length === fresh) {
-          this.source.clear(true)
-          this.source.addFeatures(all)
-        } else this.source.addFeatures(all.slice(all.length - fresh))
-        // Serwer, który nie obsługuje stronicowania, zwraca w kółko tę samą stronę.
-        if (!page.next || (page.features.length && !fresh) || all.length >= this.max) break
-        this.report({ state: 'loading', count: all.length, matched: page.matched })
-        page = await page.next()
-      }
+      const { features } = await this.query(extent, 0, ctrl.signal)
       if (ctrl.signal.aborted) return
-      const truncated = all.length >= this.max && (page.next !== undefined || (page.matched ?? 0) > all.length)
-      this.done = truncated ? null : extent
-      if (truncated) {
-        const of = page.matched ? ` z ${page.matched.toLocaleString(LOCALE)}` : ''
+      this.source.clear(true)
+      this.source.addFeatures(features)
+      this.done = extent
+      this.report({ state: 'ok', count: features.length })
+    } catch (e) {
+      if (!ctrl.signal.aborted) this.report({ state: 'error', text: (e as Error).message })
+    }
+  }
+}
+
+/**
+ * Obiekty widoku albo całej usługi (właściwość warstwy `whole`). Pobrane zostają: powrót w to samo miejsce niczego
+ * nie pobiera. Gdy jest ich bardzo dużo, znikają te daleko od widoku, a w przeglądarce, która ma mało pamięci,
+ * wczytywanie widoku kończy się na `keep` obiektach.
+ */
+class AreaLoader extends Loader {
+  private batch: Feature[] = []
+  private loaded = 0
+  private view: Extent = [0, 0, 0, 0]
+  private viewTotal: number | undefined
+  private hits: AbortController | null = null
+  private all: AbortController | null = null
+  private complete = false
+  private wholeWalk: AreaWalk | null = null
+  private flushed = 0
+  private limit = keepLimit()
+  private walk = new AreaWalk(this.query, {
+    add: (fresh) => this.add(fresh),
+    idle: () => this.finish(),
+    error: (e) => {
+      this.flush()
+      this.report({ state: 'error', text: e.message, loaded: this.loaded })
+    },
+  })
+
+  protected stop() {
+    this.walk.stop()
+    this.hits?.abort()
+    this.all?.abort()
+    this.all = null
+  }
+
+  private flush() {
+    if (this.batch.length) this.source.addFeatures(this.batch)
+    this.batch = []
+    this.flushed = this.loaded
+  }
+
+  private add(fresh: Feature[]) {
+    this.batch.push(...fresh)
+    this.loaded += fresh.length
+    // Każde dołożenie przebudowuje całą warstwę, więc przy większej liczbie obiektów robi się to rzadziej.
+    if (this.loaded - this.flushed >= Math.max(1, this.flushed / 3)) this.flush()
+    if (this.loaded >= this.limit) {
+      if (this.layer.get('whole') || this.evict() >= this.limit) {
+        this.stop()
+        this.flush()
         this.report({
           state: 'limit',
-          count: all.length,
-          matched: page.matched,
-          text: T('Pokazano {0}{1} w widoku (limit). Przybliż, żeby zobaczyć wszystkie.', countText(all.length), of),
+          ...this.counts(),
+          text: T('Wczytano {0}: więcej nie zmieści się w pamięci. Przybliż mapę albo pobierz dane do GeoPackage w wersji na komputer.', countText(this.loaded)),
         })
-      } else this.report({ state: 'ok', count: all.length })
+        return
+      }
+    }
+    this.report({ state: 'loading', ...this.counts() })
+  }
+
+  /** Usuwa obiekty poza widokiem; zwraca, ile zostało. */
+  private evict(): number {
+    this.flush()
+    const near = this.near()
+    const stay = this.source.getFeaturesInExtent(near)
+    this.source.clear(true)
+    this.source.addFeatures(stay)
+    this.walk.forget(stay, near)
+    return (this.loaded = this.flushed = stay.length)
+  }
+  /** Widok z zapasem. */
+  private near = (): Extent => buffer(this.view, 0.1 * Math.max(this.view[2] - this.view[0], this.view[3] - this.view[1]))
+
+  /** Ile jest w widoku i ile powinno być według serwera. */
+  private counts(): Pick<LayerStatus, 'count' | 'matched' | 'loaded' | 'whole'> {
+    if (this.layer.get('whole')) return { count: this.loaded, matched: this.layer.get('total') as number | undefined, loaded: this.loaded, whole: true }
+    const count = this.source.getFeaturesInExtent(this.view).length
+    return { count, matched: this.viewTotal, loaded: this.loaded }
+  }
+
+  private finish() {
+    this.flush()
+    this.report({ state: 'ok', ...this.counts() })
+  }
+
+  protected load(view: Extent, res: number) {
+    this.view = view
+    if (this.layer.get('whole')) return void this.loadAll()
+    if (this.all) {
+      this.all.abort()
+      this.all = null
+    }
+    if (this.complete) return this.finish()
+    if (res > this.maxRes) {
+      this.stop()
+      this.flush()
+      this.report({ state: 'zoom', loaded: this.loaded, text: T('Obiekty są pobierane dopiero po przybliżeniu (ok. 1:150 000).') })
+      return
+    }
+    const near = this.near()
+    this.walk.wanted = (e) => intersects(e, near)
+    this.viewTotal = undefined
+    this.walk.go(cellsOver(view, 2).filter((c) => intersects(cellExtent(c), view)), getCenter(view))
+    if (!this.walk.busy) return this.finish()
+    this.report({ state: 'loading', ...this.counts() })
+    // Liczba obiektów widoku według serwera, obok pobierania. Bez niej też się obejdzie.
+    this.hits?.abort()
+    const ctrl = (this.hits = new AbortController())
+    this.query.total?.(view, ctrl.signal).then(
+      (n) => {
+        if (ctrl.signal.aborted) return
+        this.viewTotal = n
+        this.report({ state: this.walk.busy ? 'loading' : 'ok', ...this.counts() })
+      },
+      () => {},
+    )
+  }
+
+  private async loadAll() {
+    if (this.complete) return this.finish()
+    if (this.all) return
+    const ctrl = (this.all = new AbortController())
+    this.walk.stop()
+    this.hits?.abort()
+    this.report({ state: 'loading', ...this.counts() })
+    const total = this.layer.get('total') as number | undefined
+    const extent = this.layer.get('area') as Extent | undefined
+    try {
+      if (!extent || (total !== undefined && total <= 3 * PAGE)) await this.walk.everything(ctrl.signal)
+      else
+        await new Promise<void>((done, fail) => {
+          // Po błędzie i ponowieniu pobrane pola zostają.
+          const walk = (this.wholeWalk ??= new AreaWalk(this.query, { ...this.walk.on }, this.walk.seen))
+          walk.on = { add: (f) => this.add(f), idle: done, error: fail }
+          ctrl.signal.addEventListener('abort', () => (walk.stop(), done()))
+          walk.go(cellsOver(extent, 4).filter((c) => intersects(cellExtent(c), extent)), getCenter(this.view))
+        })
+      if (ctrl.signal.aborted) return
+      this.complete = true
+      this.finish()
     } catch (e) {
       if (ctrl.signal.aborted) return
-      // Serwer wymaga innego zapytania (np. z sortowaniem): od nowa, raz.
-      if (e instanceof RetryError && !retried) return this.load(map, true)
-      this.report({ state: 'error', text: (e as Error).message })
+      this.flush()
+      this.report({ state: 'error', text: (e as Error).message, loaded: this.loaded })
+    } finally {
+      if (this.all === ctrl) this.all = null
     }
+  }
+}
+
+/**
+ * Warstwa rysowana przez kartę graficzną. OpenLayers buduje bufory od nowa po każdym ruchu mapy; tu dzieje się to
+ * dopiero po zmianie obiektów albo dużej zmianie widoku (dokładność współrzędnych w buforze).
+ */
+class GpuLayer extends WebGLVectorLayer {
+  createRenderer() {
+    const r = super.createRenderer() as unknown as { previousExtent_: Extent; buffers_: unknown; prepareFrameInternal: (f: { extent: Extent | null }) => boolean }
+    const prepare = r.prepareFrameInternal.bind(r)
+    let built: Extent | null = null
+    r.prepareFrameInternal = (f) => {
+      const e = f.extent
+      if (e && built && r.buffers_) {
+        const [w, was] = [e[2] - e[0], built[2] - built[0]]
+        if (w < 30 * was && was < 30 * w && Math.abs(e[0] - built[0]) < 20 * was && Math.abs(e[1] - built[1]) < 20 * was) r.previousExtent_ = e.slice()
+      }
+      const before = r.previousExtent_
+      const ok = prepare(f)
+      if (r.previousExtent_ !== before) built = r.previousExtent_
+      return ok
+    }
+    return r as unknown as ReturnType<WebGLVectorLayer['createRenderer']>
   }
 }
 
@@ -394,13 +525,15 @@ export async function queryAt(layer: BaseLayer, extent: Extent, signal: AbortSig
 }
 
 /** Warstwa wektorowa: GPU, gdy jest dostępne, w przeciwnym razie zwykłe rysowanie. */
-export function vectorLayer(s: WmsService, status: StatusFn, query: Query, maxRes = VECTOR_MAX_RES): BaseLayer {
+export function vectorLayer(s: WmsService, status: StatusFn, query: Query, tiles = false): BaseLayer {
+  const maxRes = tiles ? Infinity : VECTOR_MAX_RES
+  const gpu = gpuOn()
   const source = new VectorSource({ wrapX: false })
   const color = s.color ?? '#e11d48'
   const [r, g, b] = rgb(color)
   const common = { source, maxResolution: maxRes }
-  const layer: BaseLayer = hasGpu
-    ? new WebGLVectorLayer({
+  const layer: BaseLayer = gpu
+    ? new GpuLayer({
         ...common,
         style: {
           'fill-color': [r, g, b, 0.2],
@@ -420,7 +553,9 @@ export function vectorLayer(s: WmsService, status: StatusFn, query: Query, maxRe
           image: new Circle({ radius: 5, fill: new Fill({ color }), stroke: new Stroke({ color: '#111', width: 1 }) }),
         }),
       })
-  const loader = new ViewLoader(layer, source, query, status, hasGpu ? MAX_GPU : MAX_CPU, hasGpu, maxRes)
+  // Cała usługa jest na mapie w każdej skali.
+  layer.on('propertychange', (e) => e.key === 'whole' && layer.setMaxResolution(layer.get('whole') ? Infinity : maxRes))
+  const loader = new (tiles ? TileLoader : AreaLoader)(layer, source, query, status, gpu, maxRes)
   layer.set('attach', (map: Map) => loader.attach(map))
   layer.set('query', query)
   layer.set('vector', true)
@@ -477,7 +612,7 @@ export function mvtQuery(s: WmsService, mapCrs: string): Query {
   const format = new MVT<Feature>({ featureClass: Feature, layers: names.length ? names : undefined })
   const maxZoom = s.maxZoom ?? 14
   return async (extent, _size, signal) => {
-    const tiles = tilesFor(transformExtent(extent, mapCrs, 'EPSG:3857'), maxZoom)
+    const tiles = tilesFor(transformExtent(extent!, mapCrs, 'EPSG:3857'), maxZoom)
     const features: Feature[] = []
     let failed = 0
     let lastError = ''

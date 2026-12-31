@@ -354,6 +354,7 @@
       {@render opacity(o.opacity, s.label, (v) => (o.opacity = v))}
       {#if s.time}{@render dates(s)}{/if}
       {#if (s.kind ?? 'wms') === 'wms' && !s.noInfo}{#await import('./InfoFormat.svelte') then { default: InfoFormat }}<InfoFormat entry={o} service={s} />{/await}{/if}
+      {#if s.kind === 'wfs' || s.kind === 'oapif'}{#await import('./ServiceLoad.svelte') then { default: ServiceLoad }}<ServiceLoad entry={o} service={s} />{/await}{/if}
       {#if s.user && s.kind === 'wfs'}
         <label class="sub crs" title={T('Kolejność osi w zapytaniu i odpowiedzi WFS; zmień, gdy obiekty lądują w złym miejscu albo ich nie ma')}>
           {T('Osie')}

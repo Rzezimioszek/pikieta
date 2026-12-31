@@ -1011,6 +1011,25 @@ Kroki 1 i 2 to życzenie autora i idą pierwsze. Etap nie zależy od weryfikacji
 - Możliwe później: zamiana GeoParquet na GeoPackage częściami, żeby paczki krajowe otwierały się w Pikiecie.
 - Prawy panel ma zmienną szerokość, osobną dla listy poleceń i otwartego narzędzia.
 
+**Usługi WFS bez przeładowań, limity na komputerze, karta graficzna (31.12.2026):**
+
+- Limit 50 000 obiektów w widoku był w programie, nie na serwerze. Serwer GUGiK oddaje najwyżej 1000 obiektów na odpowiedź, a program pyta stronami.
+- Obszar dzieli się na pola (`areacells.ts`, `areawalk.ts`), pobierane po 4 naraz i zapamiętywane. Gęste pole dzieli się na cztery, więc komplet dają też serwery, które nie stronicują.
+- Liczba z `hits`: dla widoku przy każdym pobieraniu (0,4 s w usłudze zbiorczej), dla całej usługi na życzenie (dla działek w Polsce 31 s: 39 160 151).
+- Cała usługa: na mapę albo na komputerze do GeoPackage porcjami (`servicefile.ts`).
+- OpenLayers budował bufory karty od nowa po każdym ruchu mapy; teraz tylko po zmianie obiektów albo dużej zmianie widoku.
+
+| Pomiar (zintegrowana karta Intel UHD 630) | Wynik |
+|---|---|
+| 67 600 obiektów, serwer testowy | 3,7 s; bez karty graficznej 26,6 s |
+| 250 000 obiektów, serwer testowy | 11,8 s; przesuwanie ok. 14 klatek/s; 852 MB pamięci |
+| Działki z usługi zbiorczej GUGiK, 14 202 | 6,7 s; przesuwanie 60 klatek/s |
+
+- Pozostałe limity na komputerze są wyższe (`limits.ts`): zaznaczanie 500 000, GeoJSON i inne wyniki GUGiK 400 000, edycja WFS 50 000, chmura w 3D i przekroju 6 mln punktów, arkusz 1 048 576 wierszy, wycinek wysokości 64 mln komórek. Nie zmierzono jeszcze działania przy samych granicach.
+- Zostaje limit pamięci okna (4 GB): 600 000 obiektów usługi na mapie. Możliwe później: warstwy usług w silniku Rust z wycinkami, jak Shapefile, bez tej granicy.
+- Karta graficzna: w przeglądarce pytanie przy pierwszym uruchomieniu, na Windows wybierana jest mocniejsza z dwóch kart (`tauri.windows.conf.json`).
+- Kolor przewodni Windows jako kolor programu, z kontrastem co najmniej 4,5:1 (`accent.svelte.ts`).
+
 ### Etap 39. Ćwiczenia z ArcGIS i znak programu (28.12.2026)
 
 Ćwiczenia autora ze studiów (dane i wyniki z ArcGIS, poza repozytorium) przeliczone w Pikiecie.

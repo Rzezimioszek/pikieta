@@ -1,4 +1,5 @@
 // Stan widoku 3D i budowanie sceny z warstw projektu. Obszar sceny to widok mapy 2D z chwili otwarcia.
+import { limit } from '../limits'
 import { epsgOf } from '../crs'
 import { engine } from '../gml-engine'
 import { findLayer, gml, gmlSelection, type GmlLayer } from '../gml.svelte'
@@ -27,9 +28,9 @@ const FAR_SIDE = 129
 const FAR_IMAGE = 2048
 /** Części sceny, które nie są warstwami. */
 const REST = ['teren', 'obraz', 'dal']
-const MAX_CLOUD = 1_500_000
+const MAX_CLOUD = limit(1_500_000, 6_000_000)
 /** Powyżej tylu trójkątów (szacowanych po cztery na ścianę) krawędzie ścian tylko zasłaniałyby bryły. */
-const MAX_EDGES = 300_000
+const MAX_EDGES = limit(300_000, 1_000_000)
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 

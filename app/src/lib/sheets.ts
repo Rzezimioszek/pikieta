@@ -1,3 +1,4 @@
+import { limit } from './limits'
 import { T } from './i18n'
 // Arkusze kalkulacyjne (Excel .xlsx, OpenDocument .ods) jako tekst wykazu: pierwszy niepusty arkusz,
 // kolumny rozdzielone tabulatorem, liczby z pełną dokładnością. Oba formaty to archiwa ZIP z XML;
@@ -6,7 +7,7 @@ import { T } from './i18n'
 
 /** Najwięcej komórek w wierszu i wierszy (powtórzenia w ODS potrafią sięgać milionów). */
 const MAX_COLS = 200
-const MAX_ROWS = 200_000
+const MAX_ROWS = limit(200_000, 1_048_576)
 
 /** Pliki archiwum ZIP jako tekst: nazwa → zawartość. */
 async function unzip(data: Uint8Array, wanted: (name: string) => boolean): Promise<Map<string, string>> {

@@ -12,6 +12,7 @@
 
 <script lang="ts">
   // Zaznaczanie po atrybutach (warunki z listy albo wyrażenie) i po położeniu względem innej warstwy.
+    import { MAX_SELECT } from './limits'
   import { onMount } from 'svelte'
   import { epsgOf } from './crs'
   import ExprInput from './ExprInput.svelte'
@@ -29,8 +30,6 @@
   }
   let { source, start, onclose }: Props = $props()
 
-  /** Tyle najwyżej da się zaznaczyć naraz (jak w tabeli). */
-  const MAX_SELECT = 50_000
   const GEOMETRY: [string, string][] = [
     ['$area', T('powierzchnia [m²]')],
     ['$length', T('długość [m]')],

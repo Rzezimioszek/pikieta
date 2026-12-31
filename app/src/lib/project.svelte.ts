@@ -84,6 +84,8 @@ export interface OverlayEntry {
   where?: Condition[]
   /** WMS: wybrany format odpowiedzi GetFeatureInfo; brak: najwygodniejszy z dostępnych. */
   info?: string
+  /** Wczytywana jest cała usługa, a nie widok: liczba obiektów i zasięg (WGS 84) z jej opisu. */
+  whole?: { total?: number; bbox?: number[]; again?: number }
 }
 
 /** Tabela pod mapą: ukryta, obok mapy albo zamiast niej. */
@@ -169,6 +171,8 @@ interface Ui {
   dxfScale: number
   /** Animacje: płynne, płynne bez rozmycia tła (słabsza grafika) albo wyłączone. */
   motion: 'full' | 'lite' | 'off'
+  /** Kolor programu: przewodni systemu (Windows) albo własny. */
+  accent: 'system' | 'own'
   /** Okna narzędzi poszerzone na mapę i tabelę (`docKey`): true albo false; brak to ustawienie domyślne narzędzia. */
   wide: Record<string, boolean>
   /** Które obiekty zmieniają się razem z edytowanym, gdy mają wspólne wierzchołki. */
@@ -405,6 +409,7 @@ export const UI_DEFAULTS: Ui = {
   rasters: [],
   dxfScale: 500,
   motion: 'full',
+  accent: 'system',
   wide: {},
   shared: 'layer',
   snaps: ['vertex', 'cross', 'edge'],
@@ -442,6 +447,7 @@ if (!Array.isArray(ui.rasters)) ui.rasters = []
 if (!['project', 'calc', 'map', 'tools', 'net'].includes(ui.ribbonTab)) ui.ribbonTab = UI_DEFAULTS.ribbonTab
 if (!['top', 'visible', 'all', 'current'].includes(ui.identify)) ui.identify = 'top'
 if (!['full', 'lite', 'off'].includes(ui.motion)) ui.motion = 'full'
+if (ui.accent !== 'own') ui.accent = 'system'
 // Przed pierwszym rysowaniem, żeby wyłączone animacje nie mignęły przy starcie.
 if (typeof document !== 'undefined') document.documentElement.dataset.motion = ui.motion
 if (!ui.wide || typeof ui.wide !== 'object') ui.wide = {}

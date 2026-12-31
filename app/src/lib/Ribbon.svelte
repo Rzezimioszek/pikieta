@@ -18,6 +18,8 @@
   } from './files.svelte'
   import { openProjectFile, saveProjectFile } from './projectfile.svelte'
   import { newLayer } from './newlayer.svelte'
+  import { accent } from './accent.svelte'
+  import { allowGpu, gpu, softwareGpu } from './gpu.svelte'
   import { gdal, gdalInfo } from './gdal.svelte'
   import { postgis } from './postgis.svelte'
   import { engine } from './gml-engine'
@@ -504,6 +506,23 @@
                 <option value="off">{T('wyłączone')}</option>
               </select>
             </label>
+            <label class="stack" title={gpu.name ?? T('Brak WebGL2: karta graficzna lub przeglądarka nie obsługuje przyspieszenia.')}>
+              <span>{T('Karta graficzna')}</span>
+              <select value={gpu.allowed ? 'on' : 'off'} disabled={!gpu.name} onchange={(e) => allowGpu(e.currentTarget.value === 'on')} aria-label={T('Karta graficzna')}>
+                <option value="on">{T('używaj')}</option>
+                <option value="off">{T('oszczędzaj')}</option>
+              </select>
+              {#if gpu.name}<small>{softwareGpu ? T('Karta niedostępna: rysuje procesor') : gpu.name}</small>{/if}
+            </label>
+            {#if accent.system}
+              <label class="stack">
+                <span>{T('Kolor programu')}</span>
+                <select bind:value={ui.accent} aria-label={T('Kolor programu')}>
+                  <option value="system">{T('jak w Windows')}</option>
+                  <option value="own">{T('Pikiety')}</option>
+                </select>
+              </label>
+            {/if}
           </div>
           <span class="cap">{T('Wygląd')}</span>
         </div>

@@ -1,6 +1,8 @@
 <script lang="ts">
   // Układ okna: panel boczny z warstwami i tabelą, mapa z oknami narzędzi, wstążka z prawej (na telefonie wysuwany panel), a do tego
   // skróty klawiszowe i zapis stanu. Praca na mapie jest w `workspace.svelte.ts` i `MapPane.svelte`.
+  import { applyAccent, watchAccent } from './lib/accent.svelte'
+  import { mustAskGpu } from './lib/gpu.svelte'
   import { sidesDraft } from './lib/sides.svelte'
   import { T } from './lib/i18n'
   import { onMount, untrack } from 'svelte'
@@ -139,6 +141,8 @@
   // Inny rozmiar okna programu: przesunięcie mogłoby wypchnąć narzędzie poza widok.
   const recenter = () => (shift = { x: 0, y: 0 })
   $effect(() => void (document.documentElement.dataset.motion = ui.motion))
+  $effect(watchAccent)
+  $effect(applyAccent)
   // Inny dokument w otwartym oknie: treść pojawia się tak jak nowe okno (samo okno zostaje na miejscu).
   let shownKey = ''
   $effect(() => {
@@ -252,6 +256,9 @@
 {/if}
 {#if newLayer.open}
   {#await import('./lib/NewLayerDialog.svelte') then { default: NewLayerDialog }}<NewLayerDialog />{/await}
+{/if}
+{#if mustAskGpu()}
+  {#await import('./lib/GpuAsk.svelte') then { default: GpuAsk }}<GpuAsk />{/await}
 {/if}
 {#if gdal.open}
   {#await import('./lib/GdalDialog.svelte') then { default: GdalDialog }}<GdalDialog />{/await}

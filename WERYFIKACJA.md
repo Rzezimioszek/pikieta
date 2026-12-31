@@ -80,6 +80,8 @@ Od 27.12.2026 program ma nowy identyfikator, więc nowa wersja zaczyna z pustymi
 - [ ] **4.16 ★ Duży Shapefile i GeoPackage.** Wczytaj obręby (300 MB) i przybliżaj oraz oddalaj mapę, także razem z dużym GML. W przeglądarce wskaż sam `.shp`, a potem folder. W oknie GeoPackage użyj **Zaznacz wszystkie**.
 - [ ] **4.17 ★ Pobierz dane na Windows.** Narysuj ten sam duży prostokąt (ok. 4000 km²), wynik **GeoPackage**: obiekty pojawiają się na mapie w trakcie, licznik mija 100 000, a po **Anuluj** warstwa zostaje. Potem wpisz kod powiatu i pobierz paczkę z działkami: powinna się sama wczytać. Jeśli masz miejsce i czas, także **Cała Polska** (działki 4,6 GB).
 - [ ] **4.18 Szerokość prawego panelu.** Przeciągnij jego lewą krawędź, osobno z listą poleceń i z otwartym narzędziem.
+- [ ] **4.19 ★ Usługi WFS na Windows.** Dodaj działki i budynki z usługi i przesuwaj mapę: pobrane obiekty zostają, a pod warstwą widać „X z Y”. W ustawieniach warstwy sprawdź liczbę obiektów i na mniejszej usłudze użyj **Wczytaj całą usługę** oraz **Pobierz całą do GeoPackage**.
+- [ ] **4.20 Karta graficzna i kolor Windows.** W Projekt → Wygląd powinna być nazwa mocniejszej karty komputera. Zmień kolor przewodni w ustawieniach Windows i wróć do programu: przyciski mają zmienić kolor. Na stronie przy pierwszym wejściu pojawia się pytanie o kartę.
 - [ ] **4.7 Chmura punktów stąd:** wycinek z serwera GUGiK zapisuje się i staje we właściwym miejscu.
 
 ## Sprawdzone 27.12.2026 na Twoich plikach

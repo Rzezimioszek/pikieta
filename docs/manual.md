@@ -142,7 +142,7 @@ file the program takes a less detailed level). In the browser MBTiles is loaded 
 
 A service that allows it (e.g. GeoServer) can be edited like an ordinary layer:
 
-1. Zoom in and open the table of the WFS service. The pencil button downloads the features in view (at most 5000) to a new project layer.
+1. Zoom in and open the table of the WFS service. The pencil button downloads the features in view (at most 5000, on the desktop 50,000) to a new project layer.
 2. Change attributes and geometry, add and delete features with all the tools.
 3. In the layer properties, section **WFS service**, click **Send changes**. If the service needs a login, enter the user and password.
 
@@ -161,6 +161,9 @@ requests from other sites (CORS), in the app it need not.
 - **From catalogue → GUGiK register** (also the **Service** button in the layers panel): the full [service register of the Polish national Geoportal](https://www.geoportal.gov.pl/pl/usluga/wykaz-uslug/),
   over 400 WMS, WMTS, WFS, WCS, OGC API and ATOM services, including geology, forests, environment, INSPIRE and archival data. Search by name, choose a service, then its layers.
   The register is built into the program; in the desktop app **Refresh register** updates it. In the browser some services do not work, as their servers do not allow reading from other sites.
+- **WFS and OGC API Features layers** download what the map shows (from about 1:150,000) and keep it: after panning only the missing part is added. Under the layer name you see how many features are loaded and how many the server has in view.
+  In the layer settings **Check the number of features** asks about the whole service, **Load the whole service** downloads everything regardless of the view, and on the desktop **Download all to GeoPackage** saves it to a file without a feature limit.
+  The map holds up to 600,000 features in the desktop version, 300,000 in a browser with a graphics card and 50,000 without one: that is what the memory of one window allows.
 - **From address**: paste the address of any service (WMS, WMTS, WFS, WCS, OGC API, ATOM, CSW, tiles). After the check, **What to add** lists the layers and **About the service** tells what the service supports:
   paging, filters, object information, editing, legend, limits, formats, coordinate systems, operations with parameters, provider, fees and constraints. A ✓ means it is supported; “not declared” means the server says nothing about it.
   You can copy the description or open the source document. For a layer already on the map, the same description is in its settings, under the information icon.
@@ -170,7 +173,7 @@ requests from other sites (CORS), in the app it need not.
   exported from QGIS (XML) and a plain list of addresses in lines. A user name and password in the address are not saved, and the program warns about access keys.
 - **Download data**: parcels, buildings, transactions and boundaries from GUGiK services. The **Result** is a layer in the program with no file (fastest) or a GeoPackage, FlatGeobuf,
   GeoParquet, GeoJSON, Shapefile or original GML file. Downloaded features appear on the map at once, and a larger area is downloaded in parts, several at a time.
-  On the desktop **GeoPackage** has no limit on the number of features: you choose the file first, features are written to it as they arrive and stay there after cancelling. Other results hold at most 100,000 features.
+  On the desktop **GeoPackage** has no limit on the number of features: you choose the file first, features are written to it as they arrive and stay there after cancelling. Other results hold at most 100,000 features (400,000 on the desktop).
   For a large area a **ready package** is faster. For parcels, buildings and transactions select **Whole of Poland (ready package)**, or enter a county or voivodeship code and pick a package from the list.
   The others are in the **Ready packages** group of the data list: BDOT10k, BDOO, boundaries, addresses and LoD1/LoD2 3D buildings.
   On the desktop a package goes straight to disk, a broken download resumes by itself, and a GeoPackage with parcels, buildings or transactions loads right away. Packages of the whole country take 0.4 to 17 GB
@@ -228,6 +231,8 @@ Sheets above 40 MB are read selectively. In tests 0.04% of points were missing o
 - File layer properties have tabs: **Object** (attributes and editing of the selected object; selecting switches to it),
   **Layer** (saving, coordinate system, classes, drawing), **Style** and **Checks** (validation and quality control).
 - Panels, windows, tabs and layers appear and disappear smoothly, and the 3D view starts from above, like the map, and tilts.
+  **Project → Appearance → Graphics card** shows which card draws the map. In the browser the program asks for permission on the first start. With **save power** the processor draws service layers, and the card draws files and the 3D view in power-saving mode (from the next start).
+  On Windows **Program colour** is the system accent colour by default, darkened or lightened when needed to keep text readable. **Pikieta** restores the program's own colour.
   **Project → Appearance → Animations** has three settings: **smooth**, **smooth, without background blur** (when panning
   the map stutters, for example on weaker graphics) and **off**. The system "reduce motion" setting also turns animations off.
 

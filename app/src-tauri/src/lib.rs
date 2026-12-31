@@ -6,6 +6,23 @@ mod raster;
 mod receiver;
 mod secrets;
 
+/// Kolor przewodni wybrany w ustawieniach Windows (`#rrggbb`); w innych systemach brak.
+#[tauri::command]
+fn system_accent() -> Option<String> {
+    #[cfg(windows)]
+    {
+        // Rejestr trzyma go w kolejności bajtów R, G, B, A.
+        let [r, g, b, _] = windows_registry::CURRENT_USER
+            .open("Software\\Microsoft\\Windows\\DWM")
+            .and_then(|k| k.get_u32("AccentColor"))
+            .ok()?
+            .to_le_bytes();
+        Some(format!("#{r:02x}{g:02x}{b:02x}"))
+    }
+    #[cfg(not(windows))]
+    None
+}
+
 #[derive(serde::Serialize)]
 struct Startup {
     name: String,
@@ -52,6 +69,7 @@ pub fn run() {
         .manage(postgis::Passwords::default())
         .manage(receiver::Receiver::default())
         .invoke_handler(tauri::generate_handler![
+            system_accent,
             engine::engine_open,
             engine::engine_open_bytes,
             engine::engine_list,

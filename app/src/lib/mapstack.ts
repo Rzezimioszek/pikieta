@@ -1,5 +1,8 @@
 // Stos warstw mapy: podkład, usługi, rastry i kolejność rysowania według drzewa warstw, a także obiekty
 // nakładek wektorowych (tabela, zaznaczenie, zapis) i identyfikacja pod kliknięciem.
+import { isRaster } from './services'
+import { gpuOn } from './gpu.svelte'
+import { areaIn } from './servicearea'
 import { T } from './i18n'
 import Feature from 'ol/Feature'
 import type Map from 'ol/Map'
@@ -113,7 +116,7 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
   }
   const crsNow = () => map.getView().getProjection().getCode()
   /** Klucz źródła: zmiana układu albo definicji usługi wymaga zbudowania warstwy od nowa. */
-  const keyOf = (s: WmsService) => [crsNow(), s.kind ?? 'wms', s.url, s.layers, s.color ?? '', s.axis ?? 'auto', JSON.stringify(s.where ?? []), s.rev ?? 0].join('|')
+  const keyOf = (s: WmsService) => [crsNow(), s.kind ?? 'wms', s.url, s.layers, s.color ?? '', s.axis ?? 'auto', JSON.stringify(s.where ?? []), s.rev ?? 0, isRaster(s.kind ?? 'wms') ? '' : gpuOn()].join('|')
   const status = (id: string) => (st: LayerStatus) => cb.onLayerStatus(id, st)
   const zAt = (i: number) => 1 + (9 * i) / Math.max(1, stack.length)
   const zOf = (ref: string) => zAt(Math.max(0, stack.findIndex((s) => s.ref === ref)))
@@ -137,6 +140,17 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
     map.addLayer(layer)
     basemap = { layer, service: s, key }
     if (old) show(layer, true, 1, () => map.removeLayer(old))
+  }
+
+  /** Czy warstwa ma wczytać całą usługę. */
+  function setWhole(layer: BaseLayer, o: OverlaySpec) {
+    if (!layer.get('vector')) return
+    const key = o.whole ? JSON.stringify(o.whole) : ''
+    if (layer.get('wholeKey') === key) return
+    layer.setProperties({ wholeKey: key, total: o.whole?.total, area: areaIn(o.whole?.bbox, crsNow()) }, true)
+    // Ponowienie po błędzie: ta sama wartość ma znowu uruchomić wczytywanie.
+    if (o.whole) layer.set('whole', false, true)
+    layer.set('whole', !!o.whole)
   }
 
   function applyOverlays() {
@@ -167,6 +181,7 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
             layer.setVisible(spec.visible)
             layer.setOpacity(spec.opacity)
             setTime(layer, spec.service.at)
+            setWhole(layer, spec)
             map.addLayer(layer)
             const attach = layer.get('attach') as ((m: Map) => () => void) | undefined
             fresh.detach = attach?.(map)
@@ -176,6 +191,7 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
       }
       slot.layer?.setZIndex(zOf(`s:${id}`))
       setTime(slot.layer, o.service.at)
+      if (slot.layer) setWhole(slot.layer, o)
       if (slot.layer) show(slot.layer, o.visible, o.opacity)
     })
   }

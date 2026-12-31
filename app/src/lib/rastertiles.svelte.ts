@@ -1,6 +1,7 @@
 // Cięcie rastra na kafle: siatka kwadratów o wybranym boku pojawia się na mapie jako warstwa. Kafle można
 // usuwać (zaznaczenie i „Usuń”) albo zmniejszać zaznaczone (dalej kwadraty, od lewego górnego rogu). „Tnij”
 // zapisuje każdy pozostały kafel jako osobny GeoTIFF: na komputerze do folderu, w przeglądarce w archiwum ZIP.
+import { limit } from './limits'
 import { T } from './i18n'
 import { epsgOf } from './crs'
 import { engine } from './gml-engine'
@@ -11,7 +12,7 @@ import type { RasterLayer } from './raster.svelte'
 import { transformExtent } from 'ol/proj'
 
 /** Najwięcej kafli w jednej siatce. */
-export const MAX_TILES = 5000
+export const MAX_TILES = limit(5000, 100_000)
 
 /** Siatka kafli rastra: warstwa z kwadratami (numer warstwy GML według rastra). */
 export const tileGrids = $state<Record<string, string>>({})

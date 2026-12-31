@@ -31,6 +31,10 @@ export interface LayerStatus {
   /** Liczba obiektów w widoku (warstwy wektorowe) i wszystkich pasujących, gdy serwer ją podaje. */
   count?: number
   matched?: number
+  /** Wszystkie wczytane obiekty, także poza widokiem. */
+  loaded?: number
+  /** Wczytywana jest cała usługa, a nie widok. */
+  whole?: boolean
   /** Warstwa rysowana przez GPU. */
   gpu?: boolean
 }
@@ -309,7 +313,7 @@ export async function buildLayer(service: WmsService, mapCrs: string, base: bool
     // Kafle wektorowe: liczba kafli na widok jest ograniczona, więc bez limitu skali.
     case 'mvt': {
       const v = await import('./vectorlayers')
-      return v.vectorLayer(s, status, v.mvtQuery(s, mapCrs), Infinity)
+      return v.vectorLayer(s, status, v.mvtQuery(s, mapCrs), true)
     }
   }
 }

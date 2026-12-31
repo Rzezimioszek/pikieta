@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { MAX_SELECT } from './limits'
   import { LOCALE, T } from './i18n'
   import DataTable from './DataTable.svelte'
   import TableFrame from './TableFrame.svelte'
@@ -34,9 +35,8 @@
   type Row = number
 
   const GEOM = [T('brak'), T('punkt'), T('linia'), T('wielobok'), T('wieloczęściowa')]
-  /** Tyle wierszy naraz pobieramy i tyle najwyżej da się zaznaczyć jednym przyciskiem. */
+  /** Tyle wierszy naraz pobieramy. */
   const PAGE = 200
-  const MAX_SELECT = 50_000
 
   let table = $state<ReturnType<typeof DataTable<Row>>>()
   let editing = $state(false)

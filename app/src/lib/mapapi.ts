@@ -41,6 +41,7 @@ export interface OverlaySpec {
   service: WmsService
   visible: boolean
   opacity: number
+  whole?: { total?: number; bbox?: number[]; again?: number }
 }
 
 /** Obiekt nakładki wektorowej wczytany w widoku: identyfikator na mapie i atrybuty jako tekst. */

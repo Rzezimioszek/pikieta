@@ -140,7 +140,7 @@ a z dużego pliku program bierze mniej dokładny poziom). W przeglądarce MBTile
 
 Usługę, która na to pozwala (np. GeoServer), możesz edytować jak zwykłą warstwę:
 
-1. Przybliż mapę i otwórz tabelę usługi WFS. Przycisk z ołówkiem pobiera obiekty z widoku (najwyżej 5000) do nowej warstwy projektu.
+1. Przybliż mapę i otwórz tabelę usługi WFS. Przycisk z ołówkiem pobiera obiekty z widoku (najwyżej 5000, na komputerze 50 000) do nowej warstwy projektu.
 2. Zmieniaj atrybuty i geometrię, dodawaj i usuwaj obiekty wszystkimi narzędziami.
 3. We właściwościach warstwy, w części **Usługa WFS**, kliknij **Wyślij zmiany**. Jeśli usługa wymaga logowania, wpisz użytkownika i hasło.
 
@@ -160,6 +160,9 @@ Karta **Usługi sieciowe**:
   Opis możesz skopiować albo otworzyć dokument źródłowy. Dla warstwy już na mapie ten sam opis jest w jej ustawieniach, pod ikoną informacji.
   Ikona informacji przy warstwie rozwija jej szczegóły, zanim ją dodasz: opis, zasięg, skale, w których serwer ją rysuje, podgląd obrazu i legendę, a dla WFS i OGC API pola z typami.
   Stamtąd **Przybliż** pokaże zasięg na mapie (wynik sprawdzenia czeka w oknie), a nazwę warstwy i gotowy adres zapytania skopiujesz. Pusty podgląd zwykle znaczy, że w tym miejscu nic nie ma.
+- **Warstwy WFS i OGC API Features** pobierają się dla widoku mapy (od ok. 1:150 000) i zostają: po przesunięciu dochodzi tylko brakująca część. Pod nazwą warstwy widać, ile obiektów jest wczytanych i ile w widoku ma serwer.
+  W ustawieniach warstwy **Sprawdź liczbę obiektów** pyta o całą usługę, **Wczytaj całą usługę** pobiera wszystko niezależnie od widoku, a na komputerze **Pobierz całą do GeoPackage** zapisuje ją do pliku bez limitu obiektów.
+  Na mapie mieści się do 600 000 obiektów w wersji na komputer, 300 000 w przeglądarce z kartą graficzną i 50 000 bez niej: tyle pozwala pamięć jednego okna.
 - **Moje usługi**: adresy zapisane przyciskiem **Zapisz adres**, bez dodawania warstwy. Mają nazwę, grupę i notatkę, a kliknięcie od razu sprawdza usługę. Listę przeniesiesz na inne urządzenie plikiem; wczytasz też połączenia
   wyeksportowane z QGIS (XML) i zwykłą listę adresów w wierszach. Nazwa użytkownika i hasło w adresie nie są zapisywane, a przy kluczu dostępu program ostrzega.
 - **EZiUDP**: usługi powiatów i gmin, jak we wtyczce Power EZiUDP. Z lewej lista zbiorów z filtrem, rodzajem usługi i sortowaniem, z prawej usługi wybranego zbioru
@@ -169,7 +172,7 @@ Karta **Usługi sieciowe**:
   i nawigacja w Google Maps. Ostatnie 20 wyszukiwań zostaje na liście.
 - **Pobierz dane**: działki, budynki, transakcje i granice z usług zbiorczych. **Wynik** to warstwa w programie bez pliku (najszybciej) albo plik GeoPackage, FlatGeobuf, GeoParquet,
   GeoJSON, Shapefile lub oryginalny GML. Pobrane obiekty widać na mapie od razu, a większy obszar program pobiera częściami, po kilka naraz.
-  Na komputerze **GeoPackage** nie ma limitu liczby obiektów: najpierw wskazujesz plik, a obiekty zapisują się w nim na bieżąco i po anulowaniu zostają. Pozostałe wyniki mieszczą najwyżej 100 000 obiektów.
+  Na komputerze **GeoPackage** nie ma limitu liczby obiektów: najpierw wskazujesz plik, a obiekty zapisują się w nim na bieżąco i po anulowaniu zostają. Pozostałe wyniki mieszczą najwyżej 100 000 obiektów (na komputerze 400 000).
   Dla dużego obszaru szybsza jest **gotowa paczka**. Przy działkach, budynkach i transakcjach zaznacz **Cała Polska (gotowa paczka)** albo wpisz kod powiatu lub województwa i wybierz paczkę z listy.
   Pozostałe są w grupie **Gotowe paczki** na liście danych: BDOT10k, BDOO, granice, adresy i modele 3D budynków LoD1 i LoD2.
   Na komputerze paczka trafia prosto na dysk, zerwane pobieranie wznawia się samo, a GeoPackage z działkami, budynkami albo transakcjami od razu się wczytuje. Paczki całego kraju mają od 0,4 do 17 GB
@@ -231,6 +234,8 @@ Do dokładnych pomiarów, np. objętości, pobierz cały arkusz.
 - Właściwości warstwy z pliku mają karty: **Obiekt** (atrybuty i edycja zaznaczonego obiektu; zaznaczenie przełącza na nią samo),
   **Warstwa** (zapis, układ, klasy, rysowanie), **Styl** i **Kontrola** (walidacja i kontrola jakości).
 - Panele, okna, karty i warstwy pojawiają się i znikają płynnie, a widok 3D zaczyna się z góry, jak mapa, i przechyla.
+  **Projekt → Wygląd → Karta graficzna** pokazuje, która karta rysuje mapę. W przeglądarce program pyta o zgodę przy pierwszym uruchomieniu. Przy **oszczędzaj** warstwy z usług rysuje procesor, a pliki i widok 3D karta w trybie oszczędnym (od następnego uruchomienia).
+  Na Windows **Kolor programu** jest domyślnie kolorem przewodnim systemu, w razie potrzeby przyciemnionym albo rozjaśnionym, żeby napisy były czytelne. **Pikiety** przywraca kolor programu.
   **Projekt → Wygląd → Animacje** ma trzy ustawienia: **płynne**, **płynne, bez rozmycia tła** (gdy przesuwanie mapy się
   zacina, np. na słabszej grafice) i **wyłączone**. Systemowe „ogranicz ruch” też wyłącza animacje.
 

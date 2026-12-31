@@ -4,6 +4,7 @@
 //
 // Nagłówki CORS (pole `cors`, sprawdzone 22.12.2026) wysyłają EGiB, RCN, skorowidze LIDAR i OGC API;
 // pozostałe działają tylko w aplikacji desktopowej i na Androidzie (zapytania wysyła Rust, `net.svelte.ts`). Granice jednostek (TERYT) z ULDK mają CORS.
+import { limit } from '../limits'
 import { LOCALE, T } from '../i18n'
 import { transformExtent } from 'ol/proj'
 import { fitTo } from '../layers.svelte'
@@ -408,7 +409,7 @@ const AT_ONCE = 4
 const FLUSH = 5000
 /** Identyfikatory w jednym zapytaniu (filtr OR). */
 const ID_BATCH = 50
-export const MAX_FEATURES = 100_000
+export const MAX_FEATURES = limit(100_000, 400_000)
 
 function pageFilters(ds: Dataset, area: Area): string[] {
   if (area.kind === 'ids') {

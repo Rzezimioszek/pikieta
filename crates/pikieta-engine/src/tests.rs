@@ -862,11 +862,19 @@ fn downloaded_gml_goes_to_geopackage_in_parts() {
             1
         );
     }
+    // Obiekty dowolnej usługi przychodzą jako GeoJSON w układzie pliku.
+    let json = br#"{"type":"FeatureCollection","crs":{"type":"name","properties":{"name":"urn:ogc:def:crs:EPSG::2178"}},"features":[{"type":"Feature","id":"dz.9","properties":{"nr":9},"geometry":{"type":"Polygon","coordinates":[[[7500000,5700000],[7500010,5700000],[7500010,5700010],[7500000,5700000]]]}}]}"#;
+    assert_eq!(
+        crate::gpkg_part(path, "egib-dzialki_1209", json, 2178, false, &Job::NONE).unwrap(),
+        1
+    );
     let e = Engine::default();
     let id = e
         .open_path(path, &json!({ "only": ["egib-dzialki_1209"] }), &Job::NONE)
         .unwrap();
     let index = json_of(e.call(&id, "index", &json!({}), &Job::NONE).unwrap());
-    assert_eq!((&index["count"], &index["epsg"]), (&json!(3), &json!(2178)));
+    assert_eq!((&index["count"], &index["epsg"]), (&json!(4), &json!(2178)));
+    // Windows nie usuwa otwartego pliku.
+    drop(e);
     std::fs::remove_file(path).unwrap();
 }

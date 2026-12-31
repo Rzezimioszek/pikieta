@@ -35,3 +35,7 @@ zip = { version = "9.10", default-features = false, features = ["deflate-flate2-
 keyring = { version = "3.6.3", features = ["windows-native", "apple-native", "async-secret-service", "tokio", "crypto-rust"] }
 # Odbiornik GNSS na porcie szeregowym (USB, Bluetooth). Bez libudev: porty Linuksa z /sys.
 serialport = { version = "4.10.1", default-features = false }
+
+# Kolor przewodni systemu.
+[target.'cfg(windows)'.dependencies]
+windows-registry = "0.6"

@@ -1,5 +1,6 @@
 <script lang="ts">
   // Obiekty wskazane jednym atrybutem: rozwijane, z ich atrybutami i dalszymi powiązaniami, oraz przejście do obiektu.
+    import { MAX_SELECT } from './limits'
   import { LOCALE, T } from './i18n'
   import { engine, type FeatureLinks, type LinkGroup } from './gml-engine'
   import { className, featureKey, gmlSelection, type GmlLayer } from './gml.svelte'
@@ -38,7 +39,6 @@
     )
     info = { ...info, [n]: got }
   }
-  const MAX_SELECT = 50_000
   function select() {
     if (group.list.length > MAX_SELECT) return notify(T('Najwyżej {0} obiektów naraz: zawęź tabelę szukaniem.', MAX_SELECT.toLocaleString(LOCALE)), 'error')
     gmlSelection.clear()

@@ -1,5 +1,6 @@
 <script lang="ts">
   // Obiekty powiązane z zaznaczonym: z warstw, z którymi jest powiązany, i z tych, które wskazują na niego.
+    import { MAX_SELECT } from './limits'
   import { LOCALE, T } from './i18n'
   import { engine, type Cells } from './gml-engine'
   import { featureKey, gml, gmlSelection, layerTab, type GmlLayer } from './gml.svelte'
@@ -77,7 +78,6 @@
     layerTab.id = 'object'
     onfocus(s.layer, n)
   }
-  const MAX_SELECT = 50_000
   async function selectAll(s: Side) {
     try {
       const list = await having(s.layer, s.cls, s.field, await keysOf(layer, cls, s.key, selected))

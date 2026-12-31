@@ -1,4 +1,5 @@
 <script lang="ts">
+    import { limit } from '../limits'
   import { coreText, LOCALE, T, decimal } from '../i18n'
   import { nextJob } from '../jobs'
   import Icon from '../Icon.svelte'
@@ -39,8 +40,8 @@
   import { notify, openLayerDoc, project, showNetLog, ui } from '../project.svelte'
   import { epsgOf, isPolish } from '../crs'
 
-  /** Największy wycinek modelu wysokościowego (komórek), ok. 4 × 4 km przy 1 m. */
-  const MAX_CELLS = 16_000_000
+  /** Największy wycinek modelu wysokościowego (komórek), ok. 4 × 4 km przy 1 m, a na komputerze 8 × 8 km. */
+  const MAX_CELLS = limit(16_000_000, 64_000_000)
 
   /** Model wysokościowy z WCS: plik rastrowy zapisany na dysk i wczytany na mapę. */
   async function runWcs(area: Area, signal: AbortSignal) {

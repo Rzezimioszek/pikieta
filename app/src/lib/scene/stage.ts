@@ -1,5 +1,6 @@
 // Rysowanie sceny 3D (three.js). Moduł nie zna warstw programu: dostaje siatkę terenu, trójkąty, linie i punkty
 // we współrzędnych mapy (wschód, północ, wysokość), a oddaje trafienia myszy w tych samych współrzędnych.
+import { gpuPower } from '../gpu.svelte'
 import {
   AmbientLight,
   Box3,
@@ -93,7 +94,7 @@ export class Stage {
 
   constructor(el: HTMLElement) {
     this.el = el
-    this.renderer = new WebGLRenderer({ antialias: true, alpha: true })
+    this.renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: gpuPower() })
     this.sharp = Math.min(2, window.devicePixelRatio)
     this.ratio = this.sharp
     // Odczyt dziennika kompilacji zatrzymuje stronę do jej końca.

@@ -742,7 +742,7 @@ pub fn write_file(path: &str, bytes: &[u8]) -> Result<(), String> {
     result.map_err(fail)
 }
 
-/// Porcja pobieranych obiektów (GML) do tabeli `table` w GeoPackage w układzie `epsg`: `first` zakłada plik,
+/// Porcja pobieranych obiektów (GML albo GeoJSON w układzie `epsg`) do tabeli `table` w GeoPackage w układzie `epsg`: `first` zakłada plik,
 /// kolejne dopisują. Zwraca liczbę zapisanych obiektów.
 #[cfg(all(feature = "gpkg", not(target_family = "wasm")))]
 pub fn gpkg_part(
@@ -753,9 +753,14 @@ pub fn gpkg_part(
     first: bool,
     job: &Job,
 ) -> Result<usize, String> {
-    let doc = GmlDocument::parse_bytes(gml).map_err(|e| format!("Błąd XML w {e}"))?;
-    let (mut list, _) = pikieta_formats::from_gml::features(&doc, epsg, &[])?;
-    drop(doc);
+    let mut list = if gml.starts_with(b"{") {
+        // Obiekty z usługi przeliczone już przez interfejs do układu pliku.
+        let text = std::str::from_utf8(gml).map_err(|e| e.to_string())?;
+        pikieta_formats::geojson::read(text, table)?.0
+    } else {
+        let doc = GmlDocument::parse_bytes(gml).map_err(|e| format!("Błąd XML w {e}"))?;
+        pikieta_formats::from_gml::features(&doc, epsg, &[])?.0
+    };
     let table = pikieta_formats::model::element_name(table);
     if first {
         let n = list.len();

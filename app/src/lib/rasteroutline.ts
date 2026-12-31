@@ -1,4 +1,5 @@
 // Obrys widocznych pikseli rastra (po kolorach przezroczystych i maskach) jako nowa warstwa wieloboków.
+import { limit } from './limits'
 import { transform } from 'ol/proj'
 import { epsgOf } from './crs'
 import { addLayer, type GmlLayer } from './gml.svelte'
@@ -9,8 +10,8 @@ import { project } from './project.svelte'
 import type { RasterLayer } from './raster.svelte'
 import { finishTile } from './rasterfx'
 
-/** Najwięcej pikseli maski: tyle mieści się w pamięci także na telefonie. */
-const MAX_PIXELS = 16_000_000
+/** Najwięcej pikseli maski: na stronie tyle, ile mieści się w pamięci także na telefonie. */
+const MAX_PIXELS = limit(16_000_000, 64_000_000)
 /** Kafel do odczytu [px]. */
 const BLOCK = 1024
 
