@@ -172,7 +172,7 @@ Karta **Usługi sieciowe**:
 - **Moje usługi**: adresy zapisane przyciskiem **Zapisz adres**, bez dodawania warstwy. Mają nazwę, grupę i notatkę, a kliknięcie od razu sprawdza usługę. Listę przeniesiesz na inne urządzenie plikiem; wczytasz też połączenia
   wyeksportowane z QGIS (XML) i zwykłą listę adresów w wierszach. Nazwa użytkownika i hasło w adresie nie są zapisywane, a przy kluczu dostępu program ostrzega.
 - **EZiUDP**: usługi powiatów i gmin, jak we wtyczce Power EZiUDP. Z lewej lista zbiorów z filtrem, rodzajem usługi i sortowaniem, z prawej usługi wybranego zbioru
-  (dodaj, podgląd w Geoportalu, walidator, kopiuj adres). **Więcej parametrów wyszukiwania** rozwija pola organu, nazwy zbioru, tematu i rodzaju usługi oraz zestawy danych: **Wczytaj zestaw** włącza gotową grupę usług dla jednostki, przybliża mapę i w pustym projekcie ustawia strefę PL-2000.
+  (dodaj, podgląd w Geoportalu, walidator, kopiuj adres). **Więcej parametrów wyszukiwania** rozwija pola organu, nazwy zbioru, tematu i rodzaju usługi. **Zestawy danych i praca bez sieci**: **Wczytaj zestaw** włącza gotową grupę usług dla jednostki, przybliża mapę i w pustym projekcie ustawia strefę PL-2000.
 - **Lokalizator**: adres (UUG), działka, budynek, obręb, gmina, powiat albo województwo (ULDK); gminę i powiat znajdziesz też po nazwie miejscowości. **Co tu jest?** pokazuje
   wszystko w klikniętym miejscu. Dla wyniku: pole z geometrii (w PL-2000), współrzędne w kilku układach, punkt albo punkty załamania do projektu, obrys jako warstwa, kopiowanie
   i nawigacja w Google Maps. Ostatnie 20 wyszukiwań zostaje na liście.

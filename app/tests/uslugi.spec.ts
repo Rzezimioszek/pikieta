@@ -34,7 +34,8 @@ test('EZiUDP: wyszukiwanie i adresy usług', async ({ app, page }) => {
   await expect(ez.locator('li .right')).toHaveCount(0)
   // W poszerzonym oknie szczegóły są w drugiej kolumnie.
   await page.getByRole('button', { name: 'Poszerz: okno nad mapą i tabelą' }).click()
-  // Rzadsze pola są zwinięte także w szerokim oknie.
+  // Zwinięte są tylko rzadsze pola wyszukiwania; usługi centralne zostają na wierzchu.
+  await expect(ez.getByRole('button', { name: 'Usługi centralne' })).toBeVisible()
   await expect(ez.getByLabel('Organ', { exact: true })).toBeHidden()
   await ez.getByText('Więcej parametrów wyszukiwania').click()
   await expect(ez.getByLabel('Organ', { exact: true })).toBeVisible()
@@ -97,7 +98,7 @@ test('zestaw danych dla powiatu: grupa usług i strefa', async ({ app, page }) =
   await app.open({ crs: 'EPSG:2178', ui: { active: { kind: 'eziudp' } } })
   const ez = page.locator('.ez')
   await ez.locator('input').first().fill('1209')
-  await ez.getByText('Więcej parametrów wyszukiwania').click()
+  await ez.getByText('Zestawy danych i praca bez sieci').click()
   await ez.getByLabel('Zestaw danych', { exact: true }).selectOption({ label: 'Projektowanie' })
   await ez.getByRole('button', { name: 'Wczytaj zestaw' }).click()
   await app.toast(/Zestaw „Projektowanie” dla: powiat myślenicki.*PL-2000 strefa 7/)

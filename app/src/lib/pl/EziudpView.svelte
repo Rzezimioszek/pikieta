@@ -201,10 +201,6 @@
   }
 </script>
 
-{#snippet central()}
-      <button type="button" title={T('Usługi GUGiK, Krajowej Integracji i inne usługi centralne z katalogu programu')} onclick={() => (catalog.tab = 'catalog')}><Icon name="layers" size={16} /> {T('Usługi centralne')}</button>
-{/snippet}
-
 {#snippet fields()}
     <div class="row">
       <input type="text" aria-label={T('Organ')} bind:value={eziudp.query.organ} placeholder={T('Organ, np. Starosta')} />
@@ -219,7 +215,6 @@
         <option value="pobierania">{T('pobierania (WFS, ATOM)')}</option>
         <option value="wyszukiwania">{T('wyszukiwania (CSW)')}</option>
       </select>
-      {@render central()}
     </div>
 {/snippet}
 
@@ -298,7 +293,20 @@
     <details class="more" bind:open={wider}>
       <summary>{T('Więcej parametrów wyszukiwania')}{#if extra}<span class="n" title={T('Tyle pól zawęża wyszukiwanie')}>{extra}</span>{/if}</summary>
       {@render fields()}
-      <h4>{T('Zestawy danych i praca bez sieci')}</h4>
+    </details>
+    <div class="row">
+      <button type="button" title={T('Usługi GUGiK, Krajowej Integracji i inne usługi centralne z katalogu programu')} onclick={() => (catalog.tab = 'catalog')}><Icon name="layers" size={16} /> {T('Usługi centralne')}</button>
+    </div>
+    {#if eziudp.place}
+      {@const p = eziudp.place}
+      <div class="chips" aria-label={T('Jednostki we wskazanym miejscu')}>
+        <button type="button" class:on={eziudp.query.teryt === p.wojewodztwo} onclick={() => useTeryt(p.wojewodztwo)}>{T('województwo {0}', p.wojewodztwo)}</button>
+        <button type="button" class:on={eziudp.query.teryt === p.powiat} onclick={() => useTeryt(p.powiat)}>{T('powiat {0}', p.powiat)}</button>
+        <button type="button" class:on={eziudp.query.teryt === p.gmina.teryt} onclick={() => useTeryt(p.gmina.teryt)}>{T('gmina {0} {1}', p.gmina.name, p.gmina.teryt)}</button>
+      </div>
+    {/if}
+    <details class="more">
+      <summary>{T('Zestawy danych i praca bez sieci')}</summary>
       <div class="row">
         <select aria-label={T('Zestaw danych')} bind:value={setId}>{#each SETS as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select>
         <button type="button" onclick={loadSet} disabled={!eziudp.query.teryt.trim() || !!zooming}><Icon name="layers" size={16} /> {T('Wczytaj zestaw')}</button>
@@ -309,14 +317,6 @@
       </div>
       <p class="hint">{chosen.about}. {T('Podaj kod TERYT powiatu, gminy albo obrębu.')}</p>
     </details>
-    {#if eziudp.place}
-      {@const p = eziudp.place}
-      <div class="chips" aria-label={T('Jednostki we wskazanym miejscu')}>
-        <button type="button" class:on={eziudp.query.teryt === p.wojewodztwo} onclick={() => useTeryt(p.wojewodztwo)}>{T('województwo {0}', p.wojewodztwo)}</button>
-        <button type="button" class:on={eziudp.query.teryt === p.powiat} onclick={() => useTeryt(p.powiat)}>{T('powiat {0}', p.powiat)}</button>
-        <button type="button" class:on={eziudp.query.teryt === p.gmina.teryt} onclick={() => useTeryt(p.gmina.teryt)}>{T('gmina {0} {1}', p.gmina.name, p.gmina.teryt)}</button>
-      </div>
-    {/if}
   </form>
 
   {#if eziudp.busy}<p class="hint" role="status">{T('Szukam w EZiUDP…')}</p>{/if}
