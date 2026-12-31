@@ -15,6 +15,7 @@ import type { BasemapId, Sketch } from './mapapi'
 import { cleanLayouts, type Layout } from './print/layout'
 import { POLAND } from './poland'
 import { DEFAULT_BASEMAP, findService, type Condition, type WmsService } from './services'
+import type { WmsParts } from './wmsparts'
 
 /** Pozycja raportu; układ odpowiada `pikieta_report::Entry`. */
 export interface ReportEntry {
@@ -84,6 +85,13 @@ export interface OverlayEntry {
   where?: Condition[]
   /** WMS: wybrany format odpowiedzi GetFeatureInfo; brak: najwygodniejszy z dostępnych. */
   info?: string
+  /** Nazwa na liście nadana usłudze z katalogu; dodane usługi mają ją w definicji. */
+  name?: string
+  /** Kliknięcie narzędziem „Atrybuty” pomija tę warstwę. */
+  noInfo?: boolean
+  /** WMS: widoczność, informacje i style warstw składowych; `open`: lista rozwinięta. */
+  parts?: WmsParts
+  open?: boolean
   /** Wczytywana jest cała usługa, a nie widok: liczba obiektów i zasięg (WGS 84) z jej opisu. */
   whole?: { total?: number; bbox?: number[]; again?: number }
 }

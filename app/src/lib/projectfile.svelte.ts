@@ -2,6 +2,7 @@
 // drzewo warstw z grupami, usługi z warunkami, podkład, rastry z dysku i położenie widoku.
 // Pliki w wersji 1 przechodzą przez `upgrade` i otwierają się bez strat; zapis jest zawsze w wersji 2.
 import { cleanNotes } from './notes'
+import { cleanParts } from './wmsparts'
 import { coreText, T } from './i18n'
 import { tick } from 'svelte'
 import { invoke, isTauri } from '@tauri-apps/api/core'
@@ -113,7 +114,7 @@ async function applyMap(map: Partial<MapPart>, files: Map<string, string>): Prom
     const id = known(l?.id)
     if (!id) missing.push(String(l?.id))
     else if (!layers.some((x) => x.id === id)) {
-      layers.push({ id, visible: l.visible !== false, opacity: Number.isFinite(l.opacity) ? l.opacity : 1, ...(Array.isArray(l.where) ? { where: l.where } : {}), ...(typeof l.info === 'string' ? { info: l.info } : {}) })
+      layers.push({ id, visible: l.visible !== false, opacity: Number.isFinite(l.opacity) ? l.opacity : 1, ...(Array.isArray(l.where) ? { where: l.where } : {}), ...(typeof l.info === 'string' ? { info: l.info } : {}), ...(typeof l.name === 'string' ? { name: l.name } : {}), ...(l.noInfo === true ? { noInfo: true } : {}), ...(l.parts && typeof l.parts === 'object' ? { parts: cleanParts(l.parts) } : {}) })
     }
   }
   if (missing.length) notify(T('Projekt używa usług, których ta wersja nie zna: {0}.', missing.join(', ')), 'error')

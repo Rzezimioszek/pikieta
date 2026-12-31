@@ -81,6 +81,11 @@ function locate(ref: string, list: TreeNode[] = ui.tree, parent: TreeNode | null
   return null
 }
 
+export function findNode(ref: string): TreeNode | undefined {
+  const at = locate(ref)
+  return at?.list[at.i]
+}
+
 const rankOf = (n: TreeNode): number => (n.items ? Math.min(Infinity, ...n.items.map(rankOf)) : (RANK[n.ref[0]] ?? 9))
 
 /** Nowa warstwa trafia nad najwyższą warstwę swojego rodzaju (albo rodzaju leżącego niżej). */

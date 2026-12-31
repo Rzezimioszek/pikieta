@@ -20,7 +20,8 @@ import WMTSTileGrid from 'ol/tilegrid/WMTS'
 import { withParams, wmtsCapabilities, wmtsLayerOf, wmtsMatrixSets, type WmtsCaps } from './ogc'
 import { findService, requestCrs, unavailable, type WmsService } from './services'
 import { NORTH_FIRST } from './vectorshared'
-import { request, trackImages, trackTiles } from './net.svelte'
+import { nativeHttp, request, trackImages, trackTiles } from './net.svelte'
+import { partNames, partParams } from './wmsparts'
 
 export { VECTOR_MAX_RES } from './vectorshared'
 
@@ -104,13 +105,14 @@ function tracker(status: StatusFn) {
  * mapy, obraz jest pobierany w jej układzie i przeliczany.
  */
 async function wmsLayer(s: WmsService, crs: string, mapCrs: string, base: boolean, status: StatusFn) {
-  const layers = s.layers === '*' ? await allLayers(s.url) : s.layers
+  const names = s.layers === '*' ? (await allLayers(s.url)).split(',') : partNames({ ...s, kind: 'wms' })
+  const { params, query } = partParams(names, s.parts)
   const format = s.format ?? 'image/png'
   const source = new ImageWMS({
     url: s.url,
     params: {
       VERSION: '1.1.1',
-      LAYERS: layers,
+      ...params,
       FORMAT: format,
       TRANSPARENT: base ? 'FALSE' : 'TRUE',
       ...(s.at ? { TIME: s.at } : {}),
@@ -127,7 +129,7 @@ async function wmsLayer(s: WmsService, crs: string, mapCrs: string, base: boolea
   source.on('imageloadend', () => t.end(true))
   source.on('imageloaderror', () => t.end(false))
   trackImages(source, s.label)
-  return new ImageLayer({ source })
+  return new ImageLayer({ source, visible: !!params.LAYERS, properties: { names, query } })
 }
 
 /** Identyfikator układu w OGC API (CRS84 dla stopni w kolejności długość, szerokość). */
@@ -166,6 +168,10 @@ function mapsLayer(s: WmsService, crs: string, mapCrs: string, base: boolean, st
       const url = mapImageUrl(s, req, ext, width, height, base)
       const image = new Image()
       if (s.cors) image.crossOrigin = 'anonymous'
+      if (s.viaApp) {
+        void viaApp(image, url)
+        return loadImage(image).then((img) => ({ image: img, extent: ext, pixelRatio }))
+      }
       return loadImage(image, url).then((img) => ({ image: img, extent: ext, pixelRatio }))
     },
   })
@@ -249,7 +255,7 @@ async function wmtsLayer(s: WmsService, crs: string, status: StatusFn) {
 }
 
 function xyzLayer(s: WmsService, status: StatusFn) {
-  const source = new XYZ({ url: s.url, crossOrigin: 'anonymous', attributions: s.attribution, maxZoom: s.maxZoom ?? 19, ...tileLoad(s) })
+  const source = new XYZ({ url: s.url, crossOrigin: s.viaApp ? undefined : 'anonymous', attributions: s.attribution, maxZoom: s.maxZoom ?? 19, ...tileLoad(s) })
   const t = tracker(status)
   source.on('tileloadstart', () => t.start())
   source.on('tileloadend', () => t.end(true))
@@ -267,12 +273,30 @@ export function setTime(layer: BaseLayer | null, at: string | undefined) {
   if (at && source instanceof ImageWMS && source.getParams().TIME !== at) source.updateParams({ TIME: at })
 }
 
+/**
+ * Zmienia widoczność i style składowych nakładki WMS bez budowania jej od nowa. Zwraca, czy zostało
+ * coś do narysowania: puste LAYERS serwer uznaje za błąd.
+ */
+export function setParts(layer: BaseLayer | null, s: WmsService): boolean {
+  const names = layer?.get('names') as string[] | undefined
+  if (!names) return true
+  const { params, query } = partParams(names, s.parts)
+  layer!.set('query', query, true)
+  if (!params.LAYERS) return false
+  const source = (layer as ImageLayer<ImageWMS>).getSource()!
+  const now = source.getParams() as Record<string, unknown>
+  if (Object.entries(params).some(([k, v]) => (now[k] ?? '') !== (v ?? ''))) source.updateParams(params)
+  return true
+}
+
 /** Buduje warstwę usługi dla układu mapy; rzuca błąd z wyjaśnieniem, gdy się nie da. */
 export async function buildLayer(service: WmsService, mapCrs: string, base: boolean, status: StatusFn): Promise<BaseLayer> {
   // OpenLayers wstawia opis źródła jako HTML, a opis bywa z cudzego serwera, odnośnika albo pliku projektu.
-  const s = { ...service, attribution: escapeHtml(service.attribution) }
+  const s: WmsService = { ...service, attribution: escapeHtml(service.attribution) }
   const crs = requestCrs(s, mapCrs)
   if (!crs) throw new Error(unavailable(s, mapCrs))
+  // Obraz z serwera bez CORS da się przeliczyć tylko wtedy, gdy pobierze go aplikacja.
+  if (nativeHttp && !s.cors && crs !== mapCrs) s.viaApp = true
   switch (s.kind ?? 'wms') {
     case 'wms':
       return wmsLayer(s, crs, mapCrs, base, status)

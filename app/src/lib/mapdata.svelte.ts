@@ -81,7 +81,8 @@ export const overlaySpecs = (view?: LayerState): OverlaySpec[] =>
     void gpu.allowed
     const service = serviceOf(l.id)
     const where = $state.snapshot(l.where)
-    return service ? [{ service: { ...timedService($state.snapshot(service) as WmsService, view?.times), ...(where?.length ? { where } : {}), ...(serviceRev[l.id] ? { rev: serviceRev[l.id] } : {}) }, visible: view ? shown(view, `s:${l.id}`) : overlayOn(l), opacity: view?.opacity[`s:${l.id}`] ?? l.opacity, whole: $state.snapshot(l.whole) }] : []
+    const parts = $state.snapshot(l.parts)
+    return service ? [{ service: { ...timedService($state.snapshot(service) as WmsService, view?.times), ...(where?.length ? { where } : {}), ...(parts ? { parts } : {}), ...(l.noInfo ? { noInfo: true } : {}), ...(serviceRev[l.id] ? { rev: serviceRev[l.id] } : {}) }, visible: view ? shown(view, `s:${l.id}`) : overlayOn(l), opacity: view?.opacity[`s:${l.id}`] ?? l.opacity, whole: $state.snapshot(l.whole) }] : []
   })
 
 export const rasterSpecs = (view?: LayerState): RasterSpec[] =>

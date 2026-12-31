@@ -57,6 +57,8 @@ accuracy and shows them in the 3D view. In the browser such solids are skipped w
 
 You can also **drag files onto the program window**, several at once: layers, rasters, models and scans load as with **Add file**, a coordinate list (`txt`, `csv`, `xlsx`, `ods`) opens the point preview, and a `.pikieta` file opens the whole project.
 
+**Rename** (the pencil in layer settings or the right mouse button) changes the name in the list: of a file layer, service, raster or group. The file on disk stays unchanged.
+
 Rasters (GeoTIFF, ASCII grid, EWMAPA `.evr` orthophotos) and point clouds (LAS, LAZ, E57, PLY) are loaded with the **Add file** button in the **Layers** panel: the same one for layers, rasters, clouds and 3D models, since the program recognises the format (several files of different kinds at once are fine). GeoTIFF and COPC can also be opened from a URL. An EVR orthophoto can be saved as GeoTIFF (the same tiles, no quality loss, with the coordinate system and transparency mask), and a GeoTIFF photo as EVR: in the raster properties, section **Save in another format**. Operations (clip, reproject) work on GeoTIFF.
 
 **Cutting into tiles** (in the raster properties): enter the tile side in metres and click **Show grid**. The squares appear on the map as a
@@ -153,6 +155,10 @@ requests from other sites (CORS), in the app it need not.
 ### Polish services
 
 **Web services** tab:
+- **WMS layers**: add several checked layers as one overlay or **each separately**, in a group. The arrow next to an overlay unfolds its sublayers: hide any of them, turn off object information for it
+  and change its style (palette icon). The style is one of the server's named styles or **custom**: line colour and width, fill, symbol size. Custom works when the server accepts SLD (see **About the service**) and is the same for all objects of the layer.
+  **Split into separate layers** turns the overlay into a group. **Object information on click** in the settings turns off queries for the whole layer.
+- **A service in a different system than the map**: the program reprojects the image itself. On the desktop this always works, in the browser only when the server allows reading from other sites (CORS).
 - **EZiUDP**: county and municipality services, as in the Power EZiUDP plugin. On the left the list of datasets with a filter, service type and sorting; on the right the services of the
   chosen dataset (add, preview in Geoportal, validator, copy address).
 - **Locator**: address (UUG), parcel, building, precinct, municipality, county or voivodeship (ULDK); municipalities and counties also by town name. **What is here?** shows everything

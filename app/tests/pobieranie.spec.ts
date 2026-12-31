@@ -179,7 +179,9 @@ test('na komputerze: porcje prosto do GeoPackage, bez limitu, i warstwa z cało�
   const d = await desktop(page)
   await app.open({ crs: 'EPSG:2180', ui: { active: { kind: 'download' } } }, VIEW)
   page.on('dialog', (x) => x.accept())
-  await expect(page.getByLabel('Format wyniku')).toHaveValue('gpkg')
+  // Domyślnie bez pliku, także na komputerze.
+  await expect(page.getByLabel('Format wyniku')).toHaveValue('temp')
+  await page.getByLabel('Format wyniku').selectOption('gpkg')
   await page.getByRole('radio', { name: 'Bieżący widok mapy' }).check()
   await expect(page.locator('.download')).toContainText('Bez limitu liczby obiektów')
   await page.getByRole('button', { name: 'Pobierz i zapisz' }).click()

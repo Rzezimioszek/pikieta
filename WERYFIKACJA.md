@@ -82,6 +82,8 @@ Od 27.12.2026 program ma nowy identyfikator, więc nowa wersja zaczyna z pustymi
 - [ ] **4.18 Szerokość prawego panelu.** Przeciągnij jego lewą krawędź, osobno z listą poleceń i z otwartym narzędziem.
 - [ ] **4.19 ★ Usługi WFS na Windows.** Dodaj działki i budynki z usługi i przesuwaj mapę: pobrane obiekty zostają, a pod warstwą widać „X z Y”. W ustawieniach warstwy sprawdź liczbę obiektów i na mniejszej usłudze użyj **Wczytaj całą usługę** oraz **Pobierz całą do GeoPackage**.
 - [ ] **4.20 Karta graficzna i kolor Windows.** W Projekt → Wygląd powinna być nazwa mocniejszej karty komputera. Zmień kolor przewodni w ustawieniach Windows i wróć do programu: przyciski mają zmienić kolor. Na stronie przy pierwszym wejściu pojawia się pytanie o kartę.
+- [ ] **4.21 ★ WMS powiatu kolskiego.** Dodaj EGiB jako jedną nakładkę: rozwiń ją, ukryj jedną składową, zmień styl budynków na własny, wyłącz informacje o obiektach dla opisów. Potem zmień układ projektu na strefę 7: mapa ma zostać na miejscu. Dodaj też warstwy osobno i zmień nazwę jednej z nich.
+- [ ] **4.22 EZiUDP w wąskim panelu.** Wyszukaj 3009 i klikaj zbiory: usługi mają się otwierać tuż pod nimi.
 - [ ] **4.7 Chmura punktów stąd:** wycinek z serwera GUGiK zapisuje się i staje we właściwym miejscu.
 
 ## Sprawdzone 27.12.2026 na Twoich plikach

@@ -57,6 +57,8 @@ czyta: wyeksportuj ją w Civil 3D do LandXML i wczytaj plik XML.
 
 Pliki możesz też **przeciągnąć na okno programu**, kilka naraz: warstwy, rastry, modele i skany wczytają się jak z przycisku **Dodaj plik**, wykaz współrzędnych (`txt`, `csv`, `xlsx`, `ods`) otworzy podgląd punktów, a `.pikieta` cały projekt.
 
+**Zmień nazwę** (ołówek w ustawieniach warstwy albo prawy przycisk myszy) zmienia nazwę na liście: warstwy z pliku, usługi, rastra i grupy. Plik na dysku zostaje bez zmian.
+
 Rastry (GeoTIFF, siatka ASCII, ortofotomapa EWMAPY `.evr`) i chmury punktów (LAS, LAZ, E57, PLY) wczytuje przycisk **Dodaj plik** w panelu **Warstwy**: ten sam dla warstw, rastrów, chmur i modeli 3D, bo program sam rozpoznaje format (można wskazać kilka plików różnych rodzajów naraz). GeoTIFF i COPC można też otworzyć spod adresu. Ortofotomapę EVR zapiszesz jako GeoTIFF (te same kafle, bez utraty jakości, z układem i maską przezroczystości), a zdjęcie GeoTIFF jako EVR: we właściwościach rastra, część **Zapis w innym formacie**. Operacje (przycięcie, przeliczenie układu) działają na GeoTIFF.
 
 **Cięcie na kafle** (we właściwościach rastra): podaj bok kafla w metrach i kliknij **Pokaż siatkę**. Kwadraty pojawią się na mapie jako
@@ -163,6 +165,10 @@ Karta **Usługi sieciowe**:
 - **Warstwy WFS i OGC API Features** pobierają się dla widoku mapy (od ok. 1:150 000) i zostają: po przesunięciu dochodzi tylko brakująca część. Pod nazwą warstwy widać, ile obiektów jest wczytanych i ile w widoku ma serwer.
   W ustawieniach warstwy **Sprawdź liczbę obiektów** pyta o całą usługę, **Wczytaj całą usługę** pobiera wszystko niezależnie od widoku, a na komputerze **Pobierz całą do GeoPackage** zapisuje ją do pliku bez limitu obiektów.
   Na mapie mieści się do 600 000 obiektów w wersji na komputer, 300 000 w przeglądarce z kartą graficzną i 50 000 bez niej: tyle pozwala pamięć jednego okna.
+- **Warstwy WMS**: kilka zaznaczonych warstw dodasz jako jedną nakładkę albo **każdą osobno**, w grupie. Strzałka przy nakładce rozwija jej składowe: każdą możesz ukryć, wyłączyć dla niej informacje o obiektach
+  i zmienić styl (ikona palety). Styl to jeden z nazwanych stylów serwera albo **własny**: kolor i grubość linii, wypełnienie, wielkość znaku. Własny działa, gdy serwer przyjmuje SLD (widać to w **O usłudze**), i jest jednakowy dla wszystkich obiektów warstwy.
+  **Rozdziel na osobne warstwy** zamienia nakładkę na grupę. **Informacje o obiektach po kliknięciu** w ustawieniach wyłącza pytania o całą warstwę.
+- **Usługa w innym układzie niż mapa**: program przelicza obraz sam. Na komputerze działa to zawsze, w przeglądarce tylko wtedy, gdy serwer zezwala na odczyt z innych stron (CORS).
 - **Moje usługi**: adresy zapisane przyciskiem **Zapisz adres**, bez dodawania warstwy. Mają nazwę, grupę i notatkę, a kliknięcie od razu sprawdza usługę. Listę przeniesiesz na inne urządzenie plikiem; wczytasz też połączenia
   wyeksportowane z QGIS (XML) i zwykłą listę adresów w wierszach. Nazwa użytkownika i hasło w adresie nie są zapisywane, a przy kluczu dostępu program ostrzega.
 - **EZiUDP**: usługi powiatów i gmin, jak we wtyczce Power EZiUDP. Z lewej lista zbiorów z filtrem, rodzajem usługi i sortowaniem, z prawej usługi wybranego zbioru

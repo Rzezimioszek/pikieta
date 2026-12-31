@@ -24,6 +24,7 @@
     catalog,
     hasTable,
     removeOverlay,
+    renameService,
     serviceOf,
     statusText,
     timeOf,
@@ -33,6 +34,7 @@
   } from './layers.svelte'
   import { env, layerDoc, notify, openLayerDoc, openSheet, project, showNetLog, ui, type OverlayEntry } from './project.svelte'
   import { grouped, KIND_LABEL, type WmsService } from './services'
+  import { partNames } from './wmsparts'
   import { newLayer } from './newlayer.svelte'
   import { startNew } from './geomedit.svelte'
   import { menuFor, type MenuItem, type MenuList } from './menu.svelte'
@@ -41,7 +43,7 @@
   import { legend } from './style'
   import Swatch from './Swatch.svelte'
   import { netLog } from './net.svelte'
-  import { addGroup, canDrop, canMove, dropNode, moveNode, ungroup, type DropPlace, type TreeNode } from './tree.svelte'
+  import { addGroup, canDrop, canMove, dropNode, findNode, moveNode, ungroup, type DropPlace, type TreeNode } from './tree.svelte'
 
   let { onzoomgml }: { onzoomgml: (target: { layer: string }) => void } = $props()
 
@@ -104,9 +106,26 @@
   function newGroup(around?: string) {
     renaming = opened = addGroup(around)
   }
-  function rename(n: TreeNode, value: string) {
-    n.name = value.trim() || n.name
+  /** Zmienia nazwę grupy albo warstwy na liście; plik na dysku zostaje bez zmian. */
+  function rename(ref: string, value: string) {
+    if (renaming !== ref) return
     renaming = ''
+    const name = value.trim()
+    const [file, entry, grid] = [files.get(ref), services.get(ref), grids.get(ref)]
+    if (entry) return renameService(entry.id, name)
+    if (!name) return
+    if (file) {
+      file.name = name
+      void persistLayer(file)
+    } else if (grid) {
+      // Rozszerzenie mówi, jak czytać plik po ponownym otwarciu projektu.
+      const ext = /\.\w+$/.exec(grid.name)?.[0] ?? ''
+      grid.name = name.toLowerCase().endsWith(ext.toLowerCase()) ? name : name + ext
+      persistRaster()
+    } else {
+      const n = findNode(ref)
+      if (n) n.name = name
+    }
   }
   const focusAll = (el: HTMLInputElement) => {
     el.focus()
@@ -117,10 +136,11 @@
   function treeMenu(n: TreeNode): MenuList {
     const [file, entry, grid] = [files.get(n.ref), services.get(n.ref), grids.get(n.ref)]
     const s = entry && serviceOf(entry.id)
+    const named: MenuItem = { icon: 'pencil', label: T('Zmień nazwę'), run: () => (renaming = n.ref) }
     const group: MenuItem = { icon: 'folder', label: T('Nowa grupa z tą warstwą'), run: () => newGroup(n.ref) }
     if (n.items)
       return [
-        { icon: 'pencil', label: T('Zmień nazwę'), run: () => (renaming = n.ref) },
+        named,
         { icon: 'x', label: T('Rozwiąż grupę (warstwy zostają)'), run: () => ungroup(n.ref) },
       ]
     if (file) {
@@ -135,6 +155,7 @@
         { icon: 'palette', label: T('Styl'), run: tab('style') },
         { icon: 'download', label: T('Zapis i właściwości'), run: tab('data') },
         null,
+        named,
         group,
         { icon: 'release', label: T('Zwolnij z pamięci'), disabled: !!cannotRelease(file), run: () => releaseLayer(file) },
         remove,
@@ -145,6 +166,7 @@
         ...((s.kind ?? 'wms') === 'xyz' ? [] : [{ icon: 'fit', label: T('Przybliż'), run: () => zoomService(s) } as MenuItem]),
         ...(hasTable(s) ? [{ icon: 'table', label: T('Pokaż tabelę'), run: () => openTable(`ov:${entry.id}`) } as MenuItem] : []),
         null,
+        named,
         group,
         { icon: 'x', label: T('Usuń z mapy'), danger: true, run: () => removeOverlay(entry.id) },
       ]
@@ -153,6 +175,7 @@
         { icon: 'fit', label: T('Przybliż'), run: () => fitTo(grid.extent, grid.crs) },
         { icon: 'palette', label: T('Styl i operacje'), run: () => openRaster(grid) },
         null,
+        named,
         group,
         { icon: 'x', label: T('Usuń z mapy'), danger: true, run: () => removeRaster(grid) },
       ]
@@ -232,6 +255,23 @@
   </button>
 {/snippet}
 
+{#snippet nameBox(ref: string, name: string, label: string)}
+  <input
+    class="rename"
+    aria-label={label}
+    value={name}
+    use:focusAll
+    onblur={(e) => rename(ref, e.currentTarget.value)}
+    onkeydown={(e) => {
+      if (e.key === 'Enter') rename(ref, e.currentTarget.value)
+      else if (e.key === 'Escape') {
+        e.stopPropagation()
+        renaming = ''
+      }
+    }}
+  />
+{/snippet}
+
 {#snippet moving(ref: string, label: string)}
   {@render ib('arrowUp', T('Wyżej'), label, () => moveNode(ref, 1), !canMove(ref, 1))}
   {@render ib('arrowDown', T('Niżej'), label, () => moveNode(ref, -1), !canMove(ref, -1))}
@@ -253,10 +293,12 @@
         persistLayer(l)
       }}
     />
-    <button class="txt" title={T('Pokaż tabelę i właściwości warstwy')} onclick={() => openGml(l)}>
-      <span class="name">{l.name}{l.dirty ? ' •' : ''}</span>
-      <span class="sub" class:err={!l.released && (l.status === 'error' || !!l.conflict)}>{gmlSub(l)}</span>
-    </button>
+    {#if renaming === ref}{@render nameBox(ref, l.name, T('Nazwa warstwy'))}{:else}
+      <button class="txt" title={T('Pokaż tabelę i właściwości warstwy')} onclick={() => openGml(l)}>
+        <span class="name">{l.name}{l.dirty ? ' •' : ''}</span>
+        <span class="sub" class:err={!l.released && (l.status === 'error' || !!l.conflict)}>{gmlSub(l)}</span>
+      </button>
+    {/if}
     <span class="tools">
       {#if l.released}
         {@render ib('reload', T('Wczytaj do pamięci'), l.name, () => reloadLayer(l))}
@@ -272,6 +314,7 @@
     <div class="set">
       <span class="tools">
         {@render moving(ref, l.name)}
+        {@render ib('pencil', T('Zmień nazwę'), l.name, () => (renaming = ref))}
         {#if !l.released && l.status === 'ready'}{@render ib('palette', T('Styl'), l.name, () => ((layerTab.id = 'style'), openGml(l)))}{/if}
         {#if !l.released && l.status !== 'error'}
           <button
@@ -316,10 +359,17 @@
 
 {#snippet serviceRow(o: OverlayEntry, s: WmsService, ref: string)}
   {@const st = statusText(o.id)}
+  {@const wms = (s.kind ?? 'wms') === 'wms'}
+  {@const many = wms && (s.layers.trim() === '*' || partNames(s).length > 1)}
   <div class="line">
     {@render grip(ref, s.label)}
+    {#if many}
+      <button class="ib fold" class:closed={!o.open} aria-label={T('{0} warstwy: {1}', o.open ? T('Zwiń') : T('Rozwiń'), s.label)} title={T('Warstwy składowe')} aria-expanded={!!o.open} onclick={() => (o.open = !o.open)}>
+        <Icon name="chevronDown" size={14} />
+      </button>
+    {/if}
     <input type="checkbox" aria-label={T('Widoczna: {0}', s.label)} bind:checked={o.visible} disabled={!!whyUnavailable(s)} />
-    <div class="txt">
+    {#if renaming === ref}{@render nameBox(ref, s.label, T('Nazwa warstwy'))}{:else}<div class="txt">
       <button class="txt" title={hasTable(s) ? T('Pokaż tabelę obiektów w widoku') : T('Ustawienia warstwy')} onclick={() => (hasTable(s) ? openTable(`ov:${o.id}`) : toggleOpened(ref))}>
         <span class="name">
           {#if s.color}<span class="swatch" style:background={s.color}></span>{/if}{s.label}
@@ -336,7 +386,7 @@
           }}>{T('Szczegóły w debugerze')}</button
         >
       {/if}
-    </div>
+    </div>{/if}
     <span class="tools">
       {#if (s.kind ?? 'wms') !== 'xyz'}
         {@render ib('fit', zooming === s.id ? T('Odczytuję zasięg') : T('Przybliż do'), s.label, () => zoomService(s), zooming === s.id)}
@@ -344,16 +394,26 @@
       {@render more(ref, s.label)}
     </span>
   </div>
+  {#if many && o.open}
+    <div class="set">{#await import('./WmsParts.svelte') then { default: WmsParts }}<WmsParts entry={o} service={s} />{/await}</div>
+  {/if}
   {#if opened === ref}
     <div class="set">
       <span class="tools">
         {@render moving(ref, s.label)}
+        {@render ib('pencil', T('Zmień nazwę'), s.label, () => (renaming = ref))}
         {@render ib('info', T('O usłudze: co potrafi i kto ją prowadzi'), s.label, () => ((catalog.prefill = { url: s.url, kind: s.kind ?? 'wms', name: s.label, about: true }), (catalog.tab = 'url')))}
         {@render ib('x', T('Usuń z mapy'), s.label, () => removeOverlay(o.id))}
       </span>
       {@render opacity(o.opacity, s.label, (v) => (o.opacity = v))}
       {#if s.time}{@render dates(s)}{/if}
-      {#if (s.kind ?? 'wms') === 'wms' && !s.noInfo}{#await import('./InfoFormat.svelte') then { default: InfoFormat }}<InfoFormat entry={o} service={s} />{/await}{/if}
+      {#if wms && !many}{#await import('./WmsParts.svelte') then { default: WmsParts }}<WmsParts entry={o} service={s} />{/await}{/if}
+      {#if !s.noInfo && (wms || hasTable(s))}
+        <label class="sub crs" title={T('Wyłącz, gdy ta warstwa przeszkadza przy klikaniu narzędziem „Atrybuty”')}>
+          <input type="checkbox" checked={!o.noInfo} onchange={() => (o.noInfo = !o.noInfo)} /> {T('Informacje o obiektach po kliknięciu')}
+        </label>
+      {/if}
+      {#if wms && !s.noInfo && !o.noInfo}{#await import('./InfoFormat.svelte') then { default: InfoFormat }}<InfoFormat entry={o} service={s} />{/await}{/if}
       {#if s.kind === 'wfs' || s.kind === 'oapif'}{#await import('./ServiceLoad.svelte') then { default: ServiceLoad }}<ServiceLoad entry={o} service={s} />{/await}{/if}
       {#if s.user && s.kind === 'wfs'}
         <label class="sub crs" title={T('Kolejność osi w zapytaniu i odpowiedzi WFS; zmień, gdy obiekty lądują w złym miejscu albo ich nie ma')}>
@@ -373,10 +433,12 @@
   <div class="line">
     {@render grip(ref, l.name)}
     <input type="checkbox" aria-label={T('Widoczny: {0}', l.name)} bind:checked={l.visible} onchange={persistRaster} />
-    <button class="txt" title={T('Pokaż styl i operacje')} onclick={() => openRaster(l)}>
-      <span class="name">{l.name}</span>
-      <span class="sub">{describe(l)}</span>
-    </button>
+    {#if renaming === ref}{@render nameBox(ref, l.name, T('Nazwa warstwy'))}{:else}
+      <button class="txt" title={T('Pokaż styl i operacje')} onclick={() => openRaster(l)}>
+        <span class="name">{l.name}</span>
+        <span class="sub">{describe(l)}</span>
+      </button>
+    {/if}
     <span class="tools">
       {@render ib('fit', T('Przybliż do'), l.name, () => fitTo(l.extent, l.crs))}
       {@render more(ref, l.name)}
@@ -386,6 +448,7 @@
     <div class="set">
       <span class="tools">
         {@render moving(ref, l.name)}
+        {@render ib('pencil', T('Zmień nazwę'), l.name, () => (renaming = ref))}
         {@render ib('x', T('Usuń z mapy'), l.name, () => removeRaster(l))}
       </span>
       {@render opacity(l.opacity, l.name, (v) => (l.opacity = v), persistRaster)}
@@ -417,20 +480,7 @@
     </button>
     <input type="checkbox" aria-label={T('Widoczna grupa: {0}', name)} checked={n.visible !== false} onchange={() => (n.visible = n.visible === false)} />
     {#if renaming === n.ref}
-      <input
-        class="rename"
-        aria-label={T('Nazwa grupy')}
-        value={name}
-        use:focusAll
-        onblur={(e) => rename(n, e.currentTarget.value)}
-        onkeydown={(e) => {
-          if (e.key === 'Enter') rename(n, e.currentTarget.value)
-          else if (e.key === 'Escape') {
-            e.stopPropagation()
-            renaming = ''
-          }
-        }}
-      />
+      {@render nameBox(n.ref, name, T('Nazwa grupy'))}
     {:else}
       <button class="txt" title={T('Ustawienia grupy')} onclick={() => toggleOpened(n.ref)} ondblclick={() => (renaming = n.ref)}>
         <span class="name">{name}</span>
@@ -773,6 +823,13 @@
     display: flex;
     align-items: center;
     gap: 6px;
+  }
+  .crs input {
+    flex: none;
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    accent-color: var(--accent);
   }
   .crs select {
     width: auto;

@@ -119,8 +119,10 @@ export async function featureInfo(
 ): Promise<Omit<IdentifyItem, 'id' | 'label'> & { raw?: Feature[] }> {
   const source = layer.getSource()
   if (!source) return { state: 'empty', features: [] }
+  const query = (layer.get('query') as string[]).join(',')
+  // Styl nie zmienia odpowiedzi, a wydłuża adres.
   const url = (format: string) =>
-    source.getFeatureInfoUrl(coord, res, mapCrs, { INFO_FORMAT: format, FEATURE_COUNT: 10 }) ?? ''
+    source.getFeatureInfoUrl(coord, res, mapCrs, { INFO_FORMAT: format, FEATURE_COUNT: 10, QUERY_LAYERS: query, SLD_BODY: undefined }) ?? ''
   const formats = await infoFormats(s)
   const chosen = wanted && formats.includes(wanted) ? wanted : undefined
   const format = chosen ?? PREFERRED.find((f) => formats.includes(f)) ?? formats[0]

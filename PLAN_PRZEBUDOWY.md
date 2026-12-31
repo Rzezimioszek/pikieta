@@ -1028,6 +1028,15 @@ Kroki 1 i 2 to życzenie autora i idą pierwsze. Etap nie zależy od weryfikacji
 - Pozostałe limity na komputerze są wyższe (`limits.ts`): zaznaczanie 500 000, GeoJSON i inne wyniki GUGiK 400 000, edycja WFS 50 000, chmura w 3D i przekroju 6 mln punktów, arkusz 1 048 576 wierszy, wycinek wysokości 64 mln komórek. Nie zmierzono jeszcze działania przy samych granicach.
 - Zostaje limit pamięci okna (4 GB): 600 000 obiektów usługi na mapie. Możliwe później: warstwy usług w silniku Rust z wycinkami, jak Shapefile, bez tej granicy.
 - Karta graficzna: w przeglądarce pytanie przy pierwszym uruchomieniu, na Windows wybierana jest mocniejsza z dwóch kart (`tauri.windows.conf.json`).
+
+**Składowe WMS, style SLD, przeliczanie układu, EZiUDP (31.12.2026):**
+
+- Nakładka WMS ma listę składowych (`WmsParts.svelte`, `wmsparts.ts`): widoczność, informacje o obiektach, styl. Zmiana wysyła nowe zapytanie bez budowania warstwy od nowa. Można też dodać każdą warstwę osobno albo rozdzielić nakładkę później.
+- Własny styl idzie jako `SLD_BODY`. Sprawdzone na usłudze powiatu kolskiego (MapServer 7.2.2): styl jednej składowej nie zmienia pozostałych. Kolory początkowe z `GetStyles`; dla warstw z samymi opisami ten serwer zwraca pusty styl.
+- Usługa bez CORS w innym układzie: na komputerze obraz pobiera aplikacja, a przelicza go mapa. GDAL nie jest potrzebny. Przeglądarka nie może tego zrobić bez zgody serwera.
+- Zmiana nazwy każdej warstwy na liście; raster zachowuje rozszerzenie, bo mówi ono, jak czytać plik.
+- EZiUDP w wąskim panelu: usługi pod wybranym zbiorem, rzadsze pola zwinięte. Układ w szerokim oknie bez zmian.
+- Pobieranie danych GUGiK: domyślnie warstwa bez pliku, także na komputerze.
 - Kolor przewodni Windows jako kolor programu, z kontrastem co najmniej 4,5:1 (`accent.svelte.ts`).
 
 ### Etap 39. Ćwiczenia z ArcGIS i znak programu (28.12.2026)

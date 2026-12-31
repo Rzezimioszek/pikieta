@@ -22,7 +22,17 @@ test('EZiUDP: wyszukiwanie i adresy usług', async ({ app, page }) => {
   await page.getByRole('button', { name: 'Szukaj', exact: true }).click()
   await expect(page.locator('.ez')).toContainText('Zbiory: 3')
   await expect(page.locator('.ez')).toContainText('Starosta Powiatu Myślenickiego')
-  // W panelu szczegóły są pod listą, a w poszerzonym oknie w drugiej kolumnie.
+  // Wąski panel: nic nie wystaje w bok, a usługi otwierają się tuż pod wybranym zbiorem.
+  const ez = page.locator('.ez')
+  expect(await ez.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0)
+  await expect(ez.getByLabel('Organ', { exact: true })).toBeHidden()
+  await ez.locator('.card').first().click()
+  const [card, inside, next] = [await ez.locator('.card').first().boundingBox(), await ez.locator('li .right').boundingBox(), await ez.locator('.card').nth(1).boundingBox()]
+  expect(inside!.y).toBeGreaterThanOrEqual(card!.y + card!.height - 2)
+  expect(next!.y).toBeGreaterThanOrEqual(inside!.y + inside!.height - 1)
+  await ez.locator('.card').first().click()
+  await expect(ez.locator('li .right')).toHaveCount(0)
+  // W poszerzonym oknie szczegóły są w drugiej kolumnie.
   await page.getByRole('button', { name: 'Poszerz: okno nad mapą i tabelą' }).click()
   // Dwie kolumny: lista zbiorów i szczegóły wybranego.
   await page.locator('.ez .card').first().click()

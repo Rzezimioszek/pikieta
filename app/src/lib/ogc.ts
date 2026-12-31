@@ -23,6 +23,10 @@ export interface Offer {
   keywords?: string[]
   /** Mianowniki skali, w których serwer rysuje warstwę: `[najmniejszy, największy]`; bez granicy 0 albo Infinity. */
   scale?: [number, number]
+  /** WMS: nazwane style warstwy. */
+  styles?: { name: string; title: string }[]
+  /** WMS: warstwa nie odpowiada na pytania o obiekty. */
+  mute?: boolean
   /** Adres obrazu legendy. */
   legend?: string
   /** OGC API: dokumenty z listą pól (`/schema`, `/queryables`). */
@@ -42,6 +46,8 @@ export interface Probe {
   version?: string
   outputFormat?: string
   infoFormats?: string[]
+  /** WMS: serwer przyjmuje własny styl (SLD) w zapytaniu o obraz. */
+  sld?: boolean
   /** Kafle: najwyższy poziom powiększenia. */
   maxZoom?: number
 }
@@ -256,6 +262,8 @@ function parseWms(doc: Document, url: string): Probe {
         keywords: keywordsOf(layer),
         scale: scaleRange(scale),
         legend: wmsLegend(layer, url),
+        styles: kids(layer, 'Style').map((s) => ({ name: text(s, 'Name'), title: text(s, 'Title') || text(s, 'Name') })).filter((s) => s.name),
+        ...(layer.getAttribute('queryable') === '0' ? { mute: true } : {}),
       })
     for (const sub of kids(layer, 'Layer')) walk(sub, crs, bbox, time, scale)
   }
@@ -272,6 +280,7 @@ function parseWms(doc: Document, url: string): Probe {
     cors: corsOf(url),
     format: formats.includes('image/png') || !formats.includes('image/jpeg') ? 'image/png' : 'image/jpeg',
     infoFormats,
+    sld: [...doc.getElementsByTagNameNS('*', 'UserDefinedSymbolization')].some((e) => /^(1|true)$/i.test(e.getAttribute('SupportSLD') ?? '')),
   }
 }
 

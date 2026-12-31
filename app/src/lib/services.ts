@@ -1,6 +1,8 @@
 import { T } from './i18n'
 import { BASEMAPS as PL_BASEMAPS, OVERLAYS as PL_OVERLAYS } from './pl/catalog'
 import { POLAND } from './poland'
+import { isTauri } from '@tauri-apps/api/core'
+import type { WmsParts } from './wmsparts'
 // Usługi sieciowe: opis usługi, układy, w których działa, i katalog wbudowany (polski w `pl/catalog.ts`).
 
 /** Rodzaj usługi: obrazy (WMS, WMTS, kafle XYZ) albo obiekty wektorowe (WFS, OGC API Features). */
@@ -40,6 +42,10 @@ export interface WmsService {
   /** WFS: wersja usługi i format GeoJSON, gdy usługa go udostępnia (bez niego GML). */
   version?: string
   outputFormat?: string
+  /** WMS: tytuły warstw składowych (gdy jest ich kilka). */
+  titles?: Record<string, string>
+  /** WMS: widoczność, informacje i style składowych; ustawia program, nie jest częścią definicji. */
+  parts?: WmsParts
   /** WMS: formaty odpowiedzi GetFeatureInfo z opisu usługi. */
   infoFormats?: string[]
   /** WMS z wymiarem czasu: daty z opisu usługi (`od/do/krok` albo lista) i data domyślna serwera. */
@@ -153,18 +159,21 @@ export const DEFAULT_BASEMAP = POLAND ? 'orto' : 'osm-world'
 
 export const findService = (id: string) => BASEMAPS.find((s) => s.id === id) ?? OVERLAYS.find((s) => s.id === id)
 
+/** Aplikacja na komputer pobiera obrazy sama, więc zgoda serwera (CORS) nie jest jej potrzebna. */
+const appFetch = isTauri()
+
 /**
  * W jakim układzie pobierać obraz: w układzie mapy, gdy usługa go obsługuje; w innym (z przeliczeniem
- * obrazu), gdy usługa zezwala na CORS; `null`, gdy w tym układzie mapy usługi nie da się pokazać.
+ * obrazu), gdy usługa zezwala na CORS albo program działa na komputerze; `null`, gdy w tym układzie mapy usługi nie da się pokazać.
  */
 export function requestCrs(s: WmsService, mapCrs: string): string | null {
   const kind = s.kind ?? 'wms'
-  if (kind === 'xyz') return s.cors ? 'EPSG:3857' : null
+  if (kind === 'xyz') return s.cors || appFetch ? 'EPSG:3857' : null
   const list = s.crs ?? (kind === 'wms' ? undefined : [])
   if (!list || list.includes(mapCrs)) return mapCrs
-  // Obiekty wektorowe przeliczamy zawsze; obraz tylko wtedy, gdy usługa zezwala na CORS.
+  // Obiekty wektorowe przeliczamy zawsze; obraz w przeglądarce tylko wtedy, gdy usługa zezwala na CORS.
   const other = list.find((c) => KNOWN_CRS.includes(c))
-  return other && (s.cors || !isRaster(kind)) ? other : null
+  return other && (s.cors || appFetch || !isRaster(kind)) ? other : null
 }
 
 const CRS_NAMES: Record<string, string> = {
@@ -184,11 +193,11 @@ export function unavailable(s: WmsService, mapCrs: string): string {
   if (requestCrs(s, mapCrs)) return ''
   const kind = s.kind ?? 'wms'
   if (kind === 'xyz')
-    return T('Kafle XYZ są w układzie Web Mercator, a serwer nie zezwala na ich przeliczenie (brak CORS).')
+    return T('Kafle XYZ są w układzie Web Mercator, a serwer nie zezwala na ich przeliczenie w przeglądarce (brak CORS). Wersja na komputer je pokaże.')
   const list = (s.crs ?? []).filter((c) => KNOWN_CRS.includes(c))
   if (!list.length)
     return T('Usługa nie udostępnia danych w żadnym z obsługiwanych układów (PL-2000, PL-1992, WGS 84, Web Mercator).')
-  return T('Usługa działa tylko w układach: {0}, a serwer nie zezwala na przeliczenie obrazu (brak CORS).', list.map(crsName).join(', '))
+  return T('Usługa działa tylko w układach: {0}, a serwer nie zezwala na przeliczenie obrazu w przeglądarce (brak CORS). Wersja na komputer ją pokaże.', list.map(crsName).join(', '))
 }
 
 /** Grupy w kolejności katalogu. */

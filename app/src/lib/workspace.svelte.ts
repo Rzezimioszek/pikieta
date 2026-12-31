@@ -163,7 +163,7 @@ export function onMapClick(p: XY, pointId: string | null, additive: boolean, gml
   // Kilka obiektów pod kliknięciem: najpierw lista do wyboru, jeden od razu otwiera właściwości.
   const many = gmlKey && !additive ? (workspace.map?.pickGml(p, touch, null, false) ?? []) : []
   // Obiekt z pliku nie zasłania w wyborze obiektów usług, np. skorowidza pod działkami.
-  const over = many.length ? (workspace.map?.overlaysAt(p, touch) ?? []) : []
+  const over = many.length ? (workspace.map?.overlaysAt(p, touch) ?? []).filter((o) => !ui.layers.find((l) => l.id === o.layer)?.noInfo) : []
   if (many.length > 1 || over.length) return chooseAt(p, many, over)
   if (gmlKey) {
     if (!gmlSelection.delete(gmlKey) || !additive) gmlSelection.add(gmlKey)

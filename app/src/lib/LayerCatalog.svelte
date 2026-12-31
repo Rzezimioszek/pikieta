@@ -9,6 +9,7 @@
   import {
     addOverlay,
     addService,
+    groupServices,
     catalog,
     isOverlay,
     nextColor,
@@ -95,6 +96,8 @@
   let filter = $state('')
   let name = $state('')
   let color = $state('#e11d48')
+  /** WMS: każda zaznaczona warstwa jako osobna nakładka zamiast jednej wspólnej. */
+  let apart = $state(false)
   /** WMS bez dostępu do opisu (CORS): nazwy warstw wpisane ręcznie. */
   let manual = $state('')
   let manualMode = $state(false)
@@ -215,10 +218,7 @@
       color = nextColor()
       if (r.offers.length === 1) picked = [r.offers[0].name]
       loadStats(result)
-      if (r.kind === 'xyz' && !r.cors) {
-        error =
-          T('Serwer kafli nie zezwala na odczyt z przeglądarki (brak CORS). Kafle XYZ są w układzie Web Mercator i bez tego nie da się ich przeliczyć do układu mapy.')
-      }
+      if (r.kind === 'xyz') error = whyUnavailable(draft([]))
     }
   }
 
@@ -293,6 +293,7 @@
       version: r.version,
       outputFormat: r.outputFormat,
       infoFormats: r.infoFormats,
+      ...(r.kind === 'wms' && list.length > 1 ? { titles: Object.fromEntries(list.map((o) => [o.name, o.title])) } : {}),
       ...(({ time, timeDefault }) => (time ? { time, timeDefault } : {}))((list.find((o) => o.time) ?? {}) as Partial<Offer>),
       color: isRaster(r.kind) ? undefined : color,
       bbox: unionBbox(list.map((o) => o.bbox)),
@@ -301,13 +302,23 @@
 
   const chosen = $derived(result ? result.offers.filter((o) => picked.includes(o.name)) : [])
   const canAdd = $derived(
-    !!result && (result.kind === 'xyz' ? result.cors : result.kind === 'mvt' || chosen.length > 0) && !busy,
+    !!result && (result.kind === 'xyz' ? !whyUnavailable(draft([])) : result.kind === 'mvt' || chosen.length > 0) && !busy,
   )
+
+  /** Składowe, o które według opisu usługi nie można pytać, od razu pomija kliknięcie narzędziem „Atrybuty”. */
+  function keep(id: string) {
+    const mute = chosen.filter((o) => o.mute).map((o) => o.name)
+    const entry = ui.layers.find((l) => l.id === id)
+    if (entry && chosen.length > 1 && mute.length) entry.parts = { mute }
+  }
 
   function add(as: 'overlay' | 'basemap') {
     if (!result) return
     const r = result
-    if (r.kind === 'wms' || r.kind === 'xyz' || r.kind === 'mvt') addService(draft(chosen), as)
+    if (r.kind === 'wms' && apart && as === 'overlay' && chosen.length > 1) {
+      const ids = chosen.map((o) => addService({ ...draft([o]), label: o.title }, as).id)
+      groupServices(ids, name.trim() || r.title)
+    } else if (r.kind === 'wms' || r.kind === 'xyz' || r.kind === 'mvt') keep(addService(draft(chosen), as).id)
     else for (const o of chosen) addService({ ...draft([o]), label: chosen.length === 1 && name.trim() ? name.trim() : o.title, color: isRaster(r.kind) ? undefined : (chosen.length > 1 ? nextColor() : color) }, as)
     finish()
   }
@@ -528,9 +539,15 @@
                   </div>
                 {/each}
               </div>
+              {#if result.kind === 'wms' && result.offers.length > 1}
+                <div class="how" role="radiogroup" aria-label={T('Sposób dodania')}>
+                  <label title={T('Mniej zapytań do serwera; składowe wyłączysz i ostylujesz na liście warstw')}><input type="radio" name="how" checked={!apart} onchange={() => (apart = false)} /> {T('Jedna nakładka z listą warstw')}</label>
+                  <label title={T('Osobne krycie i kolejność każdej warstwy; trafią do wspólnej grupy')}><input type="radio" name="how" checked={apart} onchange={() => (apart = true)} /> {T('Każda warstwa osobno')}</label>
+                </div>
+              {/if}
               <p class="hint">
                 {result.kind === 'wms'
-                  ? T('Zaznaczone warstwy WMS trafią na mapę jako jedna nakładka.')
+                  ? T('Składowe jednej nakładki wyłączysz, ostylujesz i rozdzielisz później na liście warstw.')
                   : result.kind === 'mvt'
                     ? T('Zaznaczone warstwy kafli trafią na mapę jako jedna nakładka; bez zaznaczenia wszystkie.')
                     : T('Każda zaznaczona warstwa będzie osobną nakładką.')}
@@ -547,12 +564,12 @@
                 {T('Kafle wektorowe są przeliczane do układu mapy i rysowane jednym kolorem (bez stylu serwera i opisów).')}
               </p>
             {:else if !raster}
-              <p class="hint">{T('Obiekty są pobierane dla widocznego obszaru, dopiero po przybliżeniu mapy (ok. 1:150 000), do 2000 naraz.')}</p>
+              <p class="hint">{T('Obiekty są pobierane dla widocznego obszaru, po przybliżeniu mapy (ok. 1:150 000). Całą usługę wczytasz w ustawieniach warstwy.')}</p>
             {/if}
             <div class="actions">
               {#if raster}<button disabled={!canAdd} onclick={() => add('basemap')}>{T('Ustaw jako podkład')}</button>{/if}
               <button class="primary" disabled={!canAdd} onclick={() => add('overlay')}>
-                {T('Dodaj jako nakładkę{0}', chosen.length > 1 && result.kind !== 'wms' && result.kind !== 'mvt' ? ` (${chosen.length})` : '')}
+                {T('Dodaj jako nakładkę{0}', chosen.length > 1 && (result.kind !== 'wms' || apart) && result.kind !== 'mvt' ? ` (${chosen.length})` : '')}
               </button>
             </div>
           </section>
@@ -618,6 +635,22 @@
     min-height: 0;
     overflow-y: auto;
     padding: 12px 18px 16px;
+  }
+  .how {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+  }
+  .how label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .how input {
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    accent-color: var(--accent);
   }
   .views {
     display: flex;

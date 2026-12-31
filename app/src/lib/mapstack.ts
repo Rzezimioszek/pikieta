@@ -24,7 +24,7 @@ import { getUid } from 'ol/util'
 import type { GmlMapLayers, GmlRun } from './gmlmap'
 import type { IdentifyItem } from './identify'
 import { toOl, type Callbacks, type MapHandle, type OverlaySpec, type RasterSpec, type StackItem } from './mapapi'
-import { buildLayer, setTime, VECTOR_MAX_RES, type LayerStatus } from './maplayers'
+import { buildLayer, setParts, setTime, VECTOR_MAX_RES, type LayerStatus } from './maplayers'
 import type { WmsService } from './services'
 import { dur, MOTION } from './motion'
 
@@ -178,7 +178,7 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
             const at = overlaySpecs.findIndex((x) => x.service.id === id)
             const spec = overlaySpecs[at] ?? o
             layer.setZIndex(zOf(`s:${id}`))
-            layer.setVisible(spec.visible)
+            layer.setVisible(setParts(layer, spec.service) && spec.visible)
             layer.setOpacity(spec.opacity)
             setTime(layer, spec.service.at)
             setWhole(layer, spec)
@@ -192,7 +192,7 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
       slot.layer?.setZIndex(zOf(`s:${id}`))
       setTime(slot.layer, o.service.at)
       if (slot.layer) setWhole(slot.layer, o)
-      if (slot.layer) show(slot.layer, o.visible, o.opacity)
+      if (slot.layer) show(slot.layer, setParts(slot.layer, o.service) && o.visible, o.opacity)
     })
   }
   /** Warstwa rastra; `old`: poprzednie, które jeszcze znikają po zmianie stylu. */
@@ -470,6 +470,8 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
         const vector = !!layer.get('vector')
         const wms = layer instanceof ImageLayer && layer.getSource() instanceof ImageWMS
         if (!vector && !wms) continue
+        // Wszystkie widoczne składowe mają wyłączone informacje.
+        if (wms && !(layer.get('query') as string[]).length) continue
         n++
         const base = { id: spec.service.id, label: spec.service.label, features: [] }
         onItem({ ...base, state: 'loading' })

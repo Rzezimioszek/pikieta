@@ -1,6 +1,6 @@
 <script lang="ts">
   import { LOCALE, T } from '../i18n'
-  import { onMount } from 'svelte'
+  import { onMount, tick } from 'svelte'
   import { crsLabel } from '../crs'
   import Icon from '../Icon.svelte'
   import {
@@ -156,7 +156,21 @@
     return list
   })
   let pickedKey = $state('')
-  const picked = $derived(shown.find((d) => keyOf(d) === pickedKey) ?? (shown.length === 1 ? shown[0] : null))
+  /** W wąskim panelu usługi zbioru otwierają się pod nim na liście, a rzadsze pola są zwinięte. */
+  let width = $state(0)
+  const narrow = $derived(width > 0 && width < 600)
+  function pick(d: Dataset, e: MouseEvent) {
+    const again = narrow && pickedKey === keyOf(d)
+    pickedKey = again ? '' : keyOf(d)
+    if (!narrow || again) return
+    // Zwinięcie poprzedniego zbioru przesuwa listę: wybrany zostaje na widoku.
+    const li = (e.currentTarget as HTMLElement).closest('li')
+    void tick().then(() => li?.scrollIntoView({ block: 'nearest' }))
+  }
+  let wider = $state(false)
+  /** Ile zwiniętych pól zawęża wyszukiwanie. */
+  const extra = $derived([eziudp.query.organ, eziudp.query.zbior, eziudp.query.temat, eziudp.query.usluga].filter((v) => v.trim()).length)
+  const picked = $derived(shown.find((d) => keyOf(d) === pickedKey) ?? (shown.length === 1 && !narrow ? shown[0] : null))
   const copy = (url: string) => navigator.clipboard.writeText(url).then(() => notify(T('Skopiowano adres.')))
   function clear() {
     Object.assign(eziudp.query, { teryt: '', organ: '', zbior: '', temat: '', usluga: '' })
@@ -185,35 +199,11 @@
   }
 </script>
 
-<div class="calc ez">
-  <form
-    class="form"
-    onsubmit={(e) => {
-      e.preventDefault()
-      run()
-    }}
-  >
-    <div class="row">
-      <input class="teryt" type="text" aria-label="TERYT" bind:value={eziudp.query.teryt} placeholder={T('TERYT, np. 1209 albo 120907_4')} spellcheck="false" />
-      <select aria-label={T('Rodzaj jednostki')} bind:value={eziudp.query.rodzaj}>
-        {#each RODZAJE as [v, l] (v)}<option value={v}>{l}</option>{/each}
-      </select>
-      <button class="primary" type="submit" disabled={eziudp.busy}><Icon name="search" size={16} /> {T('Szukaj')}</button>
-      <button type="button" onclick={pickOnMap} aria-pressed={eziudp.picking} title={T('Wskaż miejsce na mapie')}>
-        <Icon name="pin" size={16} />
-        {eziudp.picking ? T('Kliknij na mapie…') : T('Z mapy')}
-      </button>
-      <button
-        type="button"
-        onclick={() => zoomTeryt(eziudp.query.teryt)}
-        disabled={!eziudp.query.teryt.trim() || !!zooming}
-        title={T('Przybliż mapę do jednostki o tym kodzie (granica z ULDK)')}
-      >
-        <Icon name="fit" size={16} />
-        {zooming && zooming === eziudp.query.teryt.trim() ? T('Szukam…') : T('Przybliż')}
-      </button>
-      <button type="button" class="ib" title={T('Wyczyść pola i wyniki')} aria-label={T('Wyczyść')} onclick={clear}><Icon name="x" size={16} /></button>
-    </div>
+{#snippet central()}
+      <button type="button" title={T('Usługi GUGiK, Krajowej Integracji i inne usługi centralne z katalogu programu')} onclick={() => (catalog.tab = 'catalog')}><Icon name="layers" size={16} /> {T('Usługi centralne')}</button>
+{/snippet}
+
+{#snippet fields()}
     <div class="row">
       <input type="text" aria-label={T('Organ')} bind:value={eziudp.query.organ} placeholder={T('Organ, np. Starosta')} />
       <input type="text" aria-label={T('Nazwa zbioru')} bind:value={eziudp.query.zbior} placeholder={T('Nazwa zbioru, np. GESUT')} />
@@ -227,71 +217,15 @@
         <option value="pobierania">{T('pobierania (WFS, ATOM)')}</option>
         <option value="wyszukiwania">{T('wyszukiwania (CSW)')}</option>
       </select>
-      <button type="button" title={T('Usługi GUGiK, Krajowej Integracji i inne usługi centralne z katalogu programu')} onclick={() => (catalog.tab = 'catalog')}><Icon name="layers" size={16} /> {T('Usługi centralne')}</button>
+      {#if !narrow}{@render central()}{/if}
     </div>
-    {#if eziudp.place}
-      {@const p = eziudp.place}
-      <div class="chips" aria-label={T('Jednostki we wskazanym miejscu')}>
-        <button type="button" class:on={eziudp.query.teryt === p.wojewodztwo} onclick={() => useTeryt(p.wojewodztwo)}>{T('województwo {0}', p.wojewodztwo)}</button>
-        <button type="button" class:on={eziudp.query.teryt === p.powiat} onclick={() => useTeryt(p.powiat)}>{T('powiat {0}', p.powiat)}</button>
-        <button type="button" class:on={eziudp.query.teryt === p.gmina.teryt} onclick={() => useTeryt(p.gmina.teryt)}>{T('gmina {0} {1}', p.gmina.name, p.gmina.teryt)}</button>
-      </div>
-    {/if}
-    <details class="more">
-      <summary>{T('Zestawy danych i praca bez sieci')}</summary>
-      <div class="row">
-        <select aria-label={T('Zestaw danych')} bind:value={setId}>{#each SETS as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select>
-        <button type="button" onclick={loadSet} disabled={!eziudp.query.teryt.trim() || !!zooming}><Icon name="layers" size={16} /> {T('Wczytaj zestaw')}</button>
-        <button type="button" onclick={storeOffline} disabled={saving} title={T('Cała lista EZiUDP (ok. 9 MB) do szukania bez sieci')}>
-          <Icon name="download" size={16} />
-          {saving ? T('Zapisywanie listy…') : saved ? T('Odśwież kopię (z {0})', dateText(saved)) : T('Zapisz listę na urządzeniu')}
-        </button>
-      </div>
-      <p class="hint">{chosen.about}. {T('Podaj kod TERYT powiatu, gminy albo obrębu.')}</p>
-    </details>
-  </form>
+{/snippet}
 
-  {#if eziudp.busy}<p class="hint" role="status">{T('Szukam w EZiUDP…')}</p>{/if}
-  {#if eziudp.error}
-    <p class="warn" role="alert">{eziudp.error} <button class="link" onclick={showNetLog}>{T('Debuger usług')}</button></p>
-  {/if}
-  {#if eziudp.offline}
-    <p class="hint">{T('Wynik z kopii na urządzeniu z {0}, bo EZiUDP nie odpowiedział: {1}', dateText(eziudp.offline), eziudp.reason)}</p>
-  {/if}
-
-  {#if eziudp.searched && !eziudp.busy}
-    <div class="cols">
-      <section class="left" aria-label={T('Zbiory')}>
-        <div class="head">
-          <input type="search" bind:value={filter} placeholder={T('Filtruj: nazwa, organ, TERYT, identyfikator…')} aria-label={T('Zawęź wyniki')} />
-          <select aria-label={T('Rodzaj usługi')} bind:value={kind}>{#each KINDS as [v, l] (v)}<option value={v}>{l}</option>{/each}</select>
-          <select aria-label={T('Sortowanie')} bind:value={sort}>{#each SORTS as [v, l] (v)}<option value={v}>{l}</option>{/each}</select>
-          <strong class="count">{T('Zbiory: {0}', shown.length === eziudp.results.length ? eziudp.results.length : `${shown.length} / ${eziudp.results.length}`)}</strong>
-        </div>
-        {#if eziudp.results.length === 0}<p class="hint">{T('Brak zbiorów dla tych warunków.')}</p>{/if}
-        <ul class="list">
-          {#each shown.slice(0, 300) as d (keyOf(d))}
-            <li class:on={picked === d}>
-              <button class="card" aria-pressed={picked === d} onclick={() => (pickedKey = keyOf(d))}>
-                <span class="title">{d.zbior}</span>
-                <span class="sub">{d.organ}{d.obszar ? ` · ${d.obszar}` : ''}</span>
-                <span class="tags">
-                  {#if d.teryt}<span class="tag teryt">TERYT {d.teryt}</span>{/if}
-                  {#each counts(d) as [k, n] (k)}<span class="tag {k}">{k === 'other' ? T('inna') : k.toUpperCase()}{n > 1 ? ` ${n}` : ''}</span>{/each}
-                  {#if !services(d).length}<span class="tag none">{T('bez usług')}</span>{/if}
-                </span>
-              </button>
-            </li>
-          {/each}
-        </ul>
-        {#if shown.length > 300}<p class="hint">{T('Pokazano 300 z {0}; zawęź wyszukiwanie.', shown.length)}</p>{/if}
-      </section>
-
-      <section class="right" aria-label={T('Szczegóły zbioru')}>
-        {#if picked}
-          {@const d = picked}
-          <h3>{d.zbior}</h3>
-          <p class="sub">{d.organ}{d.obszar ? ` · ${d.obszar}` : ''}</p>
+{#snippet details(d: Dataset)}
+          {#if !narrow}
+            <h3>{d.zbior}</h3>
+            <p class="sub">{d.organ}{d.obszar ? ` · ${d.obszar}` : ''}</p>
+          {/if}
           {#if d.idiip}<code class="id">{d.idiip}</code>{/if}
           <div class="btns">
             {#if d.teryt}
@@ -328,10 +262,109 @@
             {/if}
           {/each}
           {#if !services(d).length}<p class="hint">{T('Brak adresów usług w ewidencji dla tego zbioru.')}</p>{/if}
+{/snippet}
+
+<div class="calc ez" class:slim={narrow} bind:clientWidth={width}>
+  <form
+    class="form"
+    onsubmit={(e) => {
+      e.preventDefault()
+      run()
+    }}
+  >
+    <div class="row">
+      <input class="teryt" type="text" aria-label="TERYT" bind:value={eziudp.query.teryt} placeholder={T('TERYT, np. 1209 albo 120907_4')} spellcheck="false" />
+      <select aria-label={T('Rodzaj jednostki')} bind:value={eziudp.query.rodzaj}>
+        {#each RODZAJE as [v, l] (v)}<option value={v}>{l}</option>{/each}
+      </select>
+      <button class="primary" type="submit" disabled={eziudp.busy}><Icon name="search" size={16} /> {T('Szukaj')}</button>
+      <button type="button" onclick={pickOnMap} aria-pressed={eziudp.picking} title={T('Wskaż miejsce na mapie')}>
+        <Icon name="pin" size={16} />
+        {eziudp.picking ? T('Kliknij na mapie…') : T('Z mapy')}
+      </button>
+      <button
+        type="button"
+        onclick={() => zoomTeryt(eziudp.query.teryt)}
+        disabled={!eziudp.query.teryt.trim() || !!zooming}
+        title={T('Przybliż mapę do jednostki o tym kodzie (granica z ULDK)')}
+      >
+        <Icon name="fit" size={16} />
+        {zooming && zooming === eziudp.query.teryt.trim() ? T('Szukam…') : T('Przybliż')}
+      </button>
+      <button type="button" class="ib" title={T('Wyczyść pola i wyniki')} aria-label={T('Wyczyść')} onclick={clear}><Icon name="x" size={16} /></button>
+    </div>
+    {#if narrow}
+      <details class="more" bind:open={wider}>
+        <summary>{T('Więcej pól')}{#if extra}<span class="n">{extra}</span>{/if}</summary>
+        {@render fields()}
+      </details>
+    {:else}{@render fields()}{/if}
+    {#if eziudp.place}
+      {@const p = eziudp.place}
+      <div class="chips" aria-label={T('Jednostki we wskazanym miejscu')}>
+        <button type="button" class:on={eziudp.query.teryt === p.wojewodztwo} onclick={() => useTeryt(p.wojewodztwo)}>{T('województwo {0}', p.wojewodztwo)}</button>
+        <button type="button" class:on={eziudp.query.teryt === p.powiat} onclick={() => useTeryt(p.powiat)}>{T('powiat {0}', p.powiat)}</button>
+        <button type="button" class:on={eziudp.query.teryt === p.gmina.teryt} onclick={() => useTeryt(p.gmina.teryt)}>{T('gmina {0} {1}', p.gmina.name, p.gmina.teryt)}</button>
+      </div>
+    {/if}
+    <details class="more">
+      <summary>{T('Zestawy danych i praca bez sieci')}</summary>
+      <div class="row">
+        {#if narrow}{@render central()}{/if}
+        <select aria-label={T('Zestaw danych')} bind:value={setId}>{#each SETS as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select>
+        <button type="button" onclick={loadSet} disabled={!eziudp.query.teryt.trim() || !!zooming}><Icon name="layers" size={16} /> {T('Wczytaj zestaw')}</button>
+        <button type="button" onclick={storeOffline} disabled={saving} title={T('Cała lista EZiUDP (ok. 9 MB) do szukania bez sieci')}>
+          <Icon name="download" size={16} />
+          {saving ? T('Zapisywanie listy…') : saved ? T('Odśwież kopię (z {0})', dateText(saved)) : T('Zapisz listę na urządzeniu')}
+        </button>
+      </div>
+      <p class="hint">{chosen.about}. {T('Podaj kod TERYT powiatu, gminy albo obrębu.')}</p>
+    </details>
+  </form>
+
+  {#if eziudp.busy}<p class="hint" role="status">{T('Szukam w EZiUDP…')}</p>{/if}
+  {#if eziudp.error}
+    <p class="warn" role="alert">{eziudp.error} <button class="link" onclick={showNetLog}>{T('Debuger usług')}</button></p>
+  {/if}
+  {#if eziudp.offline}
+    <p class="hint">{T('Wynik z kopii na urządzeniu z {0}, bo EZiUDP nie odpowiedział: {1}', dateText(eziudp.offline), eziudp.reason)}</p>
+  {/if}
+
+  {#if eziudp.searched && !eziudp.busy}
+    <div class="cols">
+      <section class="left" aria-label={T('Zbiory')}>
+        <div class="head" class:few={eziudp.results.length <= 5}>
+          <input type="search" bind:value={filter} placeholder={T('Filtruj: nazwa, organ, TERYT, identyfikator…')} aria-label={T('Zawęź wyniki')} />
+          <select aria-label={T('Rodzaj usługi')} bind:value={kind}>{#each KINDS as [v, l] (v)}<option value={v}>{l}</option>{/each}</select>
+          <select aria-label={T('Sortowanie')} bind:value={sort}>{#each SORTS as [v, l] (v)}<option value={v}>{l}</option>{/each}</select>
+          <strong class="count">{T('Zbiory: {0}', shown.length === eziudp.results.length ? eziudp.results.length : `${shown.length} / ${eziudp.results.length}`)}</strong>
+        </div>
+        {#if eziudp.results.length === 0}<p class="hint">{T('Brak zbiorów dla tych warunków.')}</p>{/if}
+        <ul class="list">
+          {#each shown.slice(0, 300) as d (keyOf(d))}
+            <li class:on={picked === d}>
+              <button class="card" aria-pressed={picked === d} aria-expanded={narrow ? picked === d : undefined} onclick={(e) => pick(d, e)}>
+                <span class="title">{d.zbior}</span>
+                <span class="sub">{d.organ}{d.obszar ? ` · ${d.obszar}` : ''}</span>
+                <span class="tags">
+                  {#if d.teryt}<span class="tag teryt">TERYT {d.teryt}</span>{/if}
+                  {#each counts(d) as [k, n] (k)}<span class="tag {k}">{k === 'other' ? T('inna') : k.toUpperCase()}{n > 1 ? ` ${n}` : ''}</span>{/each}
+                  {#if !services(d).length}<span class="tag none">{T('bez usług')}</span>{/if}
+                </span>
+              </button>
+              {#if narrow && picked === d}<section class="right" aria-label={T('Szczegóły zbioru')}>{@render details(d)}</section>{/if}
+            </li>
+          {/each}
+        </ul>
+        {#if shown.length > 300}<p class="hint">{T('Pokazano 300 z {0}; zawęź wyszukiwanie.', shown.length)}</p>{/if}
+      </section>
+
+      {#if !narrow}<section class="right" aria-label={T('Szczegóły zbioru')}>
+        {#if picked}{@render details(picked)}
         {:else}
           <p class="hint">{T('Wybierz zbiór z listy, żeby zobaczyć jego usługi.')}</p>
         {/if}
-      </section>
+      </section>{/if}
     </div>
   {/if}
 </div>
@@ -339,12 +372,14 @@
 <style>
   .ez {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 10px;
     align-content: start;
     container-type: inline-size;
   }
   .form {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 6px;
   }
   .row {
@@ -386,6 +421,53 @@
     background: var(--select-bg);
     border-color: var(--accent);
   }
+  .n {
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 8px;
+    background: var(--select-bg);
+    font-size: 0.72rem;
+  }
+  /* Wąski panel: kod i „Szukaj” w pierwszym wierszu, mniejsze pola, usługi pod wybranym zbiorem. */
+  .slim :is(input, select, .row > button) {
+    padding: 6px 10px;
+    border-radius: 10px;
+    font-size: 0.82rem;
+  }
+  .slim .row > .teryt {
+    flex: 1 1 7rem;
+  }
+  .slim .row > select[aria-label] {
+    flex: 1 1 6.5rem;
+  }
+  .slim .row > .primary {
+    order: -1;
+  }
+  .slim .row > .teryt {
+    order: -2;
+  }
+  .slim .head input {
+    flex-basis: 100%;
+  }
+  .slim .head select {
+    flex: 1 1 6rem;
+    min-width: 0;
+  }
+  .slim .head.few :is(input, select) {
+    display: none;
+  }
+  .slim li.on .card {
+    border-radius: 12px 12px 0 0;
+  }
+  .slim li .right {
+    padding: 8px 10px;
+    border-color: var(--accent);
+    border-top: 0;
+    border-radius: 0 0 12px 12px;
+  }
+  .slim .service .acts {
+    grid-column: 1 / -1;
+  }
   .cols {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -400,6 +482,7 @@
   .left,
   .right {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 6px;
     align-content: start;
     min-width: 0;
@@ -434,12 +517,16 @@
     margin: 0;
     padding: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 5px;
   }
   .card {
     display: grid;
+    justify-items: start;
     gap: 3px;
     width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
     padding: 7px 10px;
     border: 1px solid var(--field-edge);
     border-radius: 12px;
@@ -457,6 +544,7 @@
   }
   .sub {
     margin: 0;
+    font-weight: 400;
     font-size: 0.78rem;
     color: var(--ink-soft);
   }

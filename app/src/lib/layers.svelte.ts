@@ -8,7 +8,8 @@ import type { IdentifyItem } from './identify'
 import type { LayerStatus } from './maplayers'
 import { project, ui, type OverlayEntry } from './project.svelte'
 import { persistRaster, rasters } from './raster.svelte'
-import { groupsOf, byTree, groupOn, POINTS, syncTree, treeOrder } from './tree.svelte'
+import { addGroup, dropNode, findNode, groupsOf, byTree, groupOn, POINTS, syncTree, treeOrder } from './tree.svelte'
+import { partNames } from './wmsparts'
 import { onIn, type LayerState } from './views'
 import { countText } from './vectorshared'
 import { timeSteps } from './wmstime'
@@ -93,8 +94,23 @@ export async function zoomToService(s: WmsService): Promise<boolean> {
 export const serviceRev = $state<Record<string, number>>({})
 export const refreshService = (id: string) => void (serviceRev[id] = (serviceRev[id] ?? 0) + 1)
 
-export const serviceOf = (id: string): WmsService | undefined =>
-  ui.services.find((s) => s.id === id) ?? OVERLAYS.find((s) => s.id === id) ?? BASEMAPS.find((s) => s.id === id)
+export function serviceOf(id: string): WmsService | undefined {
+  const own = ui.services.find((s) => s.id === id)
+  if (own) return own
+  const s = OVERLAYS.find((s) => s.id === id) ?? BASEMAPS.find((s) => s.id === id)
+  const label = s && ui.layers.find((l) => l.id === id)?.name
+  return label ? { ...s, label } : s
+}
+
+/** Zmienia nazwę usługi na liście; pusta przywraca nazwę z katalogu. */
+export function renameService(id: string, value: string) {
+  const name = value.trim()
+  const own = ui.services.find((s) => s.id === id)
+  const entry = ui.layers.find((l) => l.id === id)
+  if (own) own.label = name || own.label
+  else if (entry && name) entry.name = name
+  else if (entry) delete entry.name
+}
 
 /** Data obrazu usługi z wymiarem czasu: wybrana, domyślna serwera albo najnowsza. */
 export const timeOf = (s: WmsService, times: Record<string, string> = ui.times): string | undefined =>
@@ -173,6 +189,41 @@ export function addService(s: Omit<WmsService, 'id' | 'user'>, as: 'overlay' | '
   if (as === 'basemap') ui.basemap = service.id
   else addOverlay(service.id)
   return service
+}
+
+/** Zbiera nakładki w nowej grupie na wierzchu usług; `ids` od spodniej. */
+export function groupServices(ids: string[], name: string) {
+  arrangeLayers()
+  const ref = addGroup(`s:${ids.at(-1)}`)
+  const group = findNode(ref)
+  if (group) group.name = name
+  for (const id of ids.slice(0, -1).reverse()) {
+    const last = findNode(ref)?.items?.at(-1)
+    if (last) dropNode(`s:${id}`, last.ref, 'after')
+  }
+}
+
+/** Zamienia nakładkę WMS z kilku warstw na osobne nakładki w grupie; style i widoczność zostają. */
+export function splitService(entry: OverlayEntry, s: WmsService) {
+  const names = partNames(s)
+  if (names.length < 2) return
+  const p = $state.snapshot(entry.parts) ?? {}
+  const at = $state.snapshot(ui.times[s.id])
+  const ids = names.map((n) => {
+    const { id: _, user: __, titles, noInfo, ...rest } = $state.snapshot(s) as WmsService
+    const one = addService({ ...rest, layers: n, label: titles?.[n] ?? n, ...(noInfo ? { noInfo } : {}) }, 'overlay')
+    const l = ui.layers.find((x) => x.id === one.id)!
+    l.visible = !p.off?.includes(n)
+    l.opacity = entry.opacity
+    if (entry.info) l.info = entry.info
+    if (entry.noInfo || p.mute?.includes(n)) l.noInfo = true
+    if (p.styles?.[n] || p.own?.[n]) l.parts = { ...(p.styles?.[n] ? { styles: { [n]: p.styles[n] } } : {}), ...(p.own?.[n] ? { own: { [n]: p.own[n] } } : {}) }
+    if (at) ui.times[one.id] = at
+    return one.id
+  })
+  groupServices(ids, s.label)
+  if (s.user && ui.basemap !== s.id) removeService(s.id)
+  else removeOverlay(entry.id)
 }
 
 /** Usuwa dodaną usługę z urządzenia (i z mapy). */

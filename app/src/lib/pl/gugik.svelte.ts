@@ -842,7 +842,7 @@ export const gugik = $state({
   year: null as number | null,
   geomOnly: false,
   /** Wynik: warstwa w programie bez pliku albo zapis do formatu. */
-  output: 'gpkg' as 'temp' | 'gml' | 'gpkg' | 'fgb' | 'geojson' | 'shp' | 'parquet',
+  output: 'temp' as 'temp' | 'gml' | 'gpkg' | 'fgb' | 'geojson' | 'shp' | 'parquet',
   /** Prostokąt narysowany na mapie (EPSG:2180) i stan rysowania. */
   rect: null as Bbox2180 | null,
   drawing: false,
