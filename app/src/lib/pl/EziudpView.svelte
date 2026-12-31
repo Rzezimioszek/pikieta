@@ -155,8 +155,8 @@
     if (sort) list = [...list].sort((a, b) => String(a[sort as keyof Dataset]).localeCompare(String(b[sort as keyof Dataset]), LOCALE))
     return list
   })
-  let pickedKey = $state('')
-  /** W wąskim panelu usługi zbioru otwierają się pod nim na liście, a rzadsze pola są zwinięte. */
+  let pickedKey = $state(eziudp.picked)
+  /** W wąskim panelu usługi zbioru otwierają się pod nim na liście, a w szerokim oknie w drugiej kolumnie. */
   let width = $state(0)
   const narrow = $derived(width > 0 && width < 600)
   function pick(d: Dataset, e: MouseEvent) {
@@ -167,7 +167,9 @@
     const li = (e.currentTarget as HTMLElement).closest('li')
     void tick().then(() => li?.scrollIntoView({ block: 'nearest' }))
   }
-  let wider = $state(false)
+  let wider = $state(eziudp.wider)
+  // Zmiana szerokości okna otwiera widok od nowa: wybrany zbiór i rozwinięcie zostają.
+  $effect(() => void Object.assign(eziudp, { picked: pickedKey, wider }))
   /** Ile zwiniętych pól zawęża wyszukiwanie. */
   const extra = $derived([eziudp.query.organ, eziudp.query.zbior, eziudp.query.temat, eziudp.query.usluga].filter((v) => v.trim()).length)
   const picked = $derived(shown.find((d) => keyOf(d) === pickedKey) ?? (shown.length === 1 && !narrow ? shown[0] : null))
@@ -217,7 +219,7 @@
         <option value="pobierania">{T('pobierania (WFS, ATOM)')}</option>
         <option value="wyszukiwania">{T('wyszukiwania (CSW)')}</option>
       </select>
-      {#if !narrow}{@render central()}{/if}
+      {@render central()}
     </div>
 {/snippet}
 
@@ -293,24 +295,11 @@
       </button>
       <button type="button" class="ib" title={T('Wyczyść pola i wyniki')} aria-label={T('Wyczyść')} onclick={clear}><Icon name="x" size={16} /></button>
     </div>
-    {#if narrow}
-      <details class="more" bind:open={wider}>
-        <summary>{T('Więcej pól')}{#if extra}<span class="n">{extra}</span>{/if}</summary>
-        {@render fields()}
-      </details>
-    {:else}{@render fields()}{/if}
-    {#if eziudp.place}
-      {@const p = eziudp.place}
-      <div class="chips" aria-label={T('Jednostki we wskazanym miejscu')}>
-        <button type="button" class:on={eziudp.query.teryt === p.wojewodztwo} onclick={() => useTeryt(p.wojewodztwo)}>{T('województwo {0}', p.wojewodztwo)}</button>
-        <button type="button" class:on={eziudp.query.teryt === p.powiat} onclick={() => useTeryt(p.powiat)}>{T('powiat {0}', p.powiat)}</button>
-        <button type="button" class:on={eziudp.query.teryt === p.gmina.teryt} onclick={() => useTeryt(p.gmina.teryt)}>{T('gmina {0} {1}', p.gmina.name, p.gmina.teryt)}</button>
-      </div>
-    {/if}
-    <details class="more">
-      <summary>{T('Zestawy danych i praca bez sieci')}</summary>
+    <details class="more" bind:open={wider}>
+      <summary>{T('Więcej parametrów wyszukiwania')}{#if extra}<span class="n" title={T('Tyle pól zawęża wyszukiwanie')}>{extra}</span>{/if}</summary>
+      {@render fields()}
+      <h4>{T('Zestawy danych i praca bez sieci')}</h4>
       <div class="row">
-        {#if narrow}{@render central()}{/if}
         <select aria-label={T('Zestaw danych')} bind:value={setId}>{#each SETS as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select>
         <button type="button" onclick={loadSet} disabled={!eziudp.query.teryt.trim() || !!zooming}><Icon name="layers" size={16} /> {T('Wczytaj zestaw')}</button>
         <button type="button" onclick={storeOffline} disabled={saving} title={T('Cała lista EZiUDP (ok. 9 MB) do szukania bez sieci')}>
@@ -320,6 +309,14 @@
       </div>
       <p class="hint">{chosen.about}. {T('Podaj kod TERYT powiatu, gminy albo obrębu.')}</p>
     </details>
+    {#if eziudp.place}
+      {@const p = eziudp.place}
+      <div class="chips" aria-label={T('Jednostki we wskazanym miejscu')}>
+        <button type="button" class:on={eziudp.query.teryt === p.wojewodztwo} onclick={() => useTeryt(p.wojewodztwo)}>{T('województwo {0}', p.wojewodztwo)}</button>
+        <button type="button" class:on={eziudp.query.teryt === p.powiat} onclick={() => useTeryt(p.powiat)}>{T('powiat {0}', p.powiat)}</button>
+        <button type="button" class:on={eziudp.query.teryt === p.gmina.teryt} onclick={() => useTeryt(p.gmina.teryt)}>{T('gmina {0} {1}', p.gmina.name, p.gmina.teryt)}</button>
+      </div>
+    {/if}
   </form>
 
   {#if eziudp.busy}<p class="hint" role="status">{T('Szukam w EZiUDP…')}</p>{/if}
@@ -394,7 +391,7 @@
     width: auto;
   }
   .row > .teryt {
-    flex: 3 1 12rem;
+    flex: 2 1 9rem;
   }
   .row > button {
     flex: none;
@@ -428,12 +425,12 @@
     background: var(--select-bg);
     font-size: 0.72rem;
   }
-  /* Wąski panel: kod i „Szukaj” w pierwszym wierszu, mniejsze pola, usługi pod wybranym zbiorem. */
-  .slim :is(input, select, .row > button) {
+  .ez :is(input, select, .row > button) {
     padding: 6px 10px;
     border-radius: 10px;
     font-size: 0.82rem;
   }
+  /* Wąski panel: kod i „Szukaj” w pierwszym wierszu, usługi pod wybranym zbiorem. */
   .slim .row > .teryt {
     flex: 1 1 7rem;
   }

@@ -278,6 +278,9 @@ export const cardUrl = (idiip: string) => `${EZIUDP}?idiip=${encodeURIComponent(
 
 /** Stan okna (żyje dłużej niż widok). */
 export const eziudp = $state({
+  /** Wybrany zbiór i rozwinięte parametry wyszukiwania. */
+  picked: '',
+  wider: false,
   query: { teryt: '', rodzaj: '', organ: '', zbior: '', temat: '', usluga: '' } as Query,
   results: [] as Dataset[],
   searched: false,

@@ -1035,7 +1035,7 @@ Kroki 1 i 2 to życzenie autora i idą pierwsze. Etap nie zależy od weryfikacji
 - Własny styl idzie jako `SLD_BODY`. Sprawdzone na usłudze powiatu kolskiego (MapServer 7.2.2): styl jednej składowej nie zmienia pozostałych. Kolory początkowe z `GetStyles`; dla warstw z samymi opisami ten serwer zwraca pusty styl.
 - Usługa bez CORS w innym układzie: na komputerze obraz pobiera aplikacja, a przelicza go mapa. GDAL nie jest potrzebny. Przeglądarka nie może tego zrobić bez zgody serwera.
 - Zmiana nazwy każdej warstwy na liście; raster zachowuje rozszerzenie, bo mówi ono, jak czytać plik.
-- EZiUDP w wąskim panelu: usługi pod wybranym zbiorem, rzadsze pola zwinięte. Układ w szerokim oknie bez zmian.
+- EZiUDP w wąskim panelu: usługi pod wybranym zbiorem, rzadsze pola zwinięte pod „Więcej parametrów wyszukiwania”, także w szerokim oknie.
 - Pobieranie danych GUGiK: domyślnie warstwa bez pliku, także na komputerze.
 - Kolor przewodni Windows jako kolor programu, z kontrastem co najmniej 4,5:1 (`accent.svelte.ts`).
 

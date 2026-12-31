@@ -160,7 +160,7 @@ requests from other sites (CORS), in the app it need not.
   **Split into separate layers** turns the overlay into a group. **Object information on click** in the settings turns off queries for the whole layer.
 - **A service in a different system than the map**: the program reprojects the image itself. On the desktop this always works, in the browser only when the server allows reading from other sites (CORS).
 - **EZiUDP**: county and municipality services, as in the Power EZiUDP plugin. On the left the list of datasets with a filter, service type and sorting; on the right the services of the
-  chosen dataset (add, preview in Geoportal, validator, copy address).
+  chosen dataset (add, preview in Geoportal, validator, copy address). **More search options** unfolds the authority, dataset name, theme and service type fields and the data sets.
 - **Locator**: address (UUG), parcel, building, precinct, municipality, county or voivodeship (ULDK); municipalities and counties also by town name. **What is here?** shows everything
   at the clicked place. For a result: area from geometry (in PL-2000), coordinates in several systems, a point or boundary vertices to the project, the outline as a layer, copying and
   navigation in Google Maps. The last 20 searches stay on the list.
