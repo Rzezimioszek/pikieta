@@ -82,14 +82,15 @@ test('po przesunięciu dochodzi tylko brakująca część, a powrót niczego nie
 })
 
 test('ponad 50 000 obiektów w widoku, także z serwera bez stronicowania', async ({ app, page }) => {
-  test.setTimeout(60_000)
-  const s = await serve(page, 260, false)
-  await app.open({ crs: 'EPSG:2180', ui }, view(E0 + 2600, N0 + 2600, 12))
+  // Bez karty graficznej (CI) rysowanie tylu obiektów trwa kilkadziesiąt sekund.
+  test.setTimeout(150_000)
+  const s = await serve(page, 230, false)
+  await app.open({ crs: 'EPSG:2180', ui }, view(E0 + 2300, N0 + 2300, 12))
   await app.layers()
-  await expect(sub(page)).toContainText(/z 67\s600/)
-  await expect(sub(page)).toHaveText(/^67\s600 obiektów w widoku · GPU$/, { timeout: 45_000 })
+  await expect(sub(page)).toContainText(/z 52\s900/)
+  await expect(sub(page)).toHaveText(/^52\s900 obiektów w widoku · GPU$/, { timeout: 120_000 })
   // Podział kosztuje powtórzenia, ale nie wielokrotność.
-  expect(s.sent).toBeLessThan(3 * 67_600)
+  expect(s.sent).toBeLessThan(3 * 52_900)
 })
 
 test('cała usługa: liczba z serwera, potem wszystkie obiekty bez dalszych zapytań', async ({ app, page }) => {
