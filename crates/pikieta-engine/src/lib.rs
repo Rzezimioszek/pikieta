@@ -742,6 +742,36 @@ pub fn write_file(path: &str, bytes: &[u8]) -> Result<(), String> {
     result.map_err(fail)
 }
 
+/// Porcja pobieranych obiektów (GML) do tabeli `table` w GeoPackage w układzie `epsg`: `first` zakłada plik,
+/// kolejne dopisują. Zwraca liczbę zapisanych obiektów.
+#[cfg(all(feature = "gpkg", not(target_family = "wasm")))]
+pub fn gpkg_part(
+    path: &str,
+    table: &str,
+    gml: &[u8],
+    epsg: u32,
+    first: bool,
+    job: &Job,
+) -> Result<usize, String> {
+    let doc = GmlDocument::parse_bytes(gml).map_err(|e| format!("Błąd XML w {e}"))?;
+    let (mut list, _) = pikieta_formats::from_gml::features(&doc, epsg, &[])?;
+    drop(doc);
+    let table = pikieta_formats::model::element_name(table);
+    if first {
+        let n = list.len();
+        list.iter_mut().for_each(|f| f.class = table.clone());
+        let t = pikieta_data::Table::from_features(list, epsg)?;
+        let e = pikieta_data::export::export(&t, "gpkg", epsg, &[], &table)?;
+        write_file(path, &e.bytes)?;
+        return Ok(n);
+    }
+    let ctl = pikieta_data::Ctl {
+        progress: job.progress,
+        cancelled: &|| job.cancelled.load(Ordering::Relaxed),
+    };
+    pikieta_data::gpkg::append(path, &table, list, epsg, &ctl)
+}
+
 type Shared = Arc<Mutex<Open>>;
 
 /// Otwarte dokumenty. Każdy ma własną blokadę, więc długa praca na jednej warstwie nie wstrzymuje innych.

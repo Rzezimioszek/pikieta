@@ -1,3 +1,4 @@
+mod download;
 mod engine;
 mod lidar;
 mod postgis;
@@ -76,6 +77,8 @@ pub fn run() {
             engine::sparse_missing,
             engine::sparse_insert,
             engine::sparse_close,
+            download::download_file,
+            download::gpkg_part,
             lidar::laz_cut,
             raster::raster_read,
             receiver::receiver_ports,

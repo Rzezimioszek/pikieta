@@ -970,8 +970,47 @@ async function isCity(src: GmlSource): Promise<boolean> {
   }
 }
 
-/** Dodaje warstwę ze źródła; `table` wybiera warstwę pliku, a bez `show` otwarty panel się nie zmienia. */
-export async function addLayer(name: string, src: GmlSource, table?: string, show = true, made?: Made): Promise<GmlLayer | null> {
+/**
+ * Plik warstwy urósł (trwa pobieranie do niego): czyta go od nowa, a na mapie do końca zostaje poprzedni stan.
+ * `false`, gdy warstwy nie wolno teraz ruszać, bo ma zmiany użytkownika albo nie jest wczytana.
+ */
+export async function growLayer(layer: GmlLayer): Promise<boolean> {
+  const { origin } = layer
+  if (!('path' in origin) || !gml.layers.includes(layer) || layer.status !== 'ready' || layer.released || !layer.doc || layer.edits.length) return false
+  const src = { path: origin.path }
+  const opened = await engine.open(src, { full: layer.full, only: origin.table ? [origin.table] : undefined, epsg: origin.epsg ?? epsgOf(project.crs) })
+  // W tym czasie warstwę usunięto, zwolniono albo zaczęto edytować.
+  if (!gml.layers.includes(layer) || layer.status !== 'ready' || layer.released || layer.edits.length) {
+    engine.close(opened.id)
+    return false
+  }
+  const [doc, was, index] = [layer.doc, layer.index, opened.index]
+  if (index.windowed) {
+    Object.assign(index, sparse())
+    if (was?.windowed) for (const k of ['cls', 'label', 'id', 'geom'] as const) Object.assign(index, { [k]: was[k] })
+    else layer.decoded = null
+  }
+  layer.doc = opened.id
+  layer.index = index
+  layer.issues = opened.issues
+  layer.source = markOf(src, opened)
+  layer.extent = null
+  layer.renderedEpsg = 0
+  layer.lookKey = ' '
+  try {
+    await render(layer)
+  } finally {
+    engine.close(doc)
+  }
+  persistLayer(layer)
+  return true
+}
+
+/**
+ * Dodaje warstwę ze źródła; `table` wybiera warstwę pliku, a bez `show` otwarty panel się nie zmienia.
+ * Bez `zoom` mapa zostaje tam, gdzie jest.
+ */
+export async function addLayer(name: string, src: GmlSource, table?: string, show = true, made?: Made, zoom = true): Promise<GmlLayer | null> {
   const epsg = epsgOf(project.crs)
   const file = 'files' in src && !['gml', 'xml'].includes(ext(src.files[0].name)) ? src.files[0].name : undefined
   const city = 'text' in src || file ? false : await isCity(src)
@@ -983,7 +1022,7 @@ export async function addLayer(name: string, src: GmlSource, table?: string, sho
     notify(`${name}: ${why}`, 'error')
     return null
   }
-  layer.zoomOnLoad = true
+  layer.zoomOnLoad = zoom
   gml.layers.push(layer)
   if (show) openLayerDoc('gml', layer.id)
   ui.tableTab = layer.id

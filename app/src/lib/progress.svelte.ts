@@ -16,6 +16,7 @@ export class Transfer {
     this.started = Date.now()
     this.got = this.total = this.items = null
     this.before = 0
+    this.shared = false
   }
   stop() {
     this.started = 0
@@ -25,5 +26,19 @@ export class Transfer {
     if (got === 0) this.before += this.got ?? 0
     this.got = got
     this.total = total
+  }
+  /** Kilka zapytań naraz: rozmiar całości nie jest znany, widać tylko sumę odebranych bajtów. */
+  shared = false
+  /** `onprogress` następnego zapytania. */
+  part = () => {
+    if (!this.shared) return this.receive
+    this.before += this.got ?? 0
+    this.got = 0
+    this.total = null
+    let last = 0
+    return (got: number) => {
+      this.before += got - last
+      last = got
+    }
   }
 }

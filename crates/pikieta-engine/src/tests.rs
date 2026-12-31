@@ -844,3 +844,29 @@ fn joined_fields_work_like_own() {
     let f = json_of(run(&d, "fields", json!({ "class": c })).unwrap());
     assert!(!f["keys"].as_array().unwrap().contains(&json!("wl_osoba")));
 }
+
+/// Porcje pobierania z usługi zbiorczej: pierwsza zakłada GeoPackage, kolejne dopisują.
+#[cfg(feature = "gpkg")]
+#[test]
+fn downloaded_gml_goes_to_geopackage_in_parts() {
+    let gml = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../app/tests/data/uslugi/egib-dzialki.xml"
+    ))
+    .unwrap();
+    let path = std::env::temp_dir().join(format!("pikieta-porcje-{}.gpkg", std::process::id()));
+    let path = path.to_str().unwrap();
+    for (first, epsg) in [(true, 2178), (false, 2178), (false, 2178)] {
+        assert_eq!(
+            crate::gpkg_part(path, "egib-dzialki_1209", &gml, epsg, first, &Job::NONE).unwrap(),
+            1
+        );
+    }
+    let e = Engine::default();
+    let id = e
+        .open_path(path, &json!({ "only": ["egib-dzialki_1209"] }), &Job::NONE)
+        .unwrap();
+    let index = json_of(e.call(&id, "index", &json!({}), &Job::NONE).unwrap());
+    assert_eq!((&index["count"], &index["epsg"]), (&json!(3), &json!(2178)));
+    std::fs::remove_file(path).unwrap();
+}

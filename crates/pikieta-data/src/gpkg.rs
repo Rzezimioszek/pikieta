@@ -188,6 +188,26 @@ fn blob_box(b: &[u8]) -> Option<[f64; 4]> {
 
 /// Otwiera tabelę. `None`, gdy nie ma klucza całkowitego (np. widok): taką warstwę czyta się w całości.
 pub fn open(path: &str, table: &str, ctl: &Ctl) -> Result<Option<Loaded>, String> {
+    let Some((mut source, crs)) = describe(path, table)? else {
+        return Ok(None);
+    };
+    source.scan(ctl)?;
+    if source.keys.is_empty() {
+        return Err(format!("Warstwa {table} nie ma obiektów."));
+    }
+    Ok(Some(Loaded {
+        classes: vec![Class {
+            name: table.into(),
+            fields: source.fields.clone(),
+            source: Box::new(source),
+        }],
+        crs,
+        notes: Vec::new(),
+    }))
+}
+
+/// Tabela z polami i układem, jeszcze bez spisu obiektów.
+fn describe(path: &str, table: &str) -> Result<Option<(Gpkg, Option<Crs>)>, String> {
     let db = connect(path)?;
     let m = metas(&db)?
         .into_iter()
@@ -219,32 +239,201 @@ pub fn open(path: &str, table: &str, ctl: &Ctl) -> Result<Option<Loaded>, String
         .ok()
         .filter(|_| m.epsg != 0)
         .or_else(|| Crs::parse(&m.wkt).ok().map(Crs::identified));
-    let mut source = Gpkg {
-        path: path.into(),
-        table: table.into(),
-        column: m.column,
-        srs_id: m.srs_id,
-        key,
-        fields: fields.clone(),
-        extra: Vec::new(),
-        db: RefCell::new(db),
-        keys: Vec::new(),
-        boxes: Vec::new(),
-        stamp: stamp(path),
-    };
-    source.scan(ctl)?;
-    if source.keys.is_empty() {
-        return Err(format!("Warstwa {table} nie ma obiektów."));
-    }
-    Ok(Some(Loaded {
-        classes: vec![Class {
-            name: table.into(),
+    Ok(Some((
+        Gpkg {
+            path: path.into(),
+            table: table.into(),
+            column: m.column,
+            srs_id: m.srs_id,
+            key,
             fields,
-            source: Box::new(source),
-        }],
+            extra: Vec::new(),
+            db: RefCell::new(db),
+            keys: Vec::new(),
+            boxes: Vec::new(),
+            stamp: stamp(path),
+        },
         crs,
-        notes: Vec::new(),
+    )))
+}
+
+/// Połączenie do zapisu z funkcjami, które wołają wyzwalacze indeksu przestrzennego GeoPackage.
+fn writable(path: &str) -> Result<Connection, String> {
+    let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)
+        .map_err(|e| format!("Nie można zapisać pliku: {e}"))?;
+    db.busy_timeout(std::time::Duration::from_secs(10))
+        .map_err(sql)?;
+    let flags = FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC;
+    for (k, name) in ["ST_MinX", "ST_MinY", "ST_MaxX", "ST_MaxY"]
+        .into_iter()
+        .enumerate()
+    {
+        db.create_scalar_function(name, 1, flags, move |ctx| {
+            Ok(match ctx.get_raw(0) {
+                ValueRef::Blob(b) => blob_box(b).map(|e| e[k]),
+                _ => None,
+            })
+        })
+        .map_err(sql)?;
+    }
+    db.create_scalar_function("ST_IsEmpty", 1, flags, |ctx| {
+        Ok(match ctx.get_raw(0) {
+            ValueRef::Blob(b) => Some(i64::from(blob_box(b).is_none())),
+            _ => None,
+        })
+    })
+    .map_err(sql)?;
+    Ok(db)
+}
+
+/// Dopisuje obiekty (np. kolejną porcję pobierania) do tabeli pliku i zwraca ich liczbę. Pola dopasowuje po
+/// nazwie, brakujące dodaje, a pole, którego typ okazał się za wąski, zamienia na szerszy.
+pub fn append(
+    path: &str,
+    table: &str,
+    list: Vec<pikieta_formats::Feature>,
+    epsg: u32,
+    ctl: &Ctl,
+) -> Result<usize, String> {
+    let list = list
+        .into_iter()
+        .map(|mut f| {
+            f.class = table.into();
+            f
+        })
+        .collect();
+    let new = crate::read::from_features(list, epsg);
+    let Some(class) = new.classes.first() else {
+        return Ok(0);
+    };
+    let (mut to, _) = describe(path, table)?.ok_or("Tabela nie ma klucza całkowitego.")?;
+    if to.srs_id != i64::from(epsg) {
+        return Err("Plik jest w innym układzie współrzędnych niż dopisywane obiekty.".into());
+    }
+    let mut rows = Vec::with_capacity(class.source.len());
+    class.source.each(true, &mut |_, r| {
+        rows.push(r.clone());
+        Ok(())
+    })?;
+    let db = writable(path)?;
+    let mut place = Vec::with_capacity(class.fields.len());
+    for f in &class.fields {
+        // Pole o nazwie klucza albo geometrii zapis pierwszej porcji nazwał z przyrostkiem.
+        let name = if to.taken(&f.name) {
+            format!("{}_1", f.name)
+        } else {
+            f.name.clone()
+        };
+        let all = to.fields.len();
+        let at = to
+            .all_fields()
+            .position(|x| x.name.eq_ignore_ascii_case(&name));
+        place.push(match at {
+            Some(i) if i < all => {
+                let was = to.fields[i].kind;
+                if let Some(kind) = wider(&db, table, &to.fields[i], f.kind)? {
+                    if kind != was {
+                        retype(&db, table, &to.fields[i].name, kind)?;
+                        to.fields[i].kind = kind;
+                    }
+                }
+                i
+            }
+            Some(i) => i,
+            None => {
+                to.extra.push(Field { name, kind: f.kind });
+                to.all_fields().count() - 1
+            }
+        });
+    }
+    let width = to.all_fields().count();
+    let kinds: Vec<Kind> = to.all_fields().map(|f| f.kind).collect();
+    for r in &mut rows {
+        let mut values = vec![Value::Null; width];
+        for (v, &i) in std::mem::take(&mut r.values).into_iter().zip(&place) {
+            values[i] = match (v, kinds[i]) {
+                (Value::Int(x), Kind::Text) => Value::Text(x.to_string()),
+                (Value::Real(x), Kind::Text) => Value::Text(x.to_string()),
+                (Value::Int(x), Kind::Real) => Value::Real(x as f64),
+                (v, _) => v,
+            };
+        }
+        r.values = values;
+    }
+    // Rodzaj geometrii z pierwszej porcji mógł być węższy niż to, co przyszło później.
+    let declared: String = db
+        .query_row(
+            "SELECT geometry_type_name FROM gpkg_geometry_columns WHERE lower(table_name) = lower(?1)",
+            [table],
+            |r| r.get(0),
+        )
+        .map_err(sql)?;
+    let now = crate::export::type_name(&rows);
+    if rows.iter().any(|r| r.geom.is_some()) && !declared.eq_ignore_ascii_case(now) {
+        let base = |n: &str| n.to_ascii_uppercase().replace("MULTI", "");
+        let wide = if base(&declared) == base(now) {
+            format!("MULTI{}", base(now))
+        } else {
+            "GEOMETRY".into()
+        };
+        if !declared.eq_ignore_ascii_case(&wide) {
+            db.execute(
+                "UPDATE gpkg_geometry_columns SET geometry_type_name = ?2 WHERE lower(table_name) = lower(?1)",
+                [table, &wide],
+            )
+            .map_err(sql)?;
+        }
+    }
+    drop(db);
+    let changes = Changes {
+        changed: Vec::new(),
+        deleted: Vec::new(),
+        added: rows.iter().collect(),
+    };
+    to.write(&changes, ctl)?;
+    Ok(rows.len())
+}
+
+/// Typ, który pomieści dotychczasowe i nowe wartości pola; `None`, gdy nowe to same puste.
+fn wider(db: &Connection, table: &str, field: &Field, new: Kind) -> Result<Option<Kind>, String> {
+    if field.kind == new {
+        return Ok(None);
+    }
+    let (c, t) = (quote(&field.name), quote(table));
+    let empty: bool = db
+        .query_row(
+            &format!("SELECT NOT EXISTS (SELECT 1 FROM {t} WHERE {c} IS NOT NULL)"),
+            [],
+            |r| r.get(0),
+        )
+        .map_err(sql)?;
+    Ok(Some(match (field.kind, new) {
+        _ if empty => new,
+        (Kind::Int, Kind::Real) | (Kind::Real, Kind::Int) => Kind::Real,
+        _ => Kind::Text,
     }))
+}
+
+/// Zamienia typ kolumny razem z wartościami (SQLite nie ma do tego polecenia).
+fn retype(db: &Connection, table: &str, column: &str, kind: Kind) -> Result<(), String> {
+    let (t, c, tmp) = (
+        quote(table),
+        quote(column),
+        quote(&format!("{column}__nowe")),
+    );
+    let kind = sql_type(kind);
+    db.execute_batch(&format!(
+        "BEGIN;
+         ALTER TABLE {t} ADD COLUMN {tmp} {kind};
+         UPDATE {t} SET {tmp} = CAST({c} AS {kind}) WHERE {c} IS NOT NULL;
+         ALTER TABLE {t} DROP COLUMN {c};
+         ALTER TABLE {t} RENAME COLUMN {tmp} TO {c};
+         COMMIT;"
+    ))
+    .map_err(|e| {
+        let _ = db.execute_batch("ROLLBACK");
+        sql(e)
+    })
 }
 
 impl Gpkg {
@@ -364,31 +553,7 @@ impl Gpkg {
     }
 
     fn write(&self, c: &Changes, ctl: &Ctl) -> Result<(), String> {
-        let mut db = Connection::open_with_flags(&self.path, OpenFlags::SQLITE_OPEN_READ_WRITE)
-            .map_err(|e| format!("Nie można zapisać pliku: {e}"))?;
-        db.busy_timeout(std::time::Duration::from_secs(3))
-            .map_err(sql)?;
-        // Wyzwalacze indeksu przestrzennego GeoPackage wołają te funkcje.
-        let flags = FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC;
-        for (k, name) in ["ST_MinX", "ST_MinY", "ST_MaxX", "ST_MaxY"]
-            .into_iter()
-            .enumerate()
-        {
-            db.create_scalar_function(name, 1, flags, move |ctx| {
-                Ok(match ctx.get_raw(0) {
-                    ValueRef::Blob(b) => blob_box(b).map(|e| e[k]),
-                    _ => None,
-                })
-            })
-            .map_err(sql)?;
-        }
-        db.create_scalar_function("ST_IsEmpty", 1, flags, |ctx| {
-            Ok(match ctx.get_raw(0) {
-                ValueRef::Blob(b) => Some(i64::from(blob_box(b).is_none())),
-                _ => None,
-            })
-        })
-        .map_err(sql)?;
+        let mut db = writable(&self.path)?;
         let (table, key) = (quote(&self.table), quote(&self.key));
         let total = c.changed.len() + c.deleted.len() + c.added.len();
         let mut done = 0;

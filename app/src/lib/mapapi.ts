@@ -1,5 +1,6 @@
 // Kontrakt mapy z resztą programu: typy i metody `MapHandle`. Rysuje ją `map.ts` (widok, punkty, szkic),
 // `mapstack.ts` (podkład, usługi, rastry i kolejność warstw) i `maptools.ts` (rysowanie, pomiar, edycja).
+import type { Outline } from './pl/gugik.svelte'
 import type { GmlLayerData } from './gmlmap'
 import type { IdentifyItem, InfoFeature } from './identify'
 import type { LayerStatus } from './maplayers'
@@ -104,6 +105,8 @@ export interface MapHandle {
   setRectTool(onDone: ((extent: number[], crs: string) => void) | null): void
   /** Pokazuje obszar (zasięg w układzie `crs`, oś wschód, północ) albo go chowa. */
   showArea(extent: number[] | null, crs: string): void
+  /** Podgląd trwającego pobierania: obrysy obiektów z kolejnych stron; pusta lista czyści. */
+  setOutlines(list: Outline[]): void
   /** Wynik wyszukiwania (WKT w układzie `crs`, domyślnie EPSG:2180) wyróżniony na mapie; `null` czyści. */
   showSearch(wkt: string | null, crs?: string): void
   /** Znaczniki kontroli jakości (punkty i obrysy luk, wschód, północ w układzie `crs`); pusta lista czyści. */

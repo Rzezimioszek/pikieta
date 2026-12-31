@@ -62,7 +62,7 @@ fn response(r: Reply) -> Response {
 }
 
 /// Komendy czytają i zapisują tylko pliki warstw wskazane w oknie wyboru.
-fn check_ext(path: &str, allowed: &[&str]) -> Result<(), String> {
+pub fn check_ext(path: &str, allowed: &[&str]) -> Result<(), String> {
     let ext = std::path::Path::new(path)
         .extension()
         .and_then(|e| e.to_str())
@@ -151,7 +151,7 @@ pub async fn engine_open_bytes(
 }
 
 /// Odwrotność `encodeURIComponent`.
-fn percent_decode(s: &[u8]) -> Option<String> {
+pub fn percent_decode(s: &[u8]) -> Option<String> {
     let mut out = Vec::with_capacity(s.len());
     let mut i = 0;
     while i < s.len() {

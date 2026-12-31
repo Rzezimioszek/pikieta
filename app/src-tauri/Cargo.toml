@@ -28,6 +28,7 @@ tauri-plugin-opener = "2"
 pikieta-data = { path = "../../crates/pikieta-data", features = ["gpkg", "dwg-solids"] }
 pikieta-engine = { path = "../../crates/pikieta-engine", features = ["gpkg", "rasters"] }
 pikieta-gdal = { path = "../../crates/pikieta-gdal" }
+zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 # Hasła do baz danych i poprawek w systemowym magazynie. Na Androidzie go nie ma, a połączenia z bazą też nie.
 [target.'cfg(not(target_os = "android"))'.dependencies]

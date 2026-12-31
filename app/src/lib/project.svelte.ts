@@ -136,6 +136,9 @@ interface Ui {
   /** Udział górnej części panelu bocznego (0–1) i jego szerokość [px]. */
   sideSplit: number
   sideWidth: number
+  /** Szerokość wstążki z prawej [px]: z listą poleceń i z otwartym narzędziem. */
+  ribbonWidth: number
+  toolWidth: number
   /** Kolejność kolumn w importowanych i eksportowanych plikach: Nr Y X. */
   yx: boolean
   /** Podkład: identyfikator usługi albo `none`. */
@@ -371,7 +374,7 @@ export function flushProjectSave() {
 setHistoryFlush(flushProjectSave)
 lastParts = partsOf(null)
 
-const UI_DEFAULTS: Ui = {
+export const UI_DEFAULTS: Ui = {
   sidebar: true,
   props: true,
   tableMode: 'half',
@@ -384,6 +387,8 @@ const UI_DEFAULTS: Ui = {
   layerDoc: null,
   sideSplit: 0.45,
   sideWidth: 330,
+  ribbonWidth: 248,
+  toolWidth: 360,
   yx: false,
   basemap: DEFAULT_BASEMAP,
   layers: [],
@@ -454,6 +459,8 @@ if (!Array.isArray(ui.bubbles)) ui.bubbles = []
 ui.bubbles = ui.bubbles.filter((k) => typeof k === 'string' && (!k.startsWith('calc:') || project.calcs.some((s) => `calc:${s.id}` === k)))
 if (!(ui.sideSplit > 0.1 && ui.sideSplit < 0.9)) ui.sideSplit = UI_DEFAULTS.sideSplit
 if (!(ui.sideWidth >= 240 && ui.sideWidth <= 1200)) ui.sideWidth = UI_DEFAULTS.sideWidth
+if (!(ui.ribbonWidth >= 230 && ui.ribbonWidth <= 1200)) ui.ribbonWidth = UI_DEFAULTS.ribbonWidth
+if (!(ui.toolWidth >= 230 && ui.toolWidth <= 1200)) ui.toolWidth = UI_DEFAULTS.toolWidth
 
 export function saveUi() {
   write(UI_KEY, ui)

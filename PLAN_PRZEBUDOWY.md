@@ -1002,6 +1002,15 @@ Kroki 1 i 2 to życzenie autora i idą pierwsze. Etap nie zależy od weryfikacji
 - Nowy wycinek jednej warstwy nie buduje już od nowa pozostałych na karcie graficznej ani nie pobiera od nowa tabeli.
 - GML rysuje się nadal w całości. Jeśli przy bardzo dużych plikach okaże się za wolny, następny krok to te same wycinki dla GML.
 
+**Pobieranie danych GUGiK i prawy panel (31.12.2026):**
+
+- Limit 100 000 obiektów brał się stąd, że cały wynik leżał w pamięci. Na komputerze wynik GeoPackage zapisuje się teraz porcjami prosto do pliku (`gpkg_part`, `pikieta_data::gpkg::append`) i nie ma limitu; po anulowaniu albo błędzie pobrana część zostaje. Pozostałe wyniki i przeglądarka zachowują limit.
+- Pobrane obiekty widać na mapie w trakcie. Obszar ponad 25 km² dzieli się na części, pobierane po 4 naraz, bo usługa oddaje najwyżej 1000 obiektów na stronę, a dalekie strony są coraz wolniejsze.
+- Sprawdzone na żywej usłudze (76 km²): 11 224 działki w 6–10 s, tyle samo co przy pobieraniu strona po stronie, bez powtórzeń. Zapis porcjami na komputerze sprawdzają testy w Ruście i test z podstawionym Tauri; prawdziwy przebieg na Windows to punkt 4.17 weryfikacji.
+- Gotowe paczki: **Cała Polska** przy działkach, budynkach i transakcjach, do tego BDOT10k, granice i adresy PRG. Na komputerze plik trafia prosto na dysk i wznawia się po zerwaniu (`app/src-tauri/src/download.rs`), a GeoPackage wczytuje się sam.
+- Możliwe później: zamiana GeoParquet na GeoPackage częściami, żeby paczki krajowe otwierały się w Pikiecie.
+- Prawy panel ma zmienną szerokość, osobną dla listy poleceń i otwartego narzędzia.
+
 ### Etap 39. Ćwiczenia z ArcGIS i znak programu (28.12.2026)
 
 Ćwiczenia autora ze studiów (dane i wyniki z ArcGIS, poza repozytorium) przeliczone w Pikiecie.

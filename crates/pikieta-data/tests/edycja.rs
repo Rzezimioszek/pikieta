@@ -380,3 +380,72 @@ fn copy_of_database_table_knows_its_changes() {
     remember(&path, "obiekty", "{}").unwrap();
     assert!(delta(&path, "obiekty").unwrap().is_empty());
 }
+
+#[test]
+fn downloaded_parts_grow_one_table() {
+    use pikieta_formats::model::{Feature, Geom, P};
+    let square = |x: f64| -> Vec<P> {
+        [(x, 0.0), (x + 10.0, 0.0), (x + 10.0, 10.0), (x, 0.0)]
+            .map(|(a, b)| [a + 5e5, b + 5e5, f64::NAN])
+            .to_vec()
+    };
+    let part = |x: f64, many: bool, attrs: &[(&str, &str)]| Feature {
+        class: "dzialki".into(),
+        geom: Some(Geom::Polygons(if many {
+            vec![vec![square(x)], vec![square(x + 20.0)]]
+        } else {
+            vec![vec![square(x)]]
+        })),
+        attrs: attrs
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect(),
+    };
+    let first = vec![part(0.0, false, &[("nr", "10"), ("pow", ""), ("ile", "3")])];
+    let t = Table::from_features(first, 2180).unwrap();
+    let e = pikieta_data::export::export(&t, "gpkg", 2180, &[], "dzialki").unwrap();
+    let f = Copy::of("obiekty.gpkg");
+    std::fs::write(&f.0, e.bytes).unwrap();
+    let add = |l| pikieta_data::gpkg::append(&f.0, "dzialki", l, 2180, &Ctl::NONE).unwrap();
+    // Numer z ukośnikiem, powierzchnia dopiero teraz znana, nowe pole i dwie części.
+    let more = part(
+        100.0,
+        true,
+        &[
+            ("nr", "10/1"),
+            ("pow", "0.25"),
+            ("ile", "4"),
+            ("obreb", "0001"),
+        ],
+    );
+    assert_eq!(add(vec![more]), 1);
+    assert_eq!(add(vec![part(200.0, false, &[("nr", "7")])]), 1);
+
+    let mut t = f.open("dzialki");
+    assert_eq!(t.classes()[0].source.len(), 3);
+    let text = |s: &str| Value::Text(s.into());
+    let column = |k: &str| (0..3).map(|n| get(&t, n, k)).collect::<Vec<_>>();
+    assert_eq!(column("nr"), [text("10"), text("10/1"), text("7")]);
+    assert_eq!(column("pow"), [Value::Null, Value::Real(0.25), Value::Null]);
+    assert_eq!(column("ile"), [Value::Int(3), Value::Int(4), Value::Null]);
+    assert_eq!(column("obreb"), [Value::Null, text("0001"), Value::Null]);
+    let listed = pikieta_data::gpkg::list(&f.0).unwrap();
+    assert_eq!(
+        (listed[0].count, listed[0].geometry.to_uppercase()),
+        (3, "MULTIPOLYGON".into())
+    );
+    // Indeks przestrzenny obejmuje dopisane obiekty.
+    assert_eq!(t.classes()[0].source.bbox(2).unwrap()[0].round(), 500_200.0);
+    // Plik dalej da się edytować.
+    t.set(2, "nr", "7/1").unwrap();
+    t.save(&Ctl::NONE).unwrap();
+    // Inny układ niż w pliku: odmowa.
+    assert!(pikieta_data::gpkg::append(
+        &f.0,
+        "dzialki",
+        vec![part(0.0, false, &[])],
+        2178,
+        &Ctl::NONE
+    )
+    .is_err());
+}

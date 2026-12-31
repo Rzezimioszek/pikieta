@@ -169,7 +169,13 @@ requests from other sites (CORS), in the app it need not.
 - **My services**: addresses saved with **Save address**, without adding a layer. Each has a name, group and note, and a click checks the service at once. Move the list to another device as a file; you can also load connections
   exported from QGIS (XML) and a plain list of addresses in lines. A user name and password in the address are not saved, and the program warns about access keys.
 - **Download data**: parcels, buildings, transactions and boundaries from GUGiK services. The **Result** is a layer in the program with no file (fastest) or a GeoPackage, FlatGeobuf,
-  GeoParquet, GeoJSON, Shapefile or original GML file. The **Packages** group downloads ready files of a whole county or voivodeship: BDOT10k, BDOO, EGiB and LoD1/LoD2 3D buildings. During a download you see a bar, the amount of data received, the speed and the time, and **Cancel** stops it. The server does not always
+  GeoParquet, GeoJSON, Shapefile or original GML file. Downloaded features appear on the map at once, and a larger area is downloaded in parts, several at a time.
+  On the desktop **GeoPackage** has no limit on the number of features: you choose the file first, features are written to it as they arrive and stay there after cancelling. Other results hold at most 100,000 features.
+  For a large area a **ready package** is faster. For parcels, buildings and transactions select **Whole of Poland (ready package)**, or enter a county or voivodeship code and pick a package from the list.
+  The others are in the **Ready packages** group of the data list: BDOT10k, BDOO, boundaries, addresses and LoD1/LoD2 3D buildings.
+  On the desktop a package goes straight to disk, a broken download resumes by itself, and a GeoPackage with parcels, buildings or transactions loads right away. Packages of the whole country take 0.4 to 17 GB
+  (parcels 4.6 GB): open them in QGIS, because Pikieta reads GeoParquet into memory as a whole. In the browser the browser downloads the package.
+  During a download you see a bar, the amount of data received, the speed and the time, and **Cancel** stops it. The server does not always
   give the response size: the bar then only moves, and the growing number of megabytes shows the progress.
 ## Map sheet names
 
@@ -201,7 +207,7 @@ Sheets above 40 MB are read selectively. In tests 0.04% of points were missing o
 
 - **On the left** are the layers and the calculation history, with **Properties** below them. A feature clicked on the map shows its attributes there. Drag the borders to change the panel width and split.
 - **Below the map** is the table, with three buttons above it: hide the table, map and table half and half, table only. You can also drag the border. The button on the map or **Map → Table** brings a hidden table back.
-- **On the right** is the ribbon with tabs. The arrow at the top collapses it to icons.
+- **On the right** is the ribbon with tabs. The arrow at the top collapses it to icons. Change its width by dragging the left edge (double-click restores the default); an open tool has its own width.
 - When a file layer is open, an **Editing** tab appears below the fixed tabs: drawing, vertices, changing objects and snapping. Starting to draw opens it by itself,
   and nothing covers the map: the hint, the finish button and exact dimensions are on the tab too. Without a layer the tab disappears. On a phone these tools are in the bar on the map: the button with the shape name opens the other shapes and object changes, **Dimensions** opens entry of lengths and directions, and the pin opens snapping.
 - Tools and calculations open as a tab of the panel on the right, so they do not cover the map. The arrows in the header move them to a wide window over the map and table, and back.

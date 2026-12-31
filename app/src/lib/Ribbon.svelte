@@ -38,6 +38,7 @@
   import { CRS_LIST, ensureCrs, recentCrs } from './crs'
   import { history } from './history.svelte'
   import {
+    UI_DEFAULTS,
     asks,
     closeBubble,
     docKey,
@@ -243,6 +244,29 @@
     const pts = await importPoints()
     if (pts.length) onzoom(pts)
   }
+
+  // Szerokość panelu: osobna dla listy poleceń i dla otwartego narzędzia, które potrzebuje więcej miejsca.
+  const MIN_WIDTH = 230
+  let box = $state<HTMLElement>()
+  const maxWidth = () => Math.max(320, Math.round(window.innerWidth * 0.6))
+  const width = $derived(tab === 'tool' ? ui.toolWidth : ui.ribbonWidth)
+  function resize(to: number) {
+    ui[tab === 'tool' ? 'toolWidth' : 'ribbonWidth'] = Math.round(Math.min(maxWidth(), Math.max(MIN_WIDTH, to)))
+  }
+  function dragWidth(e: PointerEvent) {
+    e.preventDefault()
+    const right = box!.getBoundingClientRect().right
+    const move = (ev: PointerEvent) => resize(right - ev.clientX)
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', () => window.removeEventListener('pointermove', move), { once: true })
+  }
+  /** Strzałki przesuwają granicę w swoją stronę: w lewo poszerza. */
+  function widthKeys(e: KeyboardEvent) {
+    const d = { ArrowLeft: 1, ArrowRight: -1 }[e.key]
+    if (!d) return
+    e.preventDefault()
+    resize(width + 24 * d)
+  }
 </script>
 
 {#snippet big(icon: IconName, label: string, action: () => void, opts: { on?: boolean; disabled?: boolean; title?: string } = {})}
@@ -266,7 +290,24 @@
   </div>
 {/snippet}
 
-<header class="ribbon surface" class:collapsed class:docked={tab === 'tool'}>
+<header class="ribbon surface" class:collapsed class:docked={tab === 'tool'} bind:this={box} style:--ribbon-width={`${width}px`}>
+  {#if !env.phone && !collapsed}
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+    <div
+      class="grip"
+      role="separator"
+      tabindex="0"
+      aria-orientation="vertical"
+      aria-label={T('Szerokość prawego panelu')}
+      title={T('Przeciągnij, żeby zmienić szerokość. Dwuklik przywraca domyślną.')}
+      aria-valuemin={MIN_WIDTH}
+      aria-valuemax={maxWidth()}
+      aria-valuenow={width}
+      onpointerdown={dragWidth}
+      ondblclick={() => resize(tab === 'tool' ? UI_DEFAULTS.toolWidth : UI_DEFAULTS.ribbonWidth)}
+      onkeydown={widthKeys}
+    ></div>
+  {/if}
   <div class="strip">
     <button class="burger" title={T('Panel boczny: historia obliczeń i warstwy')} aria-label={T('Panel boczny')} aria-pressed={ui.sidebar} onclick={() => (ui.sidebar = !ui.sidebar)}>
       <Icon name="menu" />
@@ -830,7 +871,8 @@
     flex: none;
     grid-template: auto auto minmax(0, 1fr) auto auto / auto 1fr auto auto auto;
     gap: 6px 2px;
-    width: 248px;
+    position: relative;
+    width: min(var(--ribbon-width), 60vw);
     min-height: 0;
     padding: 8px;
   }
@@ -916,7 +958,7 @@
   }
   :global(html:not(.phone)) .btns {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(66px, 1fr));
     gap: 4px;
     align-items: stretch;
   }
@@ -958,9 +1000,27 @@
     justify-self: end;
     padding-right: 4px;
   }
-  /* Otwarte narzędzie: formularze i tabele potrzebują szerszego panelu. */
-  :global(html:not(.phone)) .ribbon.docked:not(.collapsed) {
-    width: min(360px, 44vw);
+  .grip {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -8px;
+    width: 8px;
+    cursor: col-resize;
+    touch-action: none;
+  }
+  .grip::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 4px;
+    height: 44px;
+    border-radius: 2px;
+    background: var(--field-edge);
+  }
+  .grip:is(:hover, :focus-visible)::after {
+    background: var(--accent);
   }
   .dock,
   .dockin {

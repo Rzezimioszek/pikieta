@@ -23,6 +23,42 @@ test('wstążka jest z prawej, panel z lewej, mapa sięga góry okna', async ({ 
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
 })
 
+test('prawy panel: szerokość przeciąganiem i z klawiatury, osobna dla poleceń i narzędzia', async ({ app, page }) => {
+  await app.open({ crs: 'EPSG:2180', ui: own }, VIEW)
+  const width = async () => Math.round((await page.locator('.ribbon').boundingBox())!.width)
+  const map = async () => (await page.locator('.mapcard').boundingBox())!.width
+  const grip = page.getByRole('separator', { name: 'Szerokość prawego panelu' })
+  const drag = async (dx: number) => {
+    const g = (await grip.boundingBox())!
+    await page.mouse.move(g.x + 4, g.y + 200)
+    await page.mouse.down()
+    await page.mouse.move(g.x + 4 + dx, g.y + 200, { steps: 4 })
+    await page.mouse.up()
+  }
+  expect(await width()).toBe(248)
+  const before = await map()
+  await drag(-150)
+  await expect.poll(width).toBeGreaterThan(390)
+  expect(await map()).toBeLessThan(before - 140)
+  const list = await width()
+  // Otwarte narzędzie ma własną szerokość.
+  await tool(app, 'Bufor')
+  await expect.poll(width).toBe(360)
+  await grip.focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect.poll(width).toBe(384)
+  await app.tab('Mapa')
+  await expect.poll(width).toBe(list)
+  await app.reload()
+  await app.tab('Mapa')
+  await expect.poll(width).toBe(list)
+  // Dwuklik przywraca domyślną, a zwinięty panel nie ma uchwytu.
+  await grip.dblclick()
+  await expect.poll(width).toBe(248)
+  await page.getByRole('button', { name: 'Zwiń wstążkę' }).click()
+  await expect(grip).toHaveCount(0)
+})
+
 test('tabela pod mapą: pół na pół, ukryta, zamiast mapy; atrybuty pod warstwami', async ({ app, page }) => {
   await app.open({ crs: 'EPSG:2180', ui: own }, VIEW)
   await app.loadLayer('grunty.fgb')

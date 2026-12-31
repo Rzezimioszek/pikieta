@@ -147,6 +147,20 @@ fn layer_type(rows: &[Row]) -> Option<GeometryType> {
     })
 }
 
+/// Nazwa rodzaju geometrii wierszy w GeoPackage.
+#[cfg(feature = "gpkg")]
+pub(crate) fn type_name(rows: &[Row]) -> &'static str {
+    match layer_type(rows) {
+        Some(GeometryType::Point) => "POINT",
+        Some(GeometryType::MultiPoint) => "MULTIPOINT",
+        Some(GeometryType::LineString) => "LINESTRING",
+        Some(GeometryType::MultiLineString) => "MULTILINESTRING",
+        Some(GeometryType::Polygon) => "POLYGON",
+        Some(GeometryType::MultiPolygon) => "MULTIPOLYGON",
+        _ => "GEOMETRY",
+    }
+}
+
 /// Zapisana warstwa i uwagi o tym, czego format nie pomieścił.
 pub struct Exported {
     pub bytes: Vec<u8>,

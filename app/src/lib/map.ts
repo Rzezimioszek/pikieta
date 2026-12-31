@@ -10,13 +10,15 @@ import { defaults as defaultInteractions } from 'ol/interaction/defaults'
 import { dur, MOTION } from './motion'
 import DragRotate from 'ol/interaction/DragRotate'
 import PinchRotate from 'ol/interaction/PinchRotate'
-import { Circle as CircleShape, LineString, Point, Polygon } from 'ol/geom'
+import { Circle as CircleShape, GeometryCollection, LineString, MultiLineString, MultiPoint, Point, Polygon } from 'ol/geom'
 import VectorLayer from 'ol/layer/Vector'
+import VectorImageLayer from 'ol/layer/VectorImage'
 import { get as getProjection, transform, transformExtent } from 'ol/proj'
 import WKT from 'ol/format/WKT'
 import VectorSource from 'ol/source/Vector'
 import { Circle, Fill, RegularShape, Stroke, Style, Text } from 'ol/style'
 import { isPolish } from './crs'
+import type { Outline } from './pl/gugik.svelte'
 import { GmlMapLayers } from './gmlmap'
 import { toGeo, toOl, type Callbacks, type MapHandle, type MapOptions, type MapPoint } from './mapapi'
 import { createStack } from './mapstack'
@@ -90,6 +92,18 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks, o: Ma
     ],
   })
 
+  // Podgląd pobierania: jeden obiekt mapy na stronę wyniku, rysowany do obrazu, więc przesuwanie zostaje płynne.
+  const outlineSource = new VectorSource()
+  const outlineLayer = new VectorImageLayer({
+    source: outlineSource,
+    zIndex: 39,
+    style: new Style({
+      stroke: new Stroke({ color: '#b45309', width: 1.2 }),
+      image: new Circle({ radius: 3, fill: new Fill({ color: '#b45309' }) }),
+    }),
+  })
+  let outlined: { list: Outline[]; crs: string } = { list: [], crs: '' }
+
   const lead = o.follow && inner.get(o.follow)
   const map = new Map({
     target,
@@ -99,7 +113,7 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks, o: Ma
     pixelRatio: o.pixelRatio,
     // Palec zawsze trochę drga: dopiero wyraźny ruch jest przesuwaniem, a nie dotknięciem.
     moveTolerance: navigator.maxTouchPoints > 0 ? 5 : 1,
-    layers: [sketchLayer, pointLayer, searchLayer],
+    layers: [sketchLayer, pointLayer, outlineLayer, searchLayer],
     view:
       lead?.getView() ??
       new View({
@@ -428,6 +442,16 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks, o: Ma
       const dot = new Feature(new Point(at))
       dot.set('heading', fix.heading)
       positionSource.addFeatures([area, dot])
+    },
+    setOutlines(list) {
+      const crs = crsNow()
+      const same = outlined.crs === crs && outlined.list.every((x, i) => list[i] === x)
+      if (!same) outlineSource.clear()
+      const fresh = same ? list.slice(outlined.list.length) : list
+      outlined = { list, crs }
+      outlineSource.addFeatures(
+        fresh.map((x) => new Feature(new GeometryCollection([new MultiLineString(x.lines), new MultiPoint(x.points)]).transform(x.crs, crs))),
+      )
     },
     showSearch(wkt, crs = 'EPSG:2180') {
       searchSource.clear()

@@ -4,7 +4,7 @@ import { untrack } from 'svelte'
 import { eziudp } from './pl/eziudp.svelte'
 import { cad, drawn, editTools, editing, geometryChanged } from './geomedit.svelte'
 import { gml, gmlHooks, gmlSelection, render as renderGml, viewChanged } from './gml.svelte'
-import { bboxExtent, gugik, viewBbox } from './pl/gugik.svelte'
+import { bboxExtent, gugik, preview, viewBbox } from './pl/gugik.svelte'
 import { maskDrawn, onColorPick, rasterTools } from './rastertools.svelte'
 import { arrangeLayers, mapStack, overlaySelection, serviceOf, shapeTool, timedService } from './layers.svelte'
 import { layerData, overlaySpecs, rasterSpecs } from './mapdata.svelte'
@@ -156,6 +156,10 @@ export function syncMap() {
     void project.crs
     const r = ui.active?.kind === 'download' && gugik.areaKind === 'rect' && !gugik.drawing ? gugik.rect : null
     workspace.map?.showArea(r ? bboxExtent(r) : null, 'EPSG:2180')
+  })
+  $effect(() => {
+    void project.crs
+    workspace.map?.setOutlines(preview.list)
   })
   $effect(() => {
     const id = ui.basemap

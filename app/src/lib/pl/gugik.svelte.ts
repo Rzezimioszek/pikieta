@@ -9,7 +9,7 @@ import { transformExtent } from 'ol/proj'
 import { fitTo } from '../layers.svelte'
 import { geojson_to_gml } from '../wasm/pikieta.js'
 import { Transfer } from '../progress.svelte'
-import { nativeHttp, request, serviceException } from '../net.svelte'
+import { NetError, nativeHttp, request, serviceException } from '../net.svelte'
 
 export { nativeHttp }
 
@@ -49,14 +49,30 @@ export interface Dataset {
   wcs?: { coverage: string; format: string; cell: number }
   /** OGC API Features GUGiK (`url` to adres API, `layer` kolekcja): GeoJSON w CRS84, strony po 100. */
   ogc?: boolean
-  /** Gotowa paczka całego powiatu albo województwa z opendata GUGiK: adres pliku dla kodu TERYT. */
+  /** Gotowa paczka z opendata GUGiK: plik dla kodu TERYT (powiat, województwo) albo `COUNTRY`; `null`, gdy takiej nie ma. */
   pkg?: (teryt: string) => Package | null
 }
 
+/** Kod całego kraju w nazwach plików opendata. */
+export const COUNTRY = '0'
 const OPEN = 'https://opendata.geoportal.gov.pl'
 const B3D = 'https://integracja.gugik.gov.pl/Budynki3D/pobierz.php?plik=powiaty'
 const county = (t: string) => (/^\d{4}/.test(t) ? t.slice(0, 4) : null)
 const voiv = (t: string) => (/^\d{2}/.test(t) ? t.slice(0, 2) : null)
+const OPENDATA = `${OPEN}/InneDane/latest_exports`
+const unitName = (code: string) => (code === COUNTRY ? T('cała Polska') : code.length === 4 ? T('powiat {0}', code) : T('województwo {0}', code))
+const egibGpkg = (code: string): Package => ({ label: T('Działki i budynki EGiB, {0} (GeoPackage)', unitName(code)), url: `${OPENDATA}/eziudp_wfs/GPKG/${code}.gpkg.zip`, gpkg: true })
+const rcnGpkg = (code: string): Package => ({ label: T('Transakcje RCN, {0} (GeoPackage)', unitName(code)), url: `${OPENDATA}/rcn_transakcje_ceny/GPKG/${code}_transakcje_ceny.gpkg.zip`, gpkg: true })
+/** Kraj albo województwo; pliki powiatów są tylko w GeoPackage. */
+const wide = (t: string) => (t === COUNTRY ? COUNTRY : voiv(t))
+const egibParquet = (what: string, label: string) => (t: string): Package | null => {
+  const code = wide(t)
+  return !code ? null : { label: T('{0} EGiB, {1} (GeoParquet)', label, unitName(code)), url: `${OPENDATA}/eziudp_wfs/PARQUET/${code}_${what}.parquet` }
+}
+const rcnParquet = (what: string, label: string) => (t: string): Package | null => {
+  const code = wide(t)
+  return !code ? null : { label: T('{0} RCN, {1} (GeoParquet)', label, unitName(code)), url: `${OPENDATA}/rcn_transakcje_ceny/PARQUET/${code}_transakcje_ceny_${what}.parquet` }
+}
 
 export const DATASETS: Dataset[] = [
   { id: 'egib-dz', label: T('Działki'), group: T('EGiB (usługa zbiorcza)'), url: EGIB, layer: 'ms:dzialki', geom: 'geom', idField: 'id_dzialki', cors: true, sort: 'ID_DZIALKI' },
@@ -98,14 +114,22 @@ export const DATASETS: Dataset[] = [
   })),
   ...(
     [
-      ['pkg-bdot-gpkg', T('BDOT10k powiatu (GeoPackage)'), (t: string) => !county(t) ? null : { label: T('BDOT10k powiatu {0} (GeoPackage)', county(t)), url: `${OPEN}/bdot10k/schemat2021/GPKG/${voiv(t)}/${county(t)}_GPKG.zip` }],
-      ['pkg-bdot-shp', T('BDOT10k powiatu (Shapefile)'), (t: string) => !county(t) ? null : { label: T('BDOT10k powiatu {0} (Shapefile)', county(t)), url: `${OPEN}/bdot10k/schemat2021/SHP/${voiv(t)}/${county(t)}_SHP.zip` }],
+      ['pkg-bdot-gpkg', T('BDOT10k: powiat albo cała Polska (GeoPackage)'), (t: string) => t === COUNTRY ? { label: T('BDOT10k całej Polski (GeoPackage)'), url: `${OPEN}/bdot10k/schemat2021/GPKG/Polska_GPKG.zip` } : !county(t) ? null : { label: T('BDOT10k powiatu {0} (GeoPackage)', county(t)), url: `${OPEN}/bdot10k/schemat2021/GPKG/${voiv(t)}/${county(t)}_GPKG.zip` }],
+      ['pkg-bdot-shp', T('BDOT10k: powiat albo cała Polska (Shapefile)'), (t: string) => t === COUNTRY ? { label: T('BDOT10k całej Polski (Shapefile)'), url: `${OPEN}/bdot10k/schemat2021/SHP/Polska_SHP.zip` } : !county(t) ? null : { label: T('BDOT10k powiatu {0} (Shapefile)', county(t)), url: `${OPEN}/bdot10k/schemat2021/SHP/${voiv(t)}/${county(t)}_SHP.zip` }],
       ['pkg-bdoo', T('BDOO województwa (ogólnogeograficzna)'), (t: string) => !voiv(t) ? null : { label: T('BDOO województwa {0}', voiv(t)), url: `${OPEN}/bdoo/PL.PZGiK.201.${voiv(t)}.zip` }],
       ['pkg-lod1', T('Modele 3D budynków LoD1 powiatu (CityGML)'), (t: string) => !county(t) ? null : { label: T('Budynki 3D LoD1 powiatu {0}', county(t)), url: `${B3D}/lod1/${county(t)}_gml.zip` }],
       ['pkg-lod2', T('Modele 3D budynków LoD2 powiatu (CityGML)'), (t: string) => !county(t) ? null : { label: T('Budynki 3D LoD2 powiatu {0} (10 województw)', county(t)), url: `${B3D}/${county(t)}_gml.zip` }],
-      ['pkg-egib', T('EGiB powiatu: działki i budynki (GeoPackage)'), (t: string) => !county(t) ? null : { label: T('GeoPackage powiatu {0} (działki i budynki EGiB)', county(t)), url: `${OPEN}/InneDane/latest_exports/eziudp_wfs/GPKG/${county(t)}.gpkg.zip` }],
+      ['pkg-egib', T('EGiB: działki i budynki, powiat albo województwo (GeoPackage)'), (t: string) => { const c = county(t) ?? voiv(t); return c && egibGpkg(c) }],
+      ['pkg-egib-dz', T('EGiB: działki, województwo albo cała Polska (GeoParquet)'), egibParquet('dzialki', T('Działki'))],
+      ['pkg-egib-bu', T('EGiB: budynki, województwo albo cała Polska (GeoParquet)'), egibParquet('budynki', T('Budynki'))],
+      ['pkg-rcn', T('RCN: transakcje, powiat albo województwo (GeoPackage)'), (t: string) => { const c = county(t) ?? voiv(t); return c && rcnGpkg(c) }],
+      ['pkg-rcn-dz', T('RCN: działki, województwo albo cała Polska (GeoParquet)'), rcnParquet('dzialki', T('Transakcje: działki'))],
+      ['pkg-rcn-bu', T('RCN: budynki, województwo albo cała Polska (GeoParquet)'), rcnParquet('budynki', T('Transakcje: budynki'))],
+      ['pkg-rcn-lo', T('RCN: lokale, województwo albo cała Polska (GeoParquet)'), rcnParquet('lokale', T('Transakcje: lokale'))],
+      ['pkg-prg', T('PRG: granice jednostek, cała Polska (Shapefile)'), (t: string) => t === COUNTRY ? { label: T('Granice jednostek PRG, cała Polska (Shapefile)'), url: `${OPEN}/prg/granice/00_jednostki_administracyjne.zip` } : null],
+      ['pkg-adr', T('PRG: adresy, cała Polska (Shapefile)'), (t: string) => t === COUNTRY ? { label: T('Adresy, ulice i miejscowości PRG, cała Polska (Shapefile)'), url: `${OPEN}/prg/adresy/PunktyAdresowe/POLSKA.zip` } : null],
     ] as [string, string, (t: string) => Package | null][]
-  ).map(([id, label, pkg]) => ({ id, label, group: T('Paczki całego powiatu albo województwa (opendata GUGiK)'), url: '', layer: '', geom: '', sort: '', pkg, cors: true })),
+  ).map(([id, label, pkg]) => ({ id, label, group: T('Gotowe paczki: powiat, województwo, cała Polska (opendata GUGiK)'), url: '', layer: '', geom: '', sort: '', pkg, cors: true })),
   ...(
     [
       ['nmt-kron', T('NMT 1 m, Kronsztad 86 (GeoTIFF)'), 'NMT/GRID1/WCS/DigitalTerrainModelFormatTIFF', 'DTM_PL-KRON86-NH_TIFF', 'image/tiff', 1],
@@ -355,12 +379,33 @@ export type Area =
 export interface Progress {
   /** Liczba wszystkich obiektów, gdy serwer ją podał. */
   of?: number | null
+  /** Duży obszar pobierany częściami: gotowe i wszystkie. */
+  tiles?: { done: number; of: number }
   features: number
   pages: number
   text: string
 }
 
+/** Kolejna porcja obiektów jako osobny dokument GML; zapisuje ją np. GeoPackage na dysku. */
+export type Sink = (gml: string, count: number) => Promise<void>
+
+/** Obrys pobranych obiektów do podglądu na mapie: współrzędne wschód, północ w układzie `crs`. */
+export interface Outline {
+  crs: string
+  lines: number[][][]
+  points: number[][]
+}
+
 const PAGE = 1000
+/** Od tylu km² obszar dzieli się na części: daleka strona dużego wyniku kosztuje serwer kilka razy więcej niż pierwsza. */
+const TILED_KM2 = 25
+/** Bok części [m] i najwięcej części. */
+const TILE = 4000
+const MAX_TILES = 400
+/** Równoległe zapytania o części. */
+const AT_ONCE = 4
+/** Tyle obiektów zbiera się przed oddaniem porcji do zapisu. */
+const FLUSH = 5000
 /** Identyfikatory w jednym zapytaniu (filtr OR). */
 const ID_BATCH = 50
 export const MAX_FEATURES = 100_000
@@ -414,77 +459,219 @@ function head(text: string): string {
 
 const decodeAttr = (s: string) => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
 
-/**
- * Pobiera obiekty strona po stronie i składa jeden dokument GML (`wfs:FeatureCollection`).
- * Zwraca też liczbę obiektów; przy przekroczeniu `MAX_FEATURES` zatrzymuje się z ostrzeżeniem.
- */
+/** Prostokąt podzielony na części o boku co najmniej `TILE`. */
+export function tilesOf(b: Bbox2180): Bbox2180[] {
+  const [h, w] = [b[2] - b[0], b[3] - b[1]]
+  const side = Math.max(TILE, Math.sqrt((h * w) / MAX_TILES))
+  const [ny, nx] = [Math.ceil(h / side), Math.ceil(w / side)]
+  const out: Bbox2180[] = []
+  for (let i = 0; i < ny; i++) for (let j = 0; j < nx; j++) out.push([b[0] + (h * i) / ny, b[1] + (w * j) / nx, b[0] + (h * (i + 1)) / ny, b[1] + (w * (j + 1)) / nx])
+  return out
+}
+
+/** Obrysy z GML usług zbiorczych (EPSG:2180, współrzędne północ, wschód). */
+export function outlineOf(gml: string): Outline {
+  const out: Outline = { crs: 'EPSG:2180', lines: [], points: [] }
+  for (const m of gml.matchAll(/<gml:pos(List)?(?:\s[^>]*?srsDimension="(\d)")?[^>]*>([^<]*)</g)) {
+    const v = m[3].trim().split(/\s+/).map(Number)
+    const dim = Number(m[2]) || 2
+    const line: number[][] = []
+    for (let i = 0; i + 1 < v.length; i += dim) line.push([v[i + 1], v[i]])
+    if (m[1]) out.lines.push(line)
+    else out.points.push(...line)
+  }
+  return out
+}
+
+/** Obrysy obiektów GeoJSON (długość, szerokość). */
+function outlineOfJson(features: unknown[]): Outline {
+  const out: Outline = { crs: 'EPSG:4326', lines: [], points: [] }
+  type Deep = number | Deep[]
+  const walk = (c: Deep[]) => {
+    if (typeof c[0] === 'number') out.points.push(c as number[])
+    else if (Array.isArray(c[0]) && typeof c[0][0] === 'number') out.lines.push(c as number[][])
+    else for (const x of c) if (Array.isArray(x)) walk(x)
+  }
+  for (const f of features as { geometry?: { type: string; coordinates?: Deep[] } }[]) {
+    const g = f.geometry
+    if (g?.type === 'MultiPoint') out.points.push(...(g.coordinates as number[][]))
+    else if (g?.coordinates) walk(g.coordinates)
+  }
+  return out
+}
+
+/** Zbiera porcje i oddaje je po kolei do `sink`, a bez niego trzyma w pamięci do końca. */
+class Batch<T> {
+  kept: T[] = []
+  count = 0
+  private waiting = 0
+  private queue = Promise.resolve()
+  constructor(private write: ((list: T[], count: number) => Promise<void>) | null) {}
+  /** Czeka na zapis, gdy uzbiera się porcja: szybka sieć nie wyprzedzi dysku. */
+  async add(items: T[], count: number) {
+    this.kept.push(...items)
+    this.count += count
+    this.waiting += count
+    if (this.waiting >= FLUSH) await this.flush()
+  }
+  flush(): Promise<void> {
+    if (!this.write) return Promise.resolve()
+    const [list, n] = [this.kept, this.waiting]
+    this.kept = []
+    this.waiting = 0
+    if (n) this.queue = this.queue.then(() => this.write!(list, n))
+    return this.queue
+  }
+}
+
+export interface DownloadOptions {
+  year?: number | null
+  geomOnly?: boolean
+  epsg?: number
+  /** Porcje do zapisu na bieżąco; wtedy nie ma limitu obiektów, a zwracany `gml` jest pusty. */
+  sink?: Sink
+  /** Podgląd: obrysy obiektów z każdej odebranej strony. */
+  onoutline?: (o: Outline, count: number) => void
+}
+
+const sleep = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    const t = setTimeout(resolve, ms)
+    signal.addEventListener('abort', () => (clearTimeout(t), resolve()), { once: true })
+  })
+
+/** Odpowiedź usługi; `tries` prób, bo przy setkach stron pojedyncze błędy serwera są normalne. */
+async function ask(url: string, service: string, signal: AbortSignal, tries: number): Promise<string> {
+  for (let k = 1; ; k++) {
+    let why: Error
+    try {
+      const res = await request(url, { kind: 'features', service, signal, onprogress: gugik.transfer.part() })
+      if (res.ok) return res.text
+      why = new Error(T('Usługa odpowiedziała błędem HTTP {0}. Szczegóły w debugerze usług.', res.status))
+      if (res.status < 500 && res.status !== 429) throw why
+    } catch (e) {
+      if (signal.aborted || !(e instanceof NetError)) throw e
+      why = e
+    }
+    if (k >= tries) throw why
+    await sleep(2000 * k, signal)
+    signal.throwIfAborted()
+  }
+}
+
+/** Wykonuje `work` dla wszystkich elementów, po `AT_ONCE` naraz; pierwszy błąd przerywa pozostałe. */
+async function pool<T>(list: T[], signal: AbortSignal, work: (item: T, signal: AbortSignal) => Promise<void>) {
+  const ctrl = new AbortController()
+  const all = ctrl.signal
+  const stop = () => ctrl.abort()
+  signal.addEventListener('abort', stop)
+  gugik.transfer.shared = true
+  let next = 0
+  let failed: unknown
+  const run = async () => {
+    while (next < list.length && !all.aborted) {
+      try {
+        await work(list[next++], all)
+      } catch (e) {
+        failed ??= e
+        stop()
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: AT_ONCE }, run))
+  signal.removeEventListener('abort', stop)
+  if (failed) throw failed
+  signal.throwIfAborted()
+}
+
 /** Obiektów na stronę w OGC API GUGiK (serwer i tak zwraca najwyżej 100). */
 const OGC_PAGE = 100
+
+type JsonFeature = { id?: string | number }
 
 /**
  * OGC API Features GUGiK dla prostokąta: strony po 100 pobierane równolegle (serwer podaje
  * `numberMatched`; odnośniki `next` wskazują na serwer testowy, więc stronicujemy przez `offset`).
  * Wynik: GML w układzie `epsg` projektu (zamiana przez rdzeń).
  */
-async function downloadOgc(ds: Dataset, area: Area, onProgress: (p: Progress) => void, signal: AbortSignal, epsg: number) {
+async function downloadOgc(ds: Dataset, area: Area, onProgress: (p: Progress) => void, signal: AbortSignal, opts: DownloadOptions) {
   if (area.kind === 'ids') throw new Error(T('Te dane pobiera się dla jednostki, widoku albo prostokąta.'))
   const b = area.kind === 'unit' ? area.unit.bbox : area.bbox
   const [w, s, e, n] = transformExtent([b[1], b[0], b[3], b[2]], 'EPSG:2180', 'EPSG:4326')
   const bbox = [w, s, e, n].map((v) => v.toFixed(6)).join(',')
   const service = `OGC API: ${ds.label}`
-  const page = async (offset: number) => {
-    const url = withQuery(`${ds.url}/collections/${ds.layer}/items`, { f: 'json', limit: String(OGC_PAGE), offset: String(offset), bbox })
-    const res = await request(url, { kind: 'features', service, signal })
-    if (!res.ok) throw new Error(T('Usługa odpowiedziała błędem HTTP {0}. Szczegóły w debugerze usług.', res.status))
-    gugik.transfer.receive(0, null)
-    gugik.transfer.receive(res.text.length, null)
-    return JSON.parse(res.text) as { numberMatched?: number; features?: { id?: string | number }[] }
+  const toGml = (list: JsonFeature[]) => {
+    const r = geojson_to_gml(`${ds.layer}.geojson`, JSON.stringify({ type: 'FeatureCollection', features: list }), opts.epsg ?? 2180)
+    const gml = r.gml()
+    r.free()
+    return gml
   }
-  const first = await page(0)
-  const matched = Math.min(first.numberMatched ?? first.features?.length ?? 0, MAX_FEATURES)
-  const features = [...(first.features ?? [])]
-  const offsets: number[] = []
-  for (let o = OGC_PAGE; o < matched; o += OGC_PAGE) offsets.push(o)
-  let pages = 1
-  onProgress({ features: features.length, of: matched, pages, text: T('Pobrano {0} z {1} obiektów…', features.length, matched) })
-  // Po 6 stron naraz.
-  for (let i = 0; i < offsets.length; i += 6) {
-    const got = await Promise.all(offsets.slice(i, i + 6).map(page))
-    for (const g of got) features.push(...(g.features ?? []))
-    pages += got.length
-    onProgress({ features: features.length, of: matched, pages, text: T('Pobrano {0} z {1} obiektów (stron: {2})…', features.length.toLocaleString(LOCALE), matched.toLocaleString(LOCALE), pages) })
-  }
-  // Bez powtórzeń (stronicowanie bez sortowania).
   const seen = new Set<string | number>()
-  const unique = features.filter((f) => f.id === undefined || (!seen.has(f.id) && (seen.add(f.id), true)))
-  const json = JSON.stringify({ type: 'FeatureCollection', features: unique })
-  const r = geojson_to_gml(`${ds.layer}.geojson`, json, epsg)
-  const gml = r.gml()
-  r.free()
-  return { gml, count: unique.length, truncated: (first.numberMatched ?? 0) > MAX_FEATURES }
+  const batch = new Batch<JsonFeature>(opts.sink ? (list, count) => opts.sink!(toGml(list), count) : null)
+  let pages = 0
+  let matched = 0
+  const page = async (offset: number, signal: AbortSignal) => {
+    const url = withQuery(`${ds.url}/collections/${ds.layer}/items`, { f: 'json', limit: String(OGC_PAGE), offset: String(offset), bbox })
+    const got = JSON.parse(await ask(url, service, signal, pages ? 4 : 1)) as { numberMatched?: number; features?: JsonFeature[] }
+    if (!pages++) matched = got.numberMatched ?? got.features?.length ?? 0
+    // Bez powtórzeń (stronicowanie bez sortowania).
+    const fresh = (got.features ?? []).filter((f) => f.id === undefined || (!seen.has(f.id) && (seen.add(f.id), true)))
+    opts.onoutline?.(outlineOfJson(fresh), fresh.length)
+    await batch.add(fresh, fresh.length)
+    const of = opts.sink ? matched : Math.min(matched, MAX_FEATURES)
+    onProgress({ features: batch.count, of, pages, text: T('Pobrano {0} z {1} obiektów (stron: {2})…', batch.count.toLocaleString(LOCALE), of.toLocaleString(LOCALE), pages) })
+  }
+  try {
+    await page(0, signal)
+    const offsets: number[] = []
+    for (let o = OGC_PAGE; o < (opts.sink ? matched : Math.min(matched, MAX_FEATURES)); o += OGC_PAGE) offsets.push(o)
+    await pool(offsets, signal, page)
+  } finally {
+    await batch.flush()
+  }
+  return { gml: opts.sink ? '' : toGml(batch.kept), count: batch.count, truncated: !opts.sink && matched > MAX_FEATURES }
 }
 
+/**
+ * Pobiera obiekty strona po stronie i składa jeden dokument GML (`wfs:FeatureCollection`) albo oddaje porcje
+ * do `opts.sink`. Bez niego po `MAX_FEATURES` obiektach zatrzymuje się z ostrzeżeniem. Duży obszar pobiera
+ * częściami, po kilka naraz. Po przerwaniu albo błędzie do `sink` trafia jeszcze wszystko, co już przyszło.
+ */
 export async function download(
   ds: Dataset,
   area: Area,
   onProgress: (p: Progress) => void,
   signal: AbortSignal,
-  opts: { year?: number | null; geomOnly?: boolean; epsg?: number } = {},
+  opts: DownloadOptions = {},
 ): Promise<{ gml: string; count: number; truncated: boolean }> {
-  if (ds.ogc) return downloadOgc(ds, area, onProgress, signal, opts.epsg ?? 2180)
+  if (ds.ogc) return downloadOgc(ds, area, onProgress, signal, opts)
   let header = ''
-  const parts: string[] = []
-  let count = 0
   let pages = 0
   let truncated = false
   let matched: number | null = null
+  let tiles: { done: number; of: number } | undefined
   const seen = new Set<string>()
   const service = `GUGiK: ${ds.label}${opts.year ? ` ${opts.year}` : ''}`
   const layer = layerFor(ds, opts.year ?? null)
   if (ds.years && !opts.year) throw new Error(T('Wybierz rok skorowidza.'))
+  const collection = (parts: string[], count: number) => {
+    const opened = header.replace(/numberMatched="[^"]*"/, `numberMatched="${count}"`).replace(/numberReturned="[^"]*"/, `numberReturned="${count}"`)
+    return `${opened}${parts.join('\n    ')}\n</wfs:FeatureCollection>\n`
+  }
+  const batch = new Batch<string>(opts.sink ? (parts, count) => opts.sink!(collection(parts, count), count) : null)
 
-  outer: for (const f of pageFilters(ds, area)) {
-    let url: string | null = withQuery(ds.url, {
+  const report = () => {
+    const n = batch.count.toLocaleString(LOCALE)
+    onProgress({
+      features: batch.count,
+      of: matched,
+      tiles,
+      pages,
+      text: tiles ? T('Pobrano {0} obiektów (części obszaru: {1} z {2})…', n, tiles.done, tiles.of) : T('Pobrano {0} obiektów (stron: {1})…', n, pages),
+    })
+  }
+  const urlOf = (f: string) =>
+    withQuery(ds.url, {
       SERVICE: 'WFS',
       VERSION: '2.0.0',
       REQUEST: 'GetFeature',
@@ -495,80 +682,90 @@ export async function download(
       // „Tylko geometria”: bez atrybutów poza identyfikatorem (szybciej, mniejszy plik).
       ...(opts.geomOnly ? { PROPERTYNAME: [ds.geom, ds.idField ?? ds.sort].join(',') } : {}),
     })
-    let start = 0
-    while (url) {
-      const res = await request(url, { kind: 'features', service, signal, onprogress: gugik.transfer.receive })
-      if (!res.ok) throw new Error(T('Usługa odpowiedziała błędem HTTP {0}. Szczegóły w debugerze usług.', res.status))
-      const ex = serviceException(res.text)
-      if (ex) throw new Error(T('Usługa zgłosiła błąd: {0}. Szczegóły w debugerze usług.', ex.text || ex.code))
-      if (!/<wfs:FeatureCollection/.test(res.text)) throw new Error(T('Usługa nie zwróciła kolekcji obiektów GML.'))
-      if (!header) {
-        header = head(res.text)
-        // Lista identyfikatorów idzie kilkoma zapytaniami, więc liczba z pierwszego nie jest całością.
-        const n = Number(/numberMatched="(\d+)"/.exec(header)?.[1])
-        if (n && area.kind !== 'ids') matched = Math.min(n, MAX_FEATURES)
-      }
-      const m = members(res.text, seen)
-      if (m.count) parts.push(m.body)
-      count += m.count
-      pages++
-      onProgress({ features: count, of: matched, pages, text: T('Pobrano {0} obiektów (stron: {1})…', count.toLocaleString(LOCALE), pages) })
-      if (count >= MAX_FEATURES) {
-        truncated = true
-        break outer
-      }
-      // Kolejna strona: odnośnik `next` z odpowiedzi albo STARTINDEX, gdy serwer go nie podaje.
-      const next = /\snext="([^"]+)"/.exec(res.text.slice(0, 5000))?.[1]
-      start += PAGE
-      url = m.returned < PAGE ? null : next ? decodeAttr(next) : withQuery(url, { STARTINDEX: String(start) })
+  /** Jedna strona; zwraca adres następnej albo `null`. */
+  const page = async (url: string, start: number, signal: AbortSignal): Promise<string | null> => {
+    const text = await ask(url, service, signal, pages ? 4 : 1)
+    const ex = serviceException(text)
+    if (ex) throw new Error(T('Usługa zgłosiła błąd: {0}. Szczegóły w debugerze usług.', ex.text || ex.code))
+    if (!/<wfs:FeatureCollection/.test(text)) throw new Error(T('Usługa nie zwróciła kolekcji obiektów GML.'))
+    if (!header) {
+      header = head(text)
+      // Lista identyfikatorów idzie kilkoma zapytaniami, więc liczba z pierwszego nie jest całością.
+      const n = Number(/numberMatched="(\d+)"/.exec(header)?.[1])
+      if (n && area.kind !== 'ids') matched = opts.sink ? n : Math.min(n, MAX_FEATURES)
     }
+    const m = members(text, seen)
+    pages++
+    if (m.count) {
+      opts.onoutline?.(outlineOf(m.body), m.count)
+      await batch.add([m.body], m.count)
+    }
+    report()
+    if (!opts.sink && batch.count >= MAX_FEATURES) truncated = true
+    if (truncated || m.returned < PAGE) return null
+    // Kolejna strona: odnośnik `next` z odpowiedzi albo STARTINDEX, gdy serwer go nie podaje.
+    const next = /\snext="([^"]+)"/.exec(text.slice(0, 5000))?.[1]
+    return next ? decodeAttr(next) : withQuery(url, { STARTINDEX: String(start + PAGE) })
+  }
+  const rest = async (from: string | null, start: number, signal: AbortSignal) => {
+    for (let url = from; url && !truncated; start += PAGE) url = await page(url, start, signal)
+  }
+
+  try {
+    for (const f of pageFilters(ds, area)) {
+      if (truncated) break
+      const next = await page(urlOf(f), 0, signal)
+      const bbox = area.kind === 'ids' ? null : area.kind === 'unit' ? area.unit.bbox : area.bbox
+      if (next && bbox && bboxArea(bbox) > TILED_KM2) {
+        const list = tilesOf(bbox)
+        tiles = { done: 0, of: list.length }
+        await pool(list, signal, async (b, signal) => {
+          if (truncated) return
+          const part: Area = area.kind === 'unit' ? { ...area, unit: { ...area.unit, bbox: b } } : { kind: 'rect', bbox: b }
+          await rest(urlOf(pageFilters(ds, part)[0]), 0, signal)
+          tiles = { done: tiles!.done + 1, of: list.length }
+          report()
+        })
+      } else await rest(next, PAGE, signal)
+    }
+  } finally {
+    await batch.flush()
   }
   if (!header) throw new Error(T('Usługa nie zwróciła odpowiedzi.'))
-  const opened = header
-    .replace(/numberMatched="[^"]*"/, `numberMatched="${count}"`)
-    .replace(/numberReturned="[^"]*"/, `numberReturned="${count}"`)
-  const gml = `${opened}${parts.join('\n    ')}\n</wfs:FeatureCollection>\n`
-  return { gml, count, truncated }
+  return { gml: opts.sink ? '' : collection(batch.kept, batch.count), count: batch.count, truncated }
 }
 
-// --- Gotowe paczki opendata.geoportal.gov.pl (jak we wtyczce): tylko pobranie pliku ---
-
-const OPENDATA = 'https://opendata.geoportal.gov.pl/InneDane/latest_exports'
+// --- Gotowe paczki opendata.geoportal.gov.pl ---
 
 export interface Package {
   label: string
   url: string
+  /** Archiwum z jednym GeoPackage: na komputerze program rozpakowuje je i od razu wczytuje. */
+  gpkg?: boolean
   /** Rozmiar i data z nagłówków (desktop), gdy już znane. */
   size?: number
   modified?: string
 }
 
+/** Paczka zbioru dla jednostki albo całego kraju (`COUNTRY`). */
+export function packageOf(ds: Dataset, teryt: string): Package | null {
+  if (ds.pkg) return ds.pkg(teryt)
+  return packagesFor(ds, teryt).at(-1) ?? null
+}
+
 /**
- * Paczki dla danych EGiB i RCN: GeoPackage całego powiatu (z kodu co najmniej 4-cyfrowego) i GeoParquet
- * województwa (z 2 cyfr). Pikieta tych formatów nie czyta; plik pobiera przeglądarka systemowa.
+ * Paczki EGiB i RCN: GeoPackage powiatu i województwa (działki z budynkami, wszystkie transakcje)
+ * i GeoParquet jednego zbioru dla województwa albo całego kraju.
  */
 export function packagesFor(ds: Dataset, teryt: string): Package[] {
   const t = teryt.trim()
-  const egib = ds.id.startsWith('egib-')
-  const rcn = ds.id.startsWith('rcn-')
-  if ((!egib && !rcn) || !/^\d{2}/.test(t)) return []
+  const [egib, rcn] = [ds.id.startsWith('egib-'), ds.id.startsWith('rcn-')]
+  if (!egib && !rcn) return []
   const what = ds.layer.replace(/^ms:/, '')
-  const out: Package[] = []
-  if (/^\d{4}/.test(t)) {
-    const p = t.slice(0, 4)
-    out.push(
-      egib
-        ? { label: T('GeoPackage powiatu {0} (działki i budynki EGiB)', p), url: `${OPENDATA}/eziudp_wfs/GPKG/${p}.gpkg.zip` }
-        : { label: T('GeoPackage powiatu {0} (transakcje RCN)', p), url: `${OPENDATA}/rcn_transakcje_ceny/GPKG/${p}_transakcje_ceny.gpkg.zip` },
-    )
-  }
-  const w = t.slice(0, 2)
-  out.push(
-    egib
-      ? { label: T('GeoParquet województwa {0} ({1})', w, ds.label.toLowerCase()), url: `${OPENDATA}/eziudp_wfs/PARQUET/${w}_${what}.parquet` }
-      : { label: T('GeoParquet województwa {0} ({1})', w, ds.label.toLowerCase()), url: `${OPENDATA}/rcn_transakcje_ceny/PARQUET/${w}_transakcje_ceny_${what}.parquet` },
-  )
-  return out
+  const out: (Package | null)[] = []
+  if (t !== COUNTRY) for (const code of [county(t), voiv(t)]) if (code) out.push(egib ? egibGpkg(code) : rcnGpkg(code))
+  out.push(egib ? egibParquet(what, ds.label)(t) : rcnParquet(what, ds.label)(t))
+  return out.filter((p) => p !== null)
 }
 
 /** Rozmiar i data paczki (zapytanie HEAD); w przeglądarce bez CORS zostaje bez nich. */
@@ -630,10 +827,15 @@ export function currentViewBbox(): Bbox2180 | null {
   return v ? viewBbox(v.extent, v.crs) : null
 }
 
+/** Obrysy już pobranych obiektów na mapie, zanim trafią do warstwy. */
+export const preview = new (class {
+  list = $state.raw<Outline[]>([])
+})()
+
 /** Stan okna pobierania (żyje dłużej niż sam widok). */
 export const gugik = $state({
   dataset: 'egib-dz',
-  areaKind: 'unit' as 'unit' | 'view' | 'rect' | 'ids',
+  areaKind: 'unit' as 'country' | 'unit' | 'view' | 'rect' | 'ids',
   teryt: '',
   /** Rok skorowidza (warstwy rocznikowe); 0 to najnowszy z arkuszami w obszarze. */
   year: null as number | null,
