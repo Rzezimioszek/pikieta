@@ -47,16 +47,13 @@ interface MapPart {
   tree: TreeNode[]
   view?: { center: number[]; resolution: number; crs: string }
 }
-type Doc = Partial<Saved> & { format?: string; version?: number; gml?: ProjectLayer[]; map?: Partial<MapPart> }
+export type Doc = Partial<Saved> & { format?: string; version?: number; gml?: ProjectLayer[]; map?: Partial<MapPart> }
 
-export async function saveProjectFile() {
+/** Projekt bez warstw z plików: punkty, obliczenia, raport, wydruki i mapa. */
+export function projectDoc(): Doc {
   // Usługi z kompozycji też muszą trafić do pliku, choć mogło ich już nie być na mapie.
   const viewed = project.views.flatMap((v) => (v.layers ? [v.layers.basemap, ...Object.keys(v.layers.on).flatMap((r) => (r.startsWith('s:') ? [r.slice(2)] : []))] : []))
   const used = new Set([ui.basemap, ...ui.layers.map((l) => l.id), ...viewed])
-  const lost = rasters.layers.filter((l) => 'blob' in l.source || 'files' in l.source)
-  if (lost.length) {
-    notify(T('Rastry wczytane w przeglądarce nie trafią do pliku projektu ({0}); po otwarciu wczytaj je osobno.', lost.map((l) => l.name).join(', ')), 'error')
-  }
   const map: MapPart = {
     basemap: ui.basemap,
     pointsVisible: ui.pointsVisible,
@@ -67,19 +64,23 @@ export async function saveProjectFile() {
     tree: ui.tree,
     view: currentView() ?? undefined,
   }
-  const doc = {
-    format: FORMAT,
-    version: VERSION,
-    saved: new Date().toISOString(),
-    ...project,
-    gml: await layersForProject(),
-    map,
+  return { format: FORMAT, version: VERSION, ...{ saved: new Date().toISOString() }, ...project, map }
+}
+
+export async function saveProjectFile() {
+  const lost = rasters.layers.filter((l) => 'blob' in l.source || 'files' in l.source)
+  if (lost.length) {
+    notify(T('Rastry wczytane w przeglądarce nie trafią do pliku projektu ({0}); po otwarciu wczytaj je osobno.', lost.map((l) => l.name).join(', ')), 'error')
   }
+  const { map, ...rest } = projectDoc()
+  const doc = { ...rest, gml: await layersForProject(), map }
   const name = await saveText(projectFile.name || 'projekt.pikieta', JSON.stringify(doc, null, 1), PROJECT)
   if (!name) return
   projectFile.name = name
   notify(T('Zapisano projekt {0}.', name))
 }
+
+const isPack = (name: string) => /\.pikteren$/i.test(name)
 
 /** Wersja 1 nie miała części mapowej: podkład i usługi na mapie zostają takie, jakie są. */
 function upgrade(doc: Doc): Doc {
@@ -127,7 +128,7 @@ async function applyMap(map: Partial<MapPart>, files: Map<string, string>): Prom
   if (base === 'none' || basemapChoices().some((s) => s.id === base)) ui.basemap = base
 
   for (const r of [...rasters.layers]) removeRaster(r)
-  const grids = (Array.isArray(map.rasters) ? map.rasters : []).filter((r) => typeof r?.path === 'string' || (typeof r?.url === 'string' && /^https?:/i.test(r.url)))
+  const grids = (Array.isArray(map.rasters) ? map.rasters : []).filter((r) => typeof r?.path === 'string' || (typeof r?.url === 'string' && /^https?:/i.test(r.url)) || typeof r?.stored === 'string')
   const local = isTauri() ? [] : grids.filter((r) => r.path)
   if (local.length) notify(T('Rastry z dysku otworzy tylko wersja na komputer: {0}.', local.map((r) => r.name).join(', ')), 'error')
   await loadRasters(grids)
@@ -151,6 +152,7 @@ export async function openProjectFile(): Promise<Pt[] | null> {
     openQgis({ ...file, files: [] })
     return null
   }
+  if (isPack(file.name)) return (await import('./fieldpack/pack.svelte')).openPackFile(new Blob([file.data as BlobPart]))
   return openProjectText({ name: file.name, text: decodeText(file.data) })
 }
 
@@ -187,6 +189,11 @@ export async function openProjectText(file: { name: string; text: string }): Pro
     notify(T('{0} nie jest plikiem projektu (błędny JSON).', file.name), 'error')
     return null
   }
+  return openDoc(doc, file)
+}
+
+/** `quiet`: bez pytania o zastąpienie bieżącego projektu (pyta ten, kto otwiera). */
+export async function openDoc(doc: Doc, file: { name: string }, quiet = false): Promise<Pt[] | null> {
   if (doc?.format !== FORMAT || !Array.isArray(doc.points)) {
     notify(T('{0} nie jest plikiem projektu Pikiety.', file.name), 'error')
     return null
@@ -196,8 +203,10 @@ export async function openProjectText(file: { name: string; text: string }): Pro
   }
   doc = upgrade(doc)
   const busy = project.points.length + project.calcs.length + project.report.length + gml.layers.length + (doc.map ? rasters.layers.length : 0) > 0
-  if (busy && !confirm(T('Otworzyć {0}? Bieżący projekt zostanie zastąpiony.', file.name))) return null
+  if (busy && !quiet && !confirm(T('Otworzyć {0}? Bieżący projekt zostanie zastąpiony.', file.name))) return null
 
+  // Otwarta paczka terenowa przestaje dotyczyć tego, co jest na ekranie (ustawia ją na nowo `fieldpack`).
+  localStorage.removeItem('pikieta.paczka')
   const crs = typeof doc.crs === 'string' ? doc.crs : project.crs
   try {
     await ensureCrs(crs)

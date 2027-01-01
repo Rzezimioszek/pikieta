@@ -1,5 +1,6 @@
 // Praca na mapie: kliknięcia, zaznaczanie, identyfikacja i przybliżanie, a także zmiana układu projektu.
 // Mapa jest jedna, więc jej uchwyt i tabele (do przewijania) są stanem modułu.
+import { field } from './field.svelte'
 import { T } from './i18n'
 import { crsLabel } from './crs'
 import { epsgOf, transformXY, type XY } from './core'
@@ -132,6 +133,8 @@ export function addPointAt(p: XY) {
 export function onMapClick(p: XY, pointId: string | null, additive: boolean, gmlKey: string | null, touch: boolean) {
   // Narzędzie CAD: kliknięcie wskazuje linię albo stronę, a nie wybiera obiekt.
   if (coordPick.on) return void copyPicked(p)
+  // Zbieranie w terenie: dotknięcie tylko przesuwa mapę, miejsce wskazuje krzyż albo GPS.
+  if (field.on) return
   if (cad.op && editing.layer) return void import('./cadops').then((m) => m.cadClick(p, touch))
   if (pin.active || eziudp.picking || locate.picking || placing.pair || scanMap.picking || mapDraw.now || Date.now() - mapDraw.at < 800 || Date.now() - scanMap.at < 800 || rasterTools.pickColor || Date.now() - colorPicked.at < 800 || Date.now() - drawnKey.at < 1500 || Date.now() - placing.at < 800 || Date.now() - pinPickedAt < 800) return
   workspace.tapped = null

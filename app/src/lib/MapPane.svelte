@@ -192,7 +192,7 @@
     {#await import('./SceneView.svelte') then { default: SceneView }}<SceneView />{/await}
   {:else}
     <MapTools selected={selectedCount} onclear={clearSelection} />
-    <ModeBar map={workspace.map} />
+    <ModeBar map={workspace.map} {view} />
     <NorthButton map={workspace.map} {turn} />
   {/if}
 
@@ -361,6 +361,10 @@
   }
   /* Pasek trybu zajmuje dół mapy. */
   .mapcard:has(> :global(.modebar.touch)) :is(.map :global(.ol-scale-bar), :global(.coordbar)) {
+    visibility: hidden;
+  }
+  /* Pod krzyżem jest inne miejsce niż środek widoku: współrzędne podaje karta zbierania. */
+  .mapcard:has(> :global(.fieldwork)) :global(.coordbar) {
     visibility: hidden;
   }
   :global(.phone) .map :global(.ol-attribution) {

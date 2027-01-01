@@ -89,6 +89,9 @@ Symbol colours apply to library markers and to QGIS SVG files. Point size and li
 **Data-defined properties** (**Style** tab) take size, rotation, colour and width from a field or an expression for every feature: `"dn" / 100` makes pipes as thick as their diameter,
 and an azimuth field turns an arrow. Rotation is in degrees clockwise from north; multiply an azimuth in gons by 0.9. These settings and markers embedded in the file are also read from QML.
 
+**Chart** (the **Style** tab) draws a pie or bars on features from several numeric fields or expressions. A pie has a fixed size or an area proportional to the sum of its parts; bars share one scale across the layer.
+Empty values are not drawn, and a pie also skips negative ones. Colours and the scale go to the legend, in print too. Pies and bars from a QGIS project or a QML file load with the style.
+
 **Move labels** lets you drag labels on the map. A moved label is always visible and the others avoid it. You can turn on a line from it to the feature.
 Alt and click, or **Reset positions**, returns to the automatic place. Positions are saved in the project and also used in print.
 
@@ -106,6 +109,24 @@ A raster with an analysis result (slopes, density, catchments) is not treated as
 
 A change in the table reaches the source file only after you save changes to the file (desktop) or export the layer.
 A GML file in Windows-1250 is saved in the same encoding. If you type a character it lacks (an arrow, for example), the whole file is saved in UTF-8.
+
+### QGIS projects
+
+**Project → Open** also takes a QGIS project (`.qgz`, `.qgs`); you can drop it on the program window too. Pikieta carries over layers from files and services (WMS, WMTS, WFS, OGC API Features, XYZ
+and vector tiles), their order, groups, visibility and opacity, styles, labels, filters, field rules, the CRS and the extent. It does not change or write the QGIS file.
+
+- On the desktop the program finds the data next to the project by itself. The browser cannot see it: click **Choose folder** or **Choose files** and the program picks the matching ones by name.
+- If there is already something on the map, you choose **Add to the current project** or **Replace the current project**.
+- After loading you see a list of differences. Not carried over: print layouts, joins, relations, map themes, raster colours, temporary layers and PostGIS tables. WFS features get one colour.
+
+### Photos from a phone or drone
+
+**Project → Photos** adds JPEG files as points at the places where they were taken. You can also drop them on the program window. The layer table has the date, direction, height and camera, and a triangle on the map shows which way the camera was facing.
+Click a point to see the photo in the feature properties; clicking the thumbnail enlarges it.
+
+- The program lists photos without a saved position in a message. Messengers and social media usually remove the position, so take the files straight from the device.
+- A phone position is accurate to a few metres, and the height is sometimes ellipsoidal. `polnoc` says whether the direction was measured from geographic or magnetic north.
+- The program keeps reduced copies (up to 2000 pixels) in its own storage on this device. The project file does not contain them.
 
 ### GDAL (desktop version)
 
@@ -192,6 +213,15 @@ requests from other sites (CORS), in the app it need not.
   (parcels 4.6 GB): open them in QGIS, because Pikieta reads GeoParquet into memory as a whole. In the browser the browser downloads the package.
   During a download you see a bar, the amount of data received, the speed and the time, and **Cancel** stops it. The server does not always
   give the response size: the bar then only moves, and the growing number of megabytes shows the progress.
+### Addresses from a table
+
+**Web services → Addresses from a table** turns a list of Polish addresses (CSV, Excel, ODS) into points. Choose the columns with the town, street, number, postal code and commune, or one column with the whole address. The preview shows what the program will search for.
+
+- Certain matches get a position at once. The rest is on a list: pick a suggested place or correct the address and click the magnifier. The postal code and commune decide between places with the same name, so it is worth having them in the table.
+- If the building is not in the register, you can choose the **middle of the street**. The `sposob` column says where the position of each point comes from.
+- **Save the rest (CSV)** saves the rows without a position, with the reason. You can stop the search and finish it later.
+- Only the addresses are sent to the GUGiK service, without the other columns.
+
 ## Map sheet names
 
 **Web services → Sheets** works offline for the Polish 1992, 2000 and 1965 sheet systems:
@@ -546,6 +576,36 @@ The **GPS** button on the map (phone browser and the Android app) shows where yo
 A phone alone is accurate to a few metres. Use it to find points and take notes, not as a survey. Averaging reduces jitter but does not remove the error of the whole
 series. Heights from a phone are not saved because they are ellipsoidal. The GPS position is in WGS 84 and the program takes it as ETRS89.
 
+### Collecting features into a layer
+
+**GPS → Collect features into a layer** or **Map → In the field** adds points, lines and polygons to a chosen layer (other than GML), with attributes and a photo. If there is no layer, a new one is created with fields for a description, photo, time and accuracy.
+
+1. Choose the layer and, if it accepts different features, the kind.
+2. Choose where vertices come from: **My position** (GPS, averaged if you like) or **Crosshair on map** (move the map until the place is under the crosshair). You can mix both in one feature.
+3. Place the vertices; the distance from the last one and the length or area are shown. **Undo** removes the last one.
+4. After finishing the feature (at once for a point) a form with the field rules of that layer opens. The feature is already saved by then. **Photo** takes a picture and writes it to the field.
+5. **Done** checks the fields and returns to collecting.
+
+An unfinished feature is kept, even after the program closes. Collecting works without a network; in a browser, open it before you lose coverage and keep the tab open. **Offline map** saves a basemap for the trip.
+
+### Field package
+
+One file carries the project from the computer to the phone and back. Field changes do not overwrite office work: you choose them from a list.
+
+1. On the computer: **Project → Field package**. Check the layers, offline maps and photos, and for large data **only features in the view on screen** (GML is always included whole). **Save package** creates a `.pikteren` file.
+2. Send the file to the phone and open it in Pikieta: **Project → Open**. Work as in any project, also without a network.
+3. On the phone: **Project → Field package → Save changes to send back**. Send the file to the computer.
+4. On the computer open the project the package came from, then the returned file. The program lists new, changed and deleted features, and also points, annotations, calculations, new layers and GPS records. **Accept selected** applies the checked ones.
+
+| Situation | What the program does |
+|---|---|
+| the same field or shape changed on both sides | shows both versions and unchecks the item; if you check it, the field version wins |
+| different fields of the same feature changed | merges them without asking |
+| a feature deleted on the computer but changed in the field | unchecks it; if you check it, it is added again |
+| you send the same package back a second time | shows only what has not been accepted yet |
+
+**Ctrl+Z** undoes changes accepted into layers. New features in GML layers are not transferred yet. Opening another project on the phone ends work with the package, so send the changes back first. The file is not encrypted: if it contains personal data, send it in a secure way.
+
 ### RTK receiver
 
 In the GPS window choose **GNSS receiver (RTK)** (turn GPS off first if it is running) and connect:
@@ -668,6 +728,18 @@ PDF files from **Layouts** store the position of every map, also rotated and on 
 
 The other way round: when you open a PDF that stores a position with **Add file**, the georeferencing window shows **Load onto the map**. The map is cut out of the page and placed without control points.
 The older LGIDict notation (old TerraGo and ArcGIS files) is not read; georeference such a file with points.
+
+## Map as an HTML file
+
+**Map → HTML map** saves the visible layers in a single file. Any recent browser opens it on a computer or phone, without Pikieta, a server or a network. The reader can pan and zoom, switch layers, see the legend,
+and click a feature for its attributes and photos.
+
+- **Fields** are chosen per layer. Anyone who gets the file can read every selected field, so those that look like personal data (owner, address, national ID, land register number…) start switched off. They are recognised by name, so review the others too.
+  You are also warned when an unselected field still shows up in labels or the legend.
+- **Extent**: whole layers, or only the features in the view on screen. For large layers the view is the better choice.
+- **Background**: an image of the basemap, services and rasters stored in the file (blurred when zoomed far in), or a basemap loaded from the internet if the service supports the project coordinate system.
+
+Annotations, the 3D view and the table are not included.
 
 ## Command line and AI agents
 

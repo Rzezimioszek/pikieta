@@ -88,6 +88,9 @@ Kolory z symbolu działają na znaki z biblioteki i na pliki SVG z QGIS. Wielko�
 **Właściwości z danych** (karta **Styl**) biorą wielkość, obrót, kolor i grubość z pola albo wyrażenia, osobno dla każdego obiektu: `"dn" / 100` pogrubia przewody według średnicy,
 a pole z azymutem obraca strzałkę. Obrót jest w stopniach w prawo od północy; azymut w gradach pomnóż przez 0,9. Te ustawienia i znaki zapisane w pliku wczytują się też z QML.
 
+**Wykres** (karta **Styl**) pokazuje na obiektach koło albo słupki z kilku pól liczbowych lub wyrażeń. Koło ma stałą wielkość albo pole proporcjonalne do sumy części, a słupki wspólną skalę w całej warstwie.
+Puste wartości nie są rysowane, w kole także ujemne. Kolory i skala trafiają do legendy, również na wydruku. Koła i słupki z projektu QGIS i z pliku QML wczytują się ze stylem.
+
 **Przesuwaj etykiety** pozwala przeciągać opisy na mapie. Przesunięta etykieta jest zawsze widoczna, a pozostałe ją omijają. Możesz włączyć linię od niej do obiektu.
 Alt i kliknięcie albo **Przywróć położenia** wraca do miejsca automatycznego. Położenia zapisują się w projekcie i działają też na wydruku.
 
@@ -105,6 +108,24 @@ Raster z wynikiem analizy (spadki, gęstość, zlewnie) nie jest traktowany jak 
 
 Zmiana w tabeli trafia do pliku źródłowego dopiero po **Zapisz zmiany w pliku** (komputer) albo po eksporcie.
 GML w Windows-1250 zapisuje się w tym samym kodowaniu. Gdy wpiszesz znak, którego w nim nie ma (np. strzałkę), cały plik będzie w UTF-8.
+
+### Projekty QGIS
+
+**Projekt → Otwórz** przyjmuje też projekt QGIS (`.qgz`, `.qgs`); można go również upuścić na okno programu. Pikieta przenosi warstwy z plików i usług (WMS, WMTS, WFS, OGC API Features, kafle XYZ
+i wektorowe), ich kolejność, grupy, widoczność i krycie, style, etykiety, filtry, zasady pól, układ i zasięg. Pliku QGIS nie zmienia i nie zapisuje.
+
+- Na komputerze program sam znajduje dane obok projektu. Przeglądarka ich nie widzi: kliknij **Wskaż folder** albo **Wskaż pliki**, a pasujące dobierze po nazwie.
+- Gdy masz już coś na mapie, wybierasz **Dodaj do bieżącego projektu** albo **Zastąp bieżący projekt**.
+- Po wczytaniu widać listę różnic. Nie przechodzą: kompozycje wydruku, złączenia, relacje, motywy mapy, barwy rastrów, warstwy tymczasowe i tabele PostGIS. Obiekty z WFS dostają jeden kolor.
+
+### Zdjęcia z telefonu i drona
+
+**Projekt → Zdjęcia** dodaje pliki JPEG jako punkty tam, gdzie je zrobiono. Można je też upuścić na okno programu. Tabela warstwy ma datę, kierunek, wysokość i aparat, a trójkąt na mapie pokazuje, w którą stronę patrzył aparat.
+Kliknij punkt, żeby zobaczyć zdjęcie we właściwościach obiektu; kliknięcie miniatury je powiększa.
+
+- Zdjęcia bez zapisanego położenia program wymienia w komunikacie. Komunikatory i serwisy społecznościowe zwykle usuwają położenie, więc bierz pliki wprost z urządzenia.
+- Położenie z telefonu ma dokładność kilku metrów, a wysokość bywa liczona od elipsoidy. `polnoc` mówi, czy kierunek liczono od północy geograficznej, czy magnetycznej.
+- Program trzyma pomniejszone kopie (do 2000 pikseli) w swojej pamięci na tym urządzeniu. Plik projektu ich nie zawiera.
 
 ### GDAL (wersja na komputer)
 
@@ -193,6 +214,15 @@ Karta **Usługi sieciowe**:
   podaje rozmiar odpowiedzi: wtedy pasek tylko się porusza, a o postępie mówi rosnąca liczba megabajtów.
 
 Bez polskich usług działa po odznaczeniu **Polska** na dole wstążki.
+
+### Adresy z tabeli
+
+**Usługi sieciowe → Adresy z tabeli** zamienia wykaz adresów (CSV, Excel, ODS) na punkty. Wskaż, w których kolumnach są miejscowość, ulica, numer, kod i gmina, albo jedną kolumnę z całym adresem. Podgląd pokazuje, czego program będzie szukał.
+
+- Pewne trafienia od razu dostają położenie. Resztę widać na liście: wybierz miejsce z podpowiedzi albo popraw adres i kliknij lupę. Kod pocztowy i gmina rozstrzygają między miejscowościami o tej samej nazwie, więc warto je mieć w tabeli.
+- Gdy budynku nie ma w rejestrze, możesz wybrać **środek ulicy**. Kolumna `sposob` mówi, skąd wzięło się położenie każdego punktu.
+- **Zapisz resztę (CSV)** zapisuje wiersze bez położenia z powodem. Wyszukiwanie można przerwać i dokończyć.
+- Do usługi GUGiK trafiają same adresy, bez pozostałych kolumn.
 
 ### Godła arkuszy
 
@@ -558,6 +588,36 @@ Przycisk **GPS** na mapie (przeglądarka na telefonie i aplikacja na Androida) p
 Telefon sam z siebie ma dokładność kilku metrów. To pomoc w odnajdywaniu punktów i notatkach, a nie pomiar geodezyjny. Uśrednianie zmniejsza drgania, ale nie usuwa
 błędu całej serii. Wysokości z telefonu program nie zapisuje, bo jest elipsoidalna. Pozycja GPS jest w WGS 84 i program przyjmuje ją jako ETRS89.
 
+### Zbieranie obiektów do warstwy
+
+**GPS → Zbieraj obiekty do warstwy** albo **Mapa → W terenie** dopisuje punkty, linie i wieloboki do wybranej warstwy (poza GML), razem z atrybutami i zdjęciem. Gdy nie ma warstwy, program założy nową z polami na opis, zdjęcie, czas i dokładność.
+
+1. Wybierz warstwę, a jeśli przyjmuje różne obiekty, także rodzaj.
+2. Wybierz źródło wierzchołków: **Moja pozycja** (GPS, na życzenie uśredniany) albo **Krzyż na mapie** (przesuń mapę tak, by miejsce było pod krzyżem). W jednym obiekcie możesz używać obu.
+3. Stawiaj wierzchołki; widać odległość od ostatniego i długość albo pole. **Cofnij** usuwa ostatni.
+4. Po **Zakończ obiekt** (przy punkcie od razu) otwiera się formularz z zasadami pól tej warstwy. Obiekt jest już wtedy zapisany. **Zdjęcie** robi zdjęcie i wpisuje je do pola.
+5. **Gotowe** sprawdza pola i wraca do zbierania.
+
+Niedokończony obiekt czeka, także po zamknięciu programu. Zbieranie działa bez sieci; w przeglądarce otwórz je przed wyjściem z zasięgu i nie zamykaj karty. Podkład na wyjazd zapisze **Mapa offline**.
+
+### Paczka terenowa
+
+Jeden plik przenosi projekt z komputera na telefon i z powrotem. Zmiany z terenu nie nadpisują pracy z biura: wybierasz je z listy.
+
+1. Na komputerze: **Projekt → Paczka w teren**. Zaznacz warstwy, mapy offline i zdjęcia, a przy dużych danych **tylko obiekty z widoku na ekranie** (GML jedzie zawsze w całości). **Zapisz paczkę** tworzy plik `.pikteren`.
+2. Prześlij plik na telefon i otwórz go w Pikiecie: **Projekt → Otwórz**. Pracuj jak w zwykłym projekcie, także bez sieci.
+3. Na telefonie: **Projekt → Paczka w teren → Zapisz zmiany do odesłania**. Plik prześlij na komputer.
+4. Na komputerze otwórz projekt, z którego jest paczka, a potem odesłany plik. Program pokaże obiekty nowe, zmienione i usunięte, a także punkty, adnotacje, obliczenia, nowe warstwy i zapisy GPS. **Przyjmij wybrane** wprowadza zaznaczone.
+
+| Sytuacja | Co zrobi program |
+|---|---|
+| to samo pole lub kształt zmieniono po obu stronach | pokaże obie wersje i odznaczy pozycję; po zaznaczeniu wygrywa wersja z terenu |
+| zmieniono różne pola tego samego obiektu | połączy je bez pytania |
+| obiekt usunięto na komputerze, a zmieniono w terenie | odznaczy go; po zaznaczeniu doda go od nowa |
+| odsyłasz tę samą paczkę drugi raz | pokaże tylko to, czego jeszcze nie przyjęto |
+
+Zmiany przyjęte w warstwach cofa **Ctrl+Z**. Nowych obiektów w warstwach GML paczka jeszcze nie przenosi. Otwarcie innego projektu na telefonie kończy pracę z paczką, więc najpierw odeślij zmiany. Plik nie jest szyfrowany: z danymi osobowymi prześlij go bezpieczną drogą.
+
 ### Odbiornik RTK
 
 W oknie GPS wybierz **Odbiornik GNSS (RTK)** (najpierw wyłącz GPS, jeśli działa) i połącz się:
@@ -681,6 +741,18 @@ PDF z **Wydruków** ma zapisane położenie każdej mapy, także obróconej i na
 
 W drugą stronę: gdy przez **Dodaj plik** otworzysz PDF z zapisanym położeniem, w oknie kalibracji pojawi się przycisk **Wczytaj na mapę**. Program wytnie samą mapę ze strony i ustawi ją bez wskazywania punktów.
 Starszy zapis położenia (LGIDict z dawnych plików TerraGo i ArcGIS) nie jest czytany; taki plik skalibrujesz na punkty.
+
+## Mapa jako plik HTML
+
+**Mapa → Mapa HTML** zapisuje widoczne warstwy w jednym pliku. Otwiera go każda nowsza przeglądarka na komputerze i telefonie, bez Pikiety, serwera i sieci. Odbiorca przesuwa i przybliża mapę,
+włącza warstwy, widzi legendę, a po kliknięciu obiektu jego atrybuty i zdjęcia.
+
+- **Pola** wybierasz osobno dla każdej warstwy. Kto dostanie plik, odczyta wszystkie wybrane pola, więc te, które wyglądają na dane osobowe (właściciel, adres, PESEL, numer KW…), są na początku wyłączone. Program poznaje je po nazwie, dlatego przejrzyj też pozostałe.
+  Ostrzega również, gdy niewybrane pole i tak widać w opisach albo w legendzie.
+- **Zakres**: całe warstwy albo tylko obiekty z widoku na ekranie. Duże warstwy lepiej zapisać widokiem.
+- **Tło**: obraz podkładu, usług i rastrów zapisany w pliku (po dużym przybliżeniu nieostry) albo podkład pobierany z internetu, jeśli usługa działa w układzie projektu.
+
+Plik nie zawiera adnotacji, widoku 3D ani tabeli.
 
 ## Wiersz poleceń i agenci AI
 

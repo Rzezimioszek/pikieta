@@ -24,14 +24,15 @@ export interface Draft {
   fields: { name: string; kind: FieldKind }[]
 }
 
-export async function createLayer(d: Draft): Promise<GmlLayer | null> {
+/** `draw`: od razu rozpoczyna rysowanie na mapie. */
+export async function createLayer(d: Draft, draw = true): Promise<GmlLayer | null> {
   const fields = d.fields.filter((f) => f.name.trim()).map((f) => [f.name.trim(), f.kind])
   const schema = { format: 'pikieta-warstwa', version: 1, name: d.name.trim(), epsg: epsgOf(project.crs), fields }
   const src = { files: [{ name: 'nowa.pikw', file: new Blob([JSON.stringify(schema)]) }] }
   const layer = await addLayer(d.name.trim(), src, undefined, true, { geometry: d.geometry, z: d.z, format: d.format })
   if (layer) {
     layer.zoomOnLoad = false
-    startNew(layer, d.name.trim(), d.geometry)
+    if (draw) startNew(layer, d.name.trim(), d.geometry)
   }
   return layer
 }

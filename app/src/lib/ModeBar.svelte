@@ -6,8 +6,9 @@
   import { currentMode, mapBusy, stopModes } from './modes.svelte'
   import { env, notify } from './project.svelte'
   import { editing } from './geomedit.svelte'
+  import { field } from './field.svelte'
 
-  let { map }: { map: MapHandle | undefined } = $props()
+  let { map, view }: { map: MapHandle | undefined; view: object | null } = $props()
 
   // Na telefonie samo pole punktu ma podpowiedź w panelu; tu dopiero wskazywanie na mapie.
   const mode = $derived(env.phone && !mapBusy() ? null : currentMode())
@@ -26,6 +27,8 @@
 
 {#if editing.layer && (editing.start || editing.draw)}
   {#await import('./EditBar.svelte') then { default: EditBar }}<EditBar {map} />{/await}
+{:else if field.on}
+  {#await import('./FieldBar.svelte') then { default: FieldBar }}<FieldBar {map} {view} />{/await}
 {:else if mode}
   <div class="modebar" class:touch={buttons} class:short={!mode.vertices && !mode.removal} role="status">
     <span>{removal ? T('Dotknij wierzchołka, żeby go usunąć') : mode.text}</span>

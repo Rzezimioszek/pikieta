@@ -3,7 +3,7 @@
   import { T } from './i18n'
   import { rovingKeys } from './a11y'
   import { findLayer, gml } from './gml.svelte'
-  import GmlTable from './GmlTable.svelte'
+  import type GmlTable from './GmlTable.svelte'
   import Icon from './Icon.svelte'
   import { serviceOf } from './layers.svelte'
   import PointTable from './PointTable.svelte'
@@ -19,6 +19,8 @@
     return () => (tables.points = tables.gml = undefined)
   })
 
+  /** Tabela warstwy pobiera się z pierwszą warstwą, a nie dopiero z otwarciem tabeli: bez zasięgu byłoby za późno. */
+  const layerTable = $derived(gml.layers.length ? import('./GmlTable.svelte') : null)
   const layer = $derived(ui.tableTab === 'points' ? undefined : findLayer(ui.tableTab))
   const overlays = $derived(tableOverlays())
   const overlay = $derived(ui.tableTab.startsWith('ov:') ? overlays.find((l) => `ov:${l.id}` === ui.tableTab) : undefined)
@@ -78,7 +80,7 @@
   {/key}
 {:else if layer}
   {#key layer.id}
-    <GmlTable bind:this={gmlTable} layer={layer} onzoom={zoomToGml} onclose={closeTable} />
+    {#await layerTable then m}{#if m}<m.default bind:this={gmlTable} layer={layer} onzoom={zoomToGml} onclose={closeTable} />{/if}{/await}
   {/key}
 {:else}
   <PointTable bind:this={pointTable} onzoom={zoomTo} onclose={closeTable} />

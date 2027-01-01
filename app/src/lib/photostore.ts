@@ -29,6 +29,11 @@ async function run<R>(mode: IDBTransactionMode, work: (s: IDBObjectStore) => IDB
 }
 export const readPhoto = (name: string) => run('readonly', (s) => s.get(name) as IDBRequest<Blob | undefined>)
 
+/** Zapisuje kopię odebraną w paczce; nazwa zawiera skrót treści, więc ta sama nazwa to to samo zdjęcie. */
+export async function putPhoto(name: string, b: Blob) {
+  if (isPhoto(name) && !(await run('readonly', (s) => s.getKey(name)))) await run('readwrite', (s) => s.put(b, name))
+}
+
 /** Zdjęcie pomniejszone do 2000 px: czytelne, a sto zdjęć mieści się w pamięci przeglądarki. */
 export async function shrink(file: Blob): Promise<Blob> {
   const img = await createImageBitmap(file)

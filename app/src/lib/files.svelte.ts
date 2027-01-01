@@ -113,7 +113,8 @@ function pickInBrowser(type: FileType): Promise<File | null> {
   return new Promise((resolve) => {
     const input = document.createElement('input')
     input.type = 'file'
-    input.accept = [...type.extensions.map((e) => `.${e}`), type.mime].join(',')
+    // Android nie zna własnych rozszerzeń programu i wyszarzyłby takie pliki.
+    if (!/Android/i.test(navigator.userAgent)) input.accept = [...type.extensions.map((e) => `.${e}`), type.mime].join(',')
     input.onchange = () => resolve(input.files?.[0] ?? null)
     input.oncancel = () => resolve(null)
     input.click()
@@ -148,7 +149,7 @@ export async function openText(type: FileType): Promise<{ name: string; text: st
 
 /** Plik projektu Pikiety albo QGIS: treść i ścieżka (komputer); `null` po anulowaniu. */
 export async function openProjectSource(): Promise<{ name: string; data: Uint8Array; path?: string } | null> {
-  const type: FileType = { name: T('Projekt Pikiety albo QGIS'), extensions: [...PROJECT.extensions, 'qgz', 'qgs'], mime: PROJECT.mime }
+  const type: FileType = { name: T('Projekt Pikiety albo QGIS'), extensions: [...PROJECT.extensions, 'pikteren', 'qgz', 'qgs'], mime: PROJECT.mime }
   try {
     if (isTauri()) {
       const { open } = await import('@tauri-apps/plugin-dialog')

@@ -91,6 +91,9 @@ const ops: Record<string, (report: Report, ...args: never[]) => unknown> = {
     await data?.catch(() => {})
     applyGrid?.(blob && (await bytesOf(blob)), etrf89)
   },
+  async warm(report: Report) {
+    await dataEngine(report)
+  },
   close(_report: Report, id: string) {
     const d = docs.get(id)
     docs.delete(id)

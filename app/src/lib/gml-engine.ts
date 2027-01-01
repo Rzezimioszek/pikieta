@@ -198,6 +198,7 @@ interface Transport {
   call(id: string, op: string, args: Record<string, unknown>, job?: Job): Promise<unknown>
   close(id: string): void
   correct(blob: Blob | null, etrf89: boolean): Promise<void>
+  warm(): Promise<void>
 }
 
 function workerTransport(): Transport {
@@ -227,6 +228,7 @@ function workerTransport(): Transport {
     call: (id, op, args, job) => send('call', [id, op, JSON.stringify(args)], job),
     close: (id) => void send('close', [id]),
     correct: (blob, etrf89) => send('correct', [blob, etrf89]),
+    warm: () => send('warm', []),
   }
 }
 
@@ -264,6 +266,7 @@ function tauriTransport(): Transport {
     call: (id, op, args, job) => run('engine_call', { id, op, args }, job),
     close: (id) => void invoke('engine_close', { id }),
     correct: async (blob, etrf89) => invoke('correction_set', new Uint8Array(blob ? await blob.arrayBuffer() : []), { headers: { etrf89: etrf89 ? '1' : '0' } }),
+    warm: async () => {},
   }
 }
 
@@ -309,6 +312,8 @@ export const engine = {
   native: transport.native,
   /** Siatka korekt układu 1965 (plik z TRANSPOL-u) albo jej brak. */
   correct: (blob: Blob | null, etrf89: boolean) => transport.correct(blob, etrf89),
+  /** Pobiera moduł formatów na zapas, przed wyjściem z zasięgu. */
+  warm: () => transport.warm(),
   /** Warstwy do wyboru w pliku; pusta lista, gdy format ich nie ma. */
   list: (src: GmlSource) => transport.list(src),
   async open(src: GmlSource, options: OpenOptions = {}, job?: Job): Promise<Opened> {

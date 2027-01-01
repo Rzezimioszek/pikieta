@@ -17,8 +17,10 @@
     cls: string
     attrs: [string, string, boolean][]
     links?: FeatureLinks
+    /** Zapis pola w toku: kto zamyka formularz, czeka na niego. */
+    onput?: (done: Promise<void>) => void
   }
-  let { layer, feature, cls, attrs, links }: Props = $props()
+  let { layer, feature, cls, attrs, links, onput }: Props = $props()
   const rules = $derived(layer.forms[cls] ?? {})
   let kinds = $state.raw<Map<string, FieldKind>>(new Map())
   $effect(() => {
@@ -41,6 +43,10 @@
     if (why || value === old) return
     if (await setGmlProperty(layer, feature, key, value)) layer.attrRev++
     else el.value = old
+  }
+  const send = (e: Event, key: string, old: string) => {
+    const done = put(e, key, old)
+    onput?.(done)
   }
 </script>
 
@@ -65,19 +71,19 @@
       {#if !editable}
         <output><LinkText text={r?.list?.find(([v]) => v === value)?.[1] ?? value} /></output>
       {:else if r?.list?.length}
-        <select {value} onchange={(e) => put(e, key, value)} aria-invalid={!!why}>
+        <select {value} onchange={(e) => send(e, key, value)} aria-invalid={!!why}>
           {#if !r.required || value === ''}<option value=""></option>{/if}
           {#if value !== '' && !r.list.some(([v]) => v === value)}<option {value}>{value}</option>{/if}
           {#each r.list as [v, t] (v)}<option value={v}>{t}</option>{/each}
         </select>
       {:else if kinds.get(key) === 'bool'}
-        <input type="checkbox" checked={/^(true|1|t)$/i.test(value)} onchange={(e) => put(e, key, value)} />
+        <input type="checkbox" checked={/^(true|1|t)$/i.test(value)} onchange={(e) => send(e, key, value)} />
       {:else}
         <input
           type={kinds.get(key) === 'date' && /^(\d{4}-\d\d-\d\d)?$/.test(value) ? 'date' : 'text'}
           inputmode={kinds.get(key) === 'int' || kinds.get(key) === 'real' ? 'decimal' : undefined}
           {value}
-          onchange={(e) => put(e, key, value)}
+          onchange={(e) => send(e, key, value)}
           aria-invalid={!!why}
           autocomplete="off"
         />

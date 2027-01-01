@@ -63,17 +63,18 @@ type FieldEdit = { field: string; type: string; cls: string }
 /** Obiekt narysowany w programie; `n`: jego numer. */
 type AddEdit = { op: 'add'; f: -1; id?: undefined; n: number; cls: string; geo: string; epsg: number }
 type OpEdit = { op: FeatureOp; f: number; id?: string; n?: number; to?: number; toId?: string; tolerance?: number }
-type Edit = AttrEdit | GeomEdit | OpEdit | AddEdit | FieldEdit
+export type Edit = AttrEdit | GeomEdit | OpEdit | AddEdit | FieldEdit
 
 const editFeature = (e: Exclude<Edit, FieldEdit>) => (Array.isArray(e) ? e[0] : 'g' in e ? e.g : e.f)
 const editId = (e: Edit) => (Array.isArray(e) ? e[3] : 'field' in e ? undefined : e.id)
 
-/** Nakłada zmiany po kolei. Zwraca liczbę zmian, których obiektu nie ma już w źródle albo których nie przyjął silnik. */
-async function replay(doc: string, edits: Edit[]): Promise<number> {
+/**
+ * Nakłada zmiany po kolei. Zwraca liczbę zmian, których obiektu nie ma już w źródle albo których nie przyjął silnik.
+ * `copies`: numery obiektów dodanych zmianami, dawny → obecny.
+ */
+export async function replay(doc: string, edits: Edit[], copies = new Map<number, number>()): Promise<number> {
   const ids = [...new Set(edits.flatMap((e) => [editId(e), 'toId' in e ? e.toId : undefined]).filter((x) => x !== undefined))]
   const found = new Map((await engine.find(doc, ids)).map((n, i) => [ids[i], n]))
-  /** Numery kopii: dawny → obecny. */
-  const copies = new Map<number, number>()
   let failed = 0
   // Kolejne zmiany tego samego pola (kalkulator) idą do silnika jednym poleceniem.
   let batch: { key: string; values: [number, string][] } = { key: '', values: [] }
@@ -426,8 +427,8 @@ async function storeCopy(layer: GmlLayer, copy: Blob | NamedFile[]) {
   layer.copyOk = (await tx('gmlsrc', (s) => s.put(copy, layer.id))) !== undefined
 }
 
-const storedCopy = (id: string) => tx<Blob | NamedFile[]>('gmlsrc', (s) => s.get(id) as IDBRequest<Blob | NamedFile[]>)
-const copySize = (c: Blob | NamedFile[]) => (Array.isArray(c) ? c.reduce((n, f) => n + f.file.size, 0) : c.size)
+export const storedCopy = (id: string) => tx<Blob | NamedFile[]>('gmlsrc', (s) => s.get(id) as IDBRequest<Blob | NamedFile[]>)
+export const copySize = (c: Blob | NamedFile[]) => (Array.isArray(c) ? c.reduce((n, f) => n + f.file.size, 0) : c.size)
 
 // --- Wczytywanie ---
 
@@ -1386,7 +1387,7 @@ export interface ProjectLayer {
   released?: boolean
   source?: SourceMark
   /** Formaty inne niż GML: pliki źródła (base64), warstwa pliku i układ przyjęty przy wczytaniu. */
-  files?: { name: string; data: string }[]
+  files?: { name: string; data: string | Blob }[]
   table?: string
   epsg?: number
 }
@@ -1403,11 +1404,11 @@ const fromBase64 = (s: string) => new Blob([Uint8Array.from(atob(s), (c) => c.ch
 const MAX_PROJECT_TEXT = 30_000_000
 
 /** Opis warstw do pliku projektu: ścieżka (desktop) albo treść, gdy plik jest mały. */
-export async function layersForProject(): Promise<ProjectLayer[]> {
+export async function layersForProject(only = gml.layers): Promise<ProjectLayer[]> {
   const out: ProjectLayer[] = []
   const tooBig = (l: GmlLayer) =>
     notify(T('{0} jest za duży, żeby zapisać go w pliku projektu; wczytaj go osobno.', l.name), 'error')
-  for (const l of gml.layers) {
+  for (const l of only) {
     const base = { id: l.id, name: l.name, visible: l.visible, opacity: l.opacity, styles: Object.keys(l.styles).length ? l.styles : undefined, forms: Object.keys(l.forms).length ? l.forms : undefined, links: l.links.length ? l.links : undefined, hidden: [...l.hidden], dirty: l.dirty, table: l.origin.table, epsg: l.isGml ? undefined : l.origin.epsg, city: l.origin.city, made: l.origin.made && { ...l.origin.made, path: undefined }, wfs: l.origin.wfs }
     if ('path' in l.origin)
       out.push({ ...base, path: l.origin.path, edits: l.edits, released: l.released || undefined, source: l.source })
@@ -1447,12 +1448,16 @@ export async function layersForProject(): Promise<ProjectLayer[]> {
 
 /** Zastępuje warstwy warstwami z pliku projektu; zwraca nowe identyfikatory według tych z pliku. */
 export function replaceLayers(list: ProjectLayer[]): Map<string, string> {
-  const ids = new Map<string, string>()
   for (const l of [...gml.layers]) removeLayer(l, false)
+  return addProjectLayers(list)
+}
+/** Dodaje warstwy z pliku projektu do obecnych. */
+export function addProjectLayers(list: ProjectLayer[]): Map<string, string> {
+  const ids = new Map<string, string>()
   for (const rec of list) {
     const { table, epsg } = rec
     const more = { ...(rec.city ? { city: true } : {}), ...(rec.made ? { made: rec.made } : {}), ...(rec.wfs?.url ? { wfs: rec.wfs } : {}) }
-    const files = rec.files?.map((f) => ({ name: f.name, file: fromBase64(f.data) }))
+    const files = rec.files?.map((f) => ({ name: f.name, file: typeof f.data === 'string' ? fromBase64(f.data) : f.data }))
     const src: GmlSource | null = rec.path ? { path: rec.path } : files?.length ? { files } : rec.text !== undefined ? { text: rec.text } : null
     if (!src) continue
     const origin: Origin = rec.path ? { path: rec.path, table, epsg, ...more } : { stored: true, file: files?.[0].name, table, epsg, ...more }

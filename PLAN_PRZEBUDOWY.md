@@ -1102,15 +1102,19 @@ Wyniki warto porównać z walidatorem GUGiK (wtyczka QGIS), który według odcin
 
 | Krok | Zakres | Gotowe, gdy | Rozmiar |
 |---|---|---|---|
-| 1. Projekty QGIS | otwieranie `.qgz` i `.qgs`: warstwy z plików i usług, kolejność, grupy, widoczność, układ, zasięg, style, które czyta już import QML; lista tego, czego nie przeniesiono. Bez zapisu do QGIS | projekt z warstwami GeoPackage, Shapefile, WMS i WFS wygląda podobnie, a różnice są wypisane | L |
-| 2. Zdjęcia z GPS | JPEG z położeniem w EXIF jako warstwa punktów: miniatura, data, kierunek, wysokość; podgląd zdjęcia z obiektu | zdjęcia z telefonu i drona trafiają w miejsca zgodne z EXIF | M |
-| 3. Formularz w terenie | punkt, linia i wielobok zbierane pozycją albo krzyżem na środku mapy do wybranej warstwy, z jej formularzem i zasadami pól, ze zdjęciem przy obiekcie | na telefonie powstaje obiekt każdego rodzaju z atrybutami i zdjęciem, także bez sieci | L |
-| 4. Paczka terenowa | jeden plik z projektem, danymi, mapą offline i zdjęciami; powrót na komputer: lista zmian, ostrzeżenie, gdy zmieniono to samo z obu stron, zastosowanie wybranych | zmiany z telefonu wracają do projektu bez gubienia i nadpisywania pracy z komputera | L |
-| 5. Adresy z tabeli | wykaz adresów (CSV, XLSX) na punkty przez usługę GUGiK: wybór kolumn, postęp, przerwanie, lista nieznalezionych i niejednoznacznych do poprawy | wykaz 100 adresów daje punkty i listę reszty | M |
-| 6. Mapa jako plik HTML | widoczne warstwy, style, legenda i okno z atrybutami w jednym pliku, otwieranym bez programu i serwera; wybór pól, które wolno pokazać; ostrzeżenie o danych osobowych | plik otwiera się w przeglądarce na komputerze i telefonie | M |
-| 7. Wykresy na obiektach | koło albo słupki z kilku pól liczbowych, wielkość stała albo według sumy, legenda; mapa i wydruk | wykres zgadza się z tabelą, także na wydruku | M |
+| 1. Projekty QGIS ✔ 1.01.2027 | otwieranie `.qgz` i `.qgs`: warstwy z plików i usług, kolejność, grupy, widoczność, układ, zasięg, style, które czyta już import QML; lista tego, czego nie przeniesiono. Bez zapisu do QGIS | projekt z warstwami GeoPackage, Shapefile, WMS i WFS wygląda podobnie, a różnice są wypisane | L |
+| 2. Zdjęcia z GPS ✔ 1.01.2027 | JPEG z położeniem w EXIF jako warstwa punktów: miniatura, data, kierunek, wysokość; podgląd zdjęcia z obiektu | zdjęcia z telefonu i drona trafiają w miejsca zgodne z EXIF | M |
+| 3. Formularz w terenie ✔ 1.01.2027 | punkt, linia i wielobok zbierane pozycją albo krzyżem na środku mapy do wybranej warstwy, z jej formularzem i zasadami pól, ze zdjęciem przy obiekcie | na telefonie powstaje obiekt każdego rodzaju z atrybutami i zdjęciem, także bez sieci | L |
+| 4. Paczka terenowa ✔ 1.01.2027 | jeden plik z projektem, danymi, mapą offline i zdjęciami; powrót na komputer: lista zmian, ostrzeżenie, gdy zmieniono to samo z obu stron, zastosowanie wybranych | zmiany z telefonu wracają do projektu bez gubienia i nadpisywania pracy z komputera | L |
+| 5. Adresy z tabeli ✔ 1.01.2027 | wykaz adresów (CSV, XLSX) na punkty przez usługę GUGiK: wybór kolumn, postęp, przerwanie, lista nieznalezionych i niejednoznacznych do poprawy | wykaz 100 adresów daje punkty i listę reszty | M |
+| 6. Mapa jako plik HTML ✔ 1.01.2027 | widoczne warstwy, style, legenda i okno z atrybutami w jednym pliku, otwieranym bez programu i serwera; wybór pól, które wolno pokazać; ostrzeżenie o danych osobowych | plik otwiera się w przeglądarce na komputerze i telefonie | M |
+| 7. Wykresy na obiektach ✔ 1.01.2027 | koło albo słupki z kilku pól liczbowych, wielkość stała albo według sumy, legenda; mapa i wydruk | wykres zgadza się z tabelą, także na wydruku | M |
 
 Kolejność: 1, 2, 5, 7, 6, 3, 4 (krok 4 korzysta z 3).
+
+Krok 1 zrobiony: `qgisproject.ts` (odczyt), `qgisload.svelte.ts` (wczytanie), `QgisDialog.svelte`. Sprawdzony na projekcie zapisanym przez QGIS 4.4 i na prawdziwym projekcie z 43 tys. budynków, obok obrazu z samego QGIS. Przy okazji naprawiony FlatGeobuf z typami MultiSurface i CurvePolygon (tak GDAL zapisuje warstwy z GML): wczytywał się bez geometrii.
+
+Krok 4 zrobiony: `src/lib/fieldpack/` (`zip.ts`, `merge.ts` – porównanie trzech stanów bez stanu programu, `pack.svelte.ts` – pakowanie, otwarcie i odesłanie, `review.svelte.ts` – lista zmian). Plik `.pikteren` to ZIP; z telefonu wraca oryginał warstw i dziennik zmian. Pola zmienione tylko po jednej stronie schodzą się same, konflikt zostaje odznaczony. Nowych obiektów GML paczka jeszcze nie przenosi (wymaga etapu 40).
 
 ### Etap 40. Moduł GML 2021: kartowanie EGiB, GESUT i BDOT500 (zaplanowany 28.12.2026, przed wydaniem od 1.01.2027)
 

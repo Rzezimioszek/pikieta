@@ -35,6 +35,12 @@ async function take(files: Dropped[]) {
     })
     return
   }
+  const pack = files.find((f) => ext(f.picked.name) === 'pikteren')
+  if (pack) {
+    const pts = await (await import('./fieldpack/pack.svelte')).openPackFile(new Blob([(await pack.bytes()) as BlobPart]))
+    if (pts?.length) zoomTo(pts)
+    return
+  }
   const projects = files.filter((f) => ext(f.picked.name) === 'pikieta')
   if (projects.length) {
     if (files.length > 1) return notify(T('Projekt upuść osobno, bez innych plików.'), 'error')

@@ -12,6 +12,7 @@ import { coordPick } from './coordpick.svelte'
 import { locate } from './pl/locate.svelte'
 import { pin } from './portals.svelte'
 import { mapDraw } from './mapdraw.svelte'
+import { field } from './field.svelte'
 import { labelMove } from './labelmove.svelte'
 import { scanMap } from './scanmap.svelte'
 import { env, nextId, phone, picker, ui } from './project.svelte'
@@ -69,6 +70,7 @@ export function currentMode(): Mode | null {
   if (pin.active) return { text: T('{0} miejsce, które otworzyć w portalu (przeciągnięcie wskazuje kierunek)', tap ? T('Dotknij') : T('Kliknij')), done: T('Anuluj') }
   if (locate.picking) return { text: T('{0} miejsce na mapie: co tu jest?', tap ? T('Dotknij') : T('Kliknij')), done: T('Anuluj') }
   if (eziudp.picking) return { text: T('{0} miejsce na mapie: gmina i powiat', tap ? T('Dotknij') : T('Kliknij')), done: T('Anuluj') }
+  if (field.on) return { text: T('Zbieranie obiektów w terenie'), done: T('Zakończ') }
   return null
 }
 
@@ -86,6 +88,7 @@ export function stopModes() {
   scanMap.picking = null
   mapDraw.now = null
   labelMove.on = false
+  field.on = false
   eziudp.picking = false
   locate.picking = false
   gugik.drawing = false

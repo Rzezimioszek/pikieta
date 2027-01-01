@@ -1,4 +1,5 @@
 // Stan programu → mapa: efekty, które przenoszą warstwy, punkty, zaznaczenia i narzędzia na `MapHandle`.
+import { field } from './field.svelte'
 import { T } from './i18n'
 import { untrack } from 'svelte'
 import { eziudp } from './pl/eziudp.svelte'
@@ -132,6 +133,7 @@ export function syncMap() {
   $effect(() => {
     const { axis, at } = sectionLine
     const geo = (p: number[]) => ({ x: p[1], y: p[0] })
+    if (field.on) return void workspace.map?.setSketch({ paths: [$state.snapshot(field.at)], closed: field.kind === 'Polygon' && field.at.length > 2 })
     workspace.map?.setSketch(axis ? { paths: [], outlines: [axis.map(geo)], results: at ? [geo(at)] : [] } : ui.active?.kind === 'calc' ? workspace.sketch : { paths: [] })
   })
   $effect(() => workspace.map?.setCrs(project.crs))

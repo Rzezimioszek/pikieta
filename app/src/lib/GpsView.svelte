@@ -99,9 +99,10 @@
       <button disabled={!fix} onclick={center}><Icon name="fit" size={16} /> {T('Pokaż na mapie')}</button>
       <label class="chk"><input type="checkbox" bind:checked={gps.follow} /> {T('mapa za mną')}</label>
     {:else if !precise}
-      <button class="primary" onclick={startGps}><Icon name="pin" size={16} /> {T('Włącz GPS')}</button>
+      <button class="primary" onclick={() => startGps()}><Icon name="pin" size={16} /> {T('Włącz GPS')}</button>
     {/if}
   </div>
+  <div class="actions start"><button title={T('Punkty, linie i wieloboki z atrybutami i zdjęciem do wybranej warstwy')} onclick={() => void import('./fieldwork.svelte').then((m) => m.startField())}><Icon name="pointAdd" size={16} /> {T('Zbieraj obiekty do warstwy')}</button></div>
   {#if gps.error}<p class="error" role="alert">{gps.error}</p>{/if}
   {#if precise}<ReceiverPanel />{/if}
   {#if !position.on}

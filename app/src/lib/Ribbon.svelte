@@ -27,7 +27,8 @@
   import type { IconName } from './icons'
   import { catalog } from './layers.svelte'
   import { measure } from './measure.svelte'
-  import { openPrints } from './print/open.svelte'
+  import { packs } from './fieldpack/open.svelte'
+  import { openPrints, webMap } from './print/open.svelte'
   import { printView } from './print.svelte'
   import { openTool } from './toolpick.svelte'
   import { close3d, toggle3d, view3d } from './view3d.svelte'
@@ -230,6 +231,7 @@
     ui.layerDoc = null
     ui.bubbles = []
     projectFile.name = ''
+    localStorage.removeItem('pikieta.paczka')
     notify(T('Nowy projekt.'))
   }
 
@@ -401,6 +403,7 @@
             {@render big('file', T('Nowy'), newProject, { title: T('Nowy projekt') })}
             {@render big('folder', T('Otwórz'), doOpen, { title: T('Otwórz projekt z pliku (Ctrl+O)') })}
             {@render big('save', T('Zapisz'), saveProjectFile, { title: T('Zapisz projekt do pliku (Ctrl+S)') })}
+            {@render big('pin', T('Paczka w teren'), () => (packs.open = true), { title: T('Jeden plik z projektem, danymi, mapą offline i zdjęciami na telefon; potem lista zmian do przyjęcia') })}
           </div>
           <span class="cap">{T('Projekt{0}', projectFile.name ? `: ${projectFile.name}` : '')}</span>
         </div>
@@ -586,6 +589,7 @@
               title: T('Dodaj usługę WMS, WMTS, WFS, OGC API Features albo kafle XYZ po adresie'),
             })}
             {@render big('pencil', T('Nowa'), () => (newLayer.open = true), { title: T('Nowa, pusta warstwa do rysowania') })}
+            {@render big('pointAdd', T('W terenie'), () => void import('./fieldwork.svelte').then((m) => m.startField()), { title: T('Zbieranie punktów, linii i wieloboków z GPS albo krzyżem na środku mapy, z formularzem i zdjęciem') })}
           </div>
           <span class="cap">{T('Warstwy')}</span>
         </div>
@@ -631,6 +635,7 @@
             {@render big('printer', T('Wydruki'), openPrints, {
               title: T('Arkusze do druku i PDF: mapa w skali, siatka, legenda, tabelka, seria arkuszy'),
             })}
+            {@render big('globe', T('Mapa HTML'), () => (webMap.open = true), { title: T('Widoczne warstwy w jednym pliku, który otwiera każda przeglądarka, bez programu i serwera') })}
             {@render big('map', T('Szybki druk'), () => printView(), {
               title: T('Drukuj widok mapy (A4 poziomo, z nagłówkiem i podziałką); w oknie drukowania można zapisać PDF'),
             })}

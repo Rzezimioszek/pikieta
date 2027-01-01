@@ -83,9 +83,9 @@ export async function startReceiver() {
   await awake()
 }
 
-/** Przycisk GPS na mapie: otwiera okno, a pozycję urządzenia od razu włącza. */
-export async function startGps() {
-  showGps()
+/** Przycisk GPS na mapie: otwiera okno, a pozycję urządzenia od razu włącza. `quiet`: bez okna. */
+export async function startGps(quiet = false) {
+  if (!quiet) showGps()
   if (position.on || settings.from === 'receiver') return
   gps.error = ''
   if (!('geolocation' in navigator)) return void (gps.error = T('To urządzenie nie udostępnia programowi położenia.'))
@@ -262,6 +262,16 @@ export async function loadRecords() {
   } catch (e) {
     failed(e)
   }
+}
+
+/** Zapisy z paczki terenowej; te, które już są, zostają. Zwraca liczbę dodanych. */
+export async function takeRecords(list: FieldRecord[]): Promise<number> {
+  await loadRecords()
+  const have = new Set(gps.records.map((r) => r.id))
+  const fresh = list.filter((r) => !have.has(r.id))
+  for (const r of fresh) await store('readwrite', (s) => s.put(r))
+  if (fresh.length) await loadRecords()
+  return fresh.length
 }
 
 export { shrink } from './photostore'
