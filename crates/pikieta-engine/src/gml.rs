@@ -251,6 +251,13 @@ impl Gml {
                     _ => doc.parcel_extract(links, i)?,
                 })
             }
+            "control" => {
+                let doc = &self.doc;
+                let links = self
+                    .links
+                    .get_or_insert_with(|| pikieta_gml::links::Links::new(doc));
+                Reply::json(doc.control(links))
+            }
             "parcels" => Reply::json(self.doc.parcels()),
             "changes" => Reply::json(pikieta_gml::register::changes(
                 &a.0["old"],
@@ -308,6 +315,10 @@ impl Gml {
                     "delete" => self.doc.delete_feature(i).map(|_| i)?,
                     "restore" => self.doc.restore_feature(i).map(|_| i)?,
                     "copy" => self.doc.copy_feature(i)?,
+                    "straighten" => self.doc.straighten(i, a.real("tolerance")?).map(|_| i)?,
+                    "unstraighten" => self.doc.unstraighten(i).map(|_| i)?,
+                    "link" => self.doc.link_height(i, a.num("to")?).map(|_| i)?,
+                    "unlink" => self.doc.unlink_height(i, a.num("to")?).map(|_| i)?,
                     other => return Err(format!("nieznana operacja {other}")),
                 })
             }

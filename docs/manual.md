@@ -238,6 +238,10 @@ Sheets above 40 MB are read selectively. In tests 0.04% of points were missing o
 - Web addresses in attributes (e.g. the download file in an index sheet) are links in the information panel, in the table and on the **Object** tab. For a field you can edit, use **Open in browser** below it.
 - File layer properties have tabs: **Object** (attributes and editing of the selected object; selecting switches to it),
   **Layer** (saving, coordinate system, classes, drawing), **Style** and **Checks** (validation and quality control).
+- **Check before submitting the file** (GML layer, **Checks** tab, **Check the file** button) shows three things. Clicking an item takes you to the feature, and Ctrl+Z undoes every fix:
+  - **Arcs and circles** in EGiB, GESUT and BDOT500. Convert them to polylines one by one or all at once; **deviation** is the largest distance between the polyline and the arc (1 cm by default). Arc points from the file stay as vertices, and other features do not change at all.
+  - **Elevations without a feature**, GESUT only: no feature points to the elevation with `rzednaObiektu`. Choose a feature (within 10 m, nearest first) and press **Link**. BDOT500 terrain heights are not reported, because they may exist on their own.
+  - **Building footprint area**: no value, or a difference from the outline area above 1 m² and 2%. The **Enter** button puts in the outline area. With pillars and overhangs the difference may be right.
 - Panels, windows, tabs and layers appear and disappear smoothly, and the 3D view starts from above, like the map, and tilts.
   **Project → Appearance → Graphics card** shows which card draws the map. In the browser the program asks for permission on the first start. With **save power** the processor draws service layers, and the card draws files and the 3D view in power-saving mode (from the next start).
   On Windows **Program colour** is the system accent colour by default, darkened or lightened when needed to keep text readable. **Pikieta** restores the program's own colour.

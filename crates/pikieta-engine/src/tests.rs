@@ -921,3 +921,31 @@ fn downloaded_gml_goes_to_geopackage_in_parts() {
     drop(e);
     std::fs::remove_file(path).unwrap();
 }
+
+/// Kontrola pliku: wynik, zamiana łuku i powiązanie rzędnej z cofnięciem przez polecenia silnika.
+#[test]
+fn gml_control_and_fixes() {
+    let e = Engine::default();
+    let d = e
+        .open_text(include_str!("../../../app/tests/data/formats/kontrola.gml"))
+        .unwrap();
+    let call = |op: &str, a: Value| e.call(&d, op, &a, &Job::NONE);
+    let left = || {
+        let r = json_of(call("control", json!({})).unwrap());
+        ["arcs", "heights", "areas"].map(|k| r[k].as_array().unwrap().len())
+    };
+    assert_eq!(left(), [2, 1, 1]);
+    let op = |f: usize, op: &str| {
+        call(
+            "feature",
+            json!({ "feature": f, "op": op, "to": 0, "tolerance": 0.01 }),
+        )
+    };
+    op(0, "straighten").unwrap();
+    op(3, "link").unwrap();
+    assert_eq!(left(), [1, 0, 1]);
+    op(3, "unlink").unwrap();
+    op(0, "unstraighten").unwrap();
+    assert_eq!(left(), [2, 1, 1]);
+    assert!(op(0, "unstraighten").is_err());
+}

@@ -36,6 +36,7 @@
   } from './gml.svelte'
   import { env, project, ui } from './project.svelte'
   import { dxfTextHeight } from './files.svelte'
+  import GmlControl from './GmlControl.svelte'
   import QualityCheck from './QualityCheck.svelte'
   import { rovingKeys } from './a11y'
   import { drawHeight, drawnKey, editing, explodeFeatures, joinFeatures, startDrawing, startGeometryEdit, startNew, startOp, stopEditing, wantsZ } from './geomedit.svelte'
@@ -238,6 +239,7 @@
       </p>{/if}
     </section>
 
+    {#if layer.isGml}<GmlControl {layer} {onfocus} />{/if}
     <QualityCheck {layer} />
     {:else}
     <div class="actions start">

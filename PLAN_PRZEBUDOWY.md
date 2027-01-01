@@ -1065,7 +1065,7 @@ Mapa z ArcGIS dzieli powierzchnię zalesioną przez całą działkę, także tę
 
 **Znak programu:** tyczka z okrągłym lustrem w kolorach interfejsu, wybrana przez autora. Jeden rysunek (`app/src/lib/mark.ts`) daje favicon, ikonę strony na telefonie, ikony Windows, Linux i Androida oraz znak przy nazwie w programie: `node scripts/ikony.mjs`.
 
-### Etap 41. Kontrola plików GML przed oddaniem (zaplanowany 29.12.2026, pierwszy w kolejności od 1.01.2027)
+### Etap 41. Kontrola plików GML przed oddaniem (zrobiony 1.01.2027)
 
 Nie wymaga schematów XSD ani modułu do kartowania, a jej reguły przejmie potem krok 8 etapu 40.
 
@@ -1088,6 +1088,13 @@ Stan w posiadanych plikach (29.12.2026), do sprawdzenia wyników:
 | Pole zabudowy inne niż kontur o ponad 1 m² i 2% | 507 z 3340 budynków |
 
 Wyniki warto porównać z walidatorem GUGiK (wtyczka QGIS), który według odcinka 01 zgłasza łuki.
+
+**Wynik (1.01.2027).** Karta **Kontrola** warstwy GML, przycisk **Sprawdź plik**; liczy rdzeń (`pikieta-gml/src/control.rs`, polecenie `control`), a poprawki są operacjami na obiekcie z cofaniem i odtworzeniem po wczytaniu.
+
+- Liczby zgadzają się z tabelą powyżej. Dodatkowo 216 budynków z 3556 ma puste `powZabudowy`; też są zgłaszane.
+- Plik 182 MB: kontrola 0,7 s, zamiana 1781 łuków 0,05 s, a cofnięcie daje plik identyczny znak w znak.
+- Przepisy: schematy z rozporządzeń używają ogólnych typów geometrii GML i nie zabraniają łuków, a `rzednaObiektu` jest nieobowiązkowa (od 0 do wielu). Dlatego to ostrzeżenia, a nie błędy. Wersje archiwalne obiektów są pomijane przy rzędnych i polach.
+- Porównanie z walidatorem GUGiK zostało dla człowieka (WERYFIKACJA 4.25).
 
 ### Etap 42. Funkcje z porównania z RustGIS (zaplanowany 1.01.2027)
 

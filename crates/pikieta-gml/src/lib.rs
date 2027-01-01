@@ -5,6 +5,7 @@
 //! Zapis bez zmian daje plik identyczny z wczytanym; edycja atrybutu zmienia
 //! tylko jego element.
 
+pub mod control;
 mod edit;
 mod extract;
 pub mod geometry;
@@ -95,6 +96,10 @@ pub struct GmlDocument {
     pub issues: Vec<Issue>,
     /// Usunięte obiekty: węzeł elementu (do przywrócenia) i obiekt sprzed usunięcia.
     deleted: HashMap<usize, (Vec<usize>, xml::Node, Feature)>,
+    /// Geometrie sprzed zamiany łuków na łamane: numer geometrii w obiekcie i jej element.
+    bent: HashMap<usize, Vec<(usize, xml::Node)>>,
+    /// Układ z koperty pliku: szukanie jej wśród setek tysięcy obiektów trwa kilkanaście milisekund.
+    srs: std::sync::OnceLock<Option<String>>,
     /// Plik był w Windows-1250 i w tym kodowaniu się zapisze.
     cp1250: bool,
 }
@@ -197,6 +202,8 @@ impl GmlDocument {
             features: Vec::new(),
             issues: Vec::new(),
             deleted: HashMap::new(),
+            bent: HashMap::new(),
+            srs: std::sync::OnceLock::new(),
             cp1250: false,
         };
         g.extract();

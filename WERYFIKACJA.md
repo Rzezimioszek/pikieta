@@ -86,6 +86,7 @@ Od 27.12.2026 program ma nowy identyfikator, więc nowa wersja zaczyna z pustymi
 - [ ] **4.22 EZiUDP w wąskim panelu.** Wyszukaj 3009 i klikaj zbiory: usługi mają się otwierać tuż pod nimi.
 - [ ] **4.23 ★ Cała usługa WFS Wrocławia.** Dodaj działki (WFS) i w oknie dodawania wybierz „Wszystkie obiekty”: licznik ma dojść do 112 413 bez zatrzymania. Potem w ustawieniach warstwy pobierz całość do FlatGeobuf albo GeoParquet i otwórz plik w QGIS. Serwer Wrocławia nie odpowiadał podczas prac, więc poprawka była sprawdzana na usłudze zastępczej.
 - [ ] **4.24 Podkład BDOT10k z ortofotomapą.** Wybierz **BDOT10k, z bliska ortofotomapa** i przybliżaj: do 1:10 000 ma być mapa, dalej ortofotomapa. Sprawdź też wydruk w skali 1:10 000 i 1:5000.
+- [ ] **4.25 Kontrola GML przed oddaniem.** Na pliku GESUT: karta **Kontrola** → **Sprawdź plik**, zamień łuki na łamane, powiąż rzędną, zapisz GML i sprawdź go w walidatorze GUGiK (wtyczka QGIS) oraz w programie, z którego korzystasz.
 - [ ] **4.7 Chmura punktów stąd:** wycinek z serwera GUGiK zapisuje się i staje we właściwym miejscu.
 
 ## Sprawdzone 27.12.2026 na Twoich plikach

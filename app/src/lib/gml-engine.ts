@@ -291,6 +291,19 @@ export interface SharedChange {
   arcs: number
 }
 
+/** Kontrola pliku przed oddaniem; obiekty podane numerami. */
+export interface GmlControl {
+  /** Obiekt, liczba łuków, liczba okręgów. */
+  arcs: [number, number, number][]
+  /** Rzędne bez obiektu z najbliższymi obiektami i odległością [m]. */
+  heights: { i: number; near: [number, number][] }[]
+  /** Budynek, pole z pliku (puste: brak) i pole konturu. */
+  areas: [number, string, string][]
+  checked: { objects: number; heights: number; buildings: number }
+}
+/** Operacje na obiekcie; `to` to drugi obiekt powiązania, `tolerance` odchyłka łamanej [m]. */
+export type FeatureOp = 'delete' | 'restore' | 'copy' | 'straighten' | 'unstraighten' | 'link' | 'unlink'
+
 export const engine = {
   /** Natywny Rust (Tauri): czyta i zapisuje pliki po ścieżkach. */
   native: transport.native,
@@ -335,7 +348,8 @@ export const engine = {
   /** Zwraca uwagę dla użytkownika (np. o wysokościach nowych wierzchołków) albo pusty tekst. */
   setGeometry: (id: string, feature: number, geojson: string, epsg: number) => call<string>(id, 'setGeometry', { feature, geojson, epsg }),
   /** Usunięcie, przywrócenie albo powielenie obiektu; zwraca numer obiektu (kopii przy powieleniu). */
-  featureOp: (id: string, feature: number, op: 'delete' | 'restore' | 'copy') => call<number>(id, 'feature', { feature, op }),
+  featureOp: (id: string, feature: number, op: FeatureOp, more: { to?: number; tolerance?: number } = {}) => call<number>(id, 'feature', { feature, op, ...more }),
+  control: (id: string) => call<GmlControl>(id, 'control'),
   /**
    * Warstwa jako plik: `gml` (dla GML oryginał ze zmianami), `dxf` albo format wymiany; `epsg` to układ
    * projektu, `hidden` klasy do pominięcia.

@@ -298,15 +298,18 @@ impl Writer<'_> {
 }
 
 impl GmlDocument {
-    fn default_srs(&self) -> Option<String> {
-        let root = self.doc.root()?;
-        root.child("boundedBy")
-            .and_then(|b| b.child("Envelope"))
-            .and_then(|e| e.attr("srsName"))
-            .or_else(|| root.attr_local("srsName"))
+    pub(crate) fn default_srs(&self) -> Option<String> {
+        let find = || {
+            let root = self.doc.root()?;
+            root.child("boundedBy")
+                .and_then(|b| b.child("Envelope"))
+                .and_then(|e| e.attr("srsName"))
+                .or_else(|| root.attr_local("srsName"))
+        };
+        self.srs.get_or_init(find).clone()
     }
 
-    fn check(&self, feature: usize) -> Result<(), String> {
+    pub(crate) fn check(&self, feature: usize) -> Result<(), String> {
         if feature >= self.features.len() {
             return Err("nie ma takiego obiektu".into());
         }

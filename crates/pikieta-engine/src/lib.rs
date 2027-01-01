@@ -118,6 +118,10 @@ pub const COMMANDS: &[Command] = &[
         "extract",
         "działka z podmiotami, budynkami i otoczeniem do wypisu (GML EGiB)",
     ),
+    read(
+        "control",
+        "łuki, rzędne GESUT bez obiektu i budynki z innym polem zabudowy niż kontur (GML)",
+    ),
     read("parcels", "działki ewidencyjne z klasoużytkami (GML EGiB)"),
     read(
         "changes",
@@ -126,7 +130,10 @@ pub const COMMANDS: &[Command] = &[
     edit("add", "nowy obiekt klasy z geometrią (nie GML)"),
     edit("set", "zmiana atrybutu"),
     edit("setGeometry", "zmiana geometrii"),
-    edit("feature", "usunięcie, przywrócenie albo powielenie obiektu"),
+    edit(
+        "feature",
+        "usunięcie, przywrócenie albo powielenie obiektu; w GML także zamiana łuków na łamane (straighten, tolerance) i powiązanie rzędnej z obiektem (link, to) oraz ich cofnięcie (unstraighten, unlink)",
+    ),
     edit("save", "zapis zmian w pliku źródłowym"),
     edit(
         "setMany",

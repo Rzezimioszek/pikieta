@@ -160,6 +160,13 @@ impl Links {
     }
 }
 
+impl Links {
+    /// Czy na obiekt `i` wskazuje jakiś atrybut o nazwie `name`.
+    pub fn named(&self, i: usize, name: &str) -> bool {
+        Self::side(&self.into, i).any(|(k, _)| self.keys[k as usize] == name)
+    }
+}
+
 impl GmlDocument {
     /// Wywołuje `f` z nazwą atrybutu i treścią każdego odwołania obiektu.
     pub(crate) fn references(&self, feature: usize, f: &mut impl FnMut(&str, String)) {

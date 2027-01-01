@@ -241,6 +241,10 @@ Do dokładnych pomiarów, np. objętości, pobierz cały arkusz.
 - Adresy stron w atrybutach (np. plik do pobrania w skorowidzu) są odnośnikami: w oknie informacji, w tabeli i na karcie **Obiekt**. W polu, które można zmieniać, adres otwiera przycisk **Otwórz w przeglądarce** pod nim.
 - Właściwości warstwy z pliku mają karty: **Obiekt** (atrybuty i edycja zaznaczonego obiektu; zaznaczenie przełącza na nią samo),
   **Warstwa** (zapis, układ, klasy, rysowanie), **Styl** i **Kontrola** (walidacja i kontrola jakości).
+- **Kontrola przed oddaniem pliku** (warstwa GML, karta **Kontrola**, przycisk **Sprawdź plik**) pokazuje trzy rzeczy. Kliknięcie pozycji prowadzi do obiektu, a każdą poprawkę cofa Ctrl+Z:
+  - **Łuki i okręgi** w EGiB, GESUT i BDOT500. Zamienisz je na łamane pojedynczo albo wszystkie naraz; **odchyłka** to największa odległość łamanej od łuku (domyślnie 1 cm). Punkty łuku z pliku zostają wierzchołkami, a pozostałe obiekty nie zmieniają się wcale.
+  - **Rzędne bez obiektu**, tylko GESUT: na rzędną nie wskazuje `rzednaObiektu` żadnego obiektu. Wybierz obiekt (do 10 m, od najbliższego) i naciśnij **Powiąż**. Rzędne terenu BDOT500 nie są zgłaszane, bo mogą istnieć samodzielnie.
+  - **Pole powierzchni zabudowy**: brak wartości albo różnica od pola konturu ponad 1 m² i 2%. Przycisk **Wpisz** wstawia pole konturu. Przy filarach i nawisach różnica bywa prawidłowa.
 - Panele, okna, karty i warstwy pojawiają się i znikają płynnie, a widok 3D zaczyna się z góry, jak mapa, i przechyla.
   **Projekt → Wygląd → Karta graficzna** pokazuje, która karta rysuje mapę. W przeglądarce program pyta o zgodę przy pierwszym uruchomieniu. Przy **oszczędzaj** warstwy z usług rysuje procesor, a pliki i widok 3D karta w trybie oszczędnym (od następnego uruchomienia).
   Na Windows **Kolor programu** jest domyślnie kolorem przewodnim systemu, w razie potrzeby przyciemnionym albo rozjaśnionym, żeby napisy były czytelne. **Pikiety** przywraca kolor programu.

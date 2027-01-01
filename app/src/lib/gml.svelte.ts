@@ -9,7 +9,7 @@ import { engineLook, readStyle, type LayerStyle } from './style'
 import { SvelteSet } from 'svelte/reactivity'
 import { epsgOf, type Pt, type XY } from './core'
 import { askSides, lacking } from './sides.svelte'
-import { engine, type CartoText, type FileLayer, type GmlIndex, type GmlIssue, type GmlSource, type Job, type LookReply, type NamedFile } from './gml-engine'
+import { engine, type CartoText, type FeatureOp, type FileLayer, type GmlIndex, type GmlIssue, type GmlSource, type Job, type LookReply, type NamedFile } from './gml-engine'
 import { decode, parts, vertices, type Decoded } from './gmlbuf'
 import { crashedLoads, forgetCrash, gmlMax, guarded, tooBig } from './loadguard'
 import { decodeText } from './textdecode'
@@ -62,7 +62,7 @@ type GeomEdit = { g: number; geo: string; epsg: number; id?: string }
 type FieldEdit = { field: string; type: string; cls: string }
 /** Obiekt narysowany w programie; `n`: jego numer. */
 type AddEdit = { op: 'add'; f: -1; id?: undefined; n: number; cls: string; geo: string; epsg: number }
-type OpEdit = { op: 'delete' | 'restore' | 'copy'; f: number; id?: string; n?: number }
+type OpEdit = { op: FeatureOp; f: number; id?: string; n?: number; to?: number; toId?: string; tolerance?: number }
 type Edit = AttrEdit | GeomEdit | OpEdit | AddEdit | FieldEdit
 
 const editFeature = (e: Exclude<Edit, FieldEdit>) => (Array.isArray(e) ? e[0] : 'g' in e ? e.g : e.f)
@@ -70,7 +70,7 @@ const editId = (e: Edit) => (Array.isArray(e) ? e[3] : 'field' in e ? undefined 
 
 /** Nakłada zmiany po kolei. Zwraca liczbę zmian, których obiektu nie ma już w źródle albo których nie przyjął silnik. */
 async function replay(doc: string, edits: Edit[]): Promise<number> {
-  const ids = [...new Set(edits.map(editId).filter((x) => x !== undefined))]
+  const ids = [...new Set(edits.flatMap((e) => [editId(e), 'toId' in e ? e.toId : undefined]).filter((x) => x !== undefined))]
   const found = new Map((await engine.find(doc, ids)).map((n, i) => [ids[i], n]))
   /** Numery kopii: dawny → obecny. */
   const copies = new Map<number, number>()
@@ -104,7 +104,9 @@ async function replay(doc: string, edits: Edit[]): Promise<number> {
         batch.values.push([n, e[2]])
       } else if ('g' in e) await engine.setGeometry(doc, n, e.geo, e.epsg)
       else {
-        const r = await engine.featureOp(doc, n, e.op)
+        const to = e.to === undefined ? undefined : (copies.get(e.to) ?? (e.toId === undefined ? e.to : found.get(e.toId)))
+        if (to === null) throw new Error()
+        const r = await engine.featureOp(doc, n, e.op, { to, tolerance: e.tolerance })
         if (e.op === 'copy' && e.n !== undefined) copies.set(e.n, r)
       }
     } catch {
@@ -1800,6 +1802,56 @@ export async function featureOp(layer: GmlLayer, i: number, op: OpEdit['op'], re
     notify(T('{0} obiektu nie powiodło się: {1}', op === 'copy' ? T('Powielenie') : op === 'delete' ? T('Usunięcie') : T('Przywrócenie'), e instanceof Error ? e.message : String(e)), 'error')
     return null
   }
+}
+
+/** Odwrotność operacji z kontroli pliku. */
+const REVERSE = { straighten: 'unstraighten', unstraighten: 'straighten', link: 'unlink', unlink: 'link' } as const
+export interface Op {
+  f: number
+  op: keyof typeof REVERSE
+  to?: number
+  tolerance?: number
+}
+
+/** Wykonuje operacje jednym krokiem cofania; zwraca liczbę udanych. */
+export async function applyOps(layer: GmlLayer, list: Op[], label: string): Promise<number> {
+  const run = async (l: GmlLayer, ops: Op[]) => {
+    const done: Op[] = []
+    let why = ''
+    for (const o of ops) {
+      try {
+        const [id, toId] = [await idOf(l, o.f), o.to === undefined ? undefined : await idOf(l, o.to)]
+        await engine.featureOp(l.doc, o.f, o.op, { to: o.to, tolerance: o.tolerance })
+        l.edits.push({ ...o, id, toId })
+        done.push(o)
+      } catch (e) {
+        why ||= e instanceof Error ? e.message : String(e)
+      }
+    }
+    if (done.length) {
+      l.dirty = true
+      persistLayer(l)
+      if (done.some((o) => o.tolerance !== undefined)) await refreshGeometry(l)
+      l.attrRev++
+    }
+    return { done, why }
+  }
+  const { done, why } = await run(layer, list)
+  if (why) notify(T('Nie zmieniono {0} obiektów: {1}', list.length - done.length, why), 'error')
+  if (!done.length) return 0
+  const { id, name } = layer
+  const again = async (ops: Op[]) => {
+    const r = await run(live(id, name), ops)
+    if (r.why) throw new Error(r.why)
+  }
+  record({
+    layer: id,
+    label,
+    size: 64 * done.length,
+    undo: () => again(done.map((o) => ({ ...o, op: REVERSE[o.op] })).reverse()),
+    redo: () => again(done),
+  })
+  return done.length
 }
 
 /** Usuwa obiekty warstwy (krok cofania przywraca je). */
