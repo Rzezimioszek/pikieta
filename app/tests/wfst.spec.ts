@@ -113,7 +113,7 @@ for (const [version, north] of [['1.1.0', false], ['2.0.0', true]] as const) {
     await panel.getByText('Logowanie do usługi').click()
     await panel.getByLabel('Użytkownik').fill('jan')
     await panel.getByLabel('Hasło').fill('żółć')
-    await panel.getByRole('button', { name: 'Użyj' }).click()
+    await panel.getByRole('button', { name: 'Zaloguj' }).click()
     if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/wfst-${version}.png` })
     await send()
     await app.toast('Wysłano do usługi: zmienione 1, nowe 0, usunięte 0.')

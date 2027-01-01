@@ -80,8 +80,9 @@ function fixAxes(features: Feature[], asked: Extent): boolean {
   return true
 }
 
-async function fetchText(url: string, signal: AbortSignal, service: string, headers?: Record<string, string>): Promise<string> {
-  const res = await request(url, { kind: 'features', service, signal, headers })
+async function fetchText(url: string, signal: AbortSignal, s: WmsService): Promise<string> {
+  const res = await request(url, { kind: 'features', service: s.label, signal, timeout: s.timeout })
+  if (res.status === 401) throw new Error(T('Usługa wymaga logowania: podaj użytkownika i hasło w ustawieniach warstwy.'))
   if (!res.ok) throw new Error(T('Serwer odpowiedział błędem HTTP {0}.', res.status))
   return res.text
 }
@@ -140,7 +141,7 @@ function keep(features: Feature[], where: Condition[] | undefined): Feature[] {
 }
 
 /** Zapytanie WFS GetFeature: BBOX w układzie usługi, stronicowanie przez STARTINDEX (WFS 2.0 i GeoServer 1.1). */
-export function wfsQuery(s: WmsService, crs: string, mapCrs: string, headers?: Record<string, string>): Query {
+export function wfsQuery(s: WmsService, crs: string, mapCrs: string): Query {
   const version = s.version ?? '2.0.0'
   const v2 = version.startsWith('2')
   const v100 = version === '1.0.0'
@@ -166,7 +167,7 @@ export function wfsQuery(s: WmsService, crs: string, mapCrs: string, headers?: R
     // Z warunkami: BBOX w filtrze (parametry BBOX i FILTER wykluczają się).
     if (s.where?.length) params.FILTER = wfsFilter(s.where, b, crs, v2)
     else if (b) params.BBOX = v100 ? b.join(',') : `${b.join(',')},${crs}`
-    const text = await fetchText(withParams(s.url, params), signal, s.label, headers)
+    const text = await fetchText(withParams(s.url, params), signal, s)
     if (/ExceptionReport|ServiceException/.test(text.slice(0, 600))) {
       const msg = /<(?:ows:)?ExceptionText>([\s\S]*?)</.exec(text)?.[1] ?? T('Serwer zgłosił błąd zapytania.')
       throw new Error(msg.trim())
@@ -244,7 +245,7 @@ export function wfsQuery(s: WmsService, crs: string, mapCrs: string, headers?: R
 export function oapifQuery(s: WmsService, mapCrs: string): Query {
   const format = new GeoJSON()
   const page = async (url: string, signal: AbortSignal): Promise<Page> => {
-    const json = JSON.parse(await fetchText(url, signal, s.label))
+    const json = JSON.parse(await fetchText(url, signal, s))
     const read = format.readFeatures(json, { dataProjection: 'EPSG:4326', featureProjection: mapCrs }) as Feature[]
     const features = keep(read, s.where)
     let next = (json.links ?? []).find((l: { rel: string; href: string }) => l.rel === 'next')?.href as
@@ -303,6 +304,8 @@ abstract class Loader {
     private status: StatusFn,
     private gpu: boolean,
     protected maxRes: number,
+    /** Limit obiektów ustawiony dla usługi. */
+    protected most = Infinity,
   ) {}
 
   attach(map: Map): () => void {
@@ -372,7 +375,7 @@ class AreaLoader extends Loader {
   private complete = false
   private wholeWalk: AreaWalk | null = null
   private flushed = 0
-  private limit = keepLimit()
+  private limit = Math.min(keepLimit(), this.most)
   private walk = new AreaWalk(this.query, {
     add: (fresh) => this.add(fresh),
     idle: () => this.finish(),
@@ -402,6 +405,7 @@ class AreaLoader extends Loader {
   }
 
   private add(fresh: Feature[]) {
+    if (this.limit === this.most) fresh = fresh.slice(0, this.limit - this.loaded)
     this.batch.push(...fresh)
     this.loaded += fresh.length
     // Każde dołożenie przebudowuje całą warstwę, więc przy większej liczbie obiektów robi się to rzadziej.
@@ -413,7 +417,9 @@ class AreaLoader extends Loader {
         this.report({
           state: 'limit',
           ...this.counts(),
-          text: T('Wczytano {0}: więcej nie zmieści się w pamięci. Przybliż mapę albo pobierz dane do GeoPackage w wersji na komputer.', countText(this.loaded)),
+          text: this.limit === this.most
+            ? T('Wczytano {0}: tyle wynosi limit ustawiony dla tej usługi.', countText(this.loaded))
+            : T('Wczytano {0}: więcej nie zmieści się w pamięci. Przybliż mapę albo pobierz dane do GeoPackage w wersji na komputer.', countText(this.loaded)),
         })
         return
       }
@@ -569,7 +575,7 @@ export function vectorLayer(s: WmsService, status: StatusFn, query: Query, tiles
       })
   // Cała usługa jest na mapie w każdej skali.
   layer.on('propertychange', (e) => e.key === 'whole' && layer.setMaxResolution(layer.get('whole') ? Infinity : maxRes))
-  const loader = new (tiles ? TileLoader : AreaLoader)(layer, source, query, status, gpu, maxRes)
+  const loader = new (tiles ? TileLoader : AreaLoader)(layer, source, query, status, gpu, maxRes, s.limit)
   layer.set('attach', (map: Map) => loader.attach(map))
   layer.set('query', query)
   layer.set('vector', true)

@@ -1,6 +1,7 @@
 mod download;
 mod engine;
 mod lidar;
+mod logins;
 mod postgis;
 mod raster;
 mod receiver;
@@ -100,6 +101,9 @@ pub fn run() {
             download::gpkg_convert,
             lidar::laz_cut,
             raster::raster_read,
+            logins::login_read,
+            logins::login_write,
+            logins::login_forget,
             receiver::receiver_ports,
             receiver::receiver_open,
             receiver::receiver_close,

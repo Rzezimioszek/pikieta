@@ -19,10 +19,11 @@
   } from './layers.svelte'
   import { forgetTexts, offerStats, type OfferStats } from './ogc'
   import ServiceInfo from './ServiceInfo.svelte'
+  import ServiceLogin from './ServiceLogin.svelte'
   import MyServices from './MyServices.svelte'
   import LayerInfo from './LayerInfo.svelte'
   import { saveAddress, savedAs } from './addresses.svelte'
-  import { AUTO_LABEL, probe, probeAuto, ProbeError, type AutoFound, type AutoKind, type Offer, type Probe } from './ogc'
+  import { AUTO_LABEL, probe, probeAuto, ProbeError, type AutoFound, type AutoKind, type AutoResult, type Offer, type Probe } from './ogc'
   import { fetchAtom, probeCsw, type AtomFeed } from './sources'
   import JoinedOffers from './JoinedOffers.svelte'
   import { joinable, joinOffers } from './joinoffers'
@@ -87,7 +88,9 @@
   let kind = $state<Mode>('auto')
   /** Tryb Auto: wszystkie znalezione źródła i rodzaje bez odpowiedzi. */
   let found = $state<AutoFound[]>([])
-  let failed = $state<{ kind: AutoKind; error: string }[]>([])
+  let failed = $state<AutoResult['failed']>([])
+  /** Serwer zażądał logowania. */
+  let locked = $state(false)
   let shown = $state<AutoKind | 'all' | null>(null)
   /** Usługi, których warstwy tworzą wspólną listę: co najmniej dwie, z jakąś warstwą w obu. */
   const joined = $derived.by(() => {
@@ -109,6 +112,8 @@
   let everything = $state(false)
   let paging = $state(true)
   let pageSize = $state(1000)
+  let limit = $state<number>()
+  let timeout = $state<number>()
   /** WMS: każda zaznaczona warstwa jako osobna nakładka zamiast jednej wspólnej. */
   let apart = $state(false)
   /** WMS bez dostępu do opisu (CORS): nazwy warstw wpisane ręcznie. */
@@ -147,6 +152,7 @@
     result = null
     picked = []
     error = ''
+    locked = false
     manualMode = false
     manual = ''
     filter = ''
@@ -167,7 +173,13 @@
         found = r.found
         failed = r.failed
         if (!r.found.length) {
-          error = T('Pod tym adresem nie odpowiada żadna usługa (WMS, WMTS, WFS, WCS, OGC API, ATOM, CSW). Szczegóły każdej próby w debugerze usług.')
+          locked = r.failed.some((f) => f.status === 401)
+          const why = (['cors', 'mixed', 'down'] as const).find((x) => r.failed.some((f) => f.reason === x))
+          error = locked
+            ? T('Usługa wymaga zalogowania (HTTP 401).')
+            : why
+              ? r.failed.find((f) => f.reason === why)!.error
+              : T('Pod tym adresem nie odpowiada żadna usługa (WMS, WMTS, WFS, WCS, OGC API, ATOM, CSW). Szczegóły każdej próby w debugerze usług.')
           manualMode = true
         } else if (joined.length) showAll()
         else show(r.found[0])
@@ -177,6 +189,7 @@
       else show({ kind, probe: await probe(kind, url) })
     } catch (e) {
       error = e instanceof ProbeError ? e.message : T('Nie udało się odczytać opisu usługi: {0}', (e as Error).message)
+      locked = e instanceof ProbeError && e.status === 401
       if (kind === 'wms') manualMode = true
     } finally {
       busy = false
@@ -324,7 +337,7 @@
   }
 
   /** Definicja usługi dla wybranych warstw (WMS: jedna warstwa z kilku nazw). */
-  const draft = (list: Offer[]): WmsService => draftService(result!, list, { name, color, page: pageSize, paging })
+  const draft = (list: Offer[]): WmsService => draftService(result!, list, { name, color, page: pageSize, paging, limit, timeout })
 
   const chosen = $derived(result ? result.offers.filter((o) => picked.includes(o.name)) : [])
   const canAdd = $derived(
@@ -506,6 +519,7 @@
         </p>
 
         {#if error}<p class="error" role="alert">{error}</p>{/if}
+        {#if /^https?:\/\/[^/]/.test(url.trim())}{#key locked}<ServiceLogin url={url.trim()} needed={locked} onchange={check} />{/key}{/if}
 
         {#if found.length > 1 || (found.length && failed.length && kind === 'auto')}
           <div class="pills" role="group" aria-label={T('Znalezione źródła')}>
@@ -611,7 +625,7 @@
                   <label title={T('Obiekty są pobierane po przybliżeniu mapy (ok. 1:150 000) i zostają po jej przesunięciu')}><input type="radio" name="range" checked={!everything} onchange={() => (everything = false)} /> {T('Tylko w zasięgu mapy')}</label>
                   <label title={T('Od razu cała warstwa, niezależnie od widoku i skali')}><input type="radio" name="range" checked={everything} onchange={() => (everything = true)} /> {T('Wszystkie obiekty')}</label>
                 </div>
-                <WfsPaging kind={result.kind} bind:paging bind:page={pageSize} most={result.most} />
+                <WfsPaging kind={result.kind} bind:paging bind:page={pageSize} bind:limit bind:timeout most={result.most} />
                 {#if result.kind === 'wfs' && result.version}
                   <label class="version">
                     {T('Wersja WFS')}

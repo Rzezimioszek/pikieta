@@ -9,6 +9,9 @@ export interface DraftOptions {
   /** WFS i OGC API: rozmiar strony i stronicowanie. */
   page?: number
   paging?: boolean
+  /** Najwięcej obiektów na mapie i czas oczekiwania [s]. */
+  limit?: number
+  timeout?: number
 }
 
 /** Definicja usługi dla wybranych warstw (WMS: jedna nakładka z kilku warstw). */
@@ -37,7 +40,7 @@ export function draftService(r: Probe, list: Offer[], o: DraftOptions = {}): Wms
     version: r.version,
     outputFormat: r.outputFormat,
     infoFormats: r.infoFormats,
-    ...(r.kind === 'wfs' || r.kind === 'oapif' ? { page: o.page ?? pageOf(r), ...((o.paging ?? r.paging !== false) ? {} : { paging: false }) } : {}),
+    ...(r.kind === 'wfs' || r.kind === 'oapif' ? { page: o.page ?? pageOf(r), ...((o.paging ?? r.paging !== false) ? {} : { paging: false }), ...(o.limit ? { limit: o.limit } : {}), ...(o.timeout ? { timeout: o.timeout } : {}) } : {}),
     ...(r.kind === 'wms' && list.length > 1 ? { titles: Object.fromEntries(list.map((x) => [x.name, x.title])) } : {}),
     ...(time ? { time: time.time, timeDefault: time.timeDefault } : {}),
     color: isRaster(r.kind) ? undefined : o.color,

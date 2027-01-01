@@ -45,6 +45,9 @@ export interface WmsService {
   /** WFS i OGC API Features: rozmiar strony; WFS z `paging: false` pyta o wszystko naraz. */
   page?: number
   paging?: boolean
+  /** WFS i OGC API Features: najwięcej obiektów na mapie i najdłuższe oczekiwanie na odpowiedź [s]. */
+  limit?: number
+  timeout?: number
   /** WMS: tytuły warstw składowych (gdy jest ich kilka). */
   titles?: Record<string, string>
   /** WMS: widoczność, informacje i style składowych; ustawia program, nie jest częścią definicji. */

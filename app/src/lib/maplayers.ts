@@ -22,6 +22,7 @@ import { resOf } from './coordtext'
 import { findService, requestCrs, unavailable, type WmsService } from './services'
 import { NORTH_FIRST } from './vectorshared'
 import { nativeHttp, request, trackImages, trackTiles } from './net.svelte'
+import { hasLogin } from './logins.svelte'
 import { partNames, partParams } from './wmsparts'
 
 export { VECTOR_MAX_RES } from './vectorshared'
@@ -308,7 +309,8 @@ export async function buildLayer(service: WmsService, mapCrs: string, base: bool
   const crs = requestCrs(s, mapCrs)
   if (!crs) throw new Error(unavailable(s, mapCrs))
   // Obraz z serwera bez CORS da się przeliczyć tylko wtedy, gdy pobierze go aplikacja.
-  if (nativeHttp && !s.cors && crs !== mapCrs) s.viaApp = true
+  // Hasło idzie w nagłówku, którego znacznik `<img>` nie wyśle.
+  if ((nativeHttp && !s.cors && crs !== mapCrs) || hasLogin(s.url)) s.viaApp = true
   switch (s.kind ?? 'wms') {
     case 'wms':
       return wmsLayer(s, crs, mapCrs, base, status)

@@ -1,6 +1,8 @@
 // Pobiera dokumenty opisujące usługę i zamienia je na opis dla karty „O usłudze” (`serviceinfo.ts`).
 import { T } from './i18n'
-import { baseUrl, corsOf, getText, ProbeError, withParams, type AutoKind } from './ogc'
+import { corsRows } from './corsrows'
+import { nativeHttp, request } from './net.svelte'
+import { allowOf, baseUrl, corsOf, getText, ProbeError, withParams, type AutoKind } from './ogc'
 import { fromOgcApi, fromXml, openApiUrl, type Section, type XmlKind } from './serviceinfo'
 
 export interface Description {
@@ -20,6 +22,16 @@ export function capabilitiesUrl(kind: XmlKind, url: string): string {
 
 const landingOf = (url: string) => baseUrl(url).replace(/\/(collections|conformance|api|openapi|tiles)(\/.*)?$/, '').replace(/\/$/, '')
 const json = (u: string) => getText(u).then((t) => JSON.parse(t) as unknown)
+
+/** Zapytanie OPTIONS, jakie przeglądarka wysyła przed zapytaniem z hasłem albo ze zmianami WFS-T (tylko komputer). */
+const preflight = (url: string) =>
+  request(url, {
+    kind: 'other',
+    method: 'OPTIONS',
+    read: false,
+    timeout: 10,
+    headers: { Origin: 'https://example.com', 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'authorization,content-type' },
+  }).then((r) => ({ ok: r.ok, status: r.status, headers: r.headers ?? {} }), () => null)
 
 /** `maxZoom` i `layers` są znane tylko z odczytu kafli. */
 export async function describe(kind: AutoKind, url: string, more: { maxZoom?: number; layers?: number } = {}): Promise<Description> {
@@ -61,7 +73,7 @@ export async function describe(kind: AutoKind, url: string, more: { maxZoom?: nu
   const open = corsOf(source || url)
   sections.push({
     title: T('Dostęp ze stron internetowych (CORS)'),
-    rows: [{ label: T('Odczyt przez przeglądarkę'), value: open ? '' : T('serwer nie zezwala: usługa działa w pełni tylko w programie na komputer'), state: open ? 'yes' : 'no' }],
+    rows: corsRows(open, nativeHttp ? { allow: allowOf(source || url), options: await preflight(source || url) } : undefined),
   })
   return { sections, source }
 }

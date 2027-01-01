@@ -71,7 +71,7 @@
     <input type="checkbox" checked={!!entry.whole} disabled={checking} onchange={async (e) => { const el = e.currentTarget; await whole(el.checked); el.checked = !!entry.whole }} />
     {T('Wczytaj całą usługę, nie tylko widok')}
   </label>
-  {#if service.user}<WfsPaging kind={service.kind!} bind:paging={() => service.paging !== false, (v) => (service.paging = v ? undefined : false)} bind:page={() => service.page ?? 1000, (v) => (service.page = v)} />{/if}
+  {#if service.user}<WfsPaging kind={service.kind!} bind:paging={() => service.paging !== false, (v) => (service.paging = v ? undefined : false)} bind:page={() => service.page ?? 1000, (v) => (service.page = v)} bind:limit={() => service.limit, (v) => (service.limit = v)} bind:timeout={() => service.timeout, (v) => (service.timeout = v)} />{/if}
   <div class="row">
     <span role="status">
       {#if checking}{T('Pytam serwer o liczbę obiektów…')}

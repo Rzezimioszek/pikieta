@@ -1,5 +1,5 @@
 // Jedna lista warstw z kilku usług pod tym samym adresem: ta sama warstwa jako obraz (WMS, WMTS) i jako obiekty (WFS, OGC API).
-import type { Offer, Probe } from './ogc'
+import type { Offer, Probe } from './offertypes'
 
 export interface Joined {
   key: string

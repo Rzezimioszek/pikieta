@@ -3,59 +3,14 @@
 import { T } from './i18n'
 import WMTSCapabilities from 'ol/format/WMTSCapabilities'
 import { crsCode, type ServiceKind } from './services'
-import { request, type NetResponse } from './net.svelte'
+import { NetError, request, type NetResponse, type Unread } from './net.svelte'
 import { fetchAtom, probeCsw, type AtomFeed } from './sources'
 import { probeWcs, type WcsService } from './wcs'
 import { twinUrl } from './joinoffers'
 import { jsonSchemaFields, sampleFields, schemaFields, type OfferField } from './offerfields'
 
-export interface Offer {
-  /** Identyfikator warstwy w usłudze (WMS: Name, WMTS: Identifier, WFS: typeName, OGC API: id kolekcji). */
-  name: string
-  title: string
-  /** Obsługiwane układy z listy znanych. */
-  crs: string[]
-  /** Zasięg w WGS 84 `[zachód, południe, wschód, północ]`, gdy usługa go podaje. */
-  bbox?: number[]
-  /** WMS: daty, dla których są obrazy, i data domyślna. */
-  time?: string
-  timeDefault?: string
-  abstract?: string
-  keywords?: string[]
-  /** Mianowniki skali, w których serwer rysuje warstwę: `[najmniejszy, największy]`; bez granicy 0 albo Infinity. */
-  scale?: [number, number]
-  /** WMS: nazwane style warstwy. */
-  styles?: { name: string; title: string }[]
-  /** WMS: warstwa nie odpowiada na pytania o obiekty. */
-  mute?: boolean
-  /** Adres obrazu legendy. */
-  legend?: string
-  /** OGC API: dokumenty z listą pól (`/schema`, `/queryables`). */
-  schemas?: string[]
-  /** Pola znane już z opisu usługi (TileJSON). */
-  fields?: OfferField[]
-}
-
-export interface Probe {
-  kind: ServiceKind
-  url: string
-  title: string
-  offers: Offer[]
-  /** Serwer zezwala na odczyt z przeglądarki (CORS); bez tego opisu nie da się pobrać. */
-  cors: boolean
-  format?: 'image/png' | 'image/jpeg'
-  version?: string
-  outputFormat?: string
-  /** WFS: wersje z opisu usługi od najnowszej, limit obiektów w odpowiedzi i czy serwer stronicuje. */
-  versions?: string[]
-  most?: number
-  paging?: boolean
-  infoFormats?: string[]
-  /** WMS: serwer przyjmuje własny styl (SLD) w zapytaniu o obraz. */
-  sld?: boolean
-  /** Kafle: najwyższy poziom powiększenia. */
-  maxZoom?: number
-}
+export type { Offer, Probe } from './offertypes'
+import type { Offer, Probe } from './offertypes'
 
 /** Rodzaj usługi zgadnięty z adresu. */
 export function guessKind(url: string): ServiceKind {
@@ -87,10 +42,23 @@ export function withParams(url: string, params: Record<string, string>): string 
   return u.toString()
 }
 
-export class ProbeError extends Error {}
+export class ProbeError extends Error {
+  constructor(
+    message: string,
+    /** Dlaczego przeglądarka nie odczytała opisu. */
+    readonly reason?: Unread,
+    /** Kod HTTP odmowy. */
+    readonly status?: number,
+  ) {
+    super(message)
+  }
+}
 
 /** CORS serwera z ostatniego opisu usługi (po nazwie hosta): obrazy i kafle ładuje przeglądarka. */
 const corsByHost = new Map<string, boolean>()
+/** Treść nagłówka `Access-Control-Allow-Origin` (przeglądarka go nie pokazuje). */
+const allowByHost = new Map<string, string>()
+export const allowOf = (url: string) => allowByHost.get(new URL(url).host) ?? ''
 export const corsOf = (url: string) => {
   try {
     return corsByHost.get(new URL(url).host) ?? true
@@ -107,11 +75,13 @@ async function fetchText(url: string): Promise<string> {
   try {
     res = await request(url, { kind: 'capabilities' })
   } catch (e) {
-    throw new ProbeError(T('Nie udało się pobrać opisu usługi. {0}', e instanceof Error ? e.message : '').trim())
+    throw new ProbeError(T('Nie udało się pobrać opisu usługi. {0}', e instanceof Error ? e.message : '').trim(), e instanceof NetError ? e.reason : undefined)
   }
-  if (!res.ok) throw new ProbeError(T('Serwer odpowiedział błędem HTTP {0}.', res.status))
+  if (res.status === 401) throw new ProbeError(T('Usługa wymaga zalogowania (HTTP 401).'), undefined, 401)
+  if (!res.ok) throw new ProbeError(T('Serwer odpowiedział błędem HTTP {0}.', res.status), undefined, res.status)
   try {
     corsByHost.set(new URL(url).host, res.cors)
+    allowByHost.set(new URL(url).host, res.headers?.['access-control-allow-origin'] ?? '')
   } catch {
     /* adres względny */
   }
@@ -645,7 +615,7 @@ export type AutoFound =
 
 export interface AutoResult {
   found: AutoFound[]
-  failed: { kind: AutoKind; error: string }[]
+  failed: { kind: AutoKind; error: string; reason?: Unread; status?: number }[]
 }
 
 /** Rodzaj wskazany wprost w adresie (parametr SERVICE, szablon kafli albo kanał ATOM). */
@@ -675,7 +645,10 @@ export async function probeAuto(url: string): Promise<AutoResult> {
   const failed: AutoResult['failed'] = []
   settled.forEach((s, i) => {
     if (s.status === 'fulfilled') found.push(s.value)
-    else failed.push({ kind: kinds[i], error: s.reason instanceof Error ? s.reason.message : String(s.reason) })
+    else {
+      const e = s.reason
+      failed.push({ kind: kinds[i], error: e instanceof Error ? e.message : String(e), ...(e instanceof ProbeError ? { reason: e.reason, status: e.status } : {}) })
+    }
   })
   // Powiaty mają zwykle WMS i WFS obok siebie: pod tym samym adresem albo z `wfs` zamiast `wms` w nazwie.
   const has = (k: AutoKind) => found.some((f) => f.kind === k)

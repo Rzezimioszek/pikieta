@@ -37,21 +37,8 @@ const MOST = limit(5000, 50_000)
 const ID = 'gml_id'
 
 export const wfst = $state({ busy: '' })
-/** Dane logowania tylko do zamknięcia programu. */
-const logins = new Map<string, string>()
-const host = (url: string) => new URL(url).host
-export const hasLogin = (url: string) => logins.has(host(url))
-export function setLogin(url: string, user: string, password: string) {
-  if (!user) return void logins.delete(host(url))
-  logins.set(host(url), `Basic ${btoa(String.fromCharCode(...new TextEncoder().encode(`${user}:${password}`)))}`)
-}
-const headers = (url: string): Record<string, string> => {
-  const a = logins.get(host(url))
-  return a ? { Authorization: a } : {}
-}
-
 async function get(url: string, label: string): Promise<string> {
-  const r = await request(url, { kind: 'features', service: label, headers: headers(url) })
+  const r = await request(url, { kind: 'features', service: label })
   if (r.status === 401 || r.status === 403) throw new Error(T('Serwer wymaga logowania albo odmówił dostępu (HTTP {0}).', r.status))
   if (!r.ok) throw new Error(T('Serwer odpowiedział błędem HTTP {0}.', r.status))
   return r.text
@@ -88,7 +75,7 @@ async function download(o: Omit<WfsOrigin, 'north'>): Promise<{ list: Original[]
   const { wfsQuery } = await import('./vectorlayers')
   // GML, a nie GeoJSON: tylko z niego widać, w jakiej kolejności serwer podaje współrzędne.
   const s = { id: '', label: o.label, group: '', url: o.url, layers: o.typeName, cors: true, attribution: '', version: o.version, axis: o.axis, where: o.where } as WmsService
-  const query = wfsQuery(s, o.srs, o.srs, headers(o.url))
+  const query = wfsQuery(s, o.srs, o.srs)
   const list = new Map<string, Original>()
   let north = false
   let page = await query(o.bbox, 1000, new AbortController().signal)
@@ -247,10 +234,10 @@ export async function sendToService(l: GmlLayer): Promise<void> {
     const lost = await conflicts(o, touched)
     if (lost.length)
       throw new Error(T('Od pobrania ktoś zmienił albo usunął w usłudze: {0}. Zapisz swoją warstwę do pliku, pobierz obiekty od nowa i nanieś zmiany jeszcze raz.', lost.slice(0, 5).join(', ') + (lost.length > 5 ? '…' : '')))
-    if (!confirm(T('Wysłać do usługi {0} (warstwa {1}): zmienione {2}, nowe {3}, usunięte {4}? Tego nie da się cofnąć z programu.', host(o.url), o.typeName, ...n))) return
+    if (!confirm(T('Wysłać do usługi {0} (warstwa {1}): zmienione {2}, nowe {3}, usunięte {4}? Tego nie da się cofnąć z programu.', new URL(o.url).host, o.typeName, ...n))) return
     wfst.busy = T('Wysyłanie…')
     const body = transaction({ version: o.version, typeName: o.typeName, info: o.info, srs: o.srs, north: o.north }, changes)
-    const r = await request(o.url, { kind: 'features', service: o.label, method: 'POST', body, headers: { 'Content-Type': 'text/xml; charset=UTF-8', ...headers(o.url) } })
+    const r = await request(o.url, { kind: 'features', service: o.label, method: 'POST', body, headers: { 'Content-Type': 'text/xml; charset=UTF-8' } })
     if (r.status === 401 || r.status === 403) throw new Error(T('Serwer wymaga logowania albo odmówił dostępu (HTTP {0}).', r.status))
     const done = r.text ? readResult(r.text) : { error: `HTTP ${r.status}` }
     if (done.error || !r.ok) throw new Error(done.error || `HTTP ${r.status}`)

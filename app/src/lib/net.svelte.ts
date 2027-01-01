@@ -6,6 +6,7 @@
 // z jego zdarzeń (`trackImages`, `trackTiles`).
 import { T } from './i18n'
 import { isTauri } from '@tauri-apps/api/core'
+import { authFor } from './logins.svelte'
 import type ImageSource from 'ol/source/Image'
 import type TileSource from 'ol/source/Tile'
 
@@ -121,11 +122,14 @@ export interface NetResponse {
   cors: boolean
 }
 
+export type Unread = 'cors' | 'mixed' | 'down'
 /** Brak odpowiedzi serwera (sieć, CORS, przerwanie). Komunikat jest już wyjaśnieniem. */
 export class NetError extends Error {
   constructor(
     message: string,
     readonly aborted = false,
+    /** `cors`: serwer działa, ale nie zezwala na odczyt z przeglądarki; `mixed`: adres http na stronie https; `down`: brak odpowiedzi. */
+    readonly reason?: Unread,
   ) {
     super(message)
   }
@@ -139,6 +143,8 @@ export interface RequestOptions {
   method?: string
   body?: string
   headers?: Record<string, string>
+  /** Najdłuższy czas oczekiwania na całą odpowiedź [s]. */
+  timeout?: number
   /** Czy czytać treść odpowiedzi (domyślnie tak). */
   read?: boolean
   /** Postęp odbioru treści: przyszły już nagłówki odpowiedzi (`got` 0) albo kolejna porcja danych. */
@@ -180,11 +186,63 @@ const host = (url: string) => {
   }
 }
 
+/** Sprawdzenia serwerów z ostatnich sekund: tryb Auto pyta ten sam serwer o kilka rodzajów usług. */
+const reached = new Map<string, { at: number; answer: Promise<boolean> }>()
+/**
+ * Dlaczego przeglądarka nie odczytała odpowiedzi. Zapytanie `no-cors` nie pokazuje treści, ale udaje się,
+ * gdy serwer w ogóle odpowiada: to odróżnia brak zgody (CORS) od braku odpowiedzi.
+ */
+async function whyUnread(url: string): Promise<Unread> {
+  if (location.protocol === 'https:' && /^http:/i.test(url)) return 'mixed'
+  const key = url.split('?')[0]
+  let r = reached.get(key)
+  if (!r || Date.now() - r.at > 10_000) {
+    const stop = new AbortController()
+    const t = setTimeout(() => stop.abort(), 8000)
+    r = { at: Date.now(), answer: fetch(url, { mode: 'no-cors', credentials: 'omit', signal: stop.signal }).then(() => true, () => false).finally(() => clearTimeout(t)) }
+    reached.set(key, r)
+  }
+  return (await r.answer) ? 'cors' : 'down'
+}
+const UNREAD: Record<Unread, string> = {
+  cors: T('Serwer działa, ale nie zezwala na odczyt z przeglądarki (brak nagłówka CORS). Spróbuj w wersji na komputer, której to nie dotyczy.'),
+  mixed: T('Przeglądarka blokuje adres bez szyfrowania (http) na stronie https. Spróbuj adresu https albo wersji na komputer.'),
+  down: T('Serwer nie odpowiada: zły adres, brak sieci albo wyłączony serwer.'),
+}
+
+/** Zatrzymuje zapytanie po przerwaniu przez `signal` albo po `seconds`. */
+function timed(signal: AbortSignal | undefined, seconds: number | undefined) {
+  if (!seconds) return { signal, late: () => false, done: () => {} }
+  const ctrl = new AbortController()
+  let late = false
+  const stop = () => ctrl.abort()
+  const t = setTimeout(() => ((late = true), stop()), seconds * 1000)
+  if (signal?.aborted) stop()
+  signal?.addEventListener('abort', stop)
+  return {
+    signal: ctrl.signal,
+    late: () => late && !signal?.aborted,
+    done: () => {
+      clearTimeout(t)
+      signal?.removeEventListener('abort', stop)
+    },
+  }
+}
+
 /**
  * Wysyła zapytanie i zapisuje je w dzienniku. Odpowiedź z błędem HTTP nie rzuca wyjątku
  * (`ok` jest wtedy fałszywe); brak odpowiedzi rzuca `NetError` z wyjaśnieniem.
  */
 export async function request(url: string, o: RequestOptions): Promise<NetResponse> {
+  const clock = timed(o.signal, o.timeout)
+  try {
+    return await send(url, { ...o, signal: clock.signal }, clock.late)
+  } finally {
+    clock.done()
+  }
+}
+
+async function send(url: string, o: RequestOptions, late: () => boolean): Promise<NetResponse> {
   const method = o.method ?? (o.body ? 'POST' : 'GET')
   const entry = add({
     service: o.service || host(url),
@@ -195,25 +253,35 @@ export async function request(url: string, o: RequestOptions): Promise<NetRespon
     native: nativeHttp,
   })
   const t0 = performance.now()
+  const tooLate = (): never => {
+    const text = T('Serwer nie odpowiedział w ciągu {0} s (czas oczekiwania ustawiony dla usługi).', o.timeout ?? 0)
+    update(entry, { state: 'error', ms: performance.now() - t0, error: text, diagnosis: text })
+    throw new NetError(text)
+  }
   let res: Response
   try {
     const f = nativeHttp ? await nativeFetch() : fetch
-    res = await f(url, { method, body: o.body, headers: o.headers, signal: o.signal })
+    const auth = o.headers?.Authorization ? undefined : await authFor(url)
+    res = await f(url, { method, body: o.body, headers: auth ? { ...o.headers, Authorization: auth } : o.headers, signal: o.signal })
   } catch (e) {
+    if (late()) return tooLate()
     const aborted = !!o.signal?.aborted
+    const reason = !aborted && !nativeHttp && o.kind === 'capabilities' ? await whyUnread(url) : undefined
+    if (reason) entry.diagnosis = UNREAD[reason]
     update(entry, {
       state: aborted ? 'aborted' : 'error',
       ms: performance.now() - t0,
       error: e instanceof Error ? e.message : String(e),
     })
     if (aborted) throw new NetError(T('Zapytanie przerwane.'), true)
-    throw new NetError(entry.diagnosis!)
+    throw new NetError(entry.diagnosis!, false, reason)
   }
   const contentType = res.headers.get('content-type') ?? ''
   const headers = [...res.headers.entries()]
   let text = ''
   let data: Uint8Array | undefined
   const broken = (e: unknown): never => {
+    if (late()) return tooLate()
     const aborted = !!o.signal?.aborted
     update(entry, { state: aborted ? 'aborted' : 'error', status: res.status, ms: performance.now() - t0, error: String(e) })
     throw new NetError(aborted ? T('Zapytanie przerwane.') : T('Połączenie przerwane w trakcie odbierania odpowiedzi.'), aborted)
