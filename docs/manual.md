@@ -230,6 +230,7 @@ Sheets above 40 MB are read selectively. In tests 0.04% of points were missing o
   grouped by layer, with raster values. Expand any object; **Show** selects it and zooms the map. The **3D** button opens the 3D view.
 - The GUGiK base maps are ready-made tiles (WMTS), so they load much faster than WMS. When the tiles do not answer, the program uses WMS by itself. **BDOT10k** when zoomed out and **BDOO** when zoomed in
   change into the **Base map**, because their tiles are empty there. For a large-scale printout choose **BDOT10k (WMS, sharp at large scales)**.
+- The **BDOT10k, orthophoto up close** basemap shows the BDOT10k map down to 1:10,000 and the standard orthophoto when you zoom in further. The scale in the coordinate bar decides; on a printout it is the scale of the map on the sheet, in an offline map the pixel size (map from 2.65 m, orthophoto below).
 - The **north button** in the bottom right corner of the map shows its rotation (two fingers, or Alt+Shift and drag). A click turns the map north up; press and hold, or right-click,
   puts a lock on it, so the map cannot be rotated. The same removes the lock.
 - For a WMS service you can choose the **response format** (GetFeatureInfo): in the information window or in the layer settings, **Attributes as**. The list has the formats from the service description that can be shown: XML and GML

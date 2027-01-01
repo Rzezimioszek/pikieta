@@ -13,6 +13,7 @@ import { styleOf, type ClassStyle, type Rgba } from '../gmlstyle'
 import { writeMaps, type PdfMap } from '../geopdf'
 import { LOCALE, T } from '../i18n'
 import { overlayOn, serviceOf } from '../layers.svelte'
+import { creditsOf } from '../services'
 import { notify, project, reportData, selection, ui } from '../project.svelte'
 import { rasters } from '../raster.svelte'
 import { DASH_PX, hex, legend, SHAPES, type MapSymbol } from '../style'
@@ -157,7 +158,7 @@ const legendsOf = (l: Layout) => Object.fromEntries(l.items.flatMap((i) => (i.ty
 export function layoutData(l: Layout): Data {
   const sources = new Set<string>()
   const base = ui.basemap === 'none' ? undefined : serviceOf(ui.basemap)
-  for (const s of [base, ...ui.layers.filter(overlayOn).map((x) => serviceOf(x.id))]) if (s?.attribution) sources.add(s.attribution)
+  for (const s of [base, ...ui.layers.filter(overlayOn).map((x) => serviceOf(x.id))]) if (s) creditsOf(s).forEach((a) => sources.add(a))
   const name = projectFile.name.replace(/\.pikieta$/, '')
   const list = l.items.find((i) => i.type === 'points')
   return {

@@ -77,6 +77,8 @@ export interface WmsService {
   span?: [number, number]
   /** WMTS: usługa pokazywana zamiast tej poza `span` (po oddaleniu albo po przybliżeniu). */
   beyond?: string
+  /** Po przybliżeniu powyżej skali 1:`scale` (tej z paska współrzędnych) zamiast tej mapy widać podkład `id`. */
+  near?: { id: string; scale: number }
   /** Ta sama mapa jako WMS, gdy usługa WMTS nie odpowiada. */
   wms?: { url: string; layers: string; crs?: string[] }
   /** Obrazy pobiera aplikacja, a nie okno (wydruk na komputerze): serwer nie musi zezwalać na CORS. */
@@ -160,6 +162,8 @@ export const OVERLAYS: WmsService[] = POLAND ? PL_OVERLAYS : []
 
 export const DEFAULT_BASEMAP = POLAND ? 'orto' : 'osm-world'
 
+/** Opisy źródeł usługi, razem z mapą pokazywaną po przybliżeniu. */
+export const creditsOf = (s: WmsService): string[] => [s.attribution, s.near && findService(s.near.id)?.attribution].filter((a): a is string => !!a)
 export const findService = (id: string) => BASEMAPS.find((s) => s.id === id) ?? OVERLAYS.find((s) => s.id === id)
 
 /** Aplikacja na komputer pobiera obrazy sama, więc zgoda serwera (CORS) nie jest jej potrzebna. */

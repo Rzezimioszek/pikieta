@@ -18,6 +18,7 @@ import WMTS from 'ol/source/WMTS'
 import XYZ from 'ol/source/XYZ'
 import WMTSTileGrid from 'ol/tilegrid/WMTS'
 import { withParams, wmtsCapabilities, wmtsLayerOf, wmtsMatrixSets, type WmtsCaps } from './ogc'
+import { resOf } from './coordtext'
 import { findService, requestCrs, unavailable, type WmsService } from './services'
 import { NORTH_FIRST } from './vectorshared'
 import { nativeHttp, request, trackImages, trackTiles } from './net.svelte'
@@ -293,6 +294,15 @@ export function setParts(layer: BaseLayer | null, s: WmsService): boolean {
 
 /** Buduje warstwę usługi dla układu mapy; rzuca błąd z wyjaśnieniem, gdy się nie da. */
 export async function buildLayer(service: WmsService, mapCrs: string, base: boolean, status: StatusFn): Promise<BaseLayer> {
+  const close = service.near && findService(service.near.id)
+  if (service.near && close) {
+    const [far, near] = await Promise.all([buildLayer({ ...service, near: undefined }, mapCrs, base, status), buildLayer(close, mapCrs, base, status)])
+    // Dokładnie w tej skali widać jeszcze mapę; połówka mianownika pochłania błąd zaokrąglenia.
+    const edge = resOf(service.near.scale - 0.5)
+    far.setMinResolution(edge)
+    near.setMaxResolution(edge)
+    return new LayerGroup({ layers: [far, near] })
+  }
   // OpenLayers wstawia opis źródła jako HTML, a opis bywa z cudzego serwera, odnośnika albo pliku projektu.
   const s: WmsService = { ...service, attribution: escapeHtml(service.attribution) }
   const crs = requestCrs(s, mapCrs)

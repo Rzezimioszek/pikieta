@@ -233,6 +233,7 @@ Do dokładnych pomiarów, np. objętości, pobierz cały arkusz.
   pogrupowaną według warstw, z wartościami rastrów. Każdy obiekt rozwiniesz, a **Pokaż** zaznacza go i przybliża mapę. Przycisk **3D** otwiera widok 3D.
 - Podkłady GUGiK to gotowe kafle (WMTS), więc wczytują się dużo szybciej niż WMS. Gdy kafle nie odpowiadają, program sam bierze WMS. **BDOT10k** po oddaleniu, a **BDOO** po przybliżeniu
   przechodzi w **Mapę podkładową**, bo ich kafle są tam puste. Do wydruku w dużej skali wybierz **BDOT10k (WMS, ostry w dużych skalach)**.
+- Podkład **BDOT10k, z bliska ortofotomapa** pokazuje mapę BDOT10k do skali 1:10 000, a po większym przybliżeniu ortofotomapę standardową. Liczy się skala z paska współrzędnych; na wydruku skala mapy na arkuszu, a w mapie offline rozmiar piksela (od 2,65 m mapa, poniżej ortofotomapa).
 - **Przycisk północy** w prawym dolnym rogu mapy pokazuje jej obrót (dwa palce albo Alt+Shift i przeciąganie). Kliknięcie ustawia mapę północą do góry, a przytrzymanie albo prawy przycisk myszy
   zakłada kłódkę: mapy nie da się wtedy obrócić. Tak samo ją zdejmiesz.
 - Dla usługi WMS wybierzesz **format odpowiedzi** (GetFeatureInfo): w oknie informacji albo w ustawieniach warstwy, pole **Atrybuty jako**. Lista to formaty z opisu usługi, które da się pokazać: XML i GML

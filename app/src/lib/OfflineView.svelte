@@ -7,6 +7,7 @@
   import Icon from './Icon.svelte'
   import { engine } from './gml-engine'
   import { fitTo, overlayOn, serviceOf } from './layers.svelte'
+  import { creditsOf } from './services'
   import { mapDraw } from './mapdraw.svelte'
   import { dropMap, keepMap, MapFile, storedBlob, storedMaps, TILE, type StoredMap } from './offline'
   import { env, notify, project, ui } from './project.svelte'
@@ -94,7 +95,7 @@
         if (rasters.layers.some((l) => l.path === path)) return notify(T('Ten plik jest otwarty na mapie. Wybierz inną nazwę.'), 'error')
       }
       const { renderMap } = await import('./print/shot.svelte')
-      const about = [...new Set(services.map((s) => s.attribution).filter(Boolean))].join(', ')
+      const about = [...new Set(services.flatMap(creditsOf))].join(', ')
       const file = new MapFile(w, h, { cell, origin: [e0, n1], epsg: epsgOf(project.crs), about: `Pikieta, ${new Date().toISOString().slice(0, 10)}. ${about}` })
       const side = TILE * BLOCK
       const lost = new Set<string>()

@@ -85,6 +85,7 @@ Od 27.12.2026 program ma nowy identyfikator, więc nowa wersja zaczyna z pustymi
 - [ ] **4.21 ★ WMS powiatu kolskiego.** Dodaj EGiB jako jedną nakładkę: rozwiń ją, ukryj jedną składową, zmień styl budynków na własny, wyłącz informacje o obiektach dla opisów. Potem zmień układ projektu na strefę 7: mapa ma zostać na miejscu. Dodaj też warstwy osobno i zmień nazwę jednej z nich.
 - [ ] **4.22 EZiUDP w wąskim panelu.** Wyszukaj 3009 i klikaj zbiory: usługi mają się otwierać tuż pod nimi.
 - [ ] **4.23 ★ Cała usługa WFS Wrocławia.** Dodaj działki (WFS) i w oknie dodawania wybierz „Wszystkie obiekty”: licznik ma dojść do 112 413 bez zatrzymania. Potem w ustawieniach warstwy pobierz całość do FlatGeobuf albo GeoParquet i otwórz plik w QGIS. Serwer Wrocławia nie odpowiadał podczas prac, więc poprawka była sprawdzana na usłudze zastępczej.
+- [ ] **4.24 Podkład BDOT10k z ortofotomapą.** Wybierz **BDOT10k, z bliska ortofotomapa** i przybliżaj: do 1:10 000 ma być mapa, dalej ortofotomapa. Sprawdź też wydruk w skali 1:10 000 i 1:5000.
 - [ ] **4.7 Chmura punktów stąd:** wycinek z serwera GUGiK zapisuje się i staje we właściwym miejscu.
 
 ## Sprawdzone 27.12.2026 na Twoich plikach

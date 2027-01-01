@@ -110,6 +110,7 @@
  "BDOT10k całej Polski (Shapefile)": "BDOT10k of the whole of Poland (Shapefile)",
  "BDOT10k powiatu {0} (GeoPackage)": "BDOT10k of county {0} (GeoPackage)",
  "BDOT10k powiatu {0} (Shapefile)": "BDOT10k of county {0} (Shapefile)",
+ "BDOT10k, z bliska ortofotomapa": "BDOT10k, orthophoto up close",
  "BDOT10k: powiat albo cała Polska (GeoPackage)": "BDOT10k: county or whole of Poland (GeoPackage)",
  "BDOT10k: powiat albo cała Polska (Shapefile)": "BDOT10k: county or whole of Poland (Shapefile)",
  "Baza EPSG nie zna przeliczenia między układami odniesienia tych układów. Przyjęto, że się pokrywają: błąd może sięgać metrów.": "The EPSG database has no transformation between the datums of these systems. They are assumed to coincide: the error may reach several metres.",
