@@ -372,7 +372,7 @@
     {#if renaming === ref}{@render nameBox(ref, s.label, T('Nazwa warstwy'))}{:else}<div class="txt">
       <button class="txt" title={hasTable(s) ? T('Pokaż tabelę obiektów w widoku') : T('Ustawienia warstwy')} onclick={() => (hasTable(s) ? openTable(`ov:${o.id}`) : toggleOpened(ref))}>
         <span class="name">
-          {#if s.color}<span class="swatch" style:background={s.color}></span>{/if}{s.label}
+          {#if s.color && (!s.tileStyle || s.tileStyle.off)}<span class="swatch" style:background={s.color}></span>{/if}{s.label}
         </span>
         <span class="sub">{KIND_LABEL[s.kind ?? 'wms']}{s.user ? ' ' + T('· dodana') : ''}</span>
       </button>
@@ -415,6 +415,7 @@
       {/if}
       {#if wms && !s.noInfo && !o.noInfo}{#await import('./InfoFormat.svelte') then { default: InfoFormat }}<InfoFormat entry={o} service={s} />{/await}{/if}
       {#if s.kind === 'wfs' || s.kind === 'oapif'}{#await import('./ServiceLoad.svelte') then { default: ServiceLoad }}<ServiceLoad entry={o} service={s} />{/await}{/if}
+      {#if s.tileStyle}{#await import('./TileStyle.svelte') then { default: TileStyle }}<TileStyle service={s} />{/await}{/if}
       {#if s.user}{#await import('./ServiceLogin.svelte') then { default: ServiceLogin }}<ServiceLogin url={s.url} />{/await}{/if}
       {#if s.user && s.kind === 'wfs'}
         <label class="sub crs" title={T('Kolejność osi w zapytaniu i odpowiedzi WFS; zmień, gdy obiekty lądują w złym miejscu albo ich nie ma')}>

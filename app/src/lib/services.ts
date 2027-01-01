@@ -45,6 +45,8 @@ export interface WmsService {
   /** WFS i OGC API Features: rozmiar strony; WFS z `paging: false` pyta o wszystko naraz. */
   page?: number
   paging?: boolean
+  /** Kafle wektorowe: plik `style.json`; `off`: rysuj jednym kolorem, `ground: false`: bez tła stylu, `notes`: czego nie odtworzono. */
+  tileStyle?: { url: string; off?: boolean; ground?: boolean; notes?: string[] }
   /** WFS i OGC API Features: najwięcej obiektów na mapie i najdłuższe oczekiwanie na odpowiedź [s]. */
   limit?: number
   timeout?: number

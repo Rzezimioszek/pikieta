@@ -610,14 +610,20 @@
             {/if}
             <div class="opts">
               <label class="field"><span>{T('Nazwa na liście')}</span><input bind:value={name} placeholder={chosen.length === 1 ? chosen[0].title : result.title} /></label>
-              {#if !raster}
+              {#if !raster && !result.tileStyle}
                 <label class="field color"><span>{T('Kolor obiektów')}</span><input type="color" bind:value={color} /></label>
               {/if}
             </div>
             {#if result.kind === 'mvt'}
               <p class="hint">
-                {T('Kafle wektorowe są przeliczane do układu mapy i rysowane jednym kolorem (bez stylu serwera i opisów).')}
+                {result.tileStyle ? T('Mapa będzie wyglądać jak u źródła. W ustawieniach warstwy wyłączysz styl albo samo tło.') : T('Kafle wektorowe są przeliczane do układu mapy i rysowane jednym kolorem. Aby zobaczyć je z wyglądem autora, podaj adres stylu (style.json).')}
               </p>
+              {#if result.tileStyle?.notes.length}
+                <details class="hint">
+                  <summary>{T('Czego nie odtworzono ({0})', result.tileStyle.notes.length)}</summary>
+                  <ul>{#each result.tileStyle.notes as n (n)}<li>{n}</li>{/each}</ul>
+                </details>
+              {/if}
             {:else if features}
               <fieldset class="fetch">
                 <legend>{T('Pobieranie obiektów')}</legend>

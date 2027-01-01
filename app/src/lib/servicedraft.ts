@@ -35,6 +35,7 @@ export function draftService(r: Probe, list: Offer[], o: DraftOptions = {}): Wms
     format: r.format,
     crs: r.kind === 'xyz' || r.kind === 'mvt' ? ['EPSG:3857'] : crs,
     maxZoom: r.maxZoom,
+    ...(r.tileStyle ? { tileStyle: r.tileStyle } : {}),
     cors: r.cors,
     attribution: `${r.title} (${host})`,
     version: r.version,

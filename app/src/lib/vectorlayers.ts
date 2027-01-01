@@ -317,6 +317,8 @@ abstract class Loader {
       }, 250)
     }
     const keys = [map.on('moveend', run), this.layer.on('change:visible', run), this.layer.on('propertychange', (e) => e.key === 'whole' && run())]
+    // Od razu, bo wydruk czeka tylko na warstwy, które zgłosiły wczytywanie.
+    if (this.layer.getVisible()) this.report({ state: 'loading' })
     run()
     return () => {
       unByKey(keys as Parameters<typeof unByKey>[0])

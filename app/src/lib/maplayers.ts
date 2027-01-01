@@ -350,6 +350,10 @@ export async function buildLayer(service: WmsService, mapCrs: string, base: bool
     }
     // Kafle wektorowe: liczba kafli na widok jest ograniczona, więc bez limitu skali.
     case 'mvt': {
+      if (s.tileStyle && !s.tileStyle.off) {
+        const t = await import('./styledtiles')
+        return t.styledTiles(s, await t.loadTileStyle(s), mapCrs, status)
+      }
       const v = await import('./vectorlayers')
       return v.vectorLayer(s, status, v.mvtQuery(s, mapCrs), true)
     }

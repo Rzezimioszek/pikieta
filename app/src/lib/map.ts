@@ -350,6 +350,13 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks, o: Ma
       for (const c of target.querySelectorAll<HTMLCanvasElement>('.ol-layers canvas')) {
         if (!c.width || !c.height) continue
         g.globalAlpha = Number((c.parentElement as HTMLElement).style.opacity || c.style.opacity || 1)
+        // Tło stylu kafli OpenLayers daje stronie, nie płótnu.
+        const ground = (c.parentElement as HTMLElement).style.backgroundColor
+        if (ground && c === c.parentElement!.querySelector('canvas')) {
+          g.setTransform(1, 0, 0, 1, 0, 0)
+          g.fillStyle = ground
+          g.fillRect(0, 0, out.width, out.height)
+        }
         const m = /^matrix\(([^)]*)\)$/.exec(c.style.transform)?.[1].split(',').map(Number)
         // Bez przekształcenia płótno wypełnia mapę (warstwy z plików, rozmiar w procentach).
         const t = m ?? [w / c.width, 0, 0, h / c.height, 0, 0]

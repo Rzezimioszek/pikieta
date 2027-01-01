@@ -46,6 +46,8 @@ export interface Probe {
   infoFormats?: string[]
   /** WMS: serwer przyjmuje własny styl (SLD) w zapytaniu o obraz. */
   sld?: boolean
+  /** Kafle wektorowe z własnym stylem. */
+  tileStyle?: { url: string; notes: string[] }
   /** Kafle: najwyższy poziom powiększenia. */
   maxZoom?: number
 }

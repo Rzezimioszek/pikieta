@@ -116,7 +116,7 @@ export function createStack(map: Map, pointLayer: BaseLayer, gmlLayers: GmlMapLa
   }
   const crsNow = () => map.getView().getProjection().getCode()
   /** Klucz źródła: zmiana układu albo definicji usługi wymaga zbudowania warstwy od nowa. */
-  const keyOf = (s: WmsService) => [crsNow(), s.kind ?? 'wms', s.url, s.layers, s.color ?? '', s.axis ?? 'auto', JSON.stringify(s.where ?? []), s.rev ?? 0, s.limit ?? '', s.timeout ?? '', isRaster(s.kind ?? 'wms') ? '' : gpuOn()].join('|')
+  const keyOf = (s: WmsService) => [crsNow(), s.kind ?? 'wms', s.url, s.layers, s.color ?? '', s.axis ?? 'auto', JSON.stringify(s.where ?? []), s.rev ?? 0, s.limit ?? '', s.timeout ?? '', s.tileStyle ? [s.tileStyle.url, s.tileStyle.off, s.tileStyle.ground].join() : '', isRaster(s.kind ?? 'wms') ? '' : gpuOn()].join('|')
   const status = (id: string) => (st: LayerStatus) => cb.onLayerStatus(id, st)
   const zAt = (i: number) => 1 + (9 * i) / Math.max(1, stack.length)
   const zOf = (ref: string) => zAt(Math.max(0, stack.findIndex((s) => s.ref === ref)))

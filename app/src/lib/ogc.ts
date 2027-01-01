@@ -428,7 +428,7 @@ async function probeXyz(url: string): Promise<Probe> {
 // --- Kafle: szablon {z}/{x}/{y}, TileJSON i OGC API Tiles (siatka Web Mercator) ---
 
 /** Adres wskazuje kafle wektorowe (szablon .pbf/.mvt albo TileJSON). */
-const isVectorTiles = (u: string) => (/\{z\}/i.test(u) && /\.(pbf|mvt)\b|f=mvt/i.test(u)) || /tilejson/i.test(u)
+const isVectorTiles = (u: string) => (/\{z\}/i.test(u) && /\.(pbf|mvt)\b|f=mvt/i.test(u)) || /tilejson|\/VectorTileServer\b|\/style(s\/[^?]*)?(\.json)?(\?|$)/i.test(u)
 
 const WEB_MERCATOR_QUAD = /WebMercatorQuad$/i
 
@@ -440,7 +440,7 @@ interface OgcLink {
 }
 
 /** JSON pod adresem (z `f=json`, gdy adres go nie ma); `null`, gdy to nie JSON. */
-async function getJson(url: string): Promise<{ data: Record<string, unknown>; url: string } | null> {
+export async function getJson(url: string): Promise<{ data: Record<string, unknown>; url: string } | null> {
   const u = /[?&]f=/i.test(url) || /tilejson|\.json\b/i.test(url) ? url : withParams(url, { f: 'json' })
   try {
     return { data: JSON.parse(await getText(u)), url: u }
@@ -454,7 +454,7 @@ const ogcTemplate = (href: string, base: string) =>
   decodeURI(new URL(href, base).toString()).replace('{tileMatrix}', '{z}').replace('{tileRow}', '{y}').replace('{tileCol}', '{x}')
 
 /** Kafle z TileJSON (`tiles`, `vector_layers`, `maxzoom`, `bounds`). */
-function fromTileJson(j: Record<string, unknown>, url: string): Probe {
+export function fromTileJson(j: Record<string, unknown>, url: string): Probe {
   const tiles = (j.tiles as string[])[0]
   const layers = (j.vector_layers as { id: string; description?: string; fields?: Record<string, string> }[] | undefined) ?? []
   const vector = layers.length > 0 || /\.(pbf|mvt)\b/i.test(tiles)
@@ -511,6 +511,10 @@ async function probeTiles(raw: string): Promise<Probe> {
     return { kind: 'mvt', url, title: new URL(url.replace(/\{[^}]+\}/g, '0')).hostname, offers: [], cors: true }
   }
   const first = await getJson(url)
+  if (first && ((Array.isArray(first.data.layers) && first.data.sources) || first.data.defaultStyles)) {
+    const p = await (await import('./stylesource')).fromStyled(first.data, first.url, url)
+    if (p) return p
+  }
   if (first && Array.isArray(first.data.tiles)) return fromTileJson(first.data, first.url)
   const title = (first?.data.title as string) || 'OGC API Tiles'
   if (first && Array.isArray(first.data.tilesets)) {

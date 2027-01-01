@@ -124,7 +124,7 @@ export function legendEntries(view?: LayerState): LegendEntry[] {
     if (ref.startsWith('s:')) {
       const l = ui.layers.find((x) => x.id === id)
       const s = serviceOf(id)
-      return l && s && on(ref, overlayOn(l)) ? [{ key: ref, label: s.label, ...(s.color ? { kind: 3, fill: null, stroke: s.color, width: 2 } : {}) }] : []
+      return l && s && on(ref, overlayOn(l)) ? [{ key: ref, label: s.label, ...(s.color && (!s.tileStyle || s.tileStyle.off) ? { kind: 3, fill: null, stroke: s.color, width: 2 } : {}) }] : []
     }
     const r = rasters.layers.find((x) => x.id === id)
     return r && on(ref, r.on) ? [{ key: ref, label: r.name.replace(/\.\w+$/, '') }] : []

@@ -914,7 +914,7 @@ Kolejność ustalona przez autora: weryfikacja, poprawki, potem Google Play i in
 
 Instalator na GitHubie bez podpisu pokaże ostrzeżenie SmartScreen. Dla projektów open source podpis bywa darmowy (SignPath Foundation, trzeba złożyć wniosek); certyfikat kosztuje 150–300 USD rocznie.
 
-### Etap 37. Usługi OGC: co jest pod adresem i zapisane adresy (zaplanowany 27.12.2026)
+### Etap 37. Usługi OGC: co jest pod adresem i zapisane adresy (zrobiony 1.01.2027)
 
 Wzór: wtyczka autora [Power OGC](https://github.com/Rzezimioszek/Power-OGC) (GPL-3.0, wersja z 16.12.2026). Porównanie kodu wtyczki i Pikiety:
 
@@ -943,7 +943,7 @@ Wzór: wtyczka autora [Power OGC](https://github.com/Rzezimioszek/Power-OGC) (GP
 | 4. Jedna lista z kilku usług (zrobiony 1.01.2027; na żywo: GDOŚ 10 i 23 warstwy na liście 24, granice GUGiK 52 pary spod adresu WMS) | warstwy WMS, WMTS, WFS i OGC API o tej samej nazwie jako jeden wpis z wyborem „obraz albo obiekty” | adres powiatu z WMS i WFS daje jedną listę | S |
 | 5. Dostęp z przeglądarki (zrobiony 1.01.2027) | wynik sprawdzenia CORS na karcie i podpowiedź „zadziała w wersji na komputer”. Strona widzi tylko, czy odczyt się udał; nagłówki i zapytanie OPTIONS czyta wersja na komputer | komunikat odróżnia brak zgody serwera od braku odpowiedzi | S |
 | 6. Ustawienia pobierania i logowanie (zrobiony 1.01.2027; adres GetMap z opisu program pomija zawsze, więc nie ma takiej opcji) | dla usługi: rozmiar strony, limit obiektów, czas oczekiwania, pomijanie adresu GetMap z opisu, użytkownik i hasło (komputer: systemowy magazyn haseł) | powiatowy WFS z limitem 1000 wczytuje się w całości albo program mówi, ile brakuje | M |
-| 7. Style kafli wektorowych | `style.json` i ArcGIS VectorTileServer: barwy, linie, opisy w zakresie, który umie renderer | mapa OpenFreeMap wygląda jak u źródła, a uwagi mówią, czego brakuje | L |
+| 7. Style kafli wektorowych (zrobiony 1.01.2027: własny odczyt stylu bez nowych bibliotek, `mapexpr.ts`, `mapstyle.ts`, `styledtiles.ts`; na żywo OpenFreeMap Liberty, 111 warstw, i ArcGIS World Basemap, 916 warstw; przesuwanie 39 tys. obiektów w 61 klatkach/s; bez brył 3D, rastrów w stylu i znaków SDF) | `style.json` i ArcGIS VectorTileServer: barwy, linie, opisy w zakresie, który umie renderer | mapa OpenFreeMap wygląda jak u źródła, a uwagi mówią, czego brakuje | L |
 
 Kroki 1 i 2 to życzenie autora i idą pierwsze. Etap nie zależy od weryfikacji (etap 36), więc można go robić równolegle; do pierwszego wydania wystarczą kroki 1–3.
 
