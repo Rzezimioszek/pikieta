@@ -167,6 +167,48 @@ fn every_format_reads_like_gdal() {
     }
 }
 
+/// MultiSurface zapisane przez GDAL: zwykłe wieloboki, łuk w pierścieniu i obiekt bez geometrii.
+#[test]
+fn flatgeobuf_surfaces_keep_geometry() {
+    let bytes = std::fs::read(path("krzywe.fgb")).unwrap();
+    for input in [
+        Input::Path(path("krzywe.fgb")),
+        Input::Files(vec![("krzywe.fgb".into(), bytes)]),
+    ] {
+        let t = load(input);
+        let mut got: Vec<Option<Geom>> = Vec::new();
+        t.each(true, &mut |_, _, row| {
+            got.push(row.geom.clone());
+            Ok(())
+        })
+        .unwrap();
+        let Some(a) = &got[0] else {
+            panic!("brak powierzchni")
+        };
+        assert!(a.multi);
+        let rings: Vec<usize> = a
+            .parts
+            .iter()
+            .map(|p| match p {
+                Part::Polygon(r) => r.len(),
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        assert_eq!(rings, [2, 1]);
+        let Part::Polygon(r) = &got[1].as_ref().unwrap().parts[0] else {
+            panic!("łuk nie jest powierzchnią")
+        };
+        // Łuk zamieniony na łamaną sięga do x = 55.
+        let east = r[0].iter().map(|p| p[0]).fold(f64::MIN, f64::max);
+        assert!(
+            (east - 55.0).abs() < 0.01 && r[0].len() > 8,
+            "{east} {}",
+            r[0].len()
+        );
+        assert!(got[2].is_none());
+    }
+}
+
 /// Przeglądarka: te same pliki z pamięci, Shapefile z plikami towarzyszącymi.
 #[test]
 fn bytes_read_like_paths() {

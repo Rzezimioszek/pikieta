@@ -37,6 +37,7 @@ function lookOf(l: GmlLayer, d: Decoded, o: OtherLook): GmlLayerData['look'] {
     labels: new Map((from ? from.labels : look?.labels) ?? []),
     vars: new Map((from ? from.vars : look?.vars) ?? []),
     moved: movedLabels(l, d, styles),
+    charts: new Map(Object.entries(styles).flatMap(([c, s]) => (s.chart?.on && s.chart.parts.length ? [[c, s.chart] as const] : []))),
   }
 }
 

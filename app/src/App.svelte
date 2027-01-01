@@ -3,6 +3,8 @@
   // skróty klawiszowe i zapis stanu. Praca na mapie jest w `workspace.svelte.ts` i `MapPane.svelte`.
   import { applyAccent, watchAccent } from './lib/accent.svelte'
   import { mustAskGpu } from './lib/gpu.svelte'
+  import { addressTable } from './lib/pl/addressopen.svelte'
+  import { qgis } from './lib/qgisdraft.svelte'
   import { sidesDraft } from './lib/sides.svelte'
   import { T } from './lib/i18n'
   import { onMount, untrack } from 'svelte'
@@ -34,6 +36,7 @@
     layerDoc,
     openSheet,
     openTaskPicker,
+    taskPicker,
     phone,
     picker,
     pointsChanged,
@@ -58,7 +61,6 @@
   import SidePanel from './lib/SidePanel.svelte'
   import StartSteps from './lib/StartSteps.svelte'
   import TableDock from './lib/TableDock.svelte'
-  import TaskPicker from './lib/TaskPicker.svelte'
   import ToolPanel from './lib/ToolPanel.svelte'
   import { view3d } from './lib/view3d.svelte'
   import { flip } from 'svelte/animate'
@@ -69,11 +71,13 @@
   /** Okno usług pobiera się przy pierwszym otwarciu i zostaje (pamięta wpisany adres). */
   let catalogUsed = $state(false)
   let importUsed = $state(false)
+  let taskUsed = $state(false)
   let gpkgUsed = $state(false)
   let extractUsed = $state(false)
   $effect(() => {
     if (catalog.tab) catalogUsed = true
     if (importDraft.draft) importUsed = true
+    if (taskPicker.open) taskUsed = true
     if (extracting.job) extractUsed = true
     if (gpkgDraft.draft) gpkgUsed = true
   })
@@ -238,7 +242,9 @@
 
 <a class="skip-link" href="#workspace">{T('Przejdź do obszaru roboczego')}</a>
 
-<TaskPicker />
+{#if taskUsed}
+  {#await import('./lib/TaskPicker.svelte') then { default: TaskPicker }}<TaskPicker />{/await}
+{/if}
 {#if importUsed}
   {#await import('./lib/ImportPreview.svelte') then { default: ImportPreview }}<ImportPreview {crsLabel} />{/await}
 {/if}
@@ -250,6 +256,12 @@
 {/if}
 {#if gpkgUsed}
   {#await import('./lib/GpkgDialog.svelte') then { default: GpkgDialog }}<GpkgDialog />{/await}
+{/if}
+{#if addressTable.open}
+  {#await import('./lib/pl/AddressDialog.svelte') then { default: AddressDialog }}<AddressDialog />{/await}
+{/if}
+{#if qgis.draft}
+  {#await import('./lib/QgisDialog.svelte') then { default: QgisDialog }}<QgisDialog />{/await}
 {/if}
 {#if sidesDraft.draft}
   {#await import('./lib/SidesDialog.svelte') then { default: SidesDialog }}<SidesDialog />{/await}

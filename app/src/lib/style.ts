@@ -1,6 +1,7 @@
 // Styl warstwy z pliku: jeden symbol, kategorie, przedziały albo reguły, etykiety z wyrażenia, filtr i zakres
 // skal. Tu jest sam opis (zapisywany w projekcie) i jego zamiana na polecenie dla silnika, który przydziela
 // obiekty do klas, oraz na styl renderera. Brak stylu oznacza wygląd automatyczny (`gmlstyle.ts`).
+import { chartExprs, readChart, type ChartConf } from './chart'
 import type { ClassStyle, Hatch, LineStyle, PointStyle, Rgba, Ticks } from './gmlstyle'
 
 export const SHAPES = ['circle', 'square', 'diamond', 'triangle', 'cross', 'x'] as const
@@ -119,6 +120,8 @@ export interface LayerStyle {
   label: LabelConf
   filter: string
   data?: DataProps
+  /** Wykres z kilku pól w miejscu obiektu. */
+  chart?: ChartConf
   /** Obiekty widoczne w skalach od 1:minScale do 1:maxScale (mianowniki); 0 bez ograniczenia. */
   minScale: number
   maxScale: number
@@ -197,11 +200,14 @@ export function engineLook(s: LayerStyle) {
           ? { kind: 'rules', rules: s.classes.map((c) => c.filter ?? '') }
           : undefined
   const useful = by && s.classes.length && (s.kind === 'rules' || s.expr.trim())
+  const own = s.kind !== 'auto' && s.data && DATA_KEYS.some((k) => s.data![k]?.trim())
+  // Wartości wykresu idą za właściwościami symbolu, w kolejności części.
+  const chart = chartExprs(s.chart)
   return {
     filter: s.filter.trim() || undefined,
     by: useful ? by : undefined,
     label: s.label.on ? s.label.expr.trim() || undefined : undefined,
-    vars: s.kind !== 'auto' && s.data && DATA_KEYS.some((k) => s.data![k]?.trim()) ? DATA_KEYS.map((k) => s.data![k]?.trim() || null) : undefined,
+    vars: own || chart.some(Boolean) ? [...DATA_KEYS.map((k) => (own && s.data![k]?.trim()) || null), ...chart] : undefined,
   }
 }
 
@@ -370,6 +376,7 @@ export function readStyle(v: unknown): LayerStyle | null {
         : {}),
     },
     ...(x.data && typeof x.data === 'object' ? { data: Object.fromEntries(DATA_KEYS.flatMap((k) => (typeof x.data![k] === 'string' && x.data![k] ? [[k, x.data![k]]] : []))) } : {}),
+    ...(x.chart ? { chart: readChart(x.chart) } : {}),
     filter: String(x.filter ?? ''),
     minScale: num(x.minScale, 0),
     maxScale: num(x.maxScale, 0),

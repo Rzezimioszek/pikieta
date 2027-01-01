@@ -5,7 +5,7 @@ import WMTSCapabilities from 'ol/format/WMTSCapabilities'
 import { crsCode, type ServiceKind } from './services'
 import { NetError, request, type NetResponse, type Unread } from './net.svelte'
 import { fetchAtom, probeCsw, type AtomFeed } from './sources'
-import { probeWcs, type WcsService } from './wcs'
+import type { WcsService } from './wcs'
 import { twinUrl } from './joinoffers'
 import { jsonSchemaFields, sampleFields, schemaFields, type OfferField } from './offerfields'
 
@@ -641,7 +641,7 @@ export async function probeAuto(url: string): Promise<AutoResult> {
     kinds.map(async (kind): Promise<AutoFound> => {
       if (kind === 'atom') return { kind, feed: await fetchAtom(url.trim()) }
       if (kind === 'csw') return { kind, title: await probeCsw(url), url: url.trim() }
-      if (kind === 'wcs') return { kind, service: await probeWcs(url) }
+      if (kind === 'wcs') return { kind, service: await (await import('./wcs')).probeWcs(url) }
       return { kind, probe: await probe(kind, url) }
     }),
   )

@@ -22,7 +22,8 @@ import { GmlGpu } from './glrender'
 import { timed } from './perf'
 import { forEachSpan, parts, type Decoded } from './gmlbuf'
 import type { ByFeature, CartoText } from './gml-engine'
-import { tune, varsKey, type Styler, type Vars } from './style'
+import { chartSize, drawChart, type ChartConf } from './chart'
+import { DATA_KEYS, resOf, tune, varsKey, type Styler, type Vars } from './style'
 import { pickPriority, styleOf, textStyle, type ClassStyle, type Rgba } from './gmlstyle'
 
 export interface GmlLayerData {
@@ -40,7 +41,7 @@ export interface GmlLayerData {
   /** Warstwa z pliku innego niż GML: styl widoczny w każdej skali. */
   plain?: boolean
   /** Styl użytkownika klas obiektów: numer klasy stylu i etykieta obiektu w kolejności bufora. */
-  look?: { styler: (cls: string) => Styler | undefined; style: ArrayLike<number>; labels: globalThis.Map<number, string>; labelled: Set<string>; vars: globalThis.Map<number, Vars>; moved: globalThis.Map<number, [number, number]> }
+  look?: { styler: (cls: string) => Styler | undefined; style: ArrayLike<number>; labels: globalThis.Map<number, string>; labelled: Set<string>; vars: globalThis.Map<number, Vars>; moved: globalThis.Map<number, [number, number]>; charts: globalThis.Map<string, ChartConf> }
   /** Teksty kartograficzne z pliku; zastępują automatyczne etykiety opisywanych obiektów. */
   texts?: CartoText[]
 }
@@ -203,7 +204,7 @@ function geometryOf(d: Decoded, i: number): Geometry | null {
 }
 
 /** Miejsce etykiety: punkt albo środek wierzchołków pierścienia zewnętrznego lub linii. */
-function labelAnchor(d: Decoded, i: number): number[] | null {
+export function labelAnchor(d: Decoded, i: number): number[] | null {
   const p = parts(d, i)[0]
   if (!p) return null
   if (p.t === 'point') return [d.coords[2 * p.c], d.coords[2 * p.c + 1]]
@@ -223,11 +224,58 @@ function lineOf(d: Decoded, i: number): LineString | null {
   return p?.t === 'line' ? new LineString(Array.from({ length: p.n }, (_, k) => [d.coords[2 * (p.c + k)], d.coords[2 * (p.c + k) + 1]])) : null
 }
 
+/**
+ * Style obiektów warstwy. Styl liczony raz na (klasa, kod znaku, wariant); grupy o tym samym stylu i klasie trafiają
+ * razem na GPU.
+ */
+export function groupStyles(data: GmlLayerData) {
+  const d = data.decoded
+  const groups = new globalThis.Map<number | string, { cls: string; style: ClassStyle; list: number[]; turns: number[] }>()
+  const styles = new Array<ClassStyle>(d.count)
+  const custom = data.classes.map((c) => data.look?.styler(c))
+  for (let i = 0; i < d.count; i++) {
+    const c = data.cls[i]
+    const own = custom[c]
+    const [k, v] = [data.code?.[i] ?? 0, data.variant[i] ?? 0]
+    const n = own ? (data.look!.style[i] ?? 0) : 0
+    const auto = (c * 4096 + k) * 256 + v
+    // Styl użytkownika: klasa stylu, a przy symbolach automatycznych także znak.
+    const vars = own ? data.look!.vars.get(i) : undefined
+    const base = vars && own!(n, () => styleOf(data.classes[c], data.codes?.[k] ?? '', v, data.plain))
+    const line = !!vars && !!base!.line && parts(d, i)[0]?.t === 'line'
+    const key = own ? `${n}|${auto}${vars ? `|${line}${varsKey(vars, !!(base!.point?.ground || base!.line?.ground))}` : ''}` : auto
+    let g = groups.get(key)
+    if (!g) {
+      const cls = data.classes[c]
+      groups.set(key, (g = { cls, style: vars && base!.maxRes >= 0 ? tune(base!, vars, line) : own ? own(n, () => styleOf(cls, data.codes?.[k] ?? '', v, data.plain)) : styleOf(cls, data.codes?.[k] ?? '', v, data.plain), list: [], turns: [] }))
+    }
+    styles[i] = g.style
+    if (g.style.maxRes < 0) continue
+    g.list.push(i)
+    // Obrót ma każdy obiekt osobno, w buforze punktów; reszta grupy dostaje znacznik braku obrotu.
+    const turn = vars?.[1]
+    if (typeof turn === 'number' && Number.isFinite(turn)) g.turns[g.list.length - 1] = (turn * Math.PI) / 180
+  }
+  return { groups: [...groups.values()], styles }
+}
+
+/** Opis obiektu na mapie: z wyrażenia stylu albo automatyczny; pusty, gdy zastępuje go tekst z pliku. */
+export function labelText(data: GmlLayerData, i: number, s: ClassStyle, described: Set<number>): string {
+  const cls = data.classes[data.cls[i]]
+  const own = data.look?.styler(cls)
+  const text = own && data.look!.labelled.has(cls) ? data.look!.labels.get(i) : data.labels[i]
+  return !s.label || !text || (described.has(i) && !own) ? '' : text
+}
+/** Wartości wykresu obiektu; `undefined`, gdy warstwa go nie ma albo obiekt jest ukryty. */
+export const chartValues = (data: GmlLayerData, i: number, s: ClassStyle) =>
+  data.look?.charts.has(data.classes[data.cls[i]]) && s.maxRes >= 0 ? data.look.vars.get(i)?.slice(DATA_KEYS.length) : undefined
+
 export interface Entry {
   data: GmlLayerData
   index: GridIndex
   styles: ClassStyle[]
   labels: Feature[]
+  charts: Feature[]
   visible: boolean
   hidden: Set<string>
   /** Miejsce obiektu w buforze wycinka; `null`: miejsce to numer. */
@@ -263,6 +311,24 @@ export class GmlMapLayers {
       return new Style({ stroke: new Stroke({ color: css(s.label.color), width: 1 }) })
     },
   })
+  /** Wykresy na obiektach, pod etykietami. */
+  private chartSource = new VectorSource()
+  private chartLayer = new VectorLayer({
+    source: this.chartSource,
+    zIndex: 18,
+    // Duże koło obiektu tuż za krawędzią widoku też ma być widać.
+    renderBuffer: 400,
+    style: (f, res) => {
+      const { chart, values, style: s } = f.getProperties() as { chart: ChartConf; values: unknown[]; style: ClassStyle }
+      if (res > s.maxRes || res < (s.minRes ?? 0) || (chart.maxScale && res > resOf(chart.maxScale))) return undefined
+      let st = f.get('drawn') as Style | undefined
+      if (!st) {
+        st = new Style({ renderer: (at, state) => drawChart(state.context as CanvasRenderingContext2D, (at as number[])[0], (at as number[])[1], chart, values, state.pixelRatio) })
+        ;(f as Feature).set('drawn', st, true)
+      }
+      return st
+    },
+  })
   private selSource = new VectorSource()
   private selected: string[] = []
   /** Warstwy, których etykiety są jeszcze w budowie. */
@@ -272,6 +338,7 @@ export class GmlMapLayers {
   constructor(private map: Map) {
     this.gpu = new GmlGpu()
     this.gpu.onart = () => this.changed()
+    map.addLayer(this.chartLayer)
     map.addLayer(this.leaderLayer)
     this.labelLayer = new VectorLayer({
       source: this.labelSource,
@@ -340,13 +407,15 @@ export class GmlMapLayers {
     const along = f.getGeometry()!.getType() === 'LineString'
     const h = s.label.halo
     const moved = !!f.get('moved')
-    const key = `${css(s.label.color)}|${s.label.font}|${pt}|${along}|${moved}|${h ? `${h.color}${h.width}` : h}`
+    const under = moved ? 0 : ((f.get('under') as number | undefined) ?? 0)
+    const key = `${css(s.label.color)}|${s.label.font}|${pt}|${along}|${moved}|${under}|${h ? `${h.color}${h.width}` : h}`
     let st = this.labelStyles.get(key)
     if (!st) {
       st = new Style({
         text: new Text({
           font: s.label.font,
-          offsetY: pt && !moved ? -10 : 0,
+          // Pod wykresem, żeby na niego nie zachodziła.
+          offsetY: under || (pt && !moved ? -10 : 0),
           // Etykieta ustawiona ręcznie jest zawsze widoczna, a pozostałe ją omijają.
           ...(moved ? { declutterMode: 'obstacle' as const } : {}),
           fill: new Fill({ color: css(s.label.color) }),
@@ -365,40 +434,15 @@ export class GmlMapLayers {
   set(id: string, data: GmlLayerData, visible: boolean, hidden: string[]) {
     this.remove(id)
     const d = data.decoded
-    // Styl liczony raz na (klasa, kod znaku, wariant); grupy o tym samym stylu i klasie trafiają razem na GPU.
-    const groups = new globalThis.Map<number | string, { cls: string; style: ClassStyle; list: number[]; turns: number[] }>()
-    const styles = new Array<ClassStyle>(d.count)
-    const custom = data.classes.map((c) => data.look?.styler(c))
-    for (let i = 0; i < d.count; i++) {
-      const c = data.cls[i]
-      const own = custom[c]
-      const [k, v] = [data.code?.[i] ?? 0, data.variant[i] ?? 0]
-      const n = own ? (data.look!.style[i] ?? 0) : 0
-      const auto = (c * 4096 + k) * 256 + v
-      // Styl użytkownika: klasa stylu, a przy symbolach automatycznych także znak.
-      const vars = own ? data.look!.vars.get(i) : undefined
-      const base = vars && own!(n, () => styleOf(data.classes[c], data.codes?.[k] ?? '', v, data.plain))
-      const line = !!vars && !!base!.line && parts(d, i)[0]?.t === 'line'
-      const key = own ? `${n}|${auto}${vars ? `|${line}${varsKey(vars, !!(base!.point?.ground || base!.line?.ground))}` : ''}` : auto
-      let g = groups.get(key)
-      if (!g) {
-        const cls = data.classes[c]
-        groups.set(key, (g = { cls, style: vars && base!.maxRes >= 0 ? tune(base!, vars, line) : own ? own(n, () => styleOf(cls, data.codes?.[k] ?? '', v, data.plain)) : styleOf(cls, data.codes?.[k] ?? '', v, data.plain), list: [], turns: [] }))
-      }
-      styles[i] = g.style
-      if (g.style.maxRes < 0) continue
-      g.list.push(i)
-      // Obrót ma każdy obiekt osobno, w buforze punktów; reszta grupy dostaje znacznik braku obrotu.
-      const turn = vars?.[1]
-      if (typeof turn === 'number' && Number.isFinite(turn)) g.turns[g.list.length - 1] = (turn * Math.PI) / 180
-    }
-    timed('GPU: bufory warstwy', () => this.gpu.set(id, d, [...groups.values()], visible, hidden))
+    const { groups, styles } = groupStyles(data)
+    timed('GPU: bufory warstwy', () => this.gpu.set(id, d, groups, visible, hidden))
     const index = timed('indeks przestrzenny', () => new GridIndex(d))
     const entry: Entry = {
       data,
       index,
       styles,
       labels: [],
+      charts: [],
       visible,
       hidden: new Set(hidden),
       at: d.nums ? new globalThis.Map([...d.nums].map((n, k) => [n, k])) : null,
@@ -443,9 +487,19 @@ export class GmlMapLayers {
       const end = Math.min(d.count, i + 20000)
       for (; i < end; i++) {
         const s = styles[i]
-        const own = data.look?.styler(data.classes[data.cls[i]])
-        const text = own && data.look!.labelled.has(data.classes[data.cls[i]]) ? data.look!.labels.get(i) : data.labels[i]
-        if (!s.label || !text || (described.has(i) && !own)) continue
+        const chart = data.look?.charts.get(data.classes[data.cls[i]])
+        const values = chartValues(data, i, s)
+        const big = values ? chartSize(chart!, values) : 0
+        if (big) {
+          const c = labelAnchor(d, i)
+          if (c) {
+            const f = new Feature(new Point(c))
+            f.setProperties({ chart, values, style: s, cls: data.classes[data.cls[i]] }, true)
+            entry.charts.push(f)
+          }
+        }
+        const text = labelText(data, i, s, described)
+        if (!text || !s.label) continue
         const at = labelAnchor(d, i)
         if (!at) continue
         const by = data.look?.moved.get(i)
@@ -459,6 +513,7 @@ export class GmlMapLayers {
             key: `${id}:${numOf(entry, i)}`,
             home: at,
             moved: !!by,
+            ...(big ? { under: Math.round(chart!.kind === 'pie' ? big / 2 : 0) + 9 } : {}),
             pt:
               entry.index.bbox[4 * i] === entry.index.bbox[4 * i + 2] &&
               entry.index.bbox[4 * i + 1] === entry.index.bbox[4 * i + 3],
@@ -479,11 +534,15 @@ export class GmlMapLayers {
   private refreshLabels() {
     this.labelSource.clear(true)
     const all: Feature[] = []
+    const charts: Feature[] = []
     for (const e of this.entries.values()) {
       if (!e.visible) continue
+      for (const f of e.charts) if (!e.hidden.has(f.get('cls'))) charts.push(f)
       for (const f of e.labels) if (!e.hidden.has(f.get('cls'))) all.push(f)
     }
     this.labelSource.addFeatures(all)
+    this.chartSource.clear(true)
+    this.chartSource.addFeatures(charts)
     this.refreshLeaders()
   }
 

@@ -350,6 +350,11 @@
         {#if list.length > 40}<li>{T('…i {0} kolejnych.', list.length - 40)}</li>{/if}
       </ul>
     {/if}
+    {#if s.chart?.on && s.chart.parts.length && !l.released}
+      <ul class="legend" aria-label={T('Legenda wykresu: {0}', l.name)}>
+        {#each s.chart.parts as p, i (i)}<li class="row"><span class="part" style:background={p.color}></span> {p.label}</li>{/each}
+      </ul>
+    {/if}
   {/each}
 {/snippet}
 
@@ -635,11 +640,18 @@
     margin: 4px 0 2px 26px;
     font-size: 0.76rem;
   }
+  .legend .row,
   .legend label {
     display: flex;
     align-items: center;
     gap: 5px;
     overflow-wrap: anywhere;
+  }
+  .part {
+    flex: none;
+    width: 13px;
+    height: 13px;
+    border-radius: 3px;
   }
   .legend input {
     flex: none;

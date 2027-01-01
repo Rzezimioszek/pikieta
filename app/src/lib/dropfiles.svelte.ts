@@ -6,6 +6,7 @@ import { basename, openPointFile } from './files.svelte'
 import { engine } from './gml-engine'
 import type { Picked } from './gml.svelte'
 import { T } from './i18n'
+import { isQgis, openQgis } from './qgisdraft.svelte'
 import { notify } from './project.svelte'
 import { openProjectText } from './projectfile.svelte'
 import { zoomTo } from './workspace.svelte'
@@ -23,6 +24,17 @@ interface Dropped {
 }
 
 async function take(files: Dropped[]) {
+  const qgis = files.find((f) => isQgis(f.picked.name))
+  if (qgis) {
+    const src = qgis.picked.src
+    openQgis({
+      name: qgis.picked.name,
+      data: await qgis.bytes(),
+      path: 'path' in src ? src.path : undefined,
+      files: files.filter((f) => f !== qgis).map((f) => ({ name: f.picked.name, file: 'files' in f.picked.src ? f.picked.src.files[0].file : new Blob(), ...('path' in f.picked.src ? { path: f.picked.src.path } : {}) })),
+    })
+    return
+  }
   const projects = files.filter((f) => ext(f.picked.name) === 'pikieta')
   if (projects.length) {
     if (files.length > 1) return notify(T('Projekt upuść osobno, bez innych plików.'), 'error')

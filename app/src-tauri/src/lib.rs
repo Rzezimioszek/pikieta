@@ -56,6 +56,15 @@ fn startup_project() -> Result<Option<Startup>, String> {
     Ok(Some(Startup { name, text }))
 }
 
+/// Które ze wskazanych plików są na dysku (dane projektu QGIS).
+#[tauri::command(async)]
+fn files_exist(paths: Vec<String>) -> Vec<bool> {
+    paths
+        .iter()
+        .map(|p| std::path::Path::new(p).is_file())
+        .collect()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -112,6 +121,7 @@ pub fn run() {
             receiver::ntrip_stop,
             receiver::ntrip_forget,
             startup_project,
+            files_exist,
         ])
         .setup(|app| {
             if cfg!(debug_assertions) {

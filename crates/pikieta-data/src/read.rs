@@ -610,7 +610,14 @@ pub fn read(input: Input, only: &[String]) -> Result<Loaded, String> {
                 let a = terrio::tiles::TileArchive::open(&path).map_err(|e| fail(&name, e))?;
                 from_tiles(a, &name)?
             } else {
-                let ds = terrio::open_vector(&path, &options).map_err(|e| fail(&name, e))?;
+                let mut ds = terrio::open_vector(&path, &options).map_err(|e| fail(&name, e))?;
+                if ext == "fgb" {
+                    crate::curves::fill(&mut ds, || {
+                        std::fs::File::open(&path)
+                            .map(std::io::BufReader::new)
+                            .map_err(|e| format!("Nie można odczytać pliku {name}: {e}"))
+                    })?;
+                }
                 from_terrio(ds, &ext, &name)?
             }
         }
@@ -670,8 +677,13 @@ pub fn read(input: Input, only: &[String]) -> Result<Loaded, String> {
                         } else {
                             bytes
                         };
-                        let ds = terrio::memory::open_vector_bytes(bytes, &name, &options)
+                        let copy = (ext == "fgb" && crate::curves::possible(&bytes))
+                            .then(|| bytes.clone());
+                        let mut ds = terrio::memory::open_vector_bytes(bytes, &name, &options)
                             .map_err(|e| fail(&name, e))?;
+                        if let Some(b) = copy {
+                            crate::curves::fill(&mut ds, || Ok(b.as_slice()))?;
+                        }
                         from_terrio(ds, &ext, &name)?
                     }
                 }

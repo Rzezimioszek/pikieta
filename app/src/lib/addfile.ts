@@ -60,6 +60,18 @@ function reveal(l: RasterLayer) {
 
 /** Rozdziela wskazane pliki według rodzaju; obok modelu w przeglądarce idą jego materiały i tekstury. */
 export async function route(picked: Picked[]) {
+  // Zdjęcia z położeniem w EXIF: punkty na mapie. Obraz z plikiem WLD i tekstura modelu idą swoją drogą.
+  const jpeg = picked.filter((p) => /^jpe?g$/.test(ext(p.name)))
+  if (jpeg.length && !picked.some((p) => MODELS.includes(ext(p.name)) || WORLD_EXT.includes(ext(p.name)))) {
+    const m = await import('./photos.svelte')
+    const found = await m.located(jpeg)
+    // Jedno zdjęcie może być fotografią mapy do kalibracji, więc decyduje użytkownik.
+    if (found.length > 1 || (found.length && confirm(T('{0} ma zapisane miejsce wykonania. Dodać je jako punkt na mapie? Anuluj: otwórz jako skan.', found[0].name)))) {
+      await m.addPhotos(found)
+      picked = picked.filter((p) => !found.includes(p))
+      if (!picked.length) return
+    }
+  }
   const file = (p: Picked) => ('files' in p.src ? p.src.files[0].file : null)
   const models = picked.filter((p) => MODELS.includes(ext(p.name)))
   // Obraz obok modelu to jego tekstura, a sam jest rastrem (z plikiem WLD) albo skanem.

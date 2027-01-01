@@ -7,7 +7,9 @@ import { coreText, T } from './i18n'
 import { tick } from 'svelte'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { ensureCrs } from './crs'
-import { openText, PROJECT, projectFile, saveText } from './files.svelte'
+import { openProjectSource, PROJECT, projectFile, saveText } from './files.svelte'
+import { isQgis, openQgis } from './qgisdraft.svelte'
+import { decodeText } from './textdecode'
 import { gml, layersForProject, replaceLayers, type ProjectLayer } from './gml.svelte'
 import { basemapChoices, serviceOf } from './layers.svelte'
 import type { Pt } from './core'
@@ -143,8 +145,13 @@ async function applyMap(map: Partial<MapPart>, files: Map<string, string>): Prom
  * lista, gdy plik ma zapisany widok), albo `null`, gdy nic nie otwarto.
  */
 export async function openProjectFile(): Promise<Pt[] | null> {
-  const file = await openText(PROJECT)
-  return file && openProjectText(file)
+  const file = await openProjectSource()
+  if (!file) return null
+  if (isQgis(file.name)) {
+    openQgis({ ...file, files: [] })
+    return null
+  }
+  return openProjectText({ name: file.name, text: decodeText(file.data) })
 }
 
 /** Projekt podany przy uruchomieniu (dwuklik na pliku `.pikieta`), tylko w wersji na komputer. */

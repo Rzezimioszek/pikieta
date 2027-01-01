@@ -6,7 +6,6 @@
   import GmlTable from './GmlTable.svelte'
   import Icon from './Icon.svelte'
   import { serviceOf } from './layers.svelte'
-  import OverlayTable from './OverlayTable.svelte'
   import PointTable from './PointTable.svelte'
   import type { IconName } from './icons'
   import { env, openSheet, ui, type TableMode } from './project.svelte'
@@ -75,7 +74,7 @@
 </div>
 {#if overlay}
   {#key overlay.id}
-    <OverlayTable entry={overlay} map={workspace.map} onclose={closeTable} />
+    {#await import('./OverlayTable.svelte') then { default: OverlayTable }}<OverlayTable entry={overlay} map={workspace.map} onclose={closeTable} />{/await}
   {/key}
 {:else if layer}
   {#key layer.id}

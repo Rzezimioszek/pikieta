@@ -29,6 +29,7 @@ export const ICONS = {
   grip: 'M9 6h.01M9 12h.01M9 18h.01M15 6h.01M15 12h.01M15 18h.01',
   trash: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13',
   pencil: 'M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3',
+  camera: `M4 8h3.5L9 5.5h6L16.5 8H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z${circle(12, 13, 3.3)}`,
   map: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14',
   split: 'M3 5h18v14H3zM12 5v14',
   splitRows: 'M4 5h16v14H4zM4 12h16',

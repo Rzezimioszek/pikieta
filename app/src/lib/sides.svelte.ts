@@ -3,7 +3,7 @@
 import type { NamedFile } from './gml-engine'
 
 const ext = (name: string) => name.split('.').pop()?.toLowerCase() ?? ''
-const stem = (name: string) => name.replace(/\.[^.\\/]+$/, '').toLowerCase()
+export const stem = (name: string) => name.replace(/\.[^.\\/]+$/, '').toLowerCase()
 
 /** Plik główny: bez którego towarzyszącego nie ma atrybutów (albo nic się nie wczyta) i co jeszcze go uzupełnia. */
 const SETS: Record<string, { need: string; all: string[] }> = {

@@ -228,7 +228,7 @@ function drawNorth(b: Box): string {
 }
 
 /** Znak legendy w prostokącie 7 × 4 mm, w grubościach jak na mapie. */
-function swatch(e: LegendEntry, x: number, y: number): string {
+export function swatch(e: LegendEntry, x: number, y: number): string {
   const px = 25.4 / 96
   const w = Math.min(1.2, (e.width ?? 1) * px)
   const paint = `fill="${e.kind === 2 ? 'none' : esc(e.fill ?? 'none')}" fill-opacity="${e.fillOpacity ?? 1}" stroke="${esc(e.stroke ?? 'none')}" stroke-opacity="${e.strokeOpacity ?? 1}" stroke-width="${f(w)}"`

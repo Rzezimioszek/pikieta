@@ -48,6 +48,8 @@ export interface Render {
   view?: LayerState
   /** Same podkłady i usługi, bez warstw z plików, punktów i adnotacji. */
   online?: boolean
+  /** Podkład, usługi i rastry, bez danych wektorowych. */
+  under?: boolean
 }
 
 export async function shootMap(o: { center: [number, number]; scale: number; w: number; h: number; dpi: number; turn?: number; signal?: AbortSignal; view?: LayerState; skip?: (l: GmlLayer) => boolean }): Promise<ShotResult> {
@@ -92,7 +94,7 @@ export async function renderMap({ res, w, h, ratio, ...o }: Render): Promise<{ c
     const overlays = overlaySpecs(view).filter((s) => s.visible)
     map.setOverlays(overlays.map((s) => ({ ...s, service: printable(s.service) })))
     if (!o.online) map.setRasters(rasterSpecs(view).filter((r) => r.visible))
-    for (const l of o.online ? [] : gml.layers) {
+    for (const l of o.online || o.under ? [] : gml.layers) {
       if (o.skip?.(l) || !(view ? shown(view, `g:${l.id}`) : l.on) || l.released || l.status !== 'ready' || !l.index || !l.decoded) continue
       // Duża warstwa: osobny wycinek dla arkusza, a nie ten z ekranu.
       const styles = view?.styles[l.id] ?? {}
@@ -101,10 +103,10 @@ export async function renderMap({ res, w, h, ratio, ...o }: Render): Promise<{ c
       const other = view && { styles, look: part || !Object.keys(looks!).length ? null : await engine.lookAside(l.doc, epsgOf(crs), looks!) }
       map.setGmlLayer(l.id, layerData(l, part, other), true, [...(view ? (view.hidden[l.id] ?? []) : l.hidden)])
     }
-    if (!o.online) map.setPoints(project.points)
-    map.setPointsVisible(!o.online && (view ? shown(view, POINTS) : ui.pointsVisible && groupOn(POINTS)))
+    if (!o.online && !o.under) map.setPoints(project.points)
+    map.setPointsVisible(!o.online && !o.under && (view ? shown(view, POINTS) : ui.pointsVisible && groupOn(POINTS)))
     map.setStack(mapStack(view))
-    if (!notesState.hidden && !o.online) await map.setNotes($state.snapshot(project.notes) as MapNote[], null)
+    if (!notesState.hidden && !o.online && !o.under) await map.setNotes($state.snapshot(project.notes) as MapNote[], null)
 
     const start = Date.now()
     await map.layersReady()

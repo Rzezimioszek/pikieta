@@ -146,6 +146,24 @@ export async function openText(type: FileType): Promise<{ name: string; text: st
   }
 }
 
+/** Plik projektu Pikiety albo QGIS: treść i ścieżka (komputer); `null` po anulowaniu. */
+export async function openProjectSource(): Promise<{ name: string; data: Uint8Array; path?: string } | null> {
+  const type: FileType = { name: T('Projekt Pikiety albo QGIS'), extensions: [...PROJECT.extensions, 'qgz', 'qgs'], mime: PROJECT.mime }
+  try {
+    if (isTauri()) {
+      const { open } = await import('@tauri-apps/plugin-dialog')
+      const { readFile } = await import('@tauri-apps/plugin-fs')
+      const path = await open({ multiple: false, filters: [{ name: type.name, extensions: type.extensions }] })
+      return path ? { name: basename(path), path, data: await readFile(path) } : null
+    }
+    const file = await pickInBrowser(type)
+    return file && { name: file.name, data: new Uint8Array(await file.arrayBuffer()) }
+  } catch (e) {
+    notify(T('Nie udało się wczytać pliku: {0}', e instanceof Error ? e.message : String(e)), 'error')
+    return null
+  }
+}
+
 // --- Punkty ---
 
 /** Wykaz czekający w oknie podglądu na potwierdzenie (punkty w kolejności Nr X Y, bez zamiany). */

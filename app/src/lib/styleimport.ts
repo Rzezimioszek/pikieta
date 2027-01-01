@@ -1,5 +1,6 @@
 // Wczytywanie stylów QGIS (QML) i OGC (SLD 1.0, SE 1.1). Odtwarzane są symbole proste, kategorie, przedziały,
 // reguły i etykiety; każda rzecz, której nie da się odtworzyć, trafia do uwag z nazwą.
+import { MAX_PARTS, newChart } from './chart'
 import { T } from './i18n'
 import { cleanSvg } from './symbolart'
 import { hex, newStyle, scaleOf, SYMBOL, type Dash, type DataProps, type LayerStyle, type MapSymbol, type Shape, type StyleClass } from './style'
@@ -38,6 +39,9 @@ export function importStyle(text: string): Imported {
   if (root.localName === 'StyledLayerDescriptor' || root.localName === 'FeatureTypeStyle') return sld(root)
   throw new Error(T('To nie jest styl QML ani SLD (element główny <{0}>).', root.localName))
 }
+
+/** Wygląd warstwy z projektu QGIS: `<maplayer>` ma te same znaczniki co plik QML. */
+export const importStyleOf = (layer: Element): Imported => qml(layer, false)
 
 // --- QML ---
 
@@ -220,7 +224,7 @@ function qSymbol(symbol: Element | undefined, notes: Notes, data: DataProps = {}
 
 const quote = (name: string) => (/^[\p{L}_][\p{L}\p{N}_]*$/u.test(name) ? `"${name}"` : name.includes('"') || /[()+*/|]/.test(name) ? name : `"${name}"`)
 
-function qml(root: Element): Imported {
+function qml(root: Element, file = true): Imported {
   const notes = new Notes()
   const r = kid(root, 'renderer-v2')
   if (!r) throw new Error(T('Styl QML nie ma opisu symboli warstwy wektorowej.'))
@@ -297,9 +301,37 @@ function qml(root: Element): Imported {
   }
   if (Object.keys(data).length) s.data = data
   qLabels(root, s, notes)
+  qChart(root, s, notes)
   const blend = num(kid(root, 'layerOpacity')?.textContent, 1)
-  if (blend < 1) notes.add(T('krycie całej warstwy ustaw w panelu Warstwy ({0}%)', Math.round(blend * 100)))
+  if (file && blend < 1) notes.add(T('krycie całej warstwy ustaw w panelu Warstwy ({0}%)', Math.round(blend * 100)))
   return { style: s, notes: notes.list() }
+}
+
+/** Wykres na obiektach: koło i słupki; pozostałe rodzaje trafiają do uwag. */
+function qChart(root: Element, s: LayerStyle, notes: Notes) {
+  const r = kid(root, 'SingleCategoryDiagramRenderer') ?? kid(root, 'LinearlyInterpolatedDiagramRenderer') ?? kid(root, 'StackedDiagramRenderer')
+  const d = kid(r, 'DiagramCategory')
+  if (!r || !d || d.getAttribute('enabled') === '0') return
+  const type = r.getAttribute('diagramType')
+  const parts = kids(d, 'attribute').slice(0, MAX_PARTS)
+  if (!parts.length) return
+  if (type !== 'Pie' && type !== 'Histogram') return notes.add(T('wykresy na obiektach'))
+  const unit = d.getAttribute('sizeType') ?? 'MM'
+  const top = num(r.getAttribute('upperValue'), 0)
+  const scaled = r.localName.startsWith('Linearly') && top > 0
+  s.chart = {
+    ...newChart(),
+    kind: type === 'Pie' ? 'pie' : 'bars',
+    parts: parts.map((p) => {
+      const expr = p.getAttribute('field') ?? ''
+      return { expr, label: p.getAttribute('label') || expr.replace(/^"|"$/g, ''), color: /^#[0-9a-f]{6}/i.exec(p.getAttribute('color') ?? '')?.[0] ?? '#64748b' }
+    }),
+    size: Math.round(qSize((scaled ? r.getAttribute('upperWidth') : d.getAttribute('width')) ?? undefined, unit, 12, notes)),
+    bySum: scaled,
+    max: scaled ? top : 0,
+    maxScale: d.getAttribute('scaleBasedVisibility') === '1' ? num(d.getAttribute('minScaleDenominator'), 0) : 0,
+  }
+  if (scaled) notes.add(T('wielkość wykresu liczy się z sumy jego części'))
 }
 
 function qLabels(root: Element, s: LayerStyle, notes: Notes) {

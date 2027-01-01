@@ -2,6 +2,7 @@
 //!
 //! Jedyny crate, który zna `terrio`: reszta programu używa typów stąd.
 
+mod curves;
 pub mod export;
 #[cfg(feature = "gpkg")]
 pub mod gpkg;

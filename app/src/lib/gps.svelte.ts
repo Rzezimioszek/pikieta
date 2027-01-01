@@ -264,17 +264,7 @@ export async function loadRecords() {
   }
 }
 
-/** Zdjęcie pomniejszone do 2000 px: czytelne, a sto zdjęć mieści się w pamięci przeglądarki. */
-export async function shrink(file: Blob): Promise<Blob> {
-  const img = await createImageBitmap(file)
-  const k = Math.min(1, 2000 / Math.max(img.width, img.height))
-  const c = document.createElement('canvas')
-  c.width = Math.round(img.width * k)
-  c.height = Math.round(img.height * k)
-  c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height)
-  img.close()
-  return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error(T('Nie udało się odczytać zdjęcia.')))), 'image/jpeg', 0.85))
-}
+export { shrink } from './photostore'
 
 /**
  * Zapis terenowy z notatką i zdjęciem. `point` dodaje punkt do projektu, `check` tylko porównuje z istniejącym,

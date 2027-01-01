@@ -5,6 +5,7 @@
   import { engine, type FeatureLinks, type FieldKind } from './gml-engine'
   import { setGmlProperty, type GmlLayer } from './gml.svelte'
   import Icon from './Icon.svelte'
+  import { isPhoto } from './photostore'
   import Linked from './Linked.svelte'
   import LinkText from './LinkText.svelte'
   import { followLink } from './portals.svelte'
@@ -84,6 +85,7 @@
       {#if url}<a class="open" href={url} target="_blank" rel="noopener noreferrer" title={url} onclick={(e) => followLink(e, url)}><Icon name="globe" size={14} /> {T('Otwórz w przeglądarce')}</a>{/if}
       {#if why}<small role="alert">{why}</small>{/if}
     </label>
+    {#if isPhoto(value)}{#await import('./PhotoBox.svelte') then { default: PhotoBox }}<PhotoBox name={value} />{/await}{/if}
     {/if}
   {/each}
 </div>

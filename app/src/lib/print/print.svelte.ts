@@ -87,7 +87,7 @@ function fromStyle(s: ClassStyle, kind: number): Partial<LegendEntry> {
   return { fill: kind === 2 ? null : color(s.fill), fillOpacity: s.fill?.[3] ?? 1, stroke: color(s.line?.color), strokeOpacity: s.line?.color[3] ?? 1, width: s.line?.width ?? 1, dash: s.line?.dash }
 }
 
-function layerLegend(l: GmlLayer, view?: LayerState): LegendEntry[] {
+export function layerLegend(l: GmlLayer, view?: LayerState): LegendEntry[] {
   const [styles, hidden] = view ? [view.styles[l.id] ?? {}, view.hidden[l.id] ?? []] : [l.styles, l.hidden]
   const title = l.name.replace(/\.\w+$/, '')
   const out: LegendEntry[] = []
@@ -106,6 +106,17 @@ function layerLegend(l: GmlLayer, view?: LayerState): LegendEntry[] {
       const auto = !style || style.kind === 'auto'
       out.push({ key, label: name, kind, ...(auto ? fromStyle(styleOf(cls, '', 0, !l.isGml), kind) : fromSymbol(style.base)) })
     }
+  }
+  // Wykresy: kolor każdej części i to, jaką wartość oznacza największy rozmiar.
+  for (const [cls] of classes) {
+    const c = styles[cls]?.chart
+    if (!c?.on || !c.parts.length) continue
+    const key = `g:${l.id}:${cls}:wykres`
+    // Piksel ekranu to 1/96 cala, także na papierze.
+    const [mm, top] = [((c.size * 25.4) / 96).toLocaleString(LOCALE, { maximumFractionDigits: 1 }), c.max.toLocaleString(LOCALE, { maximumSignificantDigits: 4 })]
+    const scale = !c.max || (c.kind === 'pie' && !c.bySum) ? '' : c.kind === 'pie' ? T('koło {0} mm = {1}', mm, top) : T('słupek {0} mm = {1}', mm, top)
+    out.push({ key, label: scale ? T('Wykres ({0})', scale) : T('Wykres'), head: true })
+    c.parts.forEach((p, k) => out.push({ key: `${key}:${k}`, label: p.label, kind: 3, fill: p.color, fillOpacity: 1, stroke: '#ffffff', width: 1 }))
   }
   return classes.length > 1 ? [{ key: `g:${l.id}`, label: title, head: true }, ...out] : out
 }

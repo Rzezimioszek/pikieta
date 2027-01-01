@@ -8,6 +8,7 @@
   // Styl warstwy z pliku: filtr, symbole (jeden, kategorie, przedziały, reguły), etykiety i zakres skal.
   import { coreText, LOCALE, T } from './i18n'
   import { epsgOf } from './crs'
+  import ChartEdit from './ChartEdit.svelte'
   import ExprInput from './ExprInput.svelte'
   import { engine } from './gml-engine'
   import { className, geomKind, setLayerStyle, type GmlLayer } from './gml.svelte'
@@ -282,6 +283,10 @@
       {/each}
     </details>
   {/if}
+
+  <section>
+    <ChartEdit {layer} {cls} chart={style?.chart} onchange={(chart, wait) => patch({ chart }, wait)} />
+  </section>
 
   <section>
     <h3><label class="chk"><input type="checkbox" checked={style?.label.on ?? false} onchange={(e) => patch({ label: { ...(style ?? newStyle()).label, on: e.currentTarget.checked } })} /> {T('Etykiety')}</label></h3>

@@ -428,6 +428,7 @@
               on: ui.active?.kind === 'scan',
               title: T('Kalibracja skanu: stara mapa, szkic, zdjęcie albo PDF wpasowane na punkty o znanych współrzędnych'),
             })}
+            {@render big('camera', T('Zdjęcia'), () => void import('./photos.svelte').then((m) => m.pickPhotos()), { title: T('Zdjęcia z telefonu albo drona jako punkty w miejscach zapisanych w pliku (EXIF)') })}
             {#if engine.native}
               {@render big('folder', T('Geobaza'), importGeodatabase, { title: T('Otwórz geobazę Esri (katalog .gdb) przez GDAL zainstalowany w systemie') })}
               {@render big('info', gdal.info ? `GDAL ${gdal.info.version}` : gdal.info === null ? T('Brak GDAL') : 'GDAL', () => (gdal.open = true), {
@@ -668,6 +669,9 @@
             {@render big('pin', T('Lokalizator'), showLocate, {
               on: ui.active?.kind === 'locate',
               title: T('Adres, działka, budynek, obręb, gmina, powiat albo „co tu jest?” w miejscu na mapie'),
+            })}
+            {@render big('table', T('Adresy z tabeli'), () => void import('./pl/addressjob.svelte').then((m) => m.openTable()), {
+              title: T('Zamień wykaz adresów (CSV, Excel, ODS) na punkty na mapie przez lokalizator GUGiK'),
             })}
             {@render big('grid', T('Arkusze'), () => ((sheetPlace.at = null), showSheets()), {
               on: ui.active?.kind === 'sheets',
