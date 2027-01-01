@@ -247,13 +247,13 @@
     if (pts.length) onzoom(pts)
   }
 
-  // Szerokość panelu: osobna dla listy poleceń i dla otwartego narzędzia, które potrzebuje więcej miejsca.
+  // Szerokość panelu: jedna dla listy poleceń i otwartego narzędzia, żeby panel sam się nie poszerzał.
   const MIN_WIDTH = 230
   let box = $state<HTMLElement>()
   const maxWidth = () => Math.max(320, Math.round(window.innerWidth * 0.6))
-  const width = $derived(tab === 'tool' ? ui.toolWidth : ui.ribbonWidth)
+  const width = $derived(ui.ribbonWidth)
   function resize(to: number) {
-    ui[tab === 'tool' ? 'toolWidth' : 'ribbonWidth'] = Math.round(Math.min(maxWidth(), Math.max(MIN_WIDTH, to)))
+    ui.ribbonWidth = Math.round(Math.min(maxWidth(), Math.max(MIN_WIDTH, to)))
   }
   function dragWidth(e: PointerEvent) {
     e.preventDefault()
@@ -306,7 +306,7 @@
       aria-valuemax={maxWidth()}
       aria-valuenow={width}
       onpointerdown={dragWidth}
-      ondblclick={() => resize(tab === 'tool' ? UI_DEFAULTS.toolWidth : UI_DEFAULTS.ribbonWidth)}
+      ondblclick={() => resize(UI_DEFAULTS.ribbonWidth)}
       onkeydown={widthKeys}
     ></div>
   {/if}
@@ -977,7 +977,7 @@
   }
   :global(html:not(.phone)) .btns {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(66px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
     gap: 4px;
     align-items: stretch;
   }

@@ -1009,7 +1009,7 @@ Kroki 1 i 2 to życzenie autora i idą pierwsze. Etap nie zależy od weryfikacji
 - Sprawdzone na żywej usłudze (76 km²): 11 224 działki w 6–10 s, tyle samo co przy pobieraniu strona po stronie, bez powtórzeń. Zapis porcjami na komputerze sprawdzają testy w Ruście i test z podstawionym Tauri; prawdziwy przebieg na Windows to punkt 4.17 weryfikacji.
 - Gotowe paczki: **Cała Polska** przy działkach, budynkach i transakcjach, do tego BDOT10k, granice i adresy PRG. Na komputerze plik trafia prosto na dysk i wznawia się po zerwaniu (`app/src-tauri/src/download.rs`), a GeoPackage wczytuje się sam.
 - Możliwe później: zamiana GeoParquet na GeoPackage częściami, żeby paczki krajowe otwierały się w Pikiecie.
-- Prawy panel ma zmienną szerokość, osobną dla listy poleceń i otwartego narzędzia.
+- Prawy panel ma zmienną szerokość, od 1.01.2027 jedną dla listy poleceń i otwartego narzędzia (osobne szerokości poszerzały panel przy otwarciu narzędzia).
 
 **Usługi WFS bez przeładowań, limity na komputerze, karta graficzna (31.12.2026):**
 

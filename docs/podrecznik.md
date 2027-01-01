@@ -220,7 +220,7 @@ Do dokładnych pomiarów, np. objętości, pobierz cały arkusz.
 
 - **Z lewej** są warstwy i historia obliczeń, a pod nimi **Właściwości**. Kliknięty na mapie obiekt pokazuje tam atrybuty. Szerokość panelu i podział zmienisz, przeciągając granice.
 - **Pod mapą** jest tabela. Trzy przyciski nad nią: ukryj tabelę, mapa i tabela pół na pół, sama tabela. Granicę możesz też przeciągnąć. Ukrytą tabelę przywraca przycisk na mapie albo **Mapa → Tabela**.
-- **Z prawej** jest wstążka z kartami. Strzałka u góry zwija ją do samych ikon. Szerokość zmienisz, przeciągając jej lewą krawędź (dwuklik przywraca domyślną); otwarte narzędzie ma własną.
+- **Z prawej** jest wstążka z kartami. Strzałka u góry zwija ją do samych ikon. Szerokość zmienisz, przeciągając jej lewą krawędź (dwuklik przywraca domyślną); otwarte narzędzie zachowuje tę samą.
 - Gdy otwarta jest warstwa z pliku, pod stałymi kartami pojawia się karta **Edycja**: rysowanie, wierzchołki, zmiana obiektów i przyciąganie. Rozpoczęcie rysowania otwiera ją samo,
   a na mapie nic wtedy nie leży: podpowiedź, zakończenie i wpisywanie wymiarów też są na karcie. Bez warstwy karta znika. Na telefonie te narzędzia są w pasku na mapie: przycisk z nazwą kształtu rozwija pozostałe kształty i zmiany obiektów, **Wymiary** wpisywanie długości i kierunku, a pinezka przyciąganie.
 - Narzędzia i obliczenia otwierają się jako karta panelu z prawej, więc nie zasłaniają mapy. Strzałki w nagłówku przenoszą je do szerokiego okna nad mapą i tabelą, i z powrotem.

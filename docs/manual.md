@@ -217,7 +217,7 @@ Sheets above 40 MB are read selectively. In tests 0.04% of points were missing o
 
 - **On the left** are the layers and the calculation history, with **Properties** below them. A feature clicked on the map shows its attributes there. Drag the borders to change the panel width and split.
 - **Below the map** is the table, with three buttons above it: hide the table, map and table half and half, table only. You can also drag the border. The button on the map or **Map → Table** brings a hidden table back.
-- **On the right** is the ribbon with tabs. The arrow at the top collapses it to icons. Change its width by dragging the left edge (double-click restores the default); an open tool has its own width.
+- **On the right** is the ribbon with tabs. The arrow at the top collapses it to icons. Change its width by dragging the left edge (double-click restores the default); an open tool keeps the same width.
 - When a file layer is open, an **Editing** tab appears below the fixed tabs: drawing, vertices, changing objects and snapping. Starting to draw opens it by itself,
   and nothing covers the map: the hint, the finish button and exact dimensions are on the tab too. Without a layer the tab disappears. On a phone these tools are in the bar on the map: the button with the shape name opens the other shapes and object changes, **Dimensions** opens entry of lengths and directions, and the pin opens snapping.
 - Tools and calculations open as a tab of the panel on the right, so they do not cover the map. The arrows in the header move them to a wide window over the map and table, and back.
