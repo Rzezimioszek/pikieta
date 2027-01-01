@@ -157,6 +157,7 @@ Karta **Usługi sieciowe**:
 - **Z katalogu → Wykaz GUGiK** (także przycisk **Usługa** w panelu warstw): pełny [wykaz usług Geoportalu Krajowego](https://www.geoportal.gov.pl/pl/usluga/wykaz-uslug/),
   ponad 400 usług WMS, WMTS, WFS, WCS, OGC API i ATOM, także geologia, lasy, środowisko, INSPIRE i dane archiwalne. Szukaj po nazwie, wybierz usługę, a potem jej warstwy.
   Wykaz jest wbudowany w program; w aplikacji na komputer odświeża go **Odśwież wykaz**. W przeglądarce część usług nie działa, bo ich serwery nie pozwalają na odczyt z innych stron.
+- **Kilka usług pod jednym adresem** (np. WMS i WFS powiatu): **Razem** pokazuje ich warstwy na jednej liście, a przy każdej wybierasz **obraz** albo **obiekty**. Program sprawdza też bliźniaczy adres, w którym `wms` zamieniono na `wfs` i odwrotnie. Zaznaczone warstwy trafiają do wspólnej grupy.
 - **Z adresu**: wklej adres dowolnej usługi (WMS, WMTS, WFS, WCS, OGC API, ATOM, CSW, kafle). Po sprawdzeniu **Co dodać** pokazuje warstwy, a **O usłudze** mówi, co usługa potrafi:
   stronicowanie, filtry, informacja o obiekcie, edycja, legenda, limity, formaty, układy, operacje z parametrami, dostawca, opłaty i ograniczenia. Znak ✓ oznacza, że działa, a „nie podano”, że serwer o tym milczy.
   Opis możesz skopiować albo otworzyć dokument źródłowy. Dla warstwy już na mapie ten sam opis jest w jej ustawieniach, pod ikoną informacji.

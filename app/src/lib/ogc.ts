@@ -6,6 +6,7 @@ import { crsCode, type ServiceKind } from './services'
 import { request, type NetResponse } from './net.svelte'
 import { fetchAtom, probeCsw, type AtomFeed } from './sources'
 import { probeWcs, type WcsService } from './wcs'
+import { twinUrl } from './joinoffers'
 import { jsonSchemaFields, sampleFields, schemaFields, type OfferField } from './offerfields'
 
 export interface Offer {
@@ -656,10 +657,12 @@ function explicitKind(url: string): AutoKind | null {
   return null
 }
 
+const ORDER: AutoKind[] = ['wms', 'wmts', 'wfs', 'wcs', 'oapif', 'oapim', 'mvt', 'atom', 'csw']
+
 /** Sprawdza adres jako każdy rodzaj źródła naraz; zwraca znalezione i powody braku pozostałych. */
 export async function probeAuto(url: string): Promise<AutoResult> {
   const only = explicitKind(url)
-  const kinds: AutoKind[] = only ? [only] : ['wms', 'wmts', 'wfs', 'wcs', 'oapif', 'oapim', 'mvt', 'atom', 'csw']
+  const kinds = only ? [only] : ORDER
   const settled = await Promise.allSettled(
     kinds.map(async (kind): Promise<AutoFound> => {
       if (kind === 'atom') return { kind, feed: await fetchAtom(url.trim()) }
@@ -674,6 +677,20 @@ export async function probeAuto(url: string): Promise<AutoResult> {
     if (s.status === 'fulfilled') found.push(s.value)
     else failed.push({ kind: kinds[i], error: s.reason instanceof Error ? s.reason.message : String(s.reason) })
   })
+  // Powiaty mają zwykle WMS i WFS obok siebie: pod tym samym adresem albo z `wfs` zamiast `wms` w nazwie.
+  const has = (k: AutoKind) => found.some((f) => f.kind === k)
+  const missing = has('wms') === has('wfs') ? null : has('wms') ? 'wfs' : 'wms'
+  if (missing) {
+    for (const u of [only ? url : null, twinUrl(url, missing)]) {
+      const p = u && (await probe(missing, u).catch(() => null))
+      if (!p) continue
+      found.push({ kind: missing, probe: p })
+      found.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind))
+      const i = failed.findIndex((f) => f.kind === missing)
+      if (i >= 0) failed.splice(i, 1)
+      break
+    }
+  }
   return { found, failed }
 }
 

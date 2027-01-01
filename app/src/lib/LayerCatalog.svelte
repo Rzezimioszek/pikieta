@@ -22,8 +22,11 @@
   import MyServices from './MyServices.svelte'
   import LayerInfo from './LayerInfo.svelte'
   import { saveAddress, savedAs } from './addresses.svelte'
-  import { AUTO_LABEL, probe, unionBbox, probeAuto, ProbeError, type AutoFound, type AutoKind, type Offer, type Probe } from './ogc'
+  import { AUTO_LABEL, probe, probeAuto, ProbeError, type AutoFound, type AutoKind, type Offer, type Probe } from './ogc'
   import { fetchAtom, probeCsw, type AtomFeed } from './sources'
+  import JoinedOffers from './JoinedOffers.svelte'
+  import { joinable, joinOffers } from './joinoffers'
+  import { draftService, pageOf } from './servicedraft'
   import AtomView from './AtomView.svelte'
   import CswView from './CswView.svelte'
   import WcsView from './WcsView.svelte'
@@ -85,7 +88,12 @@
   /** Tryb Auto: wszystkie znalezione źródła i rodzaje bez odpowiedzi. */
   let found = $state<AutoFound[]>([])
   let failed = $state<{ kind: AutoKind; error: string }[]>([])
-  let shown = $state<AutoKind | null>(null)
+  let shown = $state<AutoKind | 'all' | null>(null)
+  /** Usługi, których warstwy tworzą wspólną listę: co najmniej dwie, z jakąś warstwą w obu. */
+  const joined = $derived.by(() => {
+    const list = found.flatMap((f) => ('probe' in f && joinable(f.probe) ? [f.probe] : []))
+    return list.length > 1 && joinOffers(list).some((j) => j.items.length > 1) ? list : []
+  })
   let atom = $state<AtomFeed | null>(null)
   let csw = $state<{ url: string; title: string } | null>(null)
   let wcs = $state<WcsService | null>(null)
@@ -161,7 +169,8 @@
         if (!r.found.length) {
           error = T('Pod tym adresem nie odpowiada żadna usługa (WMS, WMTS, WFS, WCS, OGC API, ATOM, CSW). Szczegóły każdej próby w debugerze usług.')
           manualMode = true
-        } else show(r.found[0])
+        } else if (joined.length) showAll()
+        else show(r.found[0])
       } else if (kind === 'atom') show({ kind, feed: await fetchAtom(url.trim()) })
       else if (kind === 'csw') show({ kind, title: await probeCsw(url), url: url.trim() })
       else if (kind === 'wcs') show({ kind, service: await probeWcs(url) })
@@ -203,6 +212,16 @@
         ? [s.count !== undefined ? T('{0} obiektów', s.count.toLocaleString(LOCALE)) : '', s.fields !== undefined ? T('{0} pól', s.fields) : ''].filter(Boolean).join(' · ')
         : ''
 
+  function showAll() {
+    shown = 'all'
+    view = 'layers'
+    opened = null
+    result = atom = csw = wcs = null
+    picked = []
+    error = ''
+    name = called
+  }
+
   function show(f: AutoFound) {
     shown = f.kind
     opened = null
@@ -231,7 +250,7 @@
 
   function setPaging(r: Probe) {
     paging = r.paging !== false
-    pageSize = Math.min(1000, Math.max(10, r.most ?? 1000))
+    pageSize = pageOf(r)
   }
   const features = $derived(result?.kind === 'wfs' || result?.kind === 'oapif')
 
@@ -260,6 +279,7 @@
 
   /** Pokazywane źródło: adres i tytuł do karty „O usłudze” i do zapisu. */
   const source = $derived.by(() => {
+    if (shown === 'all') return { url: url.trim(), title: joined[0]?.title ?? '', count: joinOffers(joined).length }
     if (result) return { url: result.url, title: result.title, count: result.offers.length }
     if (wcs) return { url: wcs.url, title: wcs.title, count: wcs.coverages.length }
     if (atom) return { url: url.trim(), title: atom.title, count: atom.entries.length }
@@ -304,38 +324,7 @@
   }
 
   /** Definicja usługi dla wybranych warstw (WMS: jedna warstwa z kilku nazw). */
-  function draft(list: Offer[]): WmsService {
-    const r = result!
-    const crs = list.length ? list.map((o) => o.crs).reduce((a, b) => a.filter((c) => b.includes(c))) : []
-    const host = (() => {
-      try {
-        return new URL(r.url.replace(/\{[^}]+\}/g, '0')).hostname
-      } catch {
-        return r.url
-      }
-    })()
-    return {
-      id: 'szkic',
-      kind: r.kind,
-      group: T('Dodane usługi'),
-      label: name.trim() || (list.length === 1 ? list[0].title : r.title),
-      url: r.url,
-      layers: list.map((o) => o.name).join(','),
-      format: r.format,
-      crs: r.kind === 'xyz' || r.kind === 'mvt' ? ['EPSG:3857'] : crs,
-      maxZoom: r.maxZoom,
-      cors: r.cors,
-      attribution: `${r.title} (${host})`,
-      version: r.version,
-      outputFormat: r.outputFormat,
-      infoFormats: r.infoFormats,
-      ...(r.kind === 'wfs' || r.kind === 'oapif' ? { page: pageSize, ...(paging ? {} : { paging: false }) } : {}),
-      ...(r.kind === 'wms' && list.length > 1 ? { titles: Object.fromEntries(list.map((o) => [o.name, o.title])) } : {}),
-      ...(({ time, timeDefault }) => (time ? { time, timeDefault } : {}))((list.find((o) => o.time) ?? {}) as Partial<Offer>),
-      color: isRaster(r.kind) ? undefined : color,
-      bbox: unionBbox(list.map((o) => o.bbox)),
-    }
-  }
+  const draft = (list: Offer[]): WmsService => draftService(result!, list, { name, color, page: pageSize, paging })
 
   const chosen = $derived(result ? result.offers.filter((o) => picked.includes(o.name)) : [])
   const canAdd = $derived(
@@ -520,6 +509,9 @@
 
         {#if found.length > 1 || (found.length && failed.length && kind === 'auto')}
           <div class="pills" role="group" aria-label={T('Znalezione źródła')}>
+            {#if joined.length}
+              <button class="pill" class:on={shown === 'all'} aria-pressed={shown === 'all'} title={T('Warstwy tych usług na jednej liście')} onclick={showAll}>{T('Razem')} <small>{joined.map((p) => KIND_LABEL[p.kind]).join(' + ')}</small></button>
+            {/if}
             {#each found as f (f.kind)}
               <button class="pill" class:on={shown === f.kind} aria-pressed={shown === f.kind} onclick={() => show(f)}>
                 {AUTO_LABEL[f.kind]} <small>{foundText(f)}</small>
@@ -537,14 +529,15 @@
           <div class="views">
             <div class="pills" role="group" aria-label={T('Widok usługi')}>
               <button class="pill" class:on={view === 'layers'} aria-pressed={view === 'layers'} onclick={() => (view = 'layers')}>{T('Co dodać')}{source.count ? ` (${source.count})` : ''}</button>
-              <button class="pill" class:on={view === 'about'} aria-pressed={view === 'about'} onclick={() => (view = 'about')}>{T('O usłudze')}</button>
+              {#if shown !== 'all'}<button class="pill" class:on={view === 'about'} aria-pressed={view === 'about'} onclick={() => (view = 'about')}>{T('O usłudze')}</button>{/if}
             </div>
             <button class="keep" disabled={!!saved} title={saved ? T('Zapisana jako {0}', saved.name) : T('Zapisz adres na liście „Moje usługi”, bez dodawania warstwy')} onclick={keepAddress}><Icon name={saved ? 'check' : 'save'} size={15} /> {saved ? T('Adres zapisany') : T('Zapisz adres')}</button>
           </div>
-          {#if view === 'about'}{#key `${shown} ${source.url}`}<ServiceInfo kind={shown} url={source.url} title={source.title} maxZoom={result?.maxZoom} layers={source.count} />{/key}{/if}
+          {#if view === 'about' && shown !== 'all'}{#key `${shown} ${source.url}`}<ServiceInfo kind={shown} url={source.url} title={source.title} maxZoom={result?.maxZoom} layers={source.count} />{/key}{/if}
         {/if}
 
         {#if view === 'layers'}
+        {#if shown === 'all' && joined.length}{#key joined}<JoinedOffers probes={joined} bind:name ondone={finish} />{/key}{/if}
         {#if atom}<AtomView feed={atom} />{/if}
         {#if wcs}{#key wcs.url}<WcsView service={wcs} />{/key}{/if}
         {#if csw}{#key csw.url}<CswView url={csw.url} title={csw.title} onopen={openFromCatalog} />{/key}{/if}
@@ -704,11 +697,16 @@
   }
   .body {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-content: start;
     gap: 8px;
     min-height: 0;
     overflow-y: auto;
     padding: 12px 18px 16px;
+  }
+  .pill.off {
+    white-space: normal;
+    text-align: left;
   }
   .how {
     display: flex;
