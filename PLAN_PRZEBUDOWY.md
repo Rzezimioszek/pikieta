@@ -357,7 +357,7 @@ Etapy 4, 5, 6 i 8 są po trzecim niezależne, więc ich kolejność można zmien
 ## 9. Czego nie robimy
 
 - Wtyczek QGIS w Pythonie. Technicznie niemożliwe bez całego QGIS.
-- Pełnego odtwarzania projektów QGIS. Style proste tak, reszta nie.
+- Pełnego odtwarzania projektów QGIS. Warstwy, kolejność, grupy i proste style tak (etap 42), reszta nie.
 - Globusa. (Widok 3D terenu i brył doszedł 23.12.2026, zob. etap 10.)
 - Baz danych w przeglądarce.
 - Pogoni za liczbą narzędzi. Lepiej 25 pewnych niż 1000 niesprawdzonych.
@@ -893,7 +893,7 @@ Kolejność ustalona przez autora: weryfikacja, poprawki, potem Google Play i in
 | 4. Google Play | obaj | niżej | wydanie produkcyjne przyjęte |
 | 5. Microsoft Store (opcja) | obaj | niżej | pakiet MSIX przyjęty |
 
-Po wydaniu: najpierw kontrola plików GML (etap 41), potem moduł GML 2021 (etap 40).
+**Zmiana z 1.01.2027 (decyzja autora): wydanie poczeka na resztę planu.** Kolejność prac: etap 41 (kontrola GML), kroki 4–7 etapu 37 (usługi OGC), etap 42 (funkcje z porównania z RustGIS), etap 40 (moduł GML 2021), a na końcu ten etap: weryfikacja całości i wydanie.
 
 **Google Play.** Stan wymagań na 27.12.2026:
 
@@ -1065,9 +1065,9 @@ Mapa z ArcGIS dzieli powierzchnię zalesioną przez całą działkę, także tę
 
 **Znak programu:** tyczka z okrągłym lustrem w kolorach interfejsu, wybrana przez autora. Jeden rysunek (`app/src/lib/mark.ts`) daje favicon, ikonę strony na telefonie, ikony Windows, Linux i Androida oraz znak przy nazwie w programie: `node scripts/ikony.mjs`.
 
-### Etap 41. Kontrola plików GML przed oddaniem (zaplanowany 29.12.2026, przed etapem 40)
+### Etap 41. Kontrola plików GML przed oddaniem (zaplanowany 29.12.2026, pierwszy w kolejności od 1.01.2027)
 
-Mała wersja zaraz po pierwszym wydaniu. Nie wymaga schematów XSD ani modułu do kartowania, a jej reguły przejmie potem krok 8 etapu 40.
+Nie wymaga schematów XSD ani modułu do kartowania, a jej reguły przejmie potem krok 8 etapu 40.
 
 **Źródło:** cykl „GML dla geodetów – porady praktyczne” (Waldemar Izdebski, Geoforum.pl), odcinki [01](https://geoforum.pl/news/37585/), [04](https://geoforum.pl/news/37625/) i [05](https://geoforum.pl/news/37633/). To porady jednego autora: każdą regułę przed wdrożeniem trzeba sprawdzić w rozporządzeniu.
 
@@ -1089,9 +1089,25 @@ Stan w posiadanych plikach (29.12.2026), do sprawdzenia wyników:
 
 Wyniki warto porównać z walidatorem GUGiK (wtyczka QGIS), który według odcinka 01 zgłasza łuki.
 
-### Etap 40. Moduł GML 2021: kartowanie EGiB, GESUT i BDOT500 (kolejna wersja, zaplanowany 28.12.2026)
+### Etap 42. Funkcje z porównania z RustGIS (zaplanowany 1.01.2027)
 
-Zaczyna się dopiero po wydaniu pierwszej, zweryfikowanej wersji (etap 36) i po kontroli GML (etap 41).
+Źródło: opis i dokumentacja [RustGIS](https://github.com/opengeos/RustGIS) 0.14 porównane z kodem Pikiety; programu nie uruchamiano. Bierzemy pomysły, nie kod.
+
+| Krok | Zakres | Gotowe, gdy | Rozmiar |
+|---|---|---|---|
+| 1. Projekty QGIS | otwieranie `.qgz` i `.qgs`: warstwy z plików i usług, kolejność, grupy, widoczność, układ, zasięg, style, które czyta już import QML; lista tego, czego nie przeniesiono. Bez zapisu do QGIS | projekt z warstwami GeoPackage, Shapefile, WMS i WFS wygląda podobnie, a różnice są wypisane | L |
+| 2. Zdjęcia z GPS | JPEG z położeniem w EXIF jako warstwa punktów: miniatura, data, kierunek, wysokość; podgląd zdjęcia z obiektu | zdjęcia z telefonu i drona trafiają w miejsca zgodne z EXIF | M |
+| 3. Formularz w terenie | punkt, linia i wielobok zbierane pozycją albo krzyżem na środku mapy do wybranej warstwy, z jej formularzem i zasadami pól, ze zdjęciem przy obiekcie | na telefonie powstaje obiekt każdego rodzaju z atrybutami i zdjęciem, także bez sieci | L |
+| 4. Paczka terenowa | jeden plik z projektem, danymi, mapą offline i zdjęciami; powrót na komputer: lista zmian, ostrzeżenie, gdy zmieniono to samo z obu stron, zastosowanie wybranych | zmiany z telefonu wracają do projektu bez gubienia i nadpisywania pracy z komputera | L |
+| 5. Adresy z tabeli | wykaz adresów (CSV, XLSX) na punkty przez usługę GUGiK: wybór kolumn, postęp, przerwanie, lista nieznalezionych i niejednoznacznych do poprawy | wykaz 100 adresów daje punkty i listę reszty | M |
+| 6. Mapa jako plik HTML | widoczne warstwy, style, legenda i okno z atrybutami w jednym pliku, otwieranym bez programu i serwera; wybór pól, które wolno pokazać; ostrzeżenie o danych osobowych | plik otwiera się w przeglądarce na komputerze i telefonie | M |
+| 7. Wykresy na obiektach | koło albo słupki z kilku pól liczbowych, wielkość stała albo według sumy, legenda; mapa i wydruk | wykres zgadza się z tabelą, także na wydruku | M |
+
+Kolejność: 1, 2, 5, 7, 6, 3, 4 (krok 4 korzysta z 3).
+
+### Etap 40. Moduł GML 2021: kartowanie EGiB, GESUT i BDOT500 (zaplanowany 28.12.2026, przed wydaniem od 1.01.2027)
+
+Zaczyna się po etapach 41, 37 i 42. Kroki 4 i 6 wymagają materiałów od autora (lista „Do ustalenia przed startem”).
 
 **Cel:** kto potrzebuje, włącza moduł i tworzy nowe obiekty EGiB, GESUT i BDOT500 zgodnie ze standardem z 2021 r., ze znakami z rozporządzenia, a potem zapisuje GML ze zmianami, także z usunięciami. Kto go nie włączy, nie widzi żadnej różnicy.
 
