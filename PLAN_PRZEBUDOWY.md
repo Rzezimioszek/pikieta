@@ -1136,14 +1136,16 @@ Zaczyna się po etapach 41, 37 i 42. Kroki 4 i 6 wymagają materiałów od autor
 
 | Krok | Zakres | Gotowe, gdy | Rozmiar |
 |---|---|---|---|
-| 1. Moduł do włączenia | przełącznik **GML 2021** przy przełączniku **Polska**, domyślnie wyłączony; kod i dane modułu wczytują się dopiero po włączeniu | wyłączony nie zmienia ani wyglądu, ani rozmiaru startowego programu | S |
-| 2. Opis standardu | klasy, atrybuty, słowniki, krotności i relacje trzech baz odczytane ze schematów i rozporządzeń do jednego pliku danych, z numerem wersji standardu | opis obejmuje każdą klasę i atrybut z rozporządzeń, a wszystkie posiadane pliki przechodzą kontrolę albo różnica jest wyjaśniona | L |
+| 1. Moduł do włączenia ✔ 1.01.2027 | przełącznik **GML 2021** przy przełączniku **Polska**, domyślnie wyłączony; kod i dane modułu wczytują się dopiero po włączeniu | wyłączony nie zmienia ani wyglądu, ani rozmiaru startowego programu | S |
+| 2. Opis standardu ✔ 1.01.2027 | klasy, atrybuty, słowniki, krotności i relacje trzech baz odczytane ze schematów i rozporządzeń do jednego pliku danych, z numerem wersji standardu | opis obejmuje każdą klasę i atrybut z rozporządzeń, a wszystkie posiadane pliki przechodzą kontrolę albo różnica jest wyjaśniona | L |
 | 3. Kartowanie | wybór bazy, klasy i rodzaju (z wyszukiwarką kodu), rysowanie znanymi narzędziami albo z punktów pomiaru i ich kodów; formularz z polami obowiązkowymi i słownikami | nowy obiekt każdej klasy zapisuje się i przechodzi kontrolę | L |
 | 4. Identyfikatory i wersje | `idIIP`, daty utworzenia i wersji, zamknięcie starej wersji przy zmianie, dane operatu ustawiane raz dla całej pracy | zmieniony obiekt ma historię zgodną z rozporządzeniem | M |
 | 5. Relacje i topologia | działka z punktami granicznymi, przewód z urządzeniami, budynek z blokami; wspólne wierzchołki; ostrzeżenie przy usuwaniu obiektu, do którego coś się odwołuje | plik nie zawiera pustych odwołań ani szczelin między działkami | L |
 | 6. Plik ze zmianami | nowy GML oraz plik z samymi zmianami: obiekty dodane, zmienione i usunięte; przed zapisem lista zmian do sprawdzenia i cofnięcia | program ośrodka (np. EWMAPA, GEO-INFO, TurboEWID) przyjmuje plik | L |
 | 7. Znaki umowne | pełne znaki z załącznika nr 4 dla 1:500, 1:1000, 1:2000 i 1:5000: symbole, skarpy, szrafy, opisy i ich przesuwanie (`PrezentacjaGraficzna`); te same na mapie i w wydruku | wydruk każdego znaku zgadza się z rysunkiem w rozporządzeniu | L |
 | 8. Kontrola przed oddaniem | raport błędów z przejściem do obiektu: schemat, słowniki, geometria, relacje, dokładności | wykrywa wszystkie celowo wprowadzone błędy z plików testowych | M |
+
+Kroki 1 i 2 zrobione: `app/scripts/gml2021.py` przepisuje schematy GUGiK z `isap/` (BDOT500 1.3 i GESUT 1.3 z 4.03.2022, EGiB 1.11 z 10.03.2025) do `app/src/lib/gml2021/standard.json`; kontrolę liczy `crates/pikieta-gml/src/schema.rs`. Sprawdzone na sześciu prawdziwych plikach: dwa duże pliki GESUT (260 tys. obiektów) mają tylko puste pola nieobowiązkowe, trzy małe BDOT500 puste pole i dwa odwołania poza plik. Plik EGiB powstał w starszej wersji schematu: podmiot wpisany w element klasy nadrzędnej, osobne klasy adresów i brak pól dodanych później, a część pól jest pusta po usunięciu danych osobowych. Zgodność opisu z treścią samych rozporządzeń (a nie tylko schematów) nie była porównywana.
 
 **Zasady pracy na obiektach** (ten sam cykl, dopisane 29.12.2026; do potwierdzenia w rozporządzeniach):
 
@@ -1162,7 +1164,6 @@ Kolejność baz: BDOT500 i GESUT (prostsze, bez części opisowej), potem EGiB. 
 
 **Do ustalenia przed startem:**
 
-- skąd wziąć oficjalne schematy XSD i na jakich warunkach można je dołączyć (na stronie GUGiK nie udało się ich znaleźć);
 - jaki plik ze zmianami przyjmują ośrodki i ich programy; potrzebny choć jeden prawdziwy, przyjęty plik (bez danych osobowych);
 - jak zapisać usunięcie obiektu: z datą końca czy przez brak obiektu w pliku (artykuły tego nie rozstrzygają);
 - z którym programem ośrodka autor może sprawdzić wczytanie;

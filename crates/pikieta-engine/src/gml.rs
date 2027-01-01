@@ -258,6 +258,9 @@ impl Gml {
                     .get_or_insert_with(|| pikieta_gml::links::Links::new(doc));
                 Reply::json(doc.control(links))
             }
+            // Moduł startowy przeglądarki jest bez kontroli według standardu: warstwa otwiera się wtedy w module danych.
+            #[cfg(feature = "tables")]
+            "conform" => Reply::json(self.doc.conform(&a.0["standard"])?),
             "parcels" => Reply::json(self.doc.parcels()),
             "changes" => Reply::json(pikieta_gml::register::changes(
                 &a.0["old"],

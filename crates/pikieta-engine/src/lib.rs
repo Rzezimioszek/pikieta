@@ -122,6 +122,10 @@ pub const COMMANDS: &[Command] = &[
         "control",
         "łuki, rzędne GESUT bez obiektu i budynki z innym polem zabudowy niż kontur (GML)",
     ),
+    read(
+        "conform",
+        "zgodność z opisem standardu baz z 2021 r. z argumentu standard (GML)",
+    ),
     read("parcels", "działki ewidencyjne z klasoużytkami (GML EGiB)"),
     read(
         "changes",

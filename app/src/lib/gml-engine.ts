@@ -304,6 +304,13 @@ export interface GmlControl {
   areas: [number, string, string][]
   checked: { objects: number; heights: number; buildings: number }
 }
+/** Wynik kontroli według schematu; błędy tego samego rodzaju w jednym polu są razem. */
+export interface Conformity {
+  bases: [name: string, checked: number][]
+  archived: number
+  /** Klasa, pole, rodzaj, wartość, liczba obiektów i numery pierwszych z nich. */
+  found: { c: string; f: string; k: 'noclass' | 'unknown' | 'missing' | 'empty' | 'few' | 'many' | 'order' | 'list' | 'type' | 'ref' | 'class' | 'geometry' | 'old'; v: string; n: number; list: number[] }[]
+}
 /** Operacje na obiekcie; `to` to drugi obiekt powiązania, `tolerance` odchyłka łamanej [m]. */
 export type FeatureOp = 'delete' | 'restore' | 'copy' | 'straighten' | 'unstraighten' | 'link' | 'unlink'
 
@@ -355,6 +362,8 @@ export const engine = {
   /** Usunięcie, przywrócenie albo powielenie obiektu; zwraca numer obiektu (kopii przy powieleniu). */
   featureOp: (id: string, feature: number, op: FeatureOp, more: { to?: number; tolerance?: number } = {}) => call<number>(id, 'feature', { feature, op, ...more }),
   control: (id: string) => call<GmlControl>(id, 'control'),
+  /** Zgodność z opisem standardu baz z 2021 r. (`gml2021/standard.json`). */
+  conform: (id: string, standard: object) => call<Conformity>(id, 'conform', { standard }),
   /**
    * Warstwa jako plik: `gml` (dla GML oryginał ze zmianami), `dxf` albo format wymiany; `epsg` to układ
    * projektu, `hidden` klasy do pominięcia.

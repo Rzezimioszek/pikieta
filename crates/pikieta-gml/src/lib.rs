@@ -12,6 +12,7 @@ pub mod geometry;
 pub mod heights;
 pub mod links;
 pub mod register;
+pub mod schema;
 pub mod view;
 pub mod xml;
 

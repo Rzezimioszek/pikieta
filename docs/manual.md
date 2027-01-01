@@ -277,6 +277,10 @@ Sheets above 40 MB are read selectively. In tests 0.04% of points were missing o
   - **Arcs and circles** in EGiB, GESUT and BDOT500. Convert them to polylines one by one or all at once; **deviation** is the largest distance between the polyline and the arc (1 cm by default). Arc points from the file stay as vertices, and other features do not change at all.
   - **Elevations without a feature**, GESUT only: no feature points to the elevation with `rzednaObiektu`. Choose a feature (within 10 m, nearest first) and press **Link**. BDOT500 terrain heights are not reported, because they may exist on their own.
   - **Building footprint area**: no value, or a difference from the outline area above 1 m² and 2%. The **Enter** button puts in the outline area. With pillars and overhangs the difference may be right.
+- **Conformity with the 2021 standard** (EGiB, GESUT, BDOT500, Polish national databases): turn on **GML 2021** next to the **Poland** switch, then press **Check against the schema** on the **Checks** tab of a GML layer. The program compares the file with the official schemas: classes, required fields and their order, dictionaries, value types, geometry kinds and references.
+  - Errors are grouped by class and field; expand an item to go to a feature. The result is recalculated after every fix.
+  - Empty optional fields and references to features outside the file (common in extracts) are listed under **Remarks**.
+  - Archived versions of features are skipped. Files in the standard from before 2021 are not checked.
 - Panels, windows, tabs and layers appear and disappear smoothly, and the 3D view starts from above, like the map, and tilts.
   **Project → Appearance → Graphics card** shows which card draws the map. In the browser the program asks for permission on the first start. With **save power** the processor draws service layers, and the card draws files and the 3D view in power-saving mode (from the next start).
   On Windows **Program colour** is the system accent colour by default, darkened or lightened when needed to keep text readable. **Pikieta** restores the program's own colour.

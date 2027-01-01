@@ -37,6 +37,7 @@
   import { env, project, ui } from './project.svelte'
   import { dxfTextHeight } from './files.svelte'
   import GmlControl from './GmlControl.svelte'
+  import { gml2021 } from './gml2021/module.svelte'
   import QualityCheck from './QualityCheck.svelte'
   import { rovingKeys } from './a11y'
   import { drawHeight, drawnKey, editing, explodeFeatures, joinFeatures, startDrawing, startGeometryEdit, startNew, startOp, stopEditing, wantsZ } from './geomedit.svelte'
@@ -240,6 +241,9 @@
     </section>
 
     {#if layer.isGml}<GmlControl {layer} {onfocus} />{/if}
+    {#if layer.isGml && gml2021.on}
+      {#await import('./gml2021/SchemaReport.svelte') then { default: SchemaReport }}<SchemaReport {layer} {onfocus} />{/await}
+    {/if}
     <QualityCheck {layer} />
     {:else}
     <div class="actions start">

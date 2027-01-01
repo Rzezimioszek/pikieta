@@ -342,7 +342,7 @@ fn area(g: &Geometry) -> f64 {
 
 impl GmlDocument {
     /// Wersja archiwalna obiektu: zostaje w pliku jako historia, więc się jej nie sprawdza.
-    fn archived(e: &Element) -> bool {
+    pub(crate) fn archived(e: &Element) -> bool {
         !child_text(e, "koniecWersjaObiekt").is_empty() || !child_text(e, "koniecObiekt").is_empty()
     }
 

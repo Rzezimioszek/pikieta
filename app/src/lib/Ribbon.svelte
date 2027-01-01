@@ -37,6 +37,7 @@
   import { choosePortal, openExternal, pin, PORTALS } from './portals.svelte'
   import CrsChange from './CrsChange.svelte'
   import CrsPicker from './CrsPicker.svelte'
+  import { gml2021 } from './gml2021/module.svelte'
   import { POLAND, setPoland } from './poland'
   import { CRS_LIST, ensureCrs, recentCrs } from './crs'
   import { history } from './history.svelte'
@@ -371,9 +372,16 @@
     <select class="lang" aria-label="Język / Language" title="Język / Language" value={lang} onchange={(e) => setLanguage(e.currentTarget.value as Lang)}>
       {#each LANGUAGES as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
     </select>
-    <label class="pl" title={T('Polskie usługi, portale, katalog i układy. Zmiana wczytuje program od nowa.')}>
-      <input type="checkbox" checked={POLAND} onchange={(e) => setPoland(e.currentTarget.checked)} /> {T('Polska')}
-    </label>
+    <div class="flags">
+      <label class="pl" title={T('Polskie usługi, portale, katalog i układy. Zmiana wczytuje program od nowa.')}>
+        <input type="checkbox" checked={POLAND} onchange={(e) => setPoland(e.currentTarget.checked)} /> {T('Polska')}
+      </label>
+      {#if POLAND}
+        <label class="pl" title={T('Kontrola plików EGiB, GESUT i BDOT500 według schematów z 2021 r. Karta Kontrola we właściwościach warstwy GML.')}>
+          <input type="checkbox" bind:checked={gml2021.on} /> {T('GML 2021')}
+        </label>
+      {/if}
+    </div>
     <button
       class="fold"
       title={ui.ribbonCollapsed ? T('Rozwiń wstążkę') : T('Zwiń wstążkę')}
@@ -1022,7 +1030,7 @@
     grid-row: 5;
     grid-column: 1 / 3;
   }
-  :global(html:not(.phone)) .pl {
+  :global(html:not(.phone)) .flags {
     grid-row: 5;
     grid-column: 3 / -1;
     justify-self: end;
@@ -1080,7 +1088,7 @@
     grid-template: auto auto auto 1fr auto / 1fr;
     width: 58px;
   }
-  :global(html:not(.phone)) .ribbon.collapsed :is(.brand, .crs, .lang, .pl) {
+  :global(html:not(.phone)) .ribbon.collapsed :is(.brand, .crs, .lang, .flags) {
     display: none;
   }
   :global(html:not(.phone)) .ribbon.collapsed :is(.burger, .fold) {
@@ -1177,6 +1185,11 @@
   }
   :global(.phone) .stack.wide {
     grid-column: 1 / -1;
+  }
+  .flags {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
   }
   .pl {
     display: flex;

@@ -5,6 +5,7 @@ import { readLinks, type Link } from './links'
 import { convert, gdal as gdalState, gdalInfo, gdalMissing, needsGdal, pickGeodatabase } from './gdal.svelte'
 import { coreText, LOCALE, T, decimal } from './i18n'
 import { groupOn } from './tree.svelte'
+import { gml2021 } from './gml2021/module.svelte'
 import { engineLook, readStyle, type LayerStyle } from './style'
 import { SvelteSet } from 'svelte/reactivity'
 import { epsgOf, type Pt, type XY } from './core'
@@ -509,7 +510,7 @@ async function loadNow(layer: GmlLayer, src: GmlSource, replaced: boolean) {
   try {
     const t0 = performance.now()
     const { table, epsg } = layer.origin
-    layer.full = !isPolish(project.crs) || joined(layer) || layer.tables
+    layer.full = !isPolish(project.crs) || joined(layer) || layer.tables || (layer.isGml && gml2021.on)
     const open = () => engine.open(src, { full: layer.full, only: table ? [table] : undefined, epsg: epsg ?? epsgOf(project.crs) }, jobOf(layer))
     let opened = await open()
     // GML w układzie spoza polskich (np. 1965) przeliczy tylko moduł z pełną bazą układów.

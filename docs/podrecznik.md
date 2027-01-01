@@ -280,6 +280,10 @@ Do dokładnych pomiarów, np. objętości, pobierz cały arkusz.
   - **Łuki i okręgi** w EGiB, GESUT i BDOT500. Zamienisz je na łamane pojedynczo albo wszystkie naraz; **odchyłka** to największa odległość łamanej od łuku (domyślnie 1 cm). Punkty łuku z pliku zostają wierzchołkami, a pozostałe obiekty nie zmieniają się wcale.
   - **Rzędne bez obiektu**, tylko GESUT: na rzędną nie wskazuje `rzednaObiektu` żadnego obiektu. Wybierz obiekt (do 10 m, od najbliższego) i naciśnij **Powiąż**. Rzędne terenu BDOT500 nie są zgłaszane, bo mogą istnieć samodzielnie.
   - **Pole powierzchni zabudowy**: brak wartości albo różnica od pola konturu ponad 1 m² i 2%. Przycisk **Wpisz** wstawia pole konturu. Przy filarach i nawisach różnica bywa prawidłowa.
+- **Zgodność ze standardem 2021** (EGiB, GESUT, BDOT500): włącz **GML 2021** obok przełącznika **Polska**, a na karcie **Kontrola** warstwy GML naciśnij **Sprawdź według schematu**. Program porówna plik ze schematami GUGiK: klasy, pola obowiązkowe i ich kolejność, słowniki, typy wartości, rodzaj geometrii i odwołania.
+  - Błędy są zebrane według klasy i pola; rozwiń pozycję, żeby przejść do obiektu. Po poprawce wynik liczy się od nowa.
+  - Puste pola nieobowiązkowe i odwołania do obiektów spoza pliku (częste w wycinku z ośrodka) są w **Uwagach**.
+  - Wersje archiwalne obiektów są pomijane. Pliki w standardzie sprzed 2021 r. nie są sprawdzane.
 - Panele, okna, karty i warstwy pojawiają się i znikają płynnie, a widok 3D zaczyna się z góry, jak mapa, i przechyla.
   **Projekt → Wygląd → Karta graficzna** pokazuje, która karta rysuje mapę. W przeglądarce program pyta o zgodę przy pierwszym uruchomieniu. Przy **oszczędzaj** warstwy z usług rysuje procesor, a pliki i widok 3D karta w trybie oszczędnym (od następnego uruchomienia).
   Na Windows **Kolor programu** jest domyślnie kolorem przewodnim systemu, w razie potrzeby przyciemnionym albo rozjaśnionym, żeby napisy były czytelne. **Pikiety** przywraca kolor programu.
