@@ -14,6 +14,7 @@ pub mod history;
 pub mod links;
 mod make;
 pub mod register;
+mod relate;
 pub mod schema;
 pub mod view;
 pub mod xml;

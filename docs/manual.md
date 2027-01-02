@@ -296,6 +296,13 @@ Sheets above 40 MB are read selectively. In tests 0.04% of points were missing o
   - **Survey report number** is entered once: new objects and new versions in BDOT500 and GESUT receive it. A new version has no acceptance date, because that date concerned the previous one.
   - A checkbox includes or leaves out previous versions. The date rules come from the EGiB regulation; GESUT and BDOT500 have the same fields, but their regulations do not describe these rules.
   - **Export GML** and saving to the source file do not create history. After saving to the source file the list starts again, so save the change file first.
+- **GML object relations** (**GML 2021** module):
+  - **Split** (**Editing** tab): select a parcel, a pipe or another line or area object and draw a line from boundary to boundary. The parts get new identifiers and copied attributes, and the original object ends when the change file is saved. Boundary points and heights stay with the part they lie on, and buildings and other objects refer to the right part. A building on both sides of the line refers to both parcels. Neighbours get vertices at the cut, unless shared vertices are switched off.
+  - After splitting, correct what the program cannot know: parcel numbers, registered area, land use and new boundary points on the dividing line. Multi-part objects and objects with arcs cannot be split.
+  - **By location** next to a reference field picks objects that match by location: boundary points at the parcel's vertices, the parcel under a building, the building of a block.
+  - A new GESUT height lying on an object (within 5 cm) is linked to it at once. The program reports the others, and you can link them on the **Checks** tab.
+  - Before deleting an object that others refer to, the program asks. Broken references are then listed in **Changes to hand over**, with the button **Remove broken references**.
+  - **New like selected** gives the copy its own identifier.
 - Panels, windows, tabs and layers appear and disappear smoothly, and the 3D view starts from above, like the map, and tilts.
   **Project → Appearance → Graphics card** shows which card draws the map. In the browser the program asks for permission on the first start. With **save power** the processor draws service layers, and the card draws files and the 3D view in power-saving mode (from the next start).
   On Windows **Program colour** is the system accent colour by default, darkened or lightened when needed to keep text readable. **Pikieta** restores the program's own colour.

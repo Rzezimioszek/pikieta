@@ -251,6 +251,23 @@ impl Gml {
                     _ => doc.parcel_extract(links, i)?,
                 })
             }
+            "referrers" => {
+                let doc = &self.doc;
+                let links = self
+                    .links
+                    .get_or_insert_with(|| pikieta_gml::links::Links::new(doc));
+                Reply::json(doc.referrers(links, &a.nums("list")))
+            }
+            #[cfg(feature = "tables")]
+            "dangling" => Reply::json(json!(self.doc.dangling())),
+            #[cfg(feature = "tables")]
+            "hosts" => Reply::json(self.doc.hosts(a.num("feature")?)),
+            #[cfg(feature = "tables")]
+            "byPlace" => Reply::json(self.doc.by_place(
+                a.num("feature")?,
+                &a.texts("classes"),
+                a.real("tolerance")?,
+            )),
             "control" => {
                 let doc = &self.doc;
                 let links = self

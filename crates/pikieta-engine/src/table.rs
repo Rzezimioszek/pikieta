@@ -158,7 +158,8 @@ pub(crate) fn run(
         "parcels" | "changes" => {
             Err("Wykaz zmian działa tylko na warstwach GML z ewidencji gruntów.".into())
         }
-        "insert" | "field" | "object" | "history" | "settle" | "versions" => {
+        "insert" | "field" | "object" | "history" | "referrers" | "dangling" | "hosts"
+        | "byPlace" | "settle" | "versions" => {
             Err("To polecenie działa tylko na warstwach GML.".into())
         }
         "control" | "conform" => Err("Ta kontrola działa tylko na warstwach GML.".into()),

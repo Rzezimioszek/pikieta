@@ -3,7 +3,7 @@
   import type { Snippet } from 'svelte'
   import { T } from '../i18n'
   import Icon from '../Icon.svelte'
-  import { fits, lacking, tidy, typed, unitOf, words, type Item, type Values } from './build'
+  import { allowed, fits, kindsOf, lacking, tidy, typed, unitOf, words, type Item, type Values } from './build'
   import { fieldsOf, STANDARD, type BaseName, type Field } from './standard'
 
   interface Props {
@@ -13,10 +13,12 @@
     onput: (f: Field, items: Item[]) => void
     /** Identyfikatory zaznaczonych obiektów, na które pole może wskazać. */
     pick: (cls: string) => Promise<string[]>
+    /** Identyfikatory obiektów, które pasują położeniem. */
+    place?: (cls: string) => Promise<string[]>
     /** Wskazane obiekty w pełnej postaci (podgląd i przejście). */
     linked?: Snippet<[string]>
   }
-  let { base, cls, values, onput, pick, linked }: Props = $props()
+  let { base, cls, values, onput, pick, place, linked }: Props = $props()
 
   const s = $derived(STANDARD[base])
   const fields = $derived(fieldsOf(s, cls).filter(typed))
@@ -25,6 +27,9 @@
   const lack = $derived(new Set(lacking(s, cls, values)))
   const used = $derived(may.filter((f) => values[f[0]]?.length).length)
 
+  /** Obie strony odwołania mają miejsce na mapie. */
+  const placeable = (of: string) => [cls, of].every((c) => kindsHere.some((k) => k.shapes.length && allowed(s, c).includes(k.cls)))
+  const kindsHere = $derived(kindsOf(base))
   let hint = $state('')
   const many = (f: Field) => f[3] !== 1
   const set = (f: Field, i: number, item: Item) => {
@@ -39,11 +44,11 @@
     el.setCustomValidity(fits(f, t) ? '' : T('zła wartość'))
     if (fits(f, t) && t !== (old.t ?? '')) set(f, i, { ...old, t })
   }
-  async function point(f: Field) {
+  async function point(f: Field, from = pick) {
     const of = f[1].split(':')[1]
     const have = new Set((values[f[0]] ?? []).map((i) => i.h?.replace(/^#/, '')))
-    const ids = (await pick(of)).filter((id) => !have.has(id))
-    hint = ids.length ? '' : T('Zaznacz najpierw w tej warstwie obiekt klasy {0} (na mapie albo w tabeli).', words(of))
+    const ids = (await from(of)).filter((id) => !have.has(id))
+    hint = ids.length ? '' : from === place ? T('W tym miejscu nie ma kolejnych obiektów klasy {0}.', words(of)) : T('Zaznacz najpierw w tej warstwie obiekt klasy {0} (na mapie albo w tabeli).', words(of))
     if (ids.length) onput(f, many(f) ? [...(values[f[0]] ?? []), ...ids.map((h) => ({ h }))] : [{ h: ids[0] }])
   }
 </script>
@@ -83,7 +88,7 @@
             <button class="mini" title={T('Usuń odwołanie')} aria-label={T('Usuń odwołanie {0}', i.h ?? '')} onclick={() => drop(f, k)}><Icon name="x" size={14} /></button>
           </div>
         {/each}
-        {#if many(f) || !items.length}<button class="mini" onclick={() => point(f)}><Icon name="plus" size={14} /> {T('Wskaż zaznaczony')}</button>{/if}
+        {#if many(f) || !items.length}<button class="mini" onclick={() => point(f)}><Icon name="plus" size={14} /> {T('Wskaż zaznaczony')}</button>{#if place && placeable(of)}<button class="mini" title={T('Obiekty, które pasują położeniem, np. punkty na wierzchołkach działki')} onclick={() => point(f, place)}><Icon name="pin" size={14} /> {T('Z położenia')}</button>{/if}{/if}
       {:else if kind === 'o'}
         {#each items as i, k (k)}
           <fieldset>

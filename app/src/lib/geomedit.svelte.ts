@@ -8,6 +8,7 @@ import { initialOf } from './forms'
 import { grouped, record } from './history.svelte'
 import { notify, project } from './project.svelte'
 import { epsgOf } from './crs'
+import { gml2021 } from './gml2021/module.svelte'
 import { engine } from './gml-engine'
 
 /**
@@ -25,7 +26,9 @@ export const editing = $state<{
   draw: DrawKind | null
   /** Klasa nowego obiektu; pusta: na wzór `feature`. */
   cls: string
-}>({ layer: null, feature: -1, start: '', draw: null, cls: '' })
+  /** Rysowana linia dzieli obiekt `feature`. */
+  split: boolean
+}>({ layer: null, feature: -1, start: '', draw: null, cls: '', split: false })
 
 /** Zmiana istniejących linii i wieloboków wskazaniem na mapie. */
 export type CadOp = 'offset' | 'trim' | 'extend' | 'fillet' | 'chamfer' | 'close' | 'array'
@@ -82,14 +85,14 @@ export const drawHeight = $state<{ from: 'raster' | 'value'; value: number }>({ 
 
 export function stopEditing() {
   editTools.mode = 'vertex'
-  Object.assign(editing, { layer: null, feature: -1, start: '', draw: null, cls: '' })
+  Object.assign(editing, { layer: null, feature: -1, start: '', draw: null, cls: '', split: false })
   Object.assign(cad, { op: null, first: null })
 }
 
 export async function startGeometryEdit(layer: GmlLayer, i: number) {
   try {
     const start = await featureGeometry(layer, i)
-    Object.assign(editing, { layer: layer.id, feature: i, start, draw: null, cls: '' })
+    Object.assign(editing, { layer: layer.id, feature: i, start, draw: null, cls: '', split: false })
   } catch (e) {
     notify(T('Tej geometrii nie można edytować: {0}', e instanceof Error ? e.message : String(e)), 'error')
   }
@@ -102,8 +105,15 @@ export function drawKindOf(layer: GmlLayer, i: number): 'Point' | 'LineString' |
 }
 
 export function startDrawing(layer: GmlLayer, template: number) {
-  Object.assign(editing, { layer: layer.id, feature: template, start: '', draw: drawKindOf(layer, template), cls: '' })
+  Object.assign(editing, { layer: layer.id, feature: template, start: '', draw: drawKindOf(layer, template), cls: '', split: false })
   cad.base = editing.draw
+}
+/** Rysowanie linii, która podzieli obiekt (moduł GML 2021). */
+export function startSplit(layer: GmlLayer, i: number) {
+  cad.op = null
+  cad.shape = 'polyline'
+  Object.assign(editing, { layer: layer.id, feature: i, start: '', draw: 'LineString', cls: '', split: true })
+  cad.base = 'LineString'
 }
 
 /** Rodzaj obiektów warstwy: z opisu nowej warstwy albo z jej pierwszych obiektów. */
@@ -115,7 +125,7 @@ export const wantsZ = (layer: GmlLayer) => layer.origin.made?.z ?? (!!layer.inde
 
 /** Rysowanie nowego obiektu z pustymi atrybutami. */
 export function startNew(layer: GmlLayer, cls: string, draw = layerKind(layer, cls)) {
-  Object.assign(editing, { layer: layer.id, feature: -1, start: '', draw, cls })
+  Object.assign(editing, { layer: layer.id, feature: -1, start: '', draw, cls, split: false })
   cad.base = draw
 }
 
@@ -173,6 +183,7 @@ export async function addDrawn(layer: GmlLayer, cls: string, geojson: string, fi
   gmlSelection.clear()
   drawnKey.key = featureKey(layer.id, n)
   gmlSelection.add(drawnKey.key)
+  if (layer.isGml) await (await import('./gml2021/relations.svelte')).hostHeights(layer, [n])
   return n
 }
 
@@ -187,6 +198,11 @@ export async function drawn(geojson: string, fields: [string, string][] = []) {
   const layer = editing.layer ? findLayer(editing.layer) : undefined
   if (!layer) return
   const [template, cls] = [editing.feature, editing.cls]
+  if (editing.split) {
+    drawnKey.at = Date.now()
+    stopEditing()
+    return void (await (await import('./gml2021/relations.svelte')).splitObject(layer, template, flatten(geojson)))
+  }
   if (cls) {
     // Rysowanie trwa dalej: kolejne obiekty bez klikania przycisku, Esc kończy.
     if ((await addDrawn(layer, cls, geojson, fields)) === null) stopEditing()
@@ -198,6 +214,19 @@ export async function drawn(geojson: string, fields: [string, string][] = []) {
     return
   }
   stopEditing()
+  // Obiekt standardu z 2021 r. dostaje własny identyfikator, a nie powielony.
+  if (layer.isGml && gml2021.on && (layer.full || engine.native)) {
+    try {
+      const n = await (await import('./gml2021/relations.svelte')).addAlike(layer, template, flatten(geojson))
+      if (n !== null) {
+        drawnKey.key = featureKey(layer.id, n)
+        drawnKey.at = Date.now()
+        return notify(T('Dodano obiekt {0} na wzór zaznaczonego (atrybuty skopiowane, popraw je w tabeli).', layer.classOf(n)))
+      }
+    } catch (e) {
+      return notify(T('Nie udało się dodać obiektu: {0}', e instanceof Error ? e.message : String(e)), 'error')
+    }
+  }
   const n = await copyFeature(layer, template, false)
   if (n === null) return
   if (!(await setFeatureGeometry(layer, n, geojson, false))) return

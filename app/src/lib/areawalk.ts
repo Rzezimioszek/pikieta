@@ -153,8 +153,9 @@ export class AreaWalk {
       try {
         return await get()
       } catch (e) {
-        if (signal.aborted || e instanceof RetryError || k > more || !this.works) throw e
-        if (!passing(e)) throw e
+        if (signal.aborted || e instanceof RetryError || !passing(e)) throw e
+        // Zanim serwer cokolwiek oddał: przeciążenie (503) ponawia się raz, a brak połączenia zgłasza od razu.
+        if (k > (this.works ? more : e instanceof NetError ? 0 : 1)) throw e
         await new Promise((r) => setTimeout(r, 1500 * k))
         signal.throwIfAborted()
       }

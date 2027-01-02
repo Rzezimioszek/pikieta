@@ -8,10 +8,12 @@ use std::sync::Arc;
 
 use serde_json::{json, Value};
 
+use crate::control::count;
+use crate::edit::geometry_path;
 use crate::geometry::GmlNames;
 use crate::make::spaces;
 use crate::xml::{self, local, Element, Node};
-use crate::{is_member, GmlDocument};
+use crate::{build_feature, is_member, GmlDocument};
 
 /// Ustawienia zapisu z historią.
 pub struct Work<'a> {
@@ -108,6 +110,23 @@ fn close(e: &mut Element, at: &str, object: bool) {
     }
 }
 
+/// `wersjaId` w identyfikatorze obiektu.
+fn set_version(e: &mut Element, at: &str) {
+    let inner = |e: &mut Element, name: Option<&str>| {
+        e.children
+            .iter()
+            .position(|c| matches!(c, Node::Element(c) if name.is_none_or(|n| c.local_name() == n)))
+    };
+    let Some(i) = inner(e, Some("idIIP")) else {
+        return;
+    };
+    if let Node::Element(id) = &mut e.children[i] {
+        if let Some(Node::Element(id)) = inner(id, None).map(|k| &mut id.children[k]) {
+            put(id, "wersjaId", &["lokalnyId", "przestrzenNazw"], at);
+        }
+    }
+}
+
 /// Identyfikatory `gml:id` w poprzedniej wersji nie mogą powtarzać się z obecną.
 fn rename_ids(e: &mut Element, names: &GmlNames, suffix: &str) {
     for a in e.attrs.iter_mut() {
@@ -148,6 +167,31 @@ impl GmlDocument {
         self.gone = self.deleted.keys().copied().collect();
     }
 
+    /// Obecny obiekt do porównania z dawnym. Zapis tego samego kształtu bywa inny (liczba miejsc, `gml:id`,
+    /// rodzaj elementu), więc geometria, która wróciła na miejsce, jest tu brana z dawnego.
+    fn now(&self, i: usize, old: &Element) -> Option<Element> {
+        let mut e = self.element(i)?.clone();
+        let was = build_feature(&self.names, old, self.default_srs().as_deref());
+        let is = &self.features[i];
+        if was.geometry.is_some()
+            && was.geometry == is.geometry
+            && was.z == is.z
+            && was.srs == is.srs
+            && count(old) == count(&e)
+        {
+            let (a, b) = (
+                geometry_path(&self.names, old),
+                geometry_path(&self.names, &e),
+            );
+            if let (Some(a), Some(b)) = (a, b) {
+                if let (Some(g), Some(slot)) = (old.element_at(&a), e.element_at_mut(&b)) {
+                    *slot = g.clone();
+                }
+            }
+        }
+        Some(e)
+    }
+
     fn kind(&self, i: usize) -> Option<Kind<'_>> {
         if let Some((target, node, _)) = self.deleted.get(&i) {
             if i >= self.born || self.gone.contains(&i) {
@@ -165,7 +209,7 @@ impl GmlDocument {
             return Some(Kind::Added);
         }
         let old = self.before.get(&i)?;
-        (!same(old, self.element(i)?)).then_some(Kind::Changed(old))
+        (!same(old, &self.now(i, old)?)).then_some(Kind::Changed(old))
     }
 
     fn touched(&self) -> Vec<usize> {
@@ -190,7 +234,7 @@ impl GmlDocument {
             .filter_map(|i| {
                 let (k, fields) = match self.kind(i)? {
                     Kind::Added => ("a", Vec::new()),
-                    Kind::Changed(old) => ("c", differing(old, self.element(i)?)),
+                    Kind::Changed(old) => ("c", differing(old, &self.now(i, old)?)),
                     Kind::Deleted(_) => ("d", Vec::new()),
                 };
                 let f = self.deleted.get(&i).map_or(&self.features[i], |d| &d.2);
@@ -282,6 +326,12 @@ impl GmlDocument {
         Ok(Some(match kind {
             Kind::Added => {
                 let mut e = self.element(i).ok_or("brak obiektu")?.clone();
+                // Nowy obiekt zaczyna się w chwili zmiany, także część podzielonego: wtedy kończy się pierwotny.
+                if self.modern(&e) && !field(&e, "startWersjaObiekt").is_empty() {
+                    put(&mut e, "startObiekt", START, w.at);
+                    put(&mut e, "startWersjaObiekt", START, w.at);
+                    set_version(&mut e, w.at);
+                }
                 survey(&mut e, false);
                 vec![e]
             }
@@ -304,19 +354,7 @@ impl GmlDocument {
                 if field(&e, "dataPrzyjeciaDoZasobu") == field(old, "dataPrzyjeciaDoZasobu") {
                     drop_field(&mut e, "dataPrzyjeciaDoZasobu");
                 }
-                if let Some(Node::Element(id)) = e
-                    .children
-                    .iter_mut()
-                    .find(|c| matches!(c, Node::Element(c) if c.local_name() == "idIIP"))
-                {
-                    if let Some(Node::Element(id)) = id
-                        .children
-                        .iter_mut()
-                        .find(|c| matches!(c, Node::Element(_)))
-                    {
-                        put(id, "wersjaId", &["lokalnyId", "przestrzenNazw"], w.at);
-                    }
-                }
+                set_version(&mut e, w.at);
                 survey(&mut e, true);
                 let mut out = Vec::new();
                 if w.archive {

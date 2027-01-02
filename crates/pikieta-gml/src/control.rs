@@ -49,7 +49,7 @@ fn is_arc(e: &Element) -> bool {
 }
 
 /// Liczba łuków i okręgów w elemencie.
-fn count(e: &Element) -> (usize, usize) {
+pub(crate) fn count(e: &Element) -> (usize, usize) {
     if is_arc(e) {
         let circle = e.local_name().starts_with("Circle");
         return (usize::from(!circle), usize::from(circle));
@@ -288,7 +288,7 @@ fn to_segment(p: P, a: P, b: P) -> f64 {
 }
 
 /// Odległość punktu od geometrii; wewnątrz wieloboku 0.
-fn distance(p: P, g: &Geometry) -> f64 {
+pub(crate) fn distance(p: P, g: &Geometry) -> f64 {
     let line = |l: &[P]| {
         l.windows(2)
             .map(|w| to_segment(p, w[0], w[1]))
@@ -392,7 +392,7 @@ impl GmlDocument {
     }
 
     /// Obiekty GESUT najbliższe rzędnej.
-    fn near_height(&self, height: usize) -> Vec<(usize, f64)> {
+    pub(crate) fn near_height(&self, height: usize) -> Vec<(usize, f64)> {
         let Some(Geometry::Point(p)) = &self.features[height].geometry else {
             return Vec::new();
         };

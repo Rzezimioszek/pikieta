@@ -2,6 +2,7 @@
 import { engine, type ObjectField } from '../gml-engine'
 import { addLayer, addObjects, featureGeometry, featureKey, findLayer, gmlSelection, layerTab, openFull, setPart, type Fresh, type GmlLayer } from '../gml.svelte'
 import { startNew } from '../geomedit.svelte'
+import { grouped } from '../history.svelte'
 import { T } from '../i18n'
 import { notify, project, selection } from '../project.svelte'
 import { allowed, codeName, fieldXml, fits, fromCodes, kindsOf, multi, objectXml, SPACE, stamp, starting, wrap, type Assigned, type Item, type Kind, type Shape, type Values } from './build'
@@ -91,7 +92,13 @@ export async function draw(layer: GmlLayer) {
 async function add(layer: GmlLayer, list: () => Fresh[]) {
   if (!(await ready(layer))) return
   try {
-    const made = await addObjects(layer, list())
+    const fresh = list()
+    // Nowe rzędne i ich powiązania to jeden krok cofania.
+    const made = await grouped(T('nowe obiekty: {0} ({1})', fresh.length, layer.name), async () => {
+      const made = await addObjects(layer, fresh)
+      await (await import('./relations.svelte')).hostHeights(layer, made)
+      return made
+    })
     gmlSelection.clear()
     for (const n of made) gmlSelection.add(featureKey(layer.id, n))
     notify(T('Dodano obiektów: {0}.', made.length))
@@ -172,6 +179,12 @@ export async function targets(layer: GmlLayer, b: BaseName, cls: string, except?
   const ok = allowed(STANDARD[b], cls)
   const list = [...gmlSelection].filter((k) => k.startsWith(`${layer.id}:`)).map((k) => Number(k.slice(layer.id.length + 1)))
   return (await engine.cells(layer.doc, list.filter((n) => n !== except && ok.includes(layer.classOf(n))))).map((c) => c[2])
+}
+
+/** Obiekty, które pasują do pola położeniem: punkty na granicy, budynek bloku, działka pod budynkiem. */
+export async function placed(layer: GmlLayer, b: BaseName, cls: string, feature: number): Promise<string[]> {
+  const list = await engine.byPlace(layer.doc, feature, allowed(STANDARD[b], cls), 0.01)
+  return (await engine.cells(layer.doc, list)).map((c) => c[2])
 }
 
 /** Pola obiektu z pliku jako wartości formularza. */

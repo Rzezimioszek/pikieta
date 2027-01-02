@@ -6,6 +6,8 @@
   import { applyOps, className, deleteFeatures, type GmlLayer } from '../gml.svelte'
   import Icon from '../Icon.svelte'
   import { words } from './build'
+  import { notify } from '../project.svelte'
+  import { dropDangling } from './relations.svelte'
   import { history, saveHistory, saveList, setReason, work } from './history.svelte'
 
   interface Props {
@@ -15,15 +17,20 @@
   let { layer, onfocus }: Props = $props()
 
   const MAX = 200
+  let empty = $state.raw<[number, string, string][]>([])
   let list = $state.raw<HistoryItem[]>([])
   $effect(() => {
     void [layer.geomRev, layer.attrRev, layer.dataRev]
     const l = layer
-    if (l.status !== 'ready' || l.released || (!l.full && !engine.native)) return void untrack(() => (list = []))
+    if (l.status !== 'ready' || l.released || (!l.full && !engine.native)) return void untrack(() => ((list = []), (empty = [])))
     let stale = false
     engine.history(l.doc).then(
       (r) => !stale && (list = r),
       () => !stale && (list = []),
+    )
+    engine.dangling(l.doc).then(
+      (r) => !stale && (empty = r),
+      () => !stale && (empty = []),
     )
     return () => (stale = true)
   })
@@ -37,6 +44,10 @@
   async function save(only: boolean) {
     busy = true
     await saveHistory(layer, only).finally(() => (busy = false))
+  }
+  async function clean() {
+    const left = await dropDangling(layer, empty)
+    if (left) notify(T('Odwołań, które trzeba poprawić ręcznie: {0}.', left), 'error')
   }
   const undo = (h: HistoryItem) => (h.k === 'a' ? deleteFeatures(layer, [h.i]) : applyOps(layer, [{ f: h.i, op: h.k === 'd' ? 'restore' : 'revert' }], h.k === 'd' ? T('przywrócenie obiektu ({0})', layer.name) : T('odrzucenie zmian obiektu ({0})', layer.name)))
 </script>
@@ -62,6 +73,13 @@
       </details>
     {/if}
   {/each}
+  {#if empty.length}
+    <div class="empty" role="group" aria-label={T('Puste odwołania')}>
+      <p class="hint error">{T('Odwołania do usuniętych obiektów: {0}', num(empty.length))}</p>
+      {#each empty.slice(0, 20) as [i, key, href], n (n)}<button class="what" title={href} onclick={() => onfocus(layer, i)}>{layer.index?.label[i] || href}<small>{className(layer.classOf(i))}: {words(key)}</small></button>{/each}
+      <button onclick={clean}>{T('Usuń puste odwołania')}</button>
+    </div>
+  {/if}
   {#if list.length}
     <label class="survey" title={T('Trafia do nowych obiektów i nowych wersji BDOT500 i GESUT. W EGiB operat jest osobnym obiektem, na który wskazuje pole.')}>{T('Numer operatu')} <input bind:value={work.survey} placeholder="P.1234.2026.1" autocomplete="off" spellcheck="false" /></label>
     <label class="check"><input type="checkbox" bind:checked={work.archive} /> {T('Dołącz poprzednie wersje zmienionych obiektów')}</label>
@@ -126,6 +144,11 @@
   }
   .mini {
     padding: 4px 7px;
+  }
+  .empty {
+    display: grid;
+    gap: 3px;
+    justify-items: start;
   }
   .survey {
     display: grid;

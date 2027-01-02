@@ -133,6 +133,16 @@ pub const COMMANDS: &[Command] = &[
     ),
     read("object", "pola obiektu do formularza standardu z 2021 r. (GML)"),
     read(
+        "referrers",
+        "obiekty spoza listy list, które na nią wskazują (GML)",
+    ),
+    read("dangling", "odwołania do usuniętych obiektów (GML)"),
+    read("hosts", "obiekty GESUT najbliższe rzędnej feature"),
+    read(
+        "byPlace",
+        "obiekty klas classes pasujące położeniem do obiektu feature (GML)",
+    ),
+    read(
         "history",
         "obiekty GML dodane, zmienione i usunięte od wczytania pliku",
     ),

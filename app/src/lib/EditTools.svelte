@@ -10,7 +10,7 @@
   import { canvas, view3d } from './view3d.svelte'
   import { MODES, opsOf, shapesOf, SNAPS } from './editlists'
   import { className, deleteFeatures, gmlSelection, layerTab, type GmlLayer } from './gml.svelte'
-  import { cad, drawHeight, editing, editTools, explodeFeatures, joinFeatures, layerKind, pickOp, pickShape, startDrawing, startGeometryEdit, startNew, startOp, stopEditing, wantsZ, type CadOp } from './geomedit.svelte'
+  import { cad, drawHeight, editing, editTools, explodeFeatures, joinFeatures, layerKind, pickOp, pickShape, startDrawing, startGeometryEdit, startNew, startOp, startSplit, stopEditing, wantsZ, type CadOp } from './geomedit.svelte'
   import { gml2021 } from './gml2021/module.svelte'
   import type { IconName } from './icons'
   import type { CadShape } from './maptools'
@@ -31,11 +31,11 @@
   let picked = $state('')
   /** Klasa nowych obiektów; nowa warstwa bez obiektów nie ma jeszcze klas, ale rysuje już w swojej. */
   const cls = $derived((drawing && editing.cls) || (layer.classes.some(([c]) => c === picked) ? picked : (layer.classes[0]?.[0] ?? layer.name)))
-  const template = $derived(drawing && !editing.cls)
+  const template = $derived(drawing && !editing.cls && !editing.split)
   const base = $derived(drawing ? cad.base : layerKind(layer, cls))
   const shapes = $derived(shapesOf(layer, base, template))
   /** W widoku 3D zmiany wskazywane na mapie płaskiej nie mają odpowiednika. */
-  const ops = $derived(template || view3d.open ? [] : opsOf(layer, base))
+  const ops = $derived(template || editing.split || view3d.open ? [] : opsOf(layer, base))
 
   function pickClass(c: string) {
     picked = c
@@ -109,6 +109,9 @@
       {@render big(icon, label, () => reshape(m), { on: reshaping && editTools.mode === m, disabled: selected.length !== 1 || !layer.index?.geom[selected[0]], title })}
     {/each}
     {@render big('copy', T('Nowy jak zaznaczony'), () => startDrawing(layer, selected[0]), { on: template, disabled: !selected.length, title: T('Narysuj nowy obiekt tej samej klasy; atrybuty zostaną skopiowane z zaznaczonego') })}
+    {#if layer.isGml && gml2021.on}
+      {@render big('cut', T('Podziel'), () => startSplit(layer, selected[0]), { on: drawing && editing.split, disabled: selected.length !== 1 || !(layer.index!.geom[selected[0]] > 1), title: T('Podziel linię albo powierzchnię narysowaną linią: części dostają nowe identyfikatory, a odwołania przechodzą na właściwą część') })}
+    {/if}
     {#if !layer.isGml}
       {@render big('explode', T('Rozbij'), () => explodeFeatures(layer, selected), { disabled: !selected.length, title: T('Polilinię na odcinki, obiekt wieloczęściowy na części; atrybuty zostają w każdej części') })}
       {@render big('join', T('Połącz'), () => joinFeatures(layer, selected), { disabled: selected.length < 2, title: T('Linie stykające się końcami w jedną; zostaje pierwsza z atrybutami') })}

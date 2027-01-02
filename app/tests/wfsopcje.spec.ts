@@ -108,6 +108,15 @@ test('chwilowy błąd 503 program ponawia sam', async ({ app, page }) => {
   await expect(sub(page)).toHaveText(FULL, { timeout: 30_000 })
 })
 
+test('503 na pierwsze zapytania o obiekty nie przerywa pobierania', async ({ app, page }) => {
+  const s = await serve(page)
+  let left = 2
+  s.spoil = () => (left-- > 0 ? 503 : undefined)
+  await app.open(whole(), view)
+  await app.layers()
+  await expect(sub(page)).toHaveText(FULL, { timeout: 30_000 })
+})
+
 test('bez stronicowania: jedno zapytanie, a uciętą odpowiedź uzupełniają mniejsze pola', async ({ app, page }) => {
   const s = await serve(page, 1e9)
   await app.open(whole({ paging: false }), view)

@@ -1888,7 +1888,15 @@ export async function applyOps(layer: GmlLayer, list: Op[], label: string): Prom
 }
 
 /** Usuwa obiekty warstwy (krok cofania przywraca je). */
+/** Pyta, gdy na usuwane obiekty wskazują inne. */
+async function mayDelete(layer: GmlLayer, list: number[]): Promise<boolean> {
+  const from = await engine.referrers(layer.doc, list).catch(() => [])
+  if (!from.length) return true
+  const names = from.slice(0, 5).map((i) => `${className(layer.classOf(i))} ${layer.index?.label[i] ?? ''}`.trim())
+  return confirm(T('Na usuwane obiekty wskazują inne ({0}): {1}. Po usunięciu ich odwołania będą puste. Usunąć mimo to?', from.length, names.join(', ') + (from.length > 5 ? '…' : '')))
+}
 export async function deleteFeatures(layer: GmlLayer, list: number[], quiet = false) {
+  if (!quiet && layer.isGml && !(await mayDelete(layer, list))) return
   const done: number[] = []
   for (const i of list) if ((await featureOp(layer, i, 'delete', false)) !== null) done.push(i)
   if (!done.length) return

@@ -380,6 +380,13 @@ export const engine = {
   /** Usunięcie, przywrócenie albo powielenie obiektu; zwraca numer obiektu (kopii przy powieleniu). */
   featureOp: (id: string, feature: number, op: FeatureOp, more: { to?: number; tolerance?: number } = {}) => call<number>(id, 'feature', { feature, op, ...more }),
   /** Obiekt według standardu z 2021 r.: pola do formularza, wstawienie i zamiana pola (wycinki XML z `gml2021/build.ts`). */
+  /** Obiekty spoza listy, które na nią wskazują. */
+  referrers: (id: string, list: number[]) => call<number[]>(id, 'referrers', { list }),
+  /** Odwołania do usuniętych obiektów: obiekt, pole, treść. */
+  dangling: (id: string) => call<[number, string, string][]>(id, 'dangling', {}),
+  /** Obiekty GESUT najbliższe rzędnej: numer i odległość. */
+  hosts: (id: string, feature: number) => call<[number, number][]>(id, 'hosts', { feature }),
+  byPlace: (id: string, feature: number, classes: string[], tolerance: number) => call<number[]>(id, 'byPlace', { feature, classes, tolerance }),
   history: (id: string) => call<HistoryItem[]>(id, 'history', {}),
   versions: (id: string, work: { at: string; survey: string; archive: boolean; only: boolean }) => call<ArrayBuffer>(id, 'versions', work),
   settle: (id: string) => call<null>(id, 'settle', {}),

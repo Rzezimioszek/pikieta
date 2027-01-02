@@ -5,7 +5,7 @@
   import type { GmlLayer } from '../gml.svelte'
   import Linked from '../Linked.svelte'
   import type { Values } from './build'
-  import { putField, targets, toValues } from './make.svelte'
+  import { placed, putField, targets, toValues } from './make.svelte'
   import type { BaseName } from './standard'
   import StandardFields from './StandardFields.svelte'
 
@@ -42,7 +42,7 @@
     {#each DATES as [k, label] (k)}{#if values[k]?.[0]?.t}<dt title={k}>{label}</dt><dd>{values[k][0].t!.replace('T', ' ')}</dd>{/if}{/each}
   </dl>
   {#key feature}
-    <StandardFields {base} cls={layer.classOf(feature)} {values} {linked} pick={(c) => targets(layer, base, c, feature)} onput={(f, items) => void putField(layer, feature, base, f, items)} />
+    <StandardFields {base} cls={layer.classOf(feature)} {values} {linked} pick={(c) => targets(layer, base, c, feature)} place={(c) => placed(layer, base, c, feature)} onput={(f, items) => void putField(layer, feature, base, f, items)} />
   {/key}
 {/if}
 

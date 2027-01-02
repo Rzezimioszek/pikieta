@@ -18,7 +18,7 @@ use crate::{build_feature, epsg_from_srs, gml_id_of, is_member, GmlDocument};
 type P3 = [f64; 3];
 
 /// Ścieżka elementu geometrii w obiekcie (jak przy odczycie: pierwsza geometria poza `boundedBy`).
-fn geometry_path(names: &GmlNames, el: &Element) -> Option<Vec<usize>> {
+pub(crate) fn geometry_path(names: &GmlNames, el: &Element) -> Option<Vec<usize>> {
     fn find(names: &GmlNames, e: &Element, path: &mut Vec<usize>) -> bool {
         if names.is_geometry(e) {
             return true;
@@ -73,7 +73,8 @@ fn decimals(e: &Element) -> usize {
         }
     }
     walk(e, &mut visit);
-    best.unwrap_or(3).min(9)
+    // Pełne metry w pliku nie mogą zaokrąglać do metra nowych wierzchołków.
+    best.unwrap_or(3).clamp(2, 9)
 }
 
 fn num(v: f64, d: usize) -> String {

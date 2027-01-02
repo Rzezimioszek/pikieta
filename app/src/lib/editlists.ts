@@ -80,6 +80,7 @@ export function opHint(layer: GmlLayer): string {
 /** Podpowiedź bieżącej czynności: zmiany obiektów, rysowanego kształtu albo edycji wierzchołków. */
 export function editHint(layer: GmlLayer): string {
   if (!editing.draw) return MODES.find(([m]) => m === editTools.mode)![3]
+  if (editing.split) return T('Narysuj linię podziału przez obiekt, od granicy do granicy (dwuklik kończy)')
   if (editing.draw === 'Point' && !cad.op) return T('Kliknij miejsce nowego punktu')
   return opHint(layer) || ([...LINES, ...AREAS].find(([k]) => k === cad.shape)?.[3] ?? '')
 }

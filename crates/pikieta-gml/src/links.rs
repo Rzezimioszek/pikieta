@@ -31,7 +31,7 @@ pub struct Ids<'a> {
     by_iip: OnceCell<HashMap<String, usize>>,
 }
 
-fn iip(e: &Element) -> Option<String> {
+pub(crate) fn iip(e: &Element) -> Option<String> {
     let id = e.child("idIIP")?;
     let id = id.elements().find(|c| c.has_elements()).unwrap_or(id);
     let local = child_text(id, "lokalnyId");

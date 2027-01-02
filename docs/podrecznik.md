@@ -299,6 +299,13 @@ Do dokładnych pomiarów, np. objętości, pobierz cały arkusz.
   - **Numer operatu** wpisuje się raz: dostają go nowe obiekty i nowe wersje BDOT500 i GESUT. Nowa wersja nie ma daty przyjęcia do zasobu, bo dotyczyła poprzedniej.
   - Poprzednią wersję dołączysz albo pominiesz polem wyboru. Zależności dat są wzięte z rozporządzenia o EGiB; GESUT i BDOT500 mają te same pola, ale ich rozporządzenia nie opisują tych zależności.
   - **Eksportuj GML** i zapis w pliku źródłowym nie tworzą historii. Po zapisie w pliku źródłowym lista zaczyna się od nowa, więc plik ze zmianami zapisz wcześniej.
+- **Relacje obiektów GML** (moduł **GML 2021**):
+  - **Podziel** (karta **Edycja**): zaznacz działkę, przewód albo inny obiekt liniowy lub powierzchniowy i narysuj linię od granicy do granicy. Części dostają nowe identyfikatory i skopiowane atrybuty, a pierwotny obiekt kończy się w chwili zapisu pliku ze zmianami. Punkty graniczne i rzędne zostają przy części, na której leżą, a budynki i inne obiekty wskazują na właściwą część. Budynek stojący po obu stronach linii wskazuje na obie działki. Sąsiedzi dostają wierzchołki w miejscach podziału, o ile **Wspólne** nie jest wyłączone.
+  - Po podziale popraw to, czego program nie wie: numery działek, pole ewidencyjne, użytki i nowe punkty graniczne na linii podziału. Obiektów wieloczęściowych i z łukami nie podzieli.
+  - **Z położenia** przy polu odwołania wskazuje obiekty pasujące miejscem: punkty graniczne na wierzchołkach działki, działkę pod budynkiem, budynek bloku.
+  - Nowa rzędna GESUT, która leży na obiekcie (do 5 cm), od razu się z nim wiąże. O pozostałych program mówi, a powiążesz je na karcie **Kontrola**.
+  - Przed usunięciem obiektu, na który wskazują inne, program pyta. Odwołania bez celu są potem na liście w **Zmianach do przekazania**, z przyciskiem **Usuń puste odwołania**.
+  - **Nowy jak zaznaczony** nadaje kopii własny identyfikator.
 - Panele, okna, karty i warstwy pojawiają się i znikają płynnie, a widok 3D zaczyna się z góry, jak mapa, i przechyla.
   **Projekt → Wygląd → Karta graficzna** pokazuje, która karta rysuje mapę. W przeglądarce program pyta o zgodę przy pierwszym uruchomieniu. Przy **oszczędzaj** warstwy z usług rysuje procesor, a pliki i widok 3D karta w trybie oszczędnym (od następnego uruchomienia).
   Na Windows **Kolor programu** jest domyślnie kolorem przewodnim systemu, w razie potrzeby przyciemnionym albo rozjaśnionym, żeby napisy były czytelne. **Pikiety** przywraca kolor programu.

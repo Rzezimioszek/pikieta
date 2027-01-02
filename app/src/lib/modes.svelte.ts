@@ -40,7 +40,7 @@ export function currentMode(): Mode | null {
   if (editing.draw) {
     const point = editing.draw === 'Point'
     return {
-      text: point ? T('Nowy obiekt: {0} miejsce', tap ? T('dotknij') : T('kliknij')) : tap ? T('Nowy obiekt: dotykaj kolejnych wierzchołków') : T('Narysuj nowy obiekt (dwuklik kończy); przyciąganie do punktów i wierzchołków'),
+      text: editing.split ? T('Narysuj linię podziału przez obiekt, od granicy do granicy (dwuklik kończy)') : point ? T('Nowy obiekt: {0} miejsce', tap ? T('dotknij') : T('kliknij')) : tap ? T('Nowy obiekt: dotykaj kolejnych wierzchołków') : T('Narysuj nowy obiekt (dwuklik kończy); przyciąganie do punktów i wierzchołków'),
       vertices: !point,
       done: T('Anuluj'),
     }
