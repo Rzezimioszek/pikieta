@@ -284,6 +284,15 @@ Do dokładnych pomiarów, np. objętości, pobierz cały arkusz.
   - Błędy są zebrane według klasy i pola; rozwiń pozycję, żeby przejść do obiektu. Po poprawce wynik liczy się od nowa.
   - Puste pola nieobowiązkowe i odwołania do obiektów spoza pliku (częste w wycinku z ośrodka) są w **Uwagach**.
   - Wersje archiwalne obiektów są pomijane. Pliki w standardzie sprzed 2021 r. nie są sprawdzane.
+- **Nowe obiekty EGiB, GESUT i BDOT500** (po włączeniu **GML 2021**): karta **Kartowanie** warstwy GML. Pusty plik utworzysz przyciskiem **Utwórz plik** w panelu **Warstwy**, z formatem **GML 2021**.
+  - **Rodzaj**: wybierz bazę albo szukaj po nazwie lub kodzie znaku, np. `hydrant`, `OTKJ`. Lista pokazuje klasę i kod każdego rodzaju.
+  - **Przestrzeń nazw** to początek identyfikatorów, np. `PL.PZGiK.1234.GESUT`. Program bierze ją z obiektów w pliku, a w pustym trzeba ją podać. Identyfikator i daty utworzenia nadaje sam.
+  - **Pola nowych obiektów** obowiązują dla wszystkich tworzonych po kolei. Gwiazdka oznacza pole obowiązkowe; czego brakuje, można dopisać później na karcie **Obiekt**. Pole, które wskazuje na inny obiekt, wypełnia **Wskaż zaznaczony**.
+  - **Rysuj na mapie** działa jak w innych warstwach: przyciąganie, współrzędne z klawiatury, kształty. Rysowanie trwa do **Zakończ rysowanie** albo Esc.
+  - **Utwórz z zaznaczonych** bierze zaznaczone punkty projektu i obiekty innych warstw.
+  - **Z kodów punktów**: pierwsze słowo kodu mówi, co to jest, reszta numeruje obiekty („SUWP 1”, „SUWP 2”). Kod znaku przypisuje się sam, do własnego przypisz wybrany rodzaj; program to zapamięta. Linia i wielobok powstają z punktów w kolejności z tabeli, a rzędna przejmuje wysokość punktu.
+  - Karta **Obiekt** pokazuje każde pole klasy, także to, którego w pliku jeszcze nie ma, z wartościami ze słownika.
+  - Opisów na mapie (`PrezentacjaGraficzna`) i nowych wersji istniejących obiektów program jeszcze nie tworzy.
 - Panele, okna, karty i warstwy pojawiają się i znikają płynnie, a widok 3D zaczyna się z góry, jak mapa, i przechyla.
   **Projekt → Wygląd → Karta graficzna** pokazuje, która karta rysuje mapę. W przeglądarce program pyta o zgodę przy pierwszym uruchomieniu. Przy **oszczędzaj** warstwy z usług rysuje procesor, a pliki i widok 3D karta w trybie oszczędnym (od następnego uruchomienia).
   Na Windows **Kolor programu** jest domyślnie kolorem przewodnim systemu, w razie potrzeby przyciemnionym albo rozjaśnionym, żeby napisy były czytelne. **Pikiety** przywraca kolor programu.

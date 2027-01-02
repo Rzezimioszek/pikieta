@@ -5,6 +5,7 @@
   import { engine, type FeatureLinks } from './gml-engine'
   import { className, describeFeature, type GmlLayer } from './gml.svelte'
   import Icon from './Icon.svelte'
+  import { gml2021 } from './gml2021/module.svelte'
   import { cameFrom, jumpBack } from './jumps.svelte'
   import Linked from './Linked.svelte'
 
@@ -45,7 +46,9 @@
     {#if layer.classes.length > 1 || layer.isGml}<dt>{T('Klasa')}</dt><dd>{className(layer.classOf(feature))}</dd>{/if}
     {#if layer.isGml || layer.index?.saves}<dt>{layer.isGml ? 'gml:id' : T('Klucz')}</dt><dd>{layer.index?.id[feature]}</dd>{/if}
   </dl>{/if}
-  <FieldForm {layer} {feature} cls={layer.classOf(feature)} {attrs} {links} />
+  {#if layer.isGml && gml2021.on && (layer.full || engine.native)}
+    {#await import('./gml2021/ObjectForm.svelte') then { default: ObjectForm }}<ObjectForm {layer} {feature} {attrs} {links} />{/await}
+  {:else}<FieldForm {layer} {feature} cls={layer.classOf(feature)} {attrs} {links} />{/if}
   {#if links.in.length}
     <section class="into" aria-label={T('Obiekty, które wskazują na ten')}>
       <h4>{T('Obiekty, które wskazują na ten')}</h4>

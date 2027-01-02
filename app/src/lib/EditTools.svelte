@@ -9,11 +9,12 @@
   import PreciseBar from './PreciseBar.svelte'
   import { canvas, view3d } from './view3d.svelte'
   import { MODES, opsOf, shapesOf, SNAPS } from './editlists'
-  import { className, deleteFeatures, gmlSelection, type GmlLayer } from './gml.svelte'
+  import { className, deleteFeatures, gmlSelection, layerTab, type GmlLayer } from './gml.svelte'
   import { cad, drawHeight, editing, editTools, explodeFeatures, joinFeatures, layerKind, pickOp, pickShape, startDrawing, startGeometryEdit, startNew, startOp, stopEditing, wantsZ, type CadOp } from './geomedit.svelte'
+  import { gml2021 } from './gml2021/module.svelte'
   import type { IconName } from './icons'
   import type { CadShape } from './maptools'
-  import { ui } from './project.svelte'
+  import { openLayerDoc, ui } from './project.svelte'
 
   interface Props {
     layer: GmlLayer
@@ -67,14 +68,18 @@
 <div class="tools" role="toolbar" aria-label={T('Narzędzia edycji')} aria-orientation="vertical">
   <p class="layer" title={layer.name}>{layer.name}</p>
 
-  {#if !layer.isGml}
+  {#if layer.isGml && gml2021.on && !(drawing && editing.cls)}
+    {#snippet make()}{@render big('pointAdd', T('Nowy obiekt'), () => (openLayerDoc('gml', layer.id), (layerTab.id = 'make')), { title: T('Obiekt EGiB, GESUT albo BDOT500 według standardu z 2021 r.') })}{/snippet}
+    {@render group(T('Rysuj'), make)}
+  {/if}
+  {#if !layer.isGml || (drawing && editing.cls)}
     {#snippet drawTools()}
       {#each shapes as [k, icon, label, title] (k)}
         {@render big(icon, label, () => draw(k), { on: drawing && !cad.op && cad.shape === k, title })}
       {:else}
         {@render big('pointAdd', T('Punkt'), () => (drawing ? stopEditing() : startNew(layer, cls)), { on: drawing && !cad.op, title: T('Rysuj na mapie nowe obiekty z pustymi atrybutami') })}
       {/each}
-      {#if layer.classes.length > 1}
+      {#if layer.classes.length > 1 && !layer.isGml}
         <label class="field">
           {T('Klasa nowych')}
           <select value={cls} onchange={(e) => pickClass(e.currentTarget.value)}>{#each layer.classes as [c] (c)}<option value={c}>{className(c)}</option>{/each}</select>

@@ -15,7 +15,7 @@ use crate::GmlDocument;
 /// Numerów obiektów w jednej grupie; liczba wszystkich jest podana osobno.
 const LISTED: usize = 1000;
 /// Elementy dziedziczone z GML, dozwolone przed polami standardu.
-const INHERITED: [&str; 7] = [
+pub(crate) const INHERITED: [&str; 7] = [
     "metaDataProperty",
     "description",
     "descriptionReference",

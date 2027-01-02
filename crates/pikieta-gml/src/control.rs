@@ -415,7 +415,7 @@ impl GmlDocument {
     }
 
     /// Przelicza opis obiektu po zmianie jego elementu poza edycją geometrii.
-    fn rebuild(&mut self, feature: usize) {
+    pub(crate) fn rebuild(&mut self, feature: usize) {
         let srs = self.default_srs();
         if let Some(e) = self.element(feature) {
             let f = build_feature(&self.names, e, srs.as_deref());

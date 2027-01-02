@@ -6,6 +6,7 @@
   import type { DrawKind } from './gml.svelte'
   import type { FieldKind } from './gml-engine'
   import { createLayer, FIELD_KINDS, NEW_FORMATS, newLayer, NO_FIELDS, type Draft } from './newlayer.svelte'
+  import { gml2021 } from './gml2021/module.svelte'
   import { project } from './project.svelte'
 
   const KINDS: [DrawKind, string][] = [
@@ -26,6 +27,8 @@
     } else if (!newLayer.open && dialog.open) dialog.close()
   })
 
+  /** Pusty plik GML: klasy i pola daje standard. */
+  const standard = $derived(form.format === 'gml')
   const plain = $derived(NO_FIELDS.includes(form.format))
   const names = $derived(form.fields.map((f) => f.name.trim().toLowerCase()).filter(Boolean))
   const twice = $derived(names.find((n, i) => names.indexOf(n) !== i))
@@ -33,6 +36,7 @@
   function create() {
     if (!form.name.trim() || twice) return
     newLayer.open = false
+    if (standard) return void import('./gml2021/make.svelte').then((m) => m.newFile(`${form.name.trim().replace(/\.gml$/i, '')}.gml`))
     createLayer({ ...$state.snapshot(form), z: form.z || plain, fields: $state.snapshot(form.fields) as Draft['fields'] })
   }
 </script>
@@ -47,17 +51,17 @@
   >
     <label>{T('Nazwa')} <input required bind:value={form.name} /></label>
     <div class="two">
-      <label>
+      {#if !standard}<label>
         {T('Geometria')}
         <select bind:value={form.geometry}>{#each KINDS as [k, l] (k)}<option value={k}>{l}</option>{/each}</select>
-      </label>
+      </label>{/if}
       <label>
         {T('Format zapisu')}
-        <select bind:value={form.format}>{#each NEW_FORMATS as [k, l] (k)}<option value={k}>{l}</option>{/each}</select>
+        <select bind:value={form.format}>{#each NEW_FORMATS as [k, l] (k)}<option value={k}>{l}</option>{/each}{#if gml2021.on}<option value="gml">{T('GML 2021 (EGiB, GESUT, BDOT500)')}</option>{/if}</select>
       </label>
     </div>
-    <label class="check"><input type="checkbox" checked={form.z || plain} disabled={plain} onchange={(e) => (form.z = e.currentTarget.checked)} /> {T('Z wysokościami (H w każdym wierzchołku)')}</label>
-    <p class="hint">{T('Układ: {0}. Format zmienisz też później, przy zapisie.', crsLabel(project.crs))}</p>
+    {#if !standard}<label class="check"><input type="checkbox" checked={form.z || plain} disabled={plain} onchange={(e) => (form.z = e.currentTarget.checked)} /> {T('Z wysokościami (H w każdym wierzchołku)')}</label>{/if}
+    {#if standard}<p class="hint">{T('Pusty plik w układzie {0}. Rodzaj obiektu wybierzesz w karcie „Kartowanie”.', crsLabel(project.crs))}</p>{:else}<p class="hint">{T('Układ: {0}. Format zmienisz też później, przy zapisie.', crsLabel(project.crs))}</p>
     <fieldset>
       <legend>{T('Pola')}</legend>
       {#each form.fields as f, i (i)}
@@ -70,10 +74,10 @@
       <button type="button" class="mini" onclick={() => form.fields.push({ name: '', kind: 'text' as FieldKind })}><Icon name="plus" size={14} /> {T('Dodaj pole')}</button>
       {#if plain}<p class="hint">{T('Ten format nie zapisuje pól; zostaną w projekcie.')}</p>{/if}
       {#if twice}<p class="error" role="alert">{T('Pole {0} jest dwa razy.', twice)}</p>{/if}
-    </fieldset>
+    </fieldset>{/if}
     <div class="actions">
       <button type="button" onclick={() => (newLayer.open = false)}>{T('Anuluj')}</button>
-      <button class="primary" disabled={!form.name.trim() || !!twice}>{T('Utwórz i rysuj')}</button>
+      <button class="primary" disabled={!form.name.trim() || !!twice}>{standard ? T('Utwórz') : T('Utwórz i rysuj')}</button>
     </div>
   </form>
 </dialog>

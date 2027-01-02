@@ -258,6 +258,27 @@ impl Gml {
                     .get_or_insert_with(|| pikieta_gml::links::Links::new(doc));
                 Reply::json(doc.control(links))
             }
+            #[cfg(feature = "tables")]
+            "object" => Reply::json(self.doc.object_fields(a.num("feature")?)?),
+            #[cfg(feature = "tables")]
+            "insert" => {
+                let n = self
+                    .doc
+                    .insert_object(a.text("xml")?, a.text("geojson")?, to)?;
+                self.changed();
+                Reply::json(n)
+            }
+            #[cfg(feature = "tables")]
+            "field" => {
+                let before = a.texts("before");
+                let i = a.num("feature")?;
+                let old = self
+                    .doc
+                    .replace_field(i, a.text("name")?, &before, a.text("xml")?)?;
+                self.changed();
+                let f = &self.doc.features[i];
+                Reply::json(json!({ "old": old, "label": f.label }))
+            }
             // Moduł startowy przeglądarki jest bez kontroli według standardu: warstwa otwiera się wtedy w module danych.
             #[cfg(feature = "tables")]
             "conform" => Reply::json(self.doc.conform(&a.0["standard"])?),

@@ -1138,21 +1138,23 @@ Zaczyna się po etapach 41, 37 i 42. Kroki 4 i 6 wymagają materiałów od autor
 |---|---|---|---|
 | 1. Moduł do włączenia ✔ 1.01.2027 | przełącznik **GML 2021** przy przełączniku **Polska**, domyślnie wyłączony; kod i dane modułu wczytują się dopiero po włączeniu | wyłączony nie zmienia ani wyglądu, ani rozmiaru startowego programu | S |
 | 2. Opis standardu ✔ 1.01.2027 | klasy, atrybuty, słowniki, krotności i relacje trzech baz odczytane ze schematów i rozporządzeń do jednego pliku danych, z numerem wersji standardu | opis obejmuje każdą klasę i atrybut z rozporządzeń, a wszystkie posiadane pliki przechodzą kontrolę albo różnica jest wyjaśniona | L |
-| 3. Kartowanie | wybór bazy, klasy i rodzaju (z wyszukiwarką kodu), rysowanie znanymi narzędziami albo z punktów pomiaru i ich kodów; formularz z polami obowiązkowymi i słownikami | nowy obiekt każdej klasy zapisuje się i przechodzi kontrolę | L |
+| 3. Kartowanie ✔ 2.01.2027 | wybór bazy, klasy i rodzaju (z wyszukiwarką kodu), rysowanie znanymi narzędziami albo z punktów pomiaru i ich kodów; formularz z polami obowiązkowymi i słownikami | nowy obiekt każdej klasy zapisuje się i przechodzi kontrolę | L |
 | 4. Identyfikatory i wersje | `idIIP`, daty utworzenia i wersji, zamknięcie starej wersji przy zmianie, dane operatu ustawiane raz dla całej pracy | zmieniony obiekt ma historię zgodną z rozporządzeniem | M |
 | 5. Relacje i topologia | działka z punktami granicznymi, przewód z urządzeniami, budynek z blokami; wspólne wierzchołki; ostrzeżenie przy usuwaniu obiektu, do którego coś się odwołuje | plik nie zawiera pustych odwołań ani szczelin między działkami | L |
-| 6. Plik ze zmianami | nowy GML oraz plik z samymi zmianami: obiekty dodane, zmienione i usunięte; przed zapisem lista zmian do sprawdzenia i cofnięcia | program ośrodka (np. EWMAPA, GEO-INFO, TurboEWID) przyjmuje plik | L |
+| 6. Plik ze zmianami | nowy GML oraz plik z samymi zmianami: obiekty dodane, zmienione i usunięte; przed zapisem lista zmian do sprawdzenia i cofnięcia | EWMAPA i C-GEO przyjmują plik (sprawdza autor) | L |
 | 7. Znaki umowne | pełne znaki z załącznika nr 4 dla 1:500, 1:1000, 1:2000 i 1:5000: symbole, skarpy, szrafy, opisy i ich przesuwanie (`PrezentacjaGraficzna`); te same na mapie i w wydruku | wydruk każdego znaku zgadza się z rysunkiem w rozporządzeniu | L |
 | 8. Kontrola przed oddaniem | raport błędów z przejściem do obiektu: schemat, słowniki, geometria, relacje, dokładności | wykrywa wszystkie celowo wprowadzone błędy z plików testowych | M |
 
 Kroki 1 i 2 zrobione: `app/scripts/gml2021.py` przepisuje schematy GUGiK z `isap/` (BDOT500 1.3 i GESUT 1.3 z 4.03.2022, EGiB 1.11 z 10.03.2025) do `app/src/lib/gml2021/standard.json`; kontrolę liczy `crates/pikieta-gml/src/schema.rs`. Sprawdzone na sześciu prawdziwych plikach: dwa duże pliki GESUT (260 tys. obiektów) mają tylko puste pola nieobowiązkowe, trzy małe BDOT500 puste pole i dwa odwołania poza plik. Plik EGiB powstał w starszej wersji schematu: podmiot wpisany w element klasy nadrzędnej, osobne klasy adresów i brak pól dodanych później, a część pól jest pusta po usunięciu danych osobowych. Zgodność opisu z treścią samych rozporządzeń (a nie tylko schematów) nie była porównywana.
+
+Krok 3 zrobiony: `src/lib/gml2021/build.ts` (rodzaje, kody znaków i XML, bez stanu programu), `make.svelte.ts`, karta **Kartowanie** (`MakePanel.svelte`) i formularz obiektu (`StandardFields.svelte`); wstawianie i zamianę pól robi `crates/pikieta-gml/src/make.rs`, z przedrostkami dopasowanymi do pliku. Test tworzy obiekt każdej klasy i rodzaju trzech baz i przepuszcza go przez kontrolę. Opisy na mapie (`PrezentacjaGraficzna`) są w kroku 7, a powiązanie nowej rzędnej GESUT z obiektem w kroku 5. Przyjęcie pliku przez program ośrodka nie było sprawdzane (WERYFIKACJA 4.34).
 
 **Zasady pracy na obiektach** (ten sam cykl, dopisane 29.12.2026; do potwierdzenia w rozporządzeniach):
 
 | Operacja | Zasada | Krok |
 |---|---|---|
 | Podział obiektu ([02](https://geoforum.pl/news/37591/)) | obiekt pierwotny dostaje `koniecWersjaObiekt` i `koniecObiekt`; każda część nowy identyfikator, `startObiekt` równy chwili zakończenia pierwotnego, skopiowane atrybuty i numer bieżącego operatu; odwołania do pierwotnego przepięte na właściwe części | 4 i 5 |
-| Usunięcie ([03](https://geoforum.pl/news/37617/)) | obiekt, którego nie ma w terenie, usuwa się w pliku z ośrodka jako informację dla ośrodka: pozycja na liście zmian z powodem | 4 i 6 |
+| Usunięcie ([03](https://geoforum.pl/news/37617/)) | obiekt, którego nie ma w terenie, usuwa się w pliku z ośrodka jako informację dla ośrodka: pozycja na liście zmian z powodem; w pliku zostaje z datą końca | 4 i 6 |
 | Rzędne ([04](https://geoforum.pl/news/37625/)) | rzędna GESUT powstaje zawsze przy obiekcie; rzędna terenu BDOT500 może być samodzielna | 3 i 5 |
 | Projektowany po wybudowaniu ([08](https://geoforum.pl/news/37659/)) | ten sam identyfikator, nowa wersja, geometria i atrybuty z inwentaryzacji, status „istniejący”; ostrzeżenie, gdy zmienia się sam status. Budowa etapami wymaga decyzji użytkownika, bo nie jest zamianą jeden do jednego | 4 |
 | Korekta przyjętej pracy ([06](https://geoforum.pl/news/37637/)) | przyjętego operatu się nie poprawia: korekta to nowa praca z nowym numerem operatu | 4 i 8 |
@@ -1164,7 +1166,7 @@ Kolejność baz: BDOT500 i GESUT (prostsze, bez części opisowej), potem EGiB. 
 
 **Do ustalenia przed startem:**
 
-- jaki plik ze zmianami przyjmują ośrodki i ich programy; potrzebny choć jeden prawdziwy, przyjęty plik (bez danych osobowych);
-- jak zapisać usunięcie obiektu: z datą końca czy przez brak obiektu w pliku (artykuły tego nie rozstrzygają);
-- z którym programem ośrodka autor może sprawdzić wczytanie;
-- czy i kiedy standard się zmieni: przed startem sprawdzić stan prawny od nowa.
+- ~~jaki plik ze zmianami przyjmują ośrodki~~: **ustalone 2.01.2027**, prawdziwego pliku nie ma, więc podstawą są schematy GUGiK, a wynik autor sprawdza w EWMAPA i C-GEO;
+- ~~jak zapisać usunięcie obiektu~~: **ustalone 2.01.2027**, ośrodek przyjmuje usunięcie z datą końca, więc obiekt zostaje w pliku z `koniecWersjaObiekt` i `koniecObiekt`;
+- ~~z którym programem autor może sprawdzić wczytanie~~: **ustalone 2.01.2027**, EWMAPA i C-GEO;
+- czy i kiedy standard się zmieni: przed startem sprawdzić stan prawny od nowa. Sprawdzone 2.01.2027 w API Sejmu: bez zmian od 28.12.2026.

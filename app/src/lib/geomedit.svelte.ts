@@ -111,7 +111,7 @@ export function layerKind(layer: GmlLayer, cls: string): DrawKind {
   return layer.origin.made?.geometry ?? ((['Polygon', 'Point', 'LineString', 'Polygon'] as const)[geomKind(layer, cls)] ?? 'Polygon')
 }
 /** Czy nowe obiekty warstwy mają mieć wysokości. */
-export const wantsZ = (layer: GmlLayer) => layer.origin.made?.z ?? !!layer.index?.z
+export const wantsZ = (layer: GmlLayer) => layer.origin.made?.z ?? (!!layer.index?.z && !layer.isGml)
 
 /** Rysowanie nowego obiektu z pustymi atrybutami. */
 export function startNew(layer: GmlLayer, cls: string, draw = layerKind(layer, cls)) {

@@ -107,6 +107,29 @@ impl Element {
     }
 
     /// Po zmianie atrybutów poza [`Self::set_attr`]: znacznik otwierający zapisywany od nowa.
+    /// Nowa nazwa razem z przedrostkiem.
+    pub fn rename(&mut self, name: &str) {
+        self.name = Arc::from(name);
+        self.open_raw = None;
+        if self.close != Close::Empty {
+            self.close = Close::Canonical;
+        }
+    }
+
+    /// Element bez treści (`<a/>`) zapisze się odtąd z osobnym zamknięciem.
+    pub fn open(&mut self) {
+        if self.close == Close::Empty {
+            self.close = Close::Canonical;
+            self.open_raw = None;
+        }
+    }
+
+    /// Jedyna treść elementu.
+    pub fn set_child(&mut self, child: Element) {
+        self.open();
+        self.children = vec![Node::Element(Box::new(child))];
+    }
+
     pub fn clear_raw(&mut self) {
         self.open_raw = None;
     }

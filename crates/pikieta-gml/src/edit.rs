@@ -137,12 +137,12 @@ fn points(v: &Value, map: &dyn Fn([f64; 3]) -> P3) -> Result<Vec<P3>, String> {
 
 /// Budowa elementów GML z przedrostkiem `p`, nazwą atrybutu identyfikatora `id_attr` i bazą
 /// identyfikatorów `id`.
-struct Writer<'a> {
-    p: &'a str,
-    id_attr: &'a str,
-    id: String,
-    n: usize,
-    d: usize,
+pub(crate) struct Writer<'a> {
+    pub(crate) p: &'a str,
+    pub(crate) id_attr: &'a str,
+    pub(crate) id: String,
+    pub(crate) n: usize,
+    pub(crate) d: usize,
 }
 
 impl Writer<'_> {
@@ -231,7 +231,11 @@ impl Writer<'_> {
     }
 
     /// Element geometrii z GeoJSON (współrzędne już w układzie i kolejności osi pliku).
-    fn geometry(&mut self, g: &Value, map: &dyn Fn([f64; 3]) -> P3) -> Result<Element, String> {
+    pub(crate) fn geometry(
+        &mut self,
+        g: &Value,
+        map: &dyn Fn([f64; 3]) -> P3,
+    ) -> Result<Element, String> {
         let c = g.get("coordinates").unwrap_or(&Value::Null);
         let kind = g.get("type").and_then(Value::as_str).unwrap_or("");
         let multi = |w: &mut Self, outer: &str, member: &str, parts: Vec<Element>| {

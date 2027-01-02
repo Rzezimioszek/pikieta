@@ -86,12 +86,15 @@
     if (any && !hadSelection && layerTab.id === 'data' && editing.layer !== layer.id && !drawn) layerTab.id = 'object'
     hadSelection = any
   })
-  const TABS: [typeof layerTab.id, string][] = [
+  /** Nowe obiekty według standardu tworzy moduł „GML 2021”. */
+  const making = $derived(layer.isGml && gml2021.on)
+  const TABS = $derived<[typeof layerTab.id, string][]>([
     ['object', T('Obiekt')],
     ['data', T('Warstwa')],
     ['style', T('Styl')],
     ['check', T('Kontrola')],
-  ]
+    ...(making ? [['make', T('Kartowanie')] as [typeof layerTab.id, string]] : []),
+  ])
 </script>
 
 <div class="calc">
@@ -140,7 +143,9 @@
         </button>
       {/each}
     </div>
-    {#if layerTab.id === 'style'}
+    {#if layerTab.id === 'make' && making}
+      {#await import('./gml2021/MakePanel.svelte') then { default: MakePanel }}<MakePanel {layer} />{/await}
+    {:else if layerTab.id === 'style'}
       {#key layer.id}{#await import('./StylePanel.svelte') then { default: StylePanel }}<StylePanel {layer} />{/await}{/key}
     {:else if layerTab.id === 'object'}
       {#if selected.length}
@@ -439,6 +444,7 @@
     /* Zasłania przewijaną treść w odstępie nad kartami. */
     box-shadow: 0 -8px 0 4px var(--surface);
     display: flex;
+    flex-wrap: wrap;
     gap: 4px;
     margin-bottom: 12px;
     padding: 3px;
@@ -447,7 +453,7 @@
     background: var(--field-bg);
   }
   .tabs button {
-    flex: 1;
+    flex: 1 0 auto;
     padding: 5px 8px;
     border: none;
     border-radius: 9px;

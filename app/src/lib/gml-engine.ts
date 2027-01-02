@@ -67,6 +67,14 @@ export interface LinkGroup {
   labels: string[]
 }
 /** Powiązania obiektu GML: na co wskazuje, co wskazuje na niego i odwołania do obiektów spoza pliku. */
+/** Pole obiektu GML: nazwa, tekst, odwołanie, jednostka i pola obiektu wpisanego w środku. */
+export interface ObjectField {
+  n: string
+  t: string
+  h: string | null
+  u: string | null
+  c: [string, string][] | null
+}
 export interface FeatureLinks {
   out: LinkGroup[]
   in: LinkGroup[]
@@ -361,6 +369,10 @@ export const engine = {
   setGeometry: (id: string, feature: number, geojson: string, epsg: number) => call<string>(id, 'setGeometry', { feature, geojson, epsg }),
   /** Usunięcie, przywrócenie albo powielenie obiektu; zwraca numer obiektu (kopii przy powieleniu). */
   featureOp: (id: string, feature: number, op: FeatureOp, more: { to?: number; tolerance?: number } = {}) => call<number>(id, 'feature', { feature, op, ...more }),
+  /** Obiekt według standardu z 2021 r.: pola do formularza, wstawienie i zamiana pola (wycinki XML z `gml2021/build.ts`). */
+  object: (id: string, feature: number) => call<{ ns: string | null; fields: ObjectField[] }>(id, 'object', { feature }),
+  insert: (id: string, xml: string, geojson: string, epsg: number) => call<number>(id, 'insert', { xml, geojson, epsg }),
+  field: (id: string, feature: number, name: string, before: string[], xml: string) => call<{ old: string; label: string }>(id, 'field', { feature, name, before, xml }),
   control: (id: string) => call<GmlControl>(id, 'control'),
   /** Zgodność z opisem standardu baz z 2021 r. (`gml2021/standard.json`). */
   conform: (id: string, standard: object) => call<Conformity>(id, 'conform', { standard }),

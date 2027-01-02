@@ -281,6 +281,15 @@ Sheets above 40 MB are read selectively. In tests 0.04% of points were missing o
   - Errors are grouped by class and field; expand an item to go to a feature. The result is recalculated after every fix.
   - Empty optional fields and references to features outside the file (common in extracts) are listed under **Remarks**.
   - Archived versions of features are skipped. Files in the standard from before 2021 are not checked.
+- **New EGiB, GESUT and BDOT500 objects** (with **GML 2021** turned on): the **Mapping** tab of a GML layer. To start an empty file use **Create file** in the **Layers** panel, with the **GML 2021** format.
+  - **Kind**: choose a database or search by name or symbol code, e.g. `hydrant`, `OTKJ` (names are in Polish, as in the standard). The list shows the class and code of each kind.
+  - **Namespace** is the start of the identifiers, e.g. `PL.PZGiK.1234.GESUT`. It is taken from objects already in the file; in an empty file you enter it. Identifiers and creation dates are assigned for you.
+  - **Fields of new objects** apply to all objects you create one after another. An asterisk marks a required field; whatever is missing can be added later on the **Object** tab. A field that points to another object is filled with **Use selected**.
+  - **Draw on the map** works as in other layers: snapping, typed coordinates, shapes. Drawing goes on until **Finish drawing** or Esc.
+  - **Create from selected** uses the selected project points and features of other layers.
+  - **From point codes**: the first word of the code says what it is and the rest numbers the objects (“SUWP 1”, “SUWP 2”). Symbol codes are assigned automatically; assign the chosen kind to your own codes and the program remembers it. Lines and polygons are made from points in table order, and a spot height takes the height of its point.
+  - The **Object** tab shows every field of the class, including those not yet in the file, with dictionary values.
+  - Map annotations (`PrezentacjaGraficzna`) and new versions of existing objects are not created yet.
 - Panels, windows, tabs and layers appear and disappear smoothly, and the 3D view starts from above, like the map, and tilts.
   **Project → Appearance → Graphics card** shows which card draws the map. In the browser the program asks for permission on the first start. With **save power** the processor draws service layers, and the card draws files and the 3D view in power-saving mode (from the next start).
   On Windows **Program colour** is the system accent colour by default, darkened or lightened when needed to keep text readable. **Pikieta** restores the program's own colour.

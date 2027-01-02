@@ -1,5 +1,5 @@
 // Opis standardu baz danych z 2021 r. Plik `standard.json` powstaje ze schematów GUGiK (`scripts/gml2021.py`).
-import raw from './standard.json'
+import raw from './standard.json' with { type: 'json' }
 
 export type BaseName = 'BDOT500' | 'GESUT' | 'EGiB'
 /** Nazwa, typ (zapis opisany w skrypcie), najmniej, najwięcej (0: bez ograniczeń), opis. */

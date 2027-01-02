@@ -63,8 +63,13 @@ type GeomEdit = { g: number; geo: string; epsg: number; id?: string }
 type FieldEdit = { field: string; type: string; cls: string }
 /** Obiekt narysowany w programie; `n`: jego numer. */
 type AddEdit = { op: 'add'; f: -1; id?: undefined; n: number; cls: string; geo: string; epsg: number }
+/** Obiekt według standardu z 2021 r. i zamiana jego pola: gotowe wycinki XML (`gml2021/build.ts`). */
+type InsertEdit = { op: 'insert'; f: -1; id?: undefined; n: number; xml: string; geo: string; epsg: number }
+type PartEdit = { op: 'part'; f: number; id?: string; name: string; before: string[]; xml: string }
 type OpEdit = { op: FeatureOp; f: number; id?: string; n?: number; to?: number; toId?: string; tolerance?: number }
-export type Edit = AttrEdit | GeomEdit | OpEdit | AddEdit | FieldEdit
+export type Edit = AttrEdit | GeomEdit | OpEdit | AddEdit | FieldEdit | InsertEdit | PartEdit
+/** Zmiany, które zna tylko moduł danych. */
+const needsFull = (e: Edit) => !Array.isArray(e) && 'op' in e && (e.op === 'insert' || e.op === 'part')
 
 const editFeature = (e: Exclude<Edit, FieldEdit>) => (Array.isArray(e) ? e[0] : 'g' in e ? e.g : e.f)
 const editId = (e: Edit) => (Array.isArray(e) ? e[3] : 'field' in e ? undefined : e.id)
@@ -94,6 +99,10 @@ export async function replay(doc: string, edits: Edit[], copies = new Map<number
       await engine.addFeature(doc, e.cls, e.geo, e.epsg).then((n) => copies.set(e.n, n), () => failed++)
       continue
     }
+    if (!Array.isArray(e) && 'op' in e && e.op === 'insert') {
+      await engine.insert(doc, e.xml, e.geo, e.epsg).then((n) => copies.set(e.n, n), () => failed++)
+      continue
+    }
     const [old, id] = [editFeature(e), editId(e)]
     const n = copies.get(old) ?? (id === undefined ? old : found.get(id))
     if (n === null || n === undefined) {
@@ -105,6 +114,7 @@ export async function replay(doc: string, edits: Edit[], copies = new Map<number
         batch.key = e[1]
         batch.values.push([n, e[2]])
       } else if ('g' in e) await engine.setGeometry(doc, n, e.geo, e.epsg)
+      else if (e.op === 'part') await engine.field(doc, n, e.name, e.before, e.xml)
       else {
         const to = e.to === undefined ? undefined : (copies.get(e.to) ?? (e.toId === undefined ? e.to : found.get(e.toId)))
         if (to === null) throw new Error()
@@ -328,7 +338,7 @@ export const className = (c: string) => CLASS_NAMES[c] ?? c
 
 /** Karta widoku warstwy: dane albo styl. */
 /** Karta właściwości warstwy: zaznaczony obiekt, warstwa, styl, kontrola danych. */
-export const layerTab = $state<{ id: 'object' | 'data' | 'style' | 'check' }>({ id: 'data' })
+export const layerTab = $state<{ id: 'object' | 'data' | 'style' | 'check' | 'make' }>({ id: 'data' })
 
 export const gml = $state<{ layers: GmlLayer[] }>({ layers: [] })
 /** Zaznaczone obiekty GML: klucze `warstwa:numer`. */
@@ -510,7 +520,7 @@ async function loadNow(layer: GmlLayer, src: GmlSource, replaced: boolean) {
   try {
     const t0 = performance.now()
     const { table, epsg } = layer.origin
-    layer.full = !isPolish(project.crs) || joined(layer) || layer.tables || (layer.isGml && gml2021.on)
+    layer.full = !isPolish(project.crs) || joined(layer) || layer.tables || (layer.isGml && (gml2021.on || layer.edits.some(needsFull)))
     const open = () => engine.open(src, { full: layer.full, only: table ? [table] : undefined, epsg: epsg ?? epsgOf(project.crs) }, jobOf(layer))
     let opened = await open()
     // GML w układzie spoza polskich (np. 1965) przeliczy tylko moduł z pełną bazą układów.
@@ -1014,7 +1024,7 @@ export async function growLayer(layer: GmlLayer): Promise<boolean> {
  * Dodaje warstwę ze źródła; `table` wybiera warstwę pliku, a bez `show` otwarty panel się nie zmienia.
  * Bez `zoom` mapa zostaje tam, gdzie jest.
  */
-export async function addLayer(name: string, src: GmlSource, table?: string, show = true, made?: Made, zoom = true): Promise<GmlLayer | null> {
+export async function addLayer(name: string, src: GmlSource, table?: string, show = true, made?: Made, zoom = true, blank = !!made): Promise<GmlLayer | null> {
   const epsg = epsgOf(project.crs)
   const file = 'files' in src && !['gml', 'xml'].includes(ext(src.files[0].name)) ? src.files[0].name : undefined
   const city = 'text' in src || file ? false : await isCity(src)
@@ -1039,7 +1049,7 @@ export async function addLayer(name: string, src: GmlSource, table?: string, sho
     return null
   }
   // Nowa warstwa do rysowania jest pusta celowo.
-  if (layer.count || !made) notify(summary(layer), layer.issues.some((i) => i.severity === 'error') ? 'error' : 'info')
+  if (layer.count || !blank) notify(summary(layer), layer.issues.some((i) => i.severity === 'error') ? 'error' : 'info')
   const note = note1965(layer.epsg, project.crs)
   if (note) notify(note)
   return layer
@@ -1774,15 +1784,17 @@ export function editGeometry(layer: GmlLayer, i: number, geojson: string): Promi
 
 /** Dodaje narysowany obiekt (GeoJSON w układzie projektu, także z wysokościami); zwraca jego numer. */
 export async function addFeature(layer: GmlLayer, cls: string, geojson: string): Promise<number | null> {
-  const epsg = epsgOf(project.crs)
   let n: number
   try {
-    n = await engine.addFeature(layer.doc, cls, geojson, epsg)
+    const fresh: Fresh = { cls, geo: geojson }
+    if (layer.isGml) Object.assign(fresh, (await import('./gml2021/make.svelte')).compose(layer, cls, geojson))
+    n = await putNew(layer, fresh)
   } catch (e) {
     notify(T('Nie udało się dodać obiektu: {0}', e instanceof Error ? e.message : String(e)), 'error')
     return null
   }
-  logEdit(layer, { op: 'add', f: -1, n, cls, geo: geojson, epsg })
+  layer.dirty = true
+  persistLayer(layer)
   await refreshGeometry(layer)
   layer.attrRev++
   const id = layer.id
@@ -2025,15 +2037,54 @@ export async function newField(layer: GmlLayer, cls: string, key: string, type: 
 }
 
 /** Nowe obiekty (GeoJSON w układzie projektu); zwraca ich numery. */
-export async function addFeatures(layer: GmlLayer, cls: string, list: string[]): Promise<number[]> {
+export const addFeatures = (layer: GmlLayer, cls: string, list: string[]) => addObjects(layer, list.map((geo) => ({ cls, geo })))
+
+/** Nowy obiekt: klasa z geometrią, a w GML gotowy wycinek XML. */
+export interface Fresh {
+  cls: string
+  geo: string
+  xml?: string
+}
+async function putNew(layer: GmlLayer, { cls, geo, xml }: Fresh): Promise<number> {
   const epsg = epsgOf(project.crs)
+  const n = xml === undefined ? await engine.addFeature(layer.doc, cls, geo, epsg) : await engine.insert(layer.doc, xml, geo, epsg)
+  layer.edits.push(xml === undefined ? { op: 'add', f: -1, n, cls, geo, epsg } : { op: 'insert', f: -1, n, xml, geo, epsg })
+  return n
+}
+
+/** Zamienia pole obiektu GML na podane elementy; krok cofania przywraca poprzednie. `redraw`: pole zmienia znak na mapie. */
+export async function setPart(layer: GmlLayer, feature: number, name: string, before: string[], xml: string, redraw: boolean, step = true): Promise<boolean> {
+  let old: string
+  try {
+    const r = await engine.field(layer.doc, feature, name, before, xml)
+    old = r.old
+    logEdit(layer, { op: 'part', f: feature, id: await idOf(layer, feature), name, before, xml })
+    if (layer.index && layer.index.label[feature] !== r.label) {
+      layer.index.label[feature] = r.label
+      layer.index = { ...layer.index }
+      gmlHooks.label?.(layer.id, feature, r.label)
+    }
+  } catch (e) {
+    notify(e instanceof Error ? e.message : String(e), 'error')
+    return false
+  }
+  layer.dataRev++
+  layer.attrRev++
+  if (redraw) await refreshGeometry(layer)
+  if (step) {
+    const { id, name: title } = layer
+    const apply = async (v: string) => {
+      if (!(await setPart(live(id, title), feature, name, before, v, redraw, false))) throw new Error(T('Nie udało się zmienić atrybutu {0}.', name))
+    }
+    record({ layer: id, label: T('atrybut {0} ({1})', name, title), size: xml.length + old.length + 64, undo: () => apply(old), redo: () => apply(xml) })
+  }
+  return true
+}
+
+export async function addObjects(layer: GmlLayer, list: Fresh[]): Promise<number[]> {
   const made: number[] = []
   try {
-    for (const geo of list) {
-      const n = await engine.addFeature(layer.doc, cls, geo, epsg)
-      layer.edits.push({ op: 'add', f: -1, n, cls, geo, epsg })
-      made.push(n)
-    }
+    for (const f of list) made.push(await putNew(layer, f))
   } finally {
     if (made.length) {
       layer.dirty = true
@@ -2046,7 +2097,7 @@ export async function addFeatures(layer: GmlLayer, cls: string, list: string[]):
         for (const n of made) await featureOp(l, n, op, false)
         await refreshGeometry(l)
       }
-      record({ layer: id, label: T('nowe obiekty: {0} ({1})', made.length, layer.name), size: list.reduce((s, g) => s + g.length, 128), undo: each('delete'), redo: each('restore') })
+      record({ layer: id, label: T('nowe obiekty: {0} ({1})', made.length, layer.name), size: list.reduce((s, f) => s + f.geo.length + (f.xml?.length ?? 0), 128), undo: each('delete'), redo: each('restore') })
     }
   }
   return made

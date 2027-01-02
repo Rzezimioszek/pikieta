@@ -11,6 +11,7 @@ mod extract;
 pub mod geometry;
 pub mod heights;
 pub mod links;
+mod make;
 pub mod register;
 pub mod schema;
 pub mod view;

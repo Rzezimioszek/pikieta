@@ -131,6 +131,15 @@ pub const COMMANDS: &[Command] = &[
         "changes",
         "zmiany działek względem stanu old z polecenia parcels (GML EGiB)",
     ),
+    read("object", "pola obiektu do formularza standardu z 2021 r. (GML)"),
+    edit(
+        "insert",
+        "nowy obiekt GML z wycinka xml z geometrią geojson w układzie epsg",
+    ),
+    edit(
+        "field",
+        "zamiana pola name obiektu GML na elementy z wycinka xml (za polami before); zwraca poprzednią treść",
+    ),
     edit("add", "nowy obiekt klasy z geometrią (nie GML)"),
     edit("set", "zmiana atrybutu"),
     edit("setGeometry", "zmiana geometrii"),
