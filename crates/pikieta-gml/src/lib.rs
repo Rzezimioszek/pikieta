@@ -10,6 +10,7 @@ mod edit;
 mod extract;
 pub mod geometry;
 pub mod heights;
+pub mod history;
 pub mod links;
 mod make;
 pub mod register;
@@ -100,6 +101,13 @@ pub struct GmlDocument {
     deleted: HashMap<usize, (Vec<usize>, xml::Node, Feature)>,
     /// Geometrie sprzed zamiany łuków na łamane: numer geometrii w obiekcie i jej element.
     bent: HashMap<usize, Vec<(usize, xml::Node)>>,
+    /// Obiekty sprzed pierwszej zmiany i te, które przywrócono do tej postaci (do ponowienia zmian).
+    before: HashMap<usize, xml::Element>,
+    reverted: HashMap<usize, Vec<xml::Element>>,
+    /// Liczba obiektów we wczytanym pliku: dalsze numery mają obiekty dodane.
+    born: usize,
+    /// Usunięte, zanim plik zapisano na miejscu.
+    gone: std::collections::HashSet<usize>,
     /// Układ z koperty pliku: szukanie jej wśród setek tysięcy obiektów trwa kilkanaście milisekund.
     srs: std::sync::OnceLock<Option<String>>,
     /// Plik był w Windows-1250 i w tym kodowaniu się zapisze.
@@ -205,10 +213,15 @@ impl GmlDocument {
             issues: Vec::new(),
             deleted: HashMap::new(),
             bent: HashMap::new(),
+            before: HashMap::new(),
+            reverted: HashMap::new(),
+            born: 0,
+            gone: Default::default(),
             srs: std::sync::OnceLock::new(),
             cp1250: false,
         };
         g.extract();
+        g.born = g.features.len();
         g.validate();
         Ok(g)
     }
@@ -364,6 +377,7 @@ impl GmlDocument {
         if !p.editable {
             return Err(format!("atrybutu {key} nie można zmieniać"));
         }
+        self.touch(feature);
         let el = self
             .doc
             .root_mut()

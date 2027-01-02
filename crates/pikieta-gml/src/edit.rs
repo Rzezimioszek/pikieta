@@ -497,6 +497,7 @@ impl GmlDocument {
         if swapped {
             geom.swap_axes();
         }
+        self.touch(feature);
         let (last, parent) = sub.split_last().ok_or("pusta ścieżka geometrii")?;
         let full: Vec<usize> = path.iter().chain(parent).copied().collect();
         let parent = self
@@ -513,7 +514,7 @@ impl GmlDocument {
     }
 
     /// Ścieżka węzła do usunięcia: element `…member` z jednym obiektem albo sam obiekt.
-    fn removable(&self, feature: usize) -> Vec<usize> {
+    pub(crate) fn removable(&self, feature: usize) -> Vec<usize> {
         let path = &self.paths[feature];
         if path.len() >= 2 {
             let parent = &path[..path.len() - 1];
@@ -526,7 +527,7 @@ impl GmlDocument {
         path.clone()
     }
 
-    fn node_at_mut(&mut self, path: &[usize]) -> Option<&mut Node> {
+    pub(crate) fn node_at_mut(&mut self, path: &[usize]) -> Option<&mut Node> {
         let (last, parent) = path.split_last()?;
         self.doc
             .root_mut()?

@@ -261,6 +261,22 @@ impl Gml {
             #[cfg(feature = "tables")]
             "object" => Reply::json(self.doc.object_fields(a.num("feature")?)?),
             #[cfg(feature = "tables")]
+            "history" => Reply::json(self.doc.changes()),
+            #[cfg(feature = "tables")]
+            "settle" => {
+                self.doc.settle();
+                Reply::json(Value::Null)
+            }
+            #[cfg(feature = "tables")]
+            "versions" => Ok(Reply::Bytes(self.doc.with_history(
+                &pikieta_gml::history::Work {
+                    at: a.text("at")?,
+                    survey: a.text("survey")?,
+                    archive: a.flag("archive"),
+                    only: a.flag("only"),
+                },
+            )?)),
+            #[cfg(feature = "tables")]
             "insert" => {
                 let n = self
                     .doc
@@ -342,6 +358,8 @@ impl Gml {
                     "straighten" => self.doc.straighten(i, a.real("tolerance")?).map(|_| i)?,
                     "unstraighten" => self.doc.unstraighten(i).map(|_| i)?,
                     "link" => self.doc.link_height(i, a.num("to")?).map(|_| i)?,
+                    "revert" => self.doc.revert(i).map(|_| i)?,
+                    "unrevert" => self.doc.unrevert(i).map(|_| i)?,
                     "unlink" => self.doc.unlink_height(i, a.num("to")?).map(|_| i)?,
                     other => return Err(format!("nieznana operacja {other}")),
                 })

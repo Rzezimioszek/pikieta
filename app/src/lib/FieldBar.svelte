@@ -3,7 +3,7 @@
   import { LOCALE, T } from './i18n'
   import { field, keepDraft } from './field.svelte'
   import { areaOf, crosses, lengthOf, NEEDS, type FieldKindOf, type Vertex } from './fieldgeom'
-  import { addVertex, attachPhoto, clsOf, discardMade, dropVertex, finishField, kindsOf, makeLayer, pickLayer, targets } from './fieldwork.svelte'
+  import { loading, addVertex, attachPhoto, clsOf, discardMade, dropVertex, finishField, kindsOf, makeLayer, pickLayer, targets } from './fieldwork.svelte'
   import { broken } from './forms'
   import FieldForm from './FieldForm.svelte'
   import { engine } from './gml-engine'
@@ -46,7 +46,8 @@
   let making = $state(false)
   let name = $state(T('Teren'))
   let kind = $state<FieldKindOf>('Point')
-  const fresh = $derived(making || !ready)
+  const waiting = $derived(!making && loading(layer))
+  const fresh = $derived(making || !(ready || waiting))
   async function create() {
     if (!name.trim()) return
     await makeLayer(name.trim(), kind)
@@ -202,7 +203,7 @@
 
 <div class="fieldwork">
   <div class="sight">
-    {#if field.from === 'cross' && field.made === null && !fresh}<span class="cross" bind:this={cross} aria-hidden="true"></span>{/if}
+    {#if field.from === 'cross' && field.made === null && ready && !fresh}<span class="cross" bind:this={cross} aria-hidden="true"></span>{/if}
   </div>
   <section class="cardbar" aria-label={T('Zbieranie obiektów w terenie')} bind:offsetHeight={height}>
     {#if prepared === null}<p class="hint" role="status">{T('Pobieram to, co będzie potrzebne bez zasięgu…')}</p>
@@ -220,6 +221,13 @@
         <button class="primary" disabled={busy} onclick={() => void done(false)}><Icon name="check" size={18} /> {T('Gotowe')}</button>
       </div>
       <input class="sr-only" type="file" accept="image/*" capture="environment" aria-label={T('Plik zdjęcia')} bind:this={camera} onchange={photo} />
+    {:else if waiting}
+      <p class="hint" role="status">{T('Czekam na wczytanie warstwy {0}…', layer?.name ?? '')}</p>
+      {#if field.at.length}<p class="hint">{T('Wierzchołków: {0}', field.at.length)}</p>{/if}
+      <div class="btns">
+        <button onclick={() => (field.on = false)}>{T('Zamknij')}</button>
+        <button onclick={() => (making = true)}>{T('Nowa warstwa')}</button>
+      </div>
     {:else if fresh}
       <header>
         <strong>{T('Nowa warstwa na obiekty z terenu')}</strong>
@@ -230,7 +238,7 @@
       </div>
       <p class="hint">{T('Ma pola na opis, zdjęcie, czas i dokładność. Własne pola i zasady ustawisz w zwykłej nowej warstwie.')}</p>
       <div class="btns">
-        <button onclick={() => (making && ready ? (making = false) : (field.on = false))}>{T('Anuluj')}</button>
+        <button onclick={() => (making && (ready || loading(layer)) ? (making = false) : (field.on = false))}>{T('Anuluj')}</button>
         <button class="primary" disabled={!name.trim()} onclick={create}>{T('Utwórz')}</button>
       </div>
     {:else if layer}

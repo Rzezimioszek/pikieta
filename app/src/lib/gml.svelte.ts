@@ -1055,7 +1055,19 @@ export async function addLayer(name: string, src: GmlSource, table?: string, sho
   return layer
 }
 
+let listedNow = () => {}
+/** Warstwy z poprzedniego razu są już na liście (wczytują się dalej w tle). */
+export const layersListed = new Promise<void>((r) => (listedNow = r))
+
 export async function restoreLayers() {
+  try {
+    await listLayers()
+  } finally {
+    listedNow()
+  }
+  await loadListed()
+}
+async function listLayers() {
   const metas = ((await tx<Meta[]>('gml', (s) => s.getAll() as IDBRequest<Meta[]>)) ?? []).sort(
     (a, b) => a.order - b.order,
   )
@@ -1079,6 +1091,8 @@ export async function restoreLayers() {
     layer.source = m.source
     gml.layers.push(layer)
   }
+}
+async function loadListed() {
   const crashed = await crashedLoads()
   for (const layer of gml.layers)
     if (crashed.has(layer.id) && !layer.released)
@@ -1257,6 +1271,7 @@ const samePath = (a: string, b: string) => a.replace(/\\/g, '/').toLowerCase() =
 async function savedInPlace(layer: GmlLayer, path: string) {
   layer.edits = []
   layer.dirty = false
+  if (layer.isGml) await engine.settle(layer.doc).catch(() => {})
   layer.source = await engine.stamp(path).catch(() => undefined)
 }
 
@@ -1823,7 +1838,7 @@ export async function featureOp(layer: GmlLayer, i: number, op: OpEdit['op'], re
 }
 
 /** Odwrotność operacji z kontroli pliku. */
-const REVERSE = { straighten: 'unstraighten', unstraighten: 'straighten', link: 'unlink', unlink: 'link' } as const
+const REVERSE = { straighten: 'unstraighten', unstraighten: 'straighten', link: 'unlink', unlink: 'link', revert: 'unrevert', unrevert: 'revert', restore: 'delete', delete: 'restore' } as const
 export interface Op {
   f: number
   op: keyof typeof REVERSE
@@ -1849,7 +1864,7 @@ export async function applyOps(layer: GmlLayer, list: Op[], label: string): Prom
     if (done.length) {
       l.dirty = true
       persistLayer(l)
-      if (done.some((o) => o.tolerance !== undefined)) await refreshGeometry(l)
+      if (done.some((o) => o.tolerance !== undefined || /revert|restore|delete/.test(o.op))) await refreshGeometry(l)
       l.attrRev++
     }
     return { done, why }

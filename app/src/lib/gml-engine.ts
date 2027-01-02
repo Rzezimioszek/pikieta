@@ -67,6 +67,16 @@ export interface LinkGroup {
   labels: string[]
 }
 /** Powiązania obiektu GML: na co wskazuje, co wskazuje na niego i odwołania do obiektów spoza pliku. */
+/** Obiekt dodany (a), zmieniony (c) albo usunięty (d) od wczytania pliku. */
+export interface HistoryItem {
+  i: number
+  k: 'a' | 'c' | 'd'
+  c: string
+  id: string
+  l: string
+  /** Zmienione pola. */
+  f: string[]
+}
 /** Pole obiektu GML: nazwa, tekst, odwołanie, jednostka i pola obiektu wpisanego w środku. */
 export interface ObjectField {
   n: string
@@ -320,7 +330,7 @@ export interface Conformity {
   found: { c: string; f: string; k: 'noclass' | 'unknown' | 'missing' | 'empty' | 'few' | 'many' | 'order' | 'list' | 'type' | 'ref' | 'class' | 'geometry' | 'old'; v: string; n: number; list: number[] }[]
 }
 /** Operacje na obiekcie; `to` to drugi obiekt powiązania, `tolerance` odchyłka łamanej [m]. */
-export type FeatureOp = 'delete' | 'restore' | 'copy' | 'straighten' | 'unstraighten' | 'link' | 'unlink'
+export type FeatureOp = 'delete' | 'restore' | 'copy' | 'straighten' | 'unstraighten' | 'link' | 'unlink' | 'revert' | 'unrevert'
 
 export const engine = {
   /** Natywny Rust (Tauri): czyta i zapisuje pliki po ścieżkach. */
@@ -370,6 +380,9 @@ export const engine = {
   /** Usunięcie, przywrócenie albo powielenie obiektu; zwraca numer obiektu (kopii przy powieleniu). */
   featureOp: (id: string, feature: number, op: FeatureOp, more: { to?: number; tolerance?: number } = {}) => call<number>(id, 'feature', { feature, op, ...more }),
   /** Obiekt według standardu z 2021 r.: pola do formularza, wstawienie i zamiana pola (wycinki XML z `gml2021/build.ts`). */
+  history: (id: string) => call<HistoryItem[]>(id, 'history', {}),
+  versions: (id: string, work: { at: string; survey: string; archive: boolean; only: boolean }) => call<ArrayBuffer>(id, 'versions', work),
+  settle: (id: string) => call<null>(id, 'settle', {}),
   object: (id: string, feature: number) => call<{ ns: string | null; fields: ObjectField[] }>(id, 'object', { feature }),
   insert: (id: string, xml: string, geojson: string, epsg: number) => call<number>(id, 'insert', { xml, geojson, epsg }),
   field: (id: string, feature: number, name: string, before: string[], xml: string) => call<{ old: string; label: string }>(id, 'field', { feature, name, before, xml }),

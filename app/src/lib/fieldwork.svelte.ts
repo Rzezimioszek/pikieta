@@ -5,7 +5,7 @@ import { field, keepDraft, readDraft } from './field.svelte'
 import { fieldGeojson, photoField, type FieldKindOf, type Vertex } from './fieldgeom'
 import { addDrawn, layerKind, takesMixed } from './geomedit.svelte'
 import { engine } from './gml-engine'
-import { deleteFeatures, findLayer, gml, newField, setGmlProperty, type GmlLayer } from './gml.svelte'
+import { deleteFeatures, findLayer, gml, layersListed, newField, setGmlProperty, type GmlLayer } from './gml.svelte'
 import { T } from './i18n'
 import { stopModes } from './modes.svelte'
 import { createLayer } from './newlayer.svelte'
@@ -14,6 +14,8 @@ import { env, notify, project } from './project.svelte'
 
 /** Warstwy, do których da się dopisać obiekt. GML ma własne zasady tworzenia obiektów. */
 export const targets = () => gml.layers.filter((l) => !l.isGml && l.status === 'ready' && !l.released)
+/** Warstwa jeszcze się wczytuje (np. po ponownym uruchomieniu programu). */
+export const loading = (l?: GmlLayer) => !!l && !l.isGml && l.status === 'loading' && !l.released
 export const clsOf = (l: GmlLayer) => l.classes[0]?.[0] ?? l.name
 /** Rodzaje, które warstwa przyjmie. */
 export const kindsOf = (l: GmlLayer): FieldKindOf[] => (takesMixed(l) ? ['Point', 'LineString', 'Polygon'] : [layerKind(l, clsOf(l)) as FieldKindOf])
@@ -21,8 +23,10 @@ export const kindsOf = (l: GmlLayer): FieldKindOf[] => (takesMixed(l) ? ['Point'
 export async function startField() {
   stopModes()
   if (!field.layer && !readDraft()) field.from = env.touch || env.phone ? 'gps' : 'cross'
+  await layersListed
   const list = targets()
-  if (!list.some((l) => l.id === field.layer)) {
+  // Na wczytywaną warstwę się czeka: inaczej obiekt trafiłby po cichu do innej.
+  if (!list.some((l) => l.id === field.layer) && !loading(findLayer(field.layer))) {
     // Warstwy z poprzedniego razu już nie ma: wierzchołki zostają, zmienia się tylko cel.
     field.layer = ''
     if (list.length) pickLayer(list[0].id)

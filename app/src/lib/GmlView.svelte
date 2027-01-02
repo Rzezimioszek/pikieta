@@ -145,6 +145,7 @@
     </div>
     {#if layerTab.id === 'make' && making}
       {#await import('./gml2021/MakePanel.svelte') then { default: MakePanel }}<MakePanel {layer} />{/await}
+      {#await import('./gml2021/ChangesPanel.svelte') then { default: ChangesPanel }}<ChangesPanel {layer} {onfocus} />{/await}
     {:else if layerTab.id === 'style'}
       {#key layer.id}{#await import('./StylePanel.svelte') then { default: StylePanel }}<StylePanel {layer} />{/await}{/key}
     {:else if layerTab.id === 'object'}

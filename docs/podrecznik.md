@@ -292,7 +292,13 @@ Do dokładnych pomiarów, np. objętości, pobierz cały arkusz.
   - **Utwórz z zaznaczonych** bierze zaznaczone punkty projektu i obiekty innych warstw.
   - **Z kodów punktów**: pierwsze słowo kodu mówi, co to jest, reszta numeruje obiekty („SUWP 1”, „SUWP 2”). Kod znaku przypisuje się sam, do własnego przypisz wybrany rodzaj; program to zapamięta. Linia i wielobok powstają z punktów w kolejności z tabeli, a rzędna przejmuje wysokość punktu.
   - Karta **Obiekt** pokazuje każde pole klasy, także to, którego w pliku jeszcze nie ma, z wartościami ze słownika.
-  - Opisów na mapie (`PrezentacjaGraficzna`) i nowych wersji istniejących obiektów program jeszcze nie tworzy.
+  - Opisów na mapie (`PrezentacjaGraficzna`) program jeszcze nie tworzy.
+- **Zmiany do przekazania** (moduł **GML 2021**, karta **Kartowanie**): obiekty dodane, zmienione i usunięte od wczytania pliku. Kliknięcie prowadzi do obiektu, a przycisk obok odrzuca zmianę albo przywraca obiekt.
+  - **Cały plik z historią** zapisuje wszystkie obiekty, a **Same zmiany** tylko te z listy. Chwila zapisu staje się początkiem nowej wersji (`startWersjaObiekt`, `wersjaId`) i końcem poprzedniej (`koniecWersjaObiekt`), a `startObiekt` się nie zmienia. Kilka poprawek tego samego obiektu to jedna nowa wersja.
+  - Usunięty obiekt zostaje w pliku z datą końca wersji i obiektu. Powód usunięcia trafia do **Wykazu zmian** (CSV), nie do pliku GML.
+  - **Numer operatu** wpisuje się raz: dostają go nowe obiekty i nowe wersje BDOT500 i GESUT. Nowa wersja nie ma daty przyjęcia do zasobu, bo dotyczyła poprzedniej.
+  - Poprzednią wersję dołączysz albo pominiesz polem wyboru. Zależności dat są wzięte z rozporządzenia o EGiB; GESUT i BDOT500 mają te same pola, ale ich rozporządzenia nie opisują tych zależności.
+  - **Eksportuj GML** i zapis w pliku źródłowym nie tworzą historii. Po zapisie w pliku źródłowym lista zaczyna się od nowa, więc plik ze zmianami zapisz wcześniej.
 - Panele, okna, karty i warstwy pojawiają się i znikają płynnie, a widok 3D zaczyna się z góry, jak mapa, i przechyla.
   **Projekt → Wygląd → Karta graficzna** pokazuje, która karta rysuje mapę. W przeglądarce program pyta o zgodę przy pierwszym uruchomieniu. Przy **oszczędzaj** warstwy z usług rysuje procesor, a pliki i widok 3D karta w trybie oszczędnym (od następnego uruchomienia).
   Na Windows **Kolor programu** jest domyślnie kolorem przewodnim systemu, w razie potrzeby przyciemnionym albo rozjaśnionym, żeby napisy były czytelne. **Pikiety** przywraca kolor programu.

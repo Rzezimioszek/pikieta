@@ -289,7 +289,13 @@ Sheets above 40 MB are read selectively. In tests 0.04% of points were missing o
   - **Create from selected** uses the selected project points and features of other layers.
   - **From point codes**: the first word of the code says what it is and the rest numbers the objects (“SUWP 1”, “SUWP 2”). Symbol codes are assigned automatically; assign the chosen kind to your own codes and the program remembers it. Lines and polygons are made from points in table order, and a spot height takes the height of its point.
   - The **Object** tab shows every field of the class, including those not yet in the file, with dictionary values.
-  - Map annotations (`PrezentacjaGraficzna`) and new versions of existing objects are not created yet.
+  - Map annotations (`PrezentacjaGraficzna`) are not created yet.
+- **Changes to hand over** (**GML 2021** module, **Mapping** tab): objects added, changed and deleted since the file was loaded. Clicking goes to the object, and the button next to it discards the change or restores the object.
+  - **Whole file with history** saves all objects and **Changes only** only those on the list. The moment of saving becomes the start of the new version (`startWersjaObiekt`, `wersjaId`) and the end of the previous one (`koniecWersjaObiekt`); `startObiekt` does not change. Several corrections of one object make one new version.
+  - A deleted object stays in the file with the end dates of its version and of the object. The reason for deletion goes to the **Register of changes** (CSV), not to the GML file.
+  - **Survey report number** is entered once: new objects and new versions in BDOT500 and GESUT receive it. A new version has no acceptance date, because that date concerned the previous one.
+  - A checkbox includes or leaves out previous versions. The date rules come from the EGiB regulation; GESUT and BDOT500 have the same fields, but their regulations do not describe these rules.
+  - **Export GML** and saving to the source file do not create history. After saving to the source file the list starts again, so save the change file first.
 - Panels, windows, tabs and layers appear and disappear smoothly, and the 3D view starts from above, like the map, and tilts.
   **Project → Appearance → Graphics card** shows which card draws the map. In the browser the program asks for permission on the first start. With **save power** the processor draws service layers, and the card draws files and the 3D view in power-saving mode (from the next start).
   On Windows **Program colour** is the system accent colour by default, darkened or lightened when needed to keep text readable. **Pikieta** restores the program's own colour.

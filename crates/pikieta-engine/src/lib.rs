@@ -132,6 +132,15 @@ pub const COMMANDS: &[Command] = &[
         "zmiany działek względem stanu old z polecenia parcels (GML EGiB)",
     ),
     read("object", "pola obiektu do formularza standardu z 2021 r. (GML)"),
+    read(
+        "history",
+        "obiekty GML dodane, zmienione i usunięte od wczytania pliku",
+    ),
+    read(
+        "versions",
+        "plik GML z historią wersji: chwila at, numer operatu survey, poprzednie wersje archive, same zmiany only",
+    ),
+    edit("settle", "zmiany zapisano w pliku źródłowym (GML)"),
     edit(
         "insert",
         "nowy obiekt GML z wycinka xml z geometrią geojson w układzie epsg",
@@ -717,6 +726,10 @@ impl Args<'_> {
     /// Układ mapy; 0, gdy nie podano (układ pliku).
     fn epsg(&self) -> u32 {
         self.0["epsg"].as_u64().unwrap_or(0) as u32
+    }
+    #[cfg(feature = "tables")]
+    fn flag(&self, k: &str) -> bool {
+        self.0[k].as_bool().unwrap_or(false)
     }
     fn texts(&self, k: &str) -> Vec<String> {
         let list = self.0[k].as_array().into_iter().flatten();

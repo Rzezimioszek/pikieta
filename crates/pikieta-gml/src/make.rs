@@ -15,7 +15,7 @@ use crate::xml::{self, Element, Node};
 use crate::{build_feature, epsg_from_srs, is_member, GmlDocument};
 
 /// Deklaracje przestrzeni nazw elementu: przedrostek (pusty: domyślna) i adres.
-fn spaces(e: &Element) -> Vec<(String, String)> {
+pub(crate) fn spaces(e: &Element) -> Vec<(String, String)> {
     e.attrs
         .iter()
         .filter_map(|a| {
@@ -276,6 +276,7 @@ impl GmlDocument {
                 old.set_attr(&a.name, &xml::unescape(&a.raw));
             }
         }
+        self.touch(feature);
         let path = self.paths[feature].clone();
         let e = self
             .doc

@@ -450,6 +450,7 @@ impl GmlDocument {
             k += 1;
             Ok(())
         })?;
+        self.touch(feature);
         *self
             .doc
             .root_mut()
@@ -520,6 +521,7 @@ impl GmlDocument {
         let declared = name
             .split_once(':')
             .is_none_or(|(p, _)| self.declares(object, p));
+        self.touch(object);
         let path = self.paths[object].clone();
         let e = self
             .doc
@@ -560,6 +562,7 @@ impl GmlDocument {
             .ok_or("nie ma takiego obiektu")?
             .id
             .clone();
+        self.touch(object);
         let path = self.paths[object].clone();
         let e = self
             .doc

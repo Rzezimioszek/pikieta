@@ -327,6 +327,8 @@ test('bryła z pola: wysokość trafia do atrybutu, a obiekt bez niej leży na t
   expect(csv.split('\n').filter((l) => /POLYGON/.test(l)).map((l) => /(^|[;,"])4([;,"]|\r?$)/.test(l))).toEqual([true, false])
 })
 
+// Bez karty graficznej i przy sześciu testach naraz scena odświeża się wolno.
+const SLOW = { timeout: 15_000 }
 test('poprawianie w 3D: wpisana wysokość narożnika dachu, przeciąganie w planie, cofanie', async ({ app, page }) => {
   const c: [number, number] = [637205, 486704]
   const view = App.view(c[0], c[1], 0.1, 2180)
@@ -353,7 +355,7 @@ test('poprawianie w 3D: wpisana wysokość narożnika dachu, przeciąganie w pla
     await page.waitForTimeout(120)
   }
   await s.getByRole('button', { name: 'Zakończ obiekt' }).click()
-  await expect.poll(async () => (await app.classes()).Dachy).toBe(1)
+  await expect.poll(async () => (await app.classes()).Dachy, SLOW).toBe(1)
   await page.keyboard.press('Escape')
   // Zaznaczony po narysowaniu, więc od razu do poprawienia.
   await page.locator('#ribbon-panel').getByRole('button', { name: 'Wierzchołki', exact: true }).click()
@@ -366,7 +368,7 @@ test('poprawianie w 3D: wpisana wysokość narożnika dachu, przeciąganie w pla
   await page.mouse.click(...(await spot(ring[2], 3)))
   await s.getByLabel('H [m]').fill('5')
   await s.getByLabel('H [m]').press('Enter')
-  await expect.poll(async () => (await heights()).map((p) => p[2])).toEqual([3, 3, 5, 3])
+  await expect.poll(async () => (await heights()).map((p) => p[2]), SLOW).toEqual([3, 3, 5, 3])
   // Przeciągnięcie w planie nie zmienia wysokości.
   await page.waitForTimeout(600)
   const [x, y] = await spot(ring[0], 3)
@@ -375,7 +377,7 @@ test('poprawianie w 3D: wpisana wysokość narożnika dachu, przeciąganie w pla
   await page.mouse.move(x - 40, y + 30, { steps: 6 })
   if (process.env.ZRZUT) await page.screenshot({ path: `${process.env.ZRZUT}/uchwyty.png` })
   await page.mouse.up()
-  await expect.poll(async () => (await heights())[0][0]).toBeLessThan(637197)
+  await expect.poll(async () => (await heights())[0][0], SLOW).toBeLessThan(637197)
   const now = await heights()
   expect(now[0][2]).toBe(3)
   expect(now[0][1]).toBeLessThan(486698)
@@ -400,16 +402,15 @@ test('poprawianie w 3D: wpisana wysokość narożnika dachu, przeciąganie w pla
   await page.mouse.down()
   await page.mouse.move(ux, uy - 40, { steps: 5 })
   await page.mouse.up()
-  await expect.poll(async () => (await heights())[0][2]).toBeGreaterThan(4)
+  await expect.poll(async () => (await heights())[0][2], SLOW).toBeGreaterThan(4)
   expect((await heights()).slice(1).map((p) => p[2])).toEqual([3, 5, 3])
   expect((await heights())[0].slice(0, 2)).toEqual(now[0].slice(0, 2))
   await page.keyboard.press('Control+z')
-  await expect.poll(async () => (await heights())[0][2]).toBe(3)
+  await expect.poll(async () => (await heights())[0][2], SLOW).toBe(3)
   await page.keyboard.press('Control+z')
-  await expect.poll(async () => (await heights())[0][0]).toBeCloseTo(637200, 1)
+  await expect.poll(async () => (await heights())[0][0], SLOW).toBeCloseTo(637200, 1)
   await page.keyboard.press('Control+z')
-  // Bez karty graficznej i przy sześciu testach naraz scena odświeża się wolno.
-  await expect.poll(async () => (await heights()).map((p) => p[2]), { timeout: 15_000 }).toEqual([3, 3, 3, 3])
+  await expect.poll(async () => (await heights()).map((p) => p[2]), SLOW).toEqual([3, 3, 3, 3])
 })
 
 test('teren bez końca: przejazd poza scenę doczytuje teren, wysokość i mapę', async ({ app, page }) => {

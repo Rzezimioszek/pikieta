@@ -107,6 +107,12 @@ impl Element {
     }
 
     /// Po zmianie atrybutów poza [`Self::set_attr`]: znacznik otwierający zapisywany od nowa.
+    pub fn to_xml(&self) -> String {
+        let mut out = String::new();
+        self.write(&mut out);
+        out
+    }
+
     /// Nowa nazwa razem z przedrostkiem.
     pub fn rename(&mut self, name: &str) {
         self.name = Arc::from(name);

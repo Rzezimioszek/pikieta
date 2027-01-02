@@ -73,10 +73,25 @@ test.describe('telefon', () => {
     expect(failed, 'pobieranie części programu bez sieci').toEqual([])
     await app.saved()
     await context.setOffline(false)
+    // Zbieranie otwarte, zanim warstwa się wczyta: silnik dostaje polecenia dopiero po `puść()`.
+    await page.addInitScript(() => {
+      const send = Worker.prototype.postMessage
+      const held: (() => void)[] = []
+      let open = false
+      Worker.prototype.postMessage = function (this: Worker, ...a: unknown[]) {
+        const go = () => void Reflect.apply(send, this, a)
+        if (open) go()
+        else held.push(go)
+      }
+      Object.assign(window, { puść: () => ((open = true), held.forEach((g) => g())) })
+    })
     await app.reload()
     await page.getByRole('button', { name: 'GPS', exact: true }).click()
     await page.getByRole('button', { name: 'Zbieraj obiekty do warstwy' }).click()
+    await expect(bar).toContainText('Czekam na wczytanie warstwy Studnie')
     await expect(bar).toContainText('Wierzchołków: 3')
+    await page.evaluate(() => (window as unknown as { puść: () => void }).puść())
+    await expect(bar).toBeVisible()
     await bar.getByRole('button', { name: 'Zakończ obiekt' }).click()
     await expect(bar.getByText('Nowy obiekt: Studnie')).toBeVisible()
     await bar.getByRole('button', { name: 'Gotowe' }).click()
