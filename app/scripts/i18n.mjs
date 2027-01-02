@@ -25,7 +25,7 @@ const INTERNAL = /^(timed|note|untilFrame)$/
 const ALLOWED = /^(Język \/ Language|#version|© GDOŚ|działka$|miejscowość$)|^$/
 const POLISH = /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/
 // Wydruk o działce z polskiej ewidencji jest po polsku w każdym języku programu.
-const POLISH_ONLY = /pl\/wypis\.ts$/
+const POLISH_ONLY = /(pl\/wypis|gml2021\/signs)\.ts$/
 const used = new Map()
 const loose = []
 

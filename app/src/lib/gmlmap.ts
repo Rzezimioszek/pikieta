@@ -24,6 +24,9 @@ import { forEachSpan, parts, type Decoded } from './gmlbuf'
 import type { ByFeature, CartoText } from './gml-engine'
 import { chartSize, drawChart, type ChartConf } from './chart'
 import { DATA_KEYS, resOf, tune, varsKey, type Styler, type Vars } from './style'
+import type { GmlLayer } from './gml.svelte'
+import { lastSheet, SHEET_END } from './gml2021/signscale'
+import type { SignMap } from './gml2021/signmap'
 import { pickPriority, styleOf, textStyle, type ClassStyle, type Rgba } from './gmlstyle'
 
 export interface GmlLayerData {
@@ -40,6 +43,8 @@ export interface GmlLayerData {
   extent?: Extent | null
   /** Warstwa z pliku innego niż GML: styl widoczny w każdej skali. */
   plain?: boolean
+  /** Pełne znaki umowne (`gml2021/signmap.ts`) do skali 1:`reach`; `sheet` 0: dobrane do skali widoku, `exact`: w jego dokładnej skali. */
+  signs?: { layer: GmlLayer; reach: number; sheet: number; exact?: boolean }
   /** Styl użytkownika klas obiektów: numer klasy stylu i etykieta obiektu w kolejności bufora. */
   look?: { styler: (cls: string) => Styler | undefined; style: ArrayLike<number>; labels: globalThis.Map<number, string>; labelled: Set<string>; vars: globalThis.Map<number, Vars>; moved: globalThis.Map<number, [number, number]>; charts: globalThis.Map<string, ChartConf> }
   /** Teksty kartograficzne z pliku; zastępują automatyczne etykiety opisywanych obiektów. */
@@ -270,10 +275,22 @@ export function labelText(data: GmlLayerData, i: number, s: ClassStyle, describe
 export const chartValues = (data: GmlLayerData, i: number, s: ClassStyle) =>
   data.look?.charts.has(data.classes[data.cls[i]]) && s.maxRes >= 0 ? data.look.vars.get(i)?.slice(DATA_KEYS.length) : undefined
 
+/** Klasa rysowana pełnym znakiem; styl użytkownika ma pierwszeństwo. */
+export const hasSign = (data: GmlLayerData, i: number) =>
+  !!data.signs && (/^(EG|SU|OT)[A-Z]{2}$/.test(data.codes[data.code[i]] ?? '') || data.classes[data.cls[i]] === 'GES_Rzedna') && !data.look?.styler(data.classes[data.cls[i]])
+
+/** Mianownik skali, od którego obiekt ma znak uproszczony. Przy stałej skali mapy widoczność jest dokładnie jak na arkuszu. */
+const signEnd = (data: GmlLayerData, i: number) =>
+  data.signs!.sheet ? data.signs!.reach : Math.min(data.signs!.reach, SHEET_END[lastSheet(data.codes[data.code[i]] ?? '')])
+/** Styl rysowania obiektu o stylu `s`: uproszczony znak tylko poza skalą pełnego. */
+const drawn = (e: Entry, i: number, s: ClassStyle) => e.far.get(s)?.get(signEnd(e.data, i)) ?? s
+
 export interface Entry {
   data: GmlLayerData
   index: GridIndex
   styles: ClassStyle[]
+  /** Style rysowane tylko poza skalą pełnych znaków, według stylu do wyboru obiektów i końca tej skali. */
+  far: globalThis.Map<ClassStyle, globalThis.Map<number, ClassStyle>>
   labels: Feature[]
   charts: Feature[]
   visible: boolean
@@ -298,6 +315,9 @@ export class GmlMapLayers {
   private gpuLayers: Layer[] = []
   private runs: GmlRun[] = []
   private entries = new globalThis.Map<string, Entry>()
+  /** Pełne znaki umowne; kod pobiera się przy pierwszej warstwie, która ich potrzebuje. */
+  signs: SignMap | null = null
+  private signsIn: Promise<SignMap> | null = null
   private labelSource = new VectorSource()
   readonly labelLayer: VectorLayer
   /** Linie od przesuniętych etykiet do obiektów. */
@@ -370,6 +390,10 @@ export class GmlMapLayers {
     while (this.gpu.loading.size) await Promise.all([...this.gpu.loading])
   }
 
+  async signsReady() {
+    await (await this.signsIn)?.ready()
+  }
+
   get gpuInfo() {
     return this.gpu.renderer
   }
@@ -435,12 +459,35 @@ export class GmlMapLayers {
     this.remove(id)
     const d = data.decoded
     const { groups, styles } = groupStyles(data)
+    // Uproszczony znak zostaje do wyboru obiektu, a rysuje się dopiero poza skalą pełnych znaków.
+    const far: Entry['far'] = new globalThis.Map()
+    if (data.signs) {
+      for (const g of groups) {
+        // Grupa ma jeden kod znaku, ale jeden styl mogą mieć grupy widoczne do różnych skal.
+        if (!g.list.length || !hasSign(data, g.list[0])) continue
+        const end = signEnd(data, g.list[0])
+        const s = { ...g.style, minRes: Math.max(resOf(end), g.style.minRes ?? 0), limited: true }
+        far.set(g.style, (far.get(g.style) ?? new globalThis.Map()).set(end, s))
+        g.style = s
+      }
+      this.signsIn ??= import('./gml2021/signmap').then((m) => {
+        this.signs = new m.SignMap(this.map, this.entries, (id) => this.plain(id))
+        this.signs.arrange(this.runs)
+        return this.signs
+      })
+      // Bez połączenia kod znaków może się nie pobrać; zostają uproszczone.
+      this.signsIn.catch(() => {
+        this.signsIn = null
+        this.plain(id)
+      })
+    }
     timed('GPU: bufory warstwy', () => this.gpu.set(id, d, groups, visible, hidden))
     const index = timed('indeks przestrzenny', () => new GridIndex(d))
     const entry: Entry = {
       data,
       index,
       styles,
+      far,
       labels: [],
       charts: [],
       visible,
@@ -448,6 +495,7 @@ export class GmlMapLayers {
       at: d.nums ? new globalThis.Map([...d.nums].map((n, k) => [n, k])) : null,
     }
     this.entries.set(id, entry)
+    this.signs?.stale()
     if (d.nums) this.setSelection(this.selected)
     // Etykiety automatyczne są tylko z bliska; własne mogą być widoczne w każdej skali.
     if (data.look) this.labelLayer.setMaxResolution(Infinity)
@@ -455,11 +503,19 @@ export class GmlMapLayers {
     this.buildLabels(id, entry)
   }
 
+  /** Warstwa bez pełnych znaków: uproszczone są w każdej skali. */
+  private plain(id: string) {
+    const e = this.entries.get(id)
+    if (e?.data.signs) this.set(id, { ...e.data, signs: undefined }, e.visible, [...e.hidden])
+  }
+
   /** Etykiety tworzone partiami w tle, żeby nie blokować interfejsu przy dużych warstwach. */
   private buildLabels(id: string, entry: Entry) {
     const { data, styles } = entry
     const d = data.decoded
     const texts = data.texts ?? []
+    // Opisy bez wskazanego obiektu też rysują pełne znaki.
+    const loose: ClassStyle | null = data.signs ? { order: 0, maxRes: 50, minRes: resOf(data.signs.reach), limited: true } : null
     const described = new Set<number>()
     for (const t of texts) if (t.t !== null) described.add(t.t)
     let i = 0
@@ -475,7 +531,7 @@ export class GmlMapLayers {
         f.setProperties(
           {
             label: t.s,
-            style: textStyle(styles[target]),
+            style: textStyle(t.t === null && loose ? loose : drawn(entry, target, styles[target])),
             cls: data.classes[data.cls[target]],
             key: `${id}:${target}`,
             carto: { j: t.j, a: t.a },
@@ -508,7 +564,7 @@ export class GmlMapLayers {
         f.setProperties(
           {
             label: text,
-            style: s,
+            style: drawn(entry, i, s),
             cls: data.classes[data.cls[i]],
             key: `${id}:${numOf(entry, i)}`,
             home: at,
@@ -576,6 +632,7 @@ export class GmlMapLayers {
     const toggled = e.visible !== visible
     e.visible = visible
     e.hidden = new Set(hidden)
+    this.signs?.stale()
     if (toggled && dur(MOTION.base)) return this.fade(id, visible, hidden)
     this.gpu.setVisibility(id, visible, hidden)
     this.refreshLabels()
@@ -618,6 +675,7 @@ export class GmlMapLayers {
     if (!this.entries.has(id)) return
     this.gpu.remove(id)
     this.entries.delete(id)
+    this.signs?.stale()
     this.refreshLabels()
     this.changed()
   }
@@ -644,6 +702,7 @@ export class GmlMapLayers {
       this.map.addLayer(layer)
     }
     runs.forEach((r, k) => this.gpuLayers[k].setZIndex(r.z))
+    this.signs?.arrange(runs)
     this.changed()
   }
 

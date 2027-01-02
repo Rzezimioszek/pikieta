@@ -330,7 +330,7 @@ const SPECIAL: Record<string, ClassStyle> = {
   },
 }
 
-const textStyles = new Map<ClassStyle, ClassStyle>()
+const textStyles = new WeakMap<ClassStyle, ClassStyle>()
 /** Styl tekstu kartograficznego opisującego obiekt o danym stylu: kolor opisu albo linii znaku. */
 export function textStyle(s: ClassStyle | undefined): ClassStyle {
   if (!s) return { order: 0, maxRes: RES_MAIN, label: { color: BLACK, maxRes: 0.5, font: TEXT_FONT } }
@@ -340,6 +340,8 @@ export function textStyle(s: ClassStyle | undefined): ClassStyle {
     t = {
       order: s.order,
       maxRes: RES_MAIN,
+      // Bliżej opis należy do pełnego znaku.
+      ...(s.limited ? { minRes: s.minRes } : {}),
       label: { color, maxRes: s.label?.maxRes ?? 0.5, font: s.label?.font ?? TEXT_FONT },
     }
     textStyles.set(s, t)

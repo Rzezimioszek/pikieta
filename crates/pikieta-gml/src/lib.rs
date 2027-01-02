@@ -16,6 +16,7 @@ mod make;
 pub mod register;
 mod relate;
 pub mod schema;
+mod signs;
 pub mod view;
 pub mod xml;
 
@@ -989,7 +990,8 @@ fn gesut_network(class: &str) -> Option<char> {
         .map(|&(_, c)| c)
 }
 
-/// Opis przewodu (zał. 4, rozdz. 1 ust. 5–6): rodzaj sieci, typ i średnica, np. „w150”, „kd200”;
+/// Opis przewodu (zał. 4, rozdz. 1 ust. 5–6): rodzaj sieci, typ, źródło danych (bez „O”) i średnica albo
+/// wymiar pionowy i poprzeczny, np. „wo150”, „kdA200”, „ks1200/800”, „eND”;
 /// przewody projektowane z dopiskiem „proj.”, nadziemne elektroenergetyczne i telekomunikacyjne bez opisu.
 fn conduit_label(net: char, t: &dyn Fn(&str) -> String, planned: bool, variant: u8) -> String {
     if variant & VARIANT_OVERHEAD != 0 && matches!(net, 'E' | 'T') {
@@ -997,10 +999,21 @@ fn conduit_label(net: char, t: &dyn Fn(&str) -> String, planned: bool, variant: 
     }
     let mut s = String::from(net.to_ascii_lowercase());
     let typ = t("typPrzewodu");
-    if !(net == 'T' && typ == "i") {
+    if net == 'E' {
+        s.push_str(&typ.to_uppercase());
+    } else if !(net == 'T' && typ == "i") {
         s.push_str(&typ);
     }
-    s.push_str(&t("srednica"));
+    let source = t("zrodlo");
+    if source != "O" {
+        s.push_str(&source);
+    }
+    let (diameter, high, wide) = (t("srednica"), t("wymiarPionowy"), t("wymiarPoziomy"));
+    if diameter.is_empty() && !high.is_empty() && !wide.is_empty() {
+        s.push_str(&format!("{high}/{wide}"));
+    } else {
+        s.push_str(&diameter);
+    }
     if t("eksploatacja") == "n" {
         s.push_str("-niecz.");
     }
@@ -1012,6 +1025,10 @@ fn conduit_label(net: char, t: &dyn Fn(&str) -> String, planned: bool, variant: 
 
 /// Kod znaku umownego z katalogu mapy zasadniczej. Jeśli plik podaje `kodObiektu`, ma on pierwszeństwo.
 fn symbol_code(class: &str, t: &dyn Fn(&str) -> String) -> String {
+    // `kodObiektu` opisu to znak obiektu, do którego opis należy.
+    if class == "PrezentacjaGraficzna" {
+        return String::new();
+    }
     let given = t("kodObiektu");
     if given.len() == 4 && given.bytes().all(|b| b.is_ascii_uppercase()) {
         return given;

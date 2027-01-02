@@ -259,6 +259,41 @@ impl Gml {
                 Reply::json(doc.referrers(links, &a.nums("list")))
             }
             #[cfg(feature = "tables")]
+            "signs" => Reply::json(self.doc.sign_data(
+                &a.nums("list"),
+                &a.texts("fields"),
+                &a.texts("shapes"),
+                to,
+            )),
+            #[cfg(feature = "tables")]
+            "signIndex" => {
+                let doc = &self.doc;
+                let links = self
+                    .links
+                    .get_or_insert_with(|| pikieta_gml::links::Links::new(doc));
+                Reply::json(doc.sign_index(links, to))
+            }
+            #[cfg(feature = "tables")]
+            "movedLabel" => {
+                let at = a.reals("at");
+                let at = (at.len() == 2).then(|| [at[0], at[1]]);
+                let turn = a.real("turn").unwrap_or(0.0);
+                Reply::json(json!(self.doc.moved_label(
+                    a.num("feature")?,
+                    a.num("n")?,
+                    at,
+                    turn,
+                    to
+                )?))
+            }
+            #[cfg(feature = "tables")]
+            "filePoints" => {
+                let v = a.reals("points");
+                let v = v.as_chunks::<2>().0;
+                let (srs, pos) = self.doc.file_points(v, to)?;
+                Reply::json(json!({ "srs": srs, "pos": pos }))
+            }
+            #[cfg(feature = "tables")]
             "dangling" => Reply::json(json!(self.doc.dangling())),
             #[cfg(feature = "tables")]
             "hosts" => Reply::json(self.doc.hosts(a.num("feature")?)),

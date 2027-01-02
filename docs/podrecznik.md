@@ -292,13 +292,18 @@ Do dokładnych pomiarów, np. objętości, pobierz cały arkusz.
   - **Utwórz z zaznaczonych** bierze zaznaczone punkty projektu i obiekty innych warstw.
   - **Z kodów punktów**: pierwsze słowo kodu mówi, co to jest, reszta numeruje obiekty („SUWP 1”, „SUWP 2”). Kod znaku przypisuje się sam, do własnego przypisz wybrany rodzaj; program to zapamięta. Linia i wielobok powstają z punktów w kolejności z tabeli, a rzędna przejmuje wysokość punktu.
   - Karta **Obiekt** pokazuje każde pole klasy, także to, którego w pliku jeszcze nie ma, z wartościami ze słownika.
-  - Opisów na mapie (`PrezentacjaGraficzna`) program jeszcze nie tworzy.
 - **Zmiany do przekazania** (moduł **GML 2021**, karta **Kartowanie**): obiekty dodane, zmienione i usunięte od wczytania pliku. Kliknięcie prowadzi do obiektu, a przycisk obok odrzuca zmianę albo przywraca obiekt.
   - **Cały plik z historią** zapisuje wszystkie obiekty, a **Same zmiany** tylko te z listy. Chwila zapisu staje się początkiem nowej wersji (`startWersjaObiekt`, `wersjaId`) i końcem poprzedniej (`koniecWersjaObiekt`), a `startObiekt` się nie zmienia. Kilka poprawek tego samego obiektu to jedna nowa wersja.
   - Usunięty obiekt zostaje w pliku z datą końca wersji i obiektu. Powód usunięcia trafia do **Wykazu zmian** (CSV), nie do pliku GML.
   - **Numer operatu** wpisuje się raz: dostają go nowe obiekty i nowe wersje BDOT500 i GESUT. Nowa wersja nie ma daty przyjęcia do zasobu, bo dotyczyła poprzedniej.
   - Poprzednią wersję dołączysz albo pominiesz polem wyboru. Zależności dat są wzięte z rozporządzenia o EGiB; GESUT i BDOT500 mają te same pola, ale ich rozporządzenia nie opisują tych zależności.
   - **Eksportuj GML** i zapis w pliku źródłowym nie tworzą historii. Po zapisie w pliku źródłowym lista zaczyna się od nowa, więc plik ze zmianami zapisz wcześniej.
+- **Znaki umowne** (moduł **GML 2021**, karta **Kartowanie**): obiekty EGiB, GESUT i BDOT500 mają na mapie i w wydruku znaki z załącznika nr 4 do rozporządzenia Dz.U. 2021 poz. 1385.
+  - **Skala mapy** „jak widok” dobiera znaki i widoczność obiektów do skali na ekranie. Stała skala, np. 1:500, pokazuje rysunek w wielkości z arkusza. Obiekt, którego rozporządzenie nie przewiduje w danej skali (np. przewód w 1:5000), ma wtedy znak uproszczony, tak samo jak wszystkie przy większym oddaleniu. Przy stałej skali takich obiektów nie widać, jak na arkuszu. Wydruk zawsze używa skali arkusza.
+  - **Przesuń opisy** i **Obróć opisy**: przeciągnij opis na mapie. Zapisuje się w pliku jako `PrezentacjaGraficzna`, Ctrl+Z cofa, a Alt+klik przywraca opis automatyczny.
+  - **Zapisz opisy w pliku** zapisuje położenie automatycznych opisów zaznaczonych obiektów, a bez zaznaczenia całej warstwy.
+  - Kreski skarpy wymagają punktów `poczatekGorySkarpy` i `koniecGorySkarpy`, a kierunek schodów pola `poliliniaKierunkowa`. Bez niej stopnie układają się według dłuższego boku.
+  - Styl ustawiony przez Ciebie na karcie **Styl** ma pierwszeństwo przed znakiem. Mapa HTML i legenda pokazują znaki uproszczone. Osnów i granic administracyjnych nie ma w tych trzech bazach.
 - **Relacje obiektów GML** (moduł **GML 2021**):
   - **Podziel** (karta **Edycja**): zaznacz działkę, przewód albo inny obiekt liniowy lub powierzchniowy i narysuj linię od granicy do granicy. Części dostają nowe identyfikatory i skopiowane atrybuty, a pierwotny obiekt kończy się w chwili zapisu pliku ze zmianami. Punkty graniczne i rzędne zostają przy części, na której leżą, a budynki i inne obiekty wskazują na właściwą część. Budynek stojący po obu stronach linii wskazuje na obie działki. Sąsiedzi dostają wierzchołki w miejscach podziału, o ile **Wspólne** nie jest wyłączone.
   - Po podziale popraw to, czego program nie wie: numery działek, pole ewidencyjne, użytki i nowe punkty graniczne na linii podziału. Obiektów wieloczęściowych i z łukami nie podzieli.

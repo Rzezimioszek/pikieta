@@ -101,7 +101,7 @@ export async function renderMap({ res, w, h, ratio, ...o }: Render): Promise<{ c
       const looks = view && looksOf(l, styles)
       const part = l.index.windowed ? decode(await engine.window(l.doc, epsgOf(crs), bbox, res, undefined, looks)) : undefined
       const other = view && { styles, look: part || !Object.keys(looks!).length ? null : await engine.lookAside(l.doc, epsgOf(crs), looks!) }
-      map.setGmlLayer(l.id, layerData(l, part, other), true, [...(view ? (view.hidden[l.id] ?? []) : l.hidden)])
+      map.setGmlLayer(l.id, layerData(l, part, other ?? undefined, true), true, [...(view ? (view.hidden[l.id] ?? []) : l.hidden)])
     }
     if (!o.online && !o.under) map.setPoints(project.points)
     map.setPointsVisible(!o.online && !o.under && (view ? shown(view, POINTS) : ui.pointsVisible && groupOn(POINTS)))

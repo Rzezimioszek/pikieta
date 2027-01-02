@@ -1,4 +1,6 @@
 // Warstwy programu w postaci dla mapy: wspólne dla mapy na ekranie (`mapsync`) i mapy na wydruku.
+import { gml2021, signing, signReach } from './gml2021/module.svelte'
+import { engine } from './gml-engine'
 import { gpu } from './gpu.svelte'
 import { epsgOf } from './crs'
 import type { GmlLayer } from './gml.svelte'
@@ -56,8 +58,14 @@ function movedLabels(l: GmlLayer, d: Decoded, styles: Record<string, LayerStyle>
   return out
 }
 
+/** Pełne znaki umowne warstwy GML; potrzebują modułu danych, więc warstwa wczytana bez niego ma uproszczone. */
+export const signsOf = (l: GmlLayer, print = false): GmlLayerData['signs'] => {
+  const reach = print && gml2021.on && signing.on ? 7500 : signReach()
+  return reach && l.isGml && (engine.native || l.full) ? { layer: l, reach, sheet: print ? 0 : signing.sheet, exact: print } : undefined
+}
+
 /** Opis warstwy dla mapy: dla dużej warstwy z wycinka (ostatniego albo `part`), dla pozostałych z indeksu. */
-export function layerData(l: GmlLayer, part?: Decoded, other?: OtherLook): GmlLayerData {
+export function layerData(l: GmlLayer, part?: Decoded, other?: OtherLook, print = false): GmlLayerData {
   const [decoded, x] = [part ?? l.decoded!, l.index!]
   const from = decoded.info ?? x
   return {
@@ -71,6 +79,7 @@ export function layerData(l: GmlLayer, part?: Decoded, other?: OtherLook): GmlLa
     texts: l.texts,
     extent: l.extent,
     plain: !l.isGml,
+    signs: signsOf(l, print),
     look: lookOf(l, decoded, other ?? l),
   }
 }

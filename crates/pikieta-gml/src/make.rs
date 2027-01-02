@@ -102,7 +102,7 @@ impl GmlDocument {
     }
 
     /// Układ współrzędnych nowych geometrii: taki jak w pliku, a w pustym pliku układ mapy.
-    fn new_srs(&self, target: Option<u32>) -> Result<String, String> {
+    pub(crate) fn new_srs(&self, target: Option<u32>) -> Result<String, String> {
         self.default_srs()
             .filter(|s| epsg_from_srs(s).is_some())
             .or_else(|| {

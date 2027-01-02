@@ -1,5 +1,7 @@
 // Kontrakt mapy z resztą programu: typy i metody `MapHandle`. Rysuje ją `map.ts` (widok, punkty, szkic),
 // `mapstack.ts` (podkład, usługi, rastry i kolejność warstw) i `maptools.ts` (rysowanie, pomiar, edycja).
+import type { SignText } from './gml2021/signmap'
+import type { Sheet } from './gml2021/signs'
 import type { Outline } from './pl/gugik.svelte'
 import type { GmlLayerData } from './gmlmap'
 import type { IdentifyItem, InfoFeature } from './identify'
@@ -217,6 +219,10 @@ export interface MapHandle {
   /** Zasięg widoku i metry na piksel. */
   viewNow(): { extent: number[]; res: number }
   clearIdentify(): void
+  /** Atrybuty obiektów GML się zmieniły: pełne znaki do narysowania od nowa. */
+  signsChanged(): void
+  /** Automatyczne opisy obiektów warstwy GML na mapie w skali 1:`sheet`. */
+  signTexts(id: string, sheet: Sheet, list: Set<number> | null): Promise<SignText[]>
   /** Czeka, aż wszystkie warstwy usług powstaną, a etykiety zostaną rozmieszczone (obrazy doczytują się dalej). */
   layersReady(): Promise<void>
   /** Mapa jako obraz, w rozdzielczości `pixelRatio`; błąd, gdy któraś usługa nie pozwala na odczyt obrazu. */

@@ -8,6 +8,7 @@
   import { findKinds, lacking, words, type Shape } from './build'
   import { addChosen, addCoded, addPlain, allFit, assign, baseIn, choose, chosen, codeRows, draw, kindAt, KINDS, learnSpace, maker, setSpace, spaceOk, targets } from './make.svelte'
   import { STANDARD, type BaseName } from './standard'
+  import SignsBar from './SignsBar.svelte'
   import StandardFields from './StandardFields.svelte'
 
   let { layer }: { layer: GmlLayer } = $props()
@@ -59,6 +60,7 @@
 </script>
 
 <section aria-label={T('Kartowanie')}>
+  <SignsBar {layer} />
   {#if open}
     <div class="seg" role="group" aria-label={T('Baza danych')}>
       {#each BASES as b (b)}<button class:on={maker.base === b} aria-pressed={maker.base === b} onclick={() => (maker.base = b)}>{b}</button>{/each}

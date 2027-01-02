@@ -168,6 +168,14 @@ impl Element {
         self.elements().find(|e| e.local_name() == local_name)
     }
 
+    /// Pierwsze dziecko o podanej nazwie lokalnej, do zmiany.
+    pub fn inner(&mut self, local_name: &str) -> Option<&mut Element> {
+        self.children.iter_mut().find_map(|n| match n {
+            Node::Element(e) if e.local_name() == local_name => Some(e.as_mut()),
+            _ => None,
+        })
+    }
+
     /// Tekst elementu: połączone węzły tekstowe i CDATA, z rozwiniętymi encjami.
     pub fn text(&self) -> String {
         let mut out = String::new();

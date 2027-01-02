@@ -219,9 +219,12 @@ export function createMap(target: HTMLElement, crs: string, cb: Callbacks, o: Ma
   const handle: MapHandle = {
     ...stack.methods,
     ...tools.methods,
+    signTexts: async (...a) => (await gmlLayers.signs?.automatic(...a)) ?? [],
+    signsChanged: () => gmlLayers.signs?.stale(),
     async layersReady() {
       await stack.methods.layersReady()
       await gmlLayers.artReady()
+      await gmlLayers.signsReady()
       while (gmlLayers.labelling.size) await new Promise((r) => setTimeout(r, 20))
     },
     setCrs(code) {

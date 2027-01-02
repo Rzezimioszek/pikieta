@@ -8,7 +8,7 @@ import { gml, gmlHooks, gmlSelection, render as renderGml, viewChanged } from '.
 import { bboxExtent, gugik, preview, viewBbox } from './pl/gugik.svelte'
 import { maskDrawn, onColorPick, rasterTools } from './rastertools.svelte'
 import { arrangeLayers, mapStack, overlaySelection, serviceOf, shapeTool, timedService } from './layers.svelte'
-import { layerData, overlaySpecs, rasterSpecs } from './mapdata.svelte'
+import { layerData, overlaySpecs, rasterSpecs, signsOf } from './mapdata.svelte'
 import { measure, measureLabel } from './measure.svelte'
 import { timed } from './perf'
 import { onPlacePick, placing } from './placing.svelte'
@@ -94,7 +94,7 @@ export function syncMap() {
   })
   // Nowy bufor geometrii → warstwa WebGL na mapie (raz na warstwę i wersję). Bez zapamiętania wersji nowy wycinek
   // jednej warstwy budowałby od nowa wszystkie, a przy dużych plikach to sekundy po każdym przybliżeniu.
-  const sent = new Map<string, { map: unknown; rev: number; index: unknown; decoded: unknown }>()
+  const sent = new Map<string, { map: unknown; rev: number; index: unknown; decoded: unknown; signs: string }>()
   $effect(() => {
     const map = workspace.map
     if (!map) return
@@ -104,8 +104,10 @@ export function syncMap() {
       if (l.released) sent.delete(l.id)
       if (!l.geomRev || !l.decoded || !l.index) continue
       const last = sent.get(l.id)
-      if (last?.map === map && last.rev === l.geomRev && last.index === l.index && last.decoded === l.decoded) continue
-      sent.set(l.id, { map, rev: l.geomRev, index: l.index, decoded: l.decoded })
+      const sign = signsOf(l)
+      const signs = sign ? `${sign.reach} ${sign.sheet}` : ''
+      if (last?.map === map && last.rev === l.geomRev && last.index === l.index && last.decoded === l.decoded && last.signs === signs) continue
+      sent.set(l.id, { map, rev: l.geomRev, index: l.index, decoded: l.decoded, signs })
       untrack(() => {
         map.setGmlLayer(
           l.id,
@@ -123,6 +125,11 @@ export function syncMap() {
   })
   $effect(() => {
     for (const l of gml.layers) workspace.map?.setGmlVisibility(l.id, l.on, [...l.hidden])
+  })
+  // Znaki umowne zależą od atrybutów, więc zmiana atrybutu rysuje je od nowa bez budowania warstwy.
+  $effect(() => {
+    for (const l of gml.layers) void l.attrRev
+    workspace.map?.signsChanged()
   })
   $effect(() => workspace.map?.setGmlSelection([...gmlSelection]))
   gmlHooks.label = (layer, i, label) => workspace.map?.setGmlLabel(layer, i, label)

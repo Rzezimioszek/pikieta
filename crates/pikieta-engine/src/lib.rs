@@ -136,6 +136,19 @@ pub const COMMANDS: &[Command] = &[
         "referrers",
         "obiekty spoza listy list, które na nią wskazują (GML)",
     ),
+    read(
+        "signs",
+        "pola fields i geometrie pomocnicze shapes obiektów list do znaków umownych (GML)",
+    ),
+    read(
+        "signIndex",
+        "opisy z PrezentacjaGraficzna, obroty symboli i sieci rzędnych GESUT (GML)",
+    ),
+    read(
+        "movedLabel",
+        "pola etykieta prezentacji feature z opisem n w miejscu at i obrotem turn (GML)",
+    ),
+    read("filePoints", "punkty points zapisane w układzie pliku (GML)"),
     read("dangling", "odwołania do usuniętych obiektów (GML)"),
     read("hosts", "obiekty GESUT najbliższe rzędnej feature"),
     read(

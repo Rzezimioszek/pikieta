@@ -78,6 +78,17 @@ export interface HistoryItem {
   f: string[]
 }
 /** Pole obiektu GML: nazwa, tekst, odwołanie, jednostka i pola obiektu wpisanego w środku. */
+export interface SignData {
+  p: Record<string, string>
+  g: Record<string, [number, number][][]>
+}
+export interface SignIndex {
+  /** Opisy z `PrezentacjaGraficzna`: prezentacja, numer jej etykiety, obiekt, miejsce, treść, justyfikacja, obrót, odnośnik. */
+  texts: { f: number; n: number; t: number | null; x: number; y: number; s: string; j: number; a: number; o: [number, number] | null }[]
+  /** Obroty symboli [rad] i litery sieci rzędnych. */
+  turns: [number, number][]
+  nets: [number, string][]
+}
 export interface ObjectField {
   n: string
   t: string
@@ -384,6 +395,12 @@ export const engine = {
   referrers: (id: string, list: number[]) => call<number[]>(id, 'referrers', { list }),
   /** Odwołania do usuniętych obiektów: obiekt, pole, treść. */
   dangling: (id: string) => call<[number, string, string][]>(id, 'dangling', {}),
+  /** Dane do znaków umownych (`gml2021/signs.ts`): atrybuty i geometrie pomocnicze obiektów, opisy z pliku. */
+  signs: (id: string, epsg: number, list: number[], fields: string[], shapes: string[]) => call<(SignData | null)[]>(id, 'signs', { epsg, list, fields, shapes }),
+  signIndex: (id: string, epsg: number) => call<SignIndex>(id, 'signIndex', { epsg }),
+  /** Pola `etykieta` prezentacji po przesunięciu opisu `n`; `at` null: bez niego. */
+  movedLabel: (id: string, epsg: number, feature: number, n: number, at: [number, number] | null, turn: number) => call<string>(id, 'movedLabel', { epsg, feature, n, at, turn }),
+  filePoints: (id: string, epsg: number, points: number[]) => call<{ srs: string; pos: string[] }>(id, 'filePoints', { epsg, points }),
   /** Obiekty GESUT najbliższe rzędnej: numer i odległość. */
   hosts: (id: string, feature: number) => call<[number, number][]>(id, 'hosts', { feature }),
   byPlace: (id: string, feature: number, classes: string[], tolerance: number) => call<number[]>(id, 'byPlace', { feature, classes, tolerance }),

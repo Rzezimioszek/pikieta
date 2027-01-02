@@ -2,7 +2,7 @@
 // prostokąt pobierania danych i wskazywanie miejsca dla portali.
 import Feature from 'ol/Feature'
 import type Map from 'ol/Map'
-import { altKeyOnly, singleClick } from 'ol/events/condition'
+import { altKeyOnly, shiftKeyOnly, singleClick } from 'ol/events/condition'
 import { boundingExtent, buffer } from 'ol/extent'
 import GeoJSON from 'ol/format/GeoJSON'
 import { LineString, MultiPoint, Point, Polygon, type Geometry } from 'ol/geom'
@@ -19,6 +19,7 @@ import VectorLayer from 'ol/layer/Vector'
 import { transformExtent } from 'ol/proj'
 import VectorSource from 'ol/source/Vector'
 import { Circle, Fill, Stroke, Style, Text } from 'ol/style'
+import type { SignMap } from './gml2021/signmap'
 import type { GmlMapLayers } from './gmlmap'
 import type { MapHandle } from './mapapi'
 import type { MapStack } from './mapstack'
@@ -289,12 +290,15 @@ export function createTools(map: Map, pointSource: VectorSource, gmlLayers: GmlM
       labelTool = null
       if (!onMove) return
       let grabbed: Feature | null = null
+      let sign: ReturnType<SignMap['grab']> = null
       let from: number[] = []
       let start: number[] = []
       const find = (pixel: number[]) =>
         map.forEachFeatureAtPixel(pixel, (f) => (f instanceof Feature && f.get('home') ? f : undefined), { layerFilter: (l) => l === gmlLayers.labelLayer, hitTolerance: 4 }) ?? null
       labelTool = new PointerInteraction({
         handleDownEvent(e) {
+          sign = gmlLayers.signs?.grab(e.coordinate, 4 * map.getView().getResolution()!) ?? null
+          if (sign) return true
           grabbed = find(e.pixel)
           if (!grabbed) return false
           from = e.coordinate
@@ -303,13 +307,16 @@ export function createTools(map: Map, pointSource: VectorSource, gmlLayers: GmlM
           return true
         },
         handleDragEvent(e) {
+          if (sign) sign.drag(e.coordinate, shiftKeyOnly(e))
           if (grabbed) gmlLayers.placeLabel(grabbed, [start[0] + e.coordinate[0] - from[0], start[1] + e.coordinate[1] - from[1]])
         },
         handleMoveEvent(e) {
           const el = map.getTargetElement()
-          if (el) el.style.cursor = find(e.pixel) ? 'grab' : ''
+          if (el) el.style.cursor = gmlLayers.signs?.grab(e.coordinate, 4 * map.getView().getResolution()!) || find(e.pixel) ? 'grab' : ''
         },
         handleUpEvent(e) {
+          sign?.drop(altKeyOnly(e))
+          sign = null
           if (!grabbed) return false
           const at = [start[0] + e.coordinate[0] - from[0], start[1] + e.coordinate[1] - from[1]]
           const still = at[0] === start[0] && at[1] === start[1]

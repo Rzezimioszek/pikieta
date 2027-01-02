@@ -22,3 +22,21 @@ class Module {
   }
 }
 export const gml2021 = new Module()
+
+const SIGNS = 'pikieta.gml2021.signs'
+/** Ustawienie znaków: według skali widoku (0), jak na mapie w stałej skali albo wyłączone. */
+function readSigns() {
+  try {
+    const v = JSON.parse(localStorage.getItem(SIGNS) ?? '{}') as { on?: boolean; sheet?: number }
+    return { on: v.on !== false, sheet: [500, 1000, 2000, 5000].includes(v.sheet ?? 0) ? v.sheet! : 0 }
+  } catch {
+    return { on: true, sheet: 0 }
+  }
+}
+export const signing = $state({ ...readSigns(), /** Przeciąganie obraca opis zamiast go przesuwać. */ turning: false })
+export function setSigns(v: { on?: boolean; sheet?: number }) {
+  Object.assign(signing, v)
+  localStorage.setItem(SIGNS, JSON.stringify({ on: signing.on, sheet: signing.sheet }))
+}
+/** Mianownik skali, od której zamiast pełnych znaków są uproszczone; 0: pełnych znaków nie ma. */
+export const signReach = () => (!gml2021.on || !signing.on ? 0 : Math.min(7500, signing.sheet * 3 || 7500))

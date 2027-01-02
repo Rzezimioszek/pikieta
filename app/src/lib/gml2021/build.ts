@@ -76,7 +76,7 @@ export function findKinds(list: Kind[], text: string): Kind[] {
   return hit.sort((a, b) => exact(b) - exact(a))
 }
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const filled = (i: Item) => !!(i.t?.trim() || i.h?.trim() || (i.c && Object.values(i.c).some((v) => v.trim())))
 /** Pola zapisywane przez program, a nie wpisywane w formularzu. */
 export const OWN = new Set(['idIIP', 'startObiekt', 'startWersjaObiekt', 'koniecWersjaObiekt', 'koniecObiekt'])
